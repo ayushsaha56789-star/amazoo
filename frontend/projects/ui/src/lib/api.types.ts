@@ -84,6 +84,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shop/videos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["videos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -121,6 +137,19 @@ export interface components {
             size: string;
             soldOut: boolean;
             unitPrice?: string;
+        };
+        Clip: {
+            caption: string;
+            /** Format: int32 */
+            height: number;
+            /** Format: uuid */
+            id: string;
+            poster: components["schemas"]["Picture"];
+            /** Format: int32 */
+            seconds: number;
+            /** Format: int32 */
+            width: number;
+            widths: number[];
         };
         Colour: {
             hex: string;
@@ -191,6 +220,15 @@ export interface components {
             sizes: string[];
             slug: string;
             summary: string;
+            videos: components["schemas"]["Clip"][];
+        };
+        Reel: {
+            card: components["schemas"]["Card"];
+            clip: components["schemas"]["Clip"];
+        };
+        Reels: {
+            more: boolean;
+            reels: components["schemas"]["Reel"][];
         };
         Repair: {
             typed: string;
@@ -229,6 +267,7 @@ export type Arrival = components['schemas']['Arrival'];
 export type Card = components['schemas']['Card'];
 export type Chip = components['schemas']['Chip'];
 export type Choice = components['schemas']['Choice'];
+export type Clip = components['schemas']['Clip'];
 export type Colour = components['schemas']['Colour'];
 export type Department = components['schemas']['Department'];
 export type Filter = components['schemas']['Filter'];
@@ -240,6 +279,8 @@ export type Picture = components['schemas']['Picture'];
 export type Place = components['schemas']['Place'];
 export type PricePoint = components['schemas']['PricePoint'];
 export type ProductPage = components['schemas']['ProductPage'];
+export type Reel = components['schemas']['Reel'];
+export type Reels = components['schemas']['Reels'];
 export type Repair = components['schemas']['Repair'];
 export type ShopInfo = components['schemas']['ShopInfo'];
 export type Wall = components['schemas']['Wall'];
@@ -360,6 +401,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ProductPage"];
+                };
+            };
+        };
+    };
+    videos: {
+        parameters: {
+            query?: {
+                page?: number;
+                pin?: string | null;
+                start?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Reels"];
                 };
             };
         };

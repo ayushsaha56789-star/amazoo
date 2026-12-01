@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import app.shop.catalogue.Catalogue;
 import app.shop.catalogue.Category;
@@ -22,6 +24,7 @@ import app.shop.delivery.Area;
 import app.shop.delivery.Delivery;
 import app.shop.media.MediaStore;
 import app.shop.media.Photo;
+import app.shop.media.Video;
 import app.shop.platform.NotFound;
 import app.shop.price.Prices;
 import app.shop.search.Ask;
@@ -32,6 +35,7 @@ import app.shop.stock.Stock;
 import app.shop.storefront.Views.Arrival;
 import app.shop.storefront.Views.Card;
 import app.shop.storefront.Views.Choice;
+import app.shop.storefront.Views.Clip;
 import app.shop.storefront.Views.Colour;
 import app.shop.storefront.Views.Department;
 import app.shop.storefront.Views.LabelLine;
@@ -40,6 +44,8 @@ import app.shop.storefront.Views.Picture;
 import app.shop.storefront.Views.Place;
 import app.shop.storefront.Views.PricePoint;
 import app.shop.storefront.Views.ProductPage;
+import app.shop.storefront.Views.Reel;
+import app.shop.storefront.Views.Reels;
 import app.shop.storefront.Views.ShopInfo;
 import app.shop.storefront.Views.Wall;
 
@@ -51,6 +57,7 @@ import org.springframework.stereotype.Service;
 class Storefront {
 
     static final int WALL = 24;
+    static final int REELS = 12;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH);
     private static final DateTimeFormatter LABEL = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH);
 
@@ -109,7 +116,27 @@ class Storefront {
         }
         var sizes = sellable.stream().map(Product.Variant::size).filter(s -> !s.isEmpty()).distinct().toList();
         return new ProductPage(p.slug(), p.name(), p.summary(), department(p.category()), List.copyOf(colours.values()),
-                sizes, choices, p.facts(), p.returnDays(), label(p.label()), arrival(area, p.dispatchDays()), place(area));
+                sizes, choices, p.facts(), p.returnDays(), label(p.label()), arrival(area, p.dispatchDays()), place(area),
+                facts.clips(p));
+    }
+
+    Reels videos(@Nullable String start, int from, @Nullable String pin) {
+        var filmed = new ArrayList<>(catalogue.filmed());
+        if (start != null) {
+            catalogue.live(start).ifPresent(p -> Collections.rotate(filmed, -Math.max(0, filmed.indexOf(p.id()))));
+        }
+        var products = catalogue.products(filmed.stream().skip(from).limit(REELS).toList());
+        var facts = facts(products);
+        var area = delivery.areaOrHome(pin);
+        var reels = new ArrayList<Reel>();
+        for (var p : products) {
+            var clip = facts.clips(p).stream().findFirst();
+            var variant = facts.sellable(p).stream().min(Comparator.comparing(v -> facts.left(v) == 0));
+            if (clip.isPresent() && variant.isPresent()) {
+                reels.add(new Reel(clip.get(), card(p, variant.get(), facts, area)));
+            }
+        }
+        return new Reels(reels, filmed.size() > from + REELS);
     }
 
     /** Each product in the variant that fits best. If that one has gone in the meantime, another one of the product. */
@@ -198,11 +225,15 @@ class Storefront {
     /** Prices, stock and photos of several products, read together. */
     private Facts facts(List<Product> products) {
         var variants = products.stream().flatMap(p -> p.activeVariants().stream()).map(Product.Variant::id).toList();
-        var photos = products.stream().flatMap(p -> p.photos().stream()).map(Product.Photo::media).distinct().toList();
-        return new Facts(prices.now(variants), stock.left(variants), media.photos(photos));
+        var films = products.stream().flatMap(p -> p.videos().stream()).toList();
+        var photos = Stream.concat(products.stream().flatMap(p -> p.photos().stream()).map(Product.Photo::media),
+                films.stream().map(Product.Video::poster)).distinct().toList();
+        return new Facts(prices.now(variants), stock.left(variants), media.photos(photos),
+                media.videos(films.stream().map(Product.Video::media).toList()));
     }
 
-    private record Facts(Map<Long, BigDecimal> prices, Map<Long, Integer> stock, Map<UUID, Photo> photos) {
+    private record Facts(Map<Long, BigDecimal> prices, Map<Long, Integer> stock, Map<UUID, Photo> photos,
+            Map<UUID, Video> videos) {
 
         /** A variant without a price cannot be sold and is not shown. */
         List<Product.Variant> sellable(Product p) {
@@ -221,10 +252,22 @@ class Storefront {
         List<Picture> pictures(Product p, String colour) {
             var own = p.photos().stream().filter(x -> x.colour().equals(colour)).toList();
             Collection<Product.Photo> shown = own.isEmpty() ? p.photos().stream().filter(x -> x.colour().isEmpty()).toList() : own;
-            return shown.stream().filter(x -> photos.containsKey(x.media())).map(x -> {
-                var f = photos.get(x.media());
-                return new Picture(f.id(), x.alt(), f.tone(), f.width(), f.height(), f.widths());
-            }).toList();
+            return shown.stream().flatMap(x -> picture(x.media(), x.alt()).stream()).toList();
+        }
+
+        List<Clip> clips(Product p) {
+            return p.videos().stream().flatMap(v -> clip(v).stream()).toList();
+        }
+
+        private Optional<Clip> clip(Product.Video v) {
+            return Optional.ofNullable(videos.get(v.media())).flatMap(f -> picture(v.poster(), v.caption())
+                    .map(poster -> new Clip(f.id(), v.caption(), (int) Math.round(f.seconds()), f.width(), f.height(),
+                            f.widths(), poster)));
+        }
+
+        private Optional<Picture> picture(UUID media, String alt) {
+            return Optional.ofNullable(photos.get(media))
+                    .map(f -> new Picture(f.id(), alt, f.tone(), f.width(), f.height(), f.widths()));
         }
     }
 }

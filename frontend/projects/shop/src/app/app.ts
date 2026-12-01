@@ -41,6 +41,9 @@ export class App {
   /** The goods belong to the shop, so the first place stays marked there. */
   protected readonly inShop = computed(() => /^\/($|[?#]|c\/|p\/|search)/.test(this.url()));
 
+  /** The videos fill the screen. */
+  protected readonly full = computed(() => this.url().startsWith('/videos'));
+
   protected toBox(event: MouseEvent): void {
     if (takes(event)) this.pages.toBox();
   }

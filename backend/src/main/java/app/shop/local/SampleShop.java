@@ -22,6 +22,7 @@ import app.shop.media.MediaStore;
 import app.shop.price.Prices;
 import app.shop.stock.Stock;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -56,7 +57,9 @@ class SampleShop implements ApplicationRunner {
 
     record Sample(String name, String department, String commonName, String netQuantity, String summary, List<String> facts,
             int dispatchDays, BigDecimal mrp, List<Past> prices, List<Colour> colours, List<String> sizes,
-            List<String> soldOutSizes, List<Tag> tags) {}
+            List<String> soldOutSizes, List<Tag> tags, @Nullable Film video) {}
+
+    record Film(String file, String caption) {}
 
     record Past(int daysAgo, BigDecimal price) {}
 
@@ -93,6 +96,7 @@ class SampleShop implements ApplicationRunner {
             for (var s : samples.products) {
                 if (p.name().equals(s.name) && p.label().makerName().equals(samples.label.makerName())) {
                     addColours(p, s);
+                    addVideo(p, s);
                 }
             }
         }
@@ -131,6 +135,16 @@ class SampleShop implements ApplicationRunner {
                     }
                     stock.set(v.id(), s.soldOutSizes.contains(v.size()) ? 0 : c.left);
                 }
+            }
+        }
+    }
+
+    /** A computer without ffmpeg has a shop without videos; nothing else is missing. */
+    private void addVideo(Product p, Sample s) throws IOException {
+        if (s.video != null && p.videos().isEmpty() && media.canFilm()) {
+            try (var in = new ClassPathResource("sample/" + s.video.file).getInputStream()) {
+                var made = media.addVideo(in);
+                editor.addVideo(p.id(), made.video().id(), made.poster().id(), s.video.caption);
             }
         }
     }

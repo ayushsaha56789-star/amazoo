@@ -139,7 +139,11 @@
      "kind": "person",
      "value": "friend"
     }
-   ]
+   ],
+   "video": {
+    "file": "media/umbrella.mp4",
+    "caption": "One hand, two seconds, two people dry."
+   }
   },
   {
    "name": "Steel bottle, 750 ml",
@@ -250,7 +254,11 @@
      "kind": "person",
      "value": "friend"
     }
-   ]
+   ],
+   "video": {
+    "file": "media/bottle.mp4",
+    "caption": "Cold in the morning, still cold on the way home."
+   }
   },
   {
    "name": "Reading lamp, warm light",
@@ -349,7 +357,11 @@
      "kind": "person",
      "value": "student"
     }
-   ]
+   ],
+   "video": {
+    "file": "media/lamp.mp4",
+    "caption": "Tap once to read, tap again to sleep."
+   }
   },
   {
    "name": "Everyday shoes",
@@ -444,7 +456,11 @@
      "kind": "occasion",
      "value": "gift"
     }
-   ]
+   ],
+   "video": {
+    "file": "media/sneaker.mp4",
+    "caption": "Light on the stairs, soft on the road."
+   }
   },
   {
    "name": "Table plant with clay pot",
@@ -634,7 +650,11 @@
      "kind": "person",
      "value": "friend"
     }
-   ]
+   ],
+   "video": {
+    "file": "media/mug.mp4",
+    "caption": "Two cups of chai, one mug."
+   }
   },
   {
    "name": "Rainproof backpack, 24 L",
@@ -929,7 +949,11 @@
      "kind": "occasion",
      "value": "gift"
     }
-   ]
+   ],
+   "video": {
+    "file": "media/train.mp4",
+    "caption": "Wheels that really roll, edges that never scratch."
+   }
   },
   {
    "name": "Wireless headphones",

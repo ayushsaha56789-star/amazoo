@@ -26,9 +26,11 @@
 <main #main tabindex="-1">
   <router-outlet />
 </main>
-<footer>
-  <div class="in">
-    Test shop. Products, prices and stock are samples, drawings stand in for photos, and nothing is sold yet.
-  </div>
-</footer>
+@if (!full()) {
+  <footer>
+    <div class="in">
+      Test shop. Products, prices and stock are samples, drawings stand in for photos, and nothing is sold yet.
+    </div>
+  </footer>
+}
 <ui-message-bar />

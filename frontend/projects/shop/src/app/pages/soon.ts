@@ -2,7 +2,6 @@ import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 const TEXTS = {
-  videos: ['Videos', 'Short videos of the products come in the next step of the build.'],
   wishlist: ['Wishlist', 'The wishlist comes together with the cart, in phase 2 of the build.'],
   orders: ['Orders', 'Orders come together with the checkout, in phase 3 of the build.'],
   cart: ['Cart', 'The cart comes in phase 2 of the build.'],

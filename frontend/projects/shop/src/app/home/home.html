@@ -94,6 +94,9 @@
     }
   </div>
   @if (idle()) {
+    @if (strip().length) {
+      <shop-strip [reels]="strip()" />
+    }
     <div class="in prom">
       <div>
         <h2 class="h">The price at your door</h2>

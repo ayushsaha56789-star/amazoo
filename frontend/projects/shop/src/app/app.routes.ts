@@ -7,12 +7,12 @@ import {
   type UrlMatchResult,
   type UrlSegment,
 } from '@angular/router';
-import type { ProductPage } from 'ui';
+import type { ProductPage, Reel } from 'ui';
 
 import { Refused } from './core/api';
-import { type Goods, Shop } from './core/shop';
+import { type Feed, type Goods, Shop } from './core/shop';
 import { Home } from './home/home';
-import { asked } from './search/asked';
+import { asked, searching } from './search/asked';
 
 /** The front page and the departments are one page: the goods move to their new places in place of a new page. */
 export function goods(segments: UrlSegment[]): UrlMatchResult | null {
@@ -21,12 +21,39 @@ export function goods(segments: UrlSegment[]): UrlMatchResult | null {
   return segments.length === 2 && first.path === 'c' ? { consumed: segments, posParams: { department: second } } : null;
 }
 
+/** All videos, and the videos from the one of a product, are one page. */
+export function videos(segments: UrlSegment[]): UrlMatchResult | null {
+  const [first, film] = segments;
+  if (first?.path !== 'videos' || segments.length > 2) return null;
+  return { consumed: segments, posParams: film ? { film } : {} };
+}
+
 /** Coming back shows as many goods as were there before. */
 const wall: ResolveFn<Goods | null> = (route) => {
-  const way = inject(Router).currentNavigation();
-  const pages = way?.trigger === 'popstate' ? (way.extras.state?.['pages'] ?? 1) : 1;
+  const { pages } = before();
   return orNothing(inject(Shop).wall(asked(route.queryParamMap), route.params['department'], pages));
 };
+
+/** The row of videos on the first page. The page is complete without it. */
+const strip: ResolveFn<Reel[]> = (route) =>
+  route.params['department'] || searching(asked(route.queryParamMap))
+    ? []
+    : inject(Shop)
+        .videos()
+        .then((v) => v.reels.slice(0, 6))
+        .catch(() => []);
+
+/** Coming back shows the same videos in the same order, although the address now names another one. */
+const feed: ResolveFn<Feed> = (route) => {
+  const { start = route.params['film'], pages } = before();
+  return inject(Shop).videos(start, pages);
+};
+
+/** What a page wrote down about itself before it was left. Nothing for a page that is new. */
+function before(): { pages?: number; start?: string | null } {
+  const way = inject(Router).currentNavigation();
+  return (way?.trigger === 'popstate' && way.extras.state) || {};
+}
 
 const wallTitle: ResolveFn<string> = (route) => {
   const info = inject(Shop).info();
@@ -61,7 +88,7 @@ export const routes: Routes = [
   {
     matcher: goods,
     component: Home,
-    resolve: { wall, asked: (route: ActivatedRouteSnapshot) => asked(route.queryParamMap) },
+    resolve: { wall, strip, asked: (route: ActivatedRouteSnapshot) => asked(route.queryParamMap) },
     title: wallTitle,
     runGuardsAndResolvers: 'pathParamsOrQueryParamsChange',
   },
@@ -71,7 +98,12 @@ export const routes: Routes = [
     resolve: { product },
     title: productTitle,
   },
-  { path: 'videos', loadComponent: soon, title: titled('Videos'), data: { page: 'videos' } },
+  {
+    matcher: videos,
+    loadComponent: () => import('./videos/videos').then((m) => m.Videos),
+    resolve: { feed },
+    title: titled('Videos'),
+  },
   { path: 'wishlist', loadComponent: soon, title: titled('Wishlist'), data: { page: 'wishlist' } },
   { path: 'orders', loadComponent: soon, title: titled('Orders'), data: { page: 'orders' } },
   { path: 'cart', loadComponent: soon, title: titled('Cart'), data: { page: 'cart' } },

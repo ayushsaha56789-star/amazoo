@@ -54,7 +54,7 @@ test('a product opened by its address has a way to the shop', async ({ page }) =
 
 test('the places that are not built yet say so', async ({ page }) => {
   await open(page, '/');
-  for (const name of ['Videos', 'Wishlist', 'Orders', 'Cart']) {
+  for (const name of ['Wishlist', 'Orders', 'Cart']) {
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).click();
     await expect(heading(page)).toHaveText(name);
   }

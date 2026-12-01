@@ -14,8 +14,8 @@ spring:
       enabled: true
   servlet:
     multipart:
-      max-file-size: 60MB
-      max-request-size: 61MB
+      max-file-size: 120MB
+      max-request-size: 121MB
 
 server:
   port: ${PORT:8080}
@@ -43,6 +43,7 @@ springdoc:
 shop:
   media:
     folder: ${SHOP_MEDIA_FOLDER:media}
+    ffmpeg: ${SHOP_FFMPEG:ffmpeg}
 
 ---
 # The laptop: a PostgreSQL of its own, sample products, nothing to install.

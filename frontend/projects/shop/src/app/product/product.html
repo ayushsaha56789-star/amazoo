@@ -14,6 +14,11 @@
             />
           }
         </div>
+        @if (p.videos[0]; as film) {
+          <a class="watch" [routerLink]="['/videos', p.slug]">
+            <ui-icon name="start" />Watch it move<span class="unseen">, video of {{ film.seconds }} seconds</span>
+          </a>
+        }
       </div>
       <div class="info">
         <h1 class="d" tabindex="-1">{{ p.name }}</h1>

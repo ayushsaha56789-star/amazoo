@@ -30,6 +30,9 @@ export class Pages {
   /** The product whose photo grows into its page, or goes back into its card. */
   readonly photo = signal<string | null>(null);
 
+  /** The product whose video grows out of the row on the first page, or goes back into it. */
+  readonly film = signal<string | null>(null);
+
   /** True once another page of the shop was open before this one, so "Back" has somewhere to go. */
   readonly hasPast = signal(false);
 
@@ -61,7 +64,10 @@ export class Pages {
     }
     const left = old.params['slug'];
     if (left) this.photo.set(left);
-    transition.finished.finally(() => this.photo.set(null));
+    transition.finished.finally(() => {
+      this.photo.set(null);
+      this.film.set(null);
+    });
   }
 
   /** A page could not be loaded. In the browser the person stays where they are. */

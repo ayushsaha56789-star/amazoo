@@ -1,0 +1,13 @@
+.feed {
+  position: relative;
+  height: calc(100svh - var(--head) - var(--tabs) - 1px - env(safe-area-inset-top, 0px));
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  outline-offset: -2px;
+}
+@media (max-width: 640px) {
+  .feed {
+    scrollbar-width: none;
+  }
+}

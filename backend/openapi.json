@@ -100,6 +100,41 @@
         "required" : [ "colour", "history", "id", "price", "size", "soldOut" ],
         "type" : "object"
       },
+      "Clip" : {
+        "properties" : {
+          "caption" : {
+            "type" : "string"
+          },
+          "height" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "poster" : {
+            "$ref" : "#/components/schemas/Picture"
+          },
+          "seconds" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "width" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "widths" : {
+            "items" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "caption", "height", "id", "poster", "seconds", "width", "widths" ],
+        "type" : "object"
+      },
       "Colour" : {
         "properties" : {
           "hex" : {
@@ -317,9 +352,42 @@
           },
           "summary" : {
             "type" : "string"
+          },
+          "videos" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Clip"
+            },
+            "type" : "array"
           }
         },
-        "required" : [ "arrival", "choices", "colours", "department", "facts", "label", "name", "place", "returnDays", "sizes", "slug", "summary" ],
+        "required" : [ "arrival", "choices", "colours", "department", "facts", "label", "name", "place", "returnDays", "sizes", "slug", "summary", "videos" ],
+        "type" : "object"
+      },
+      "Reel" : {
+        "properties" : {
+          "card" : {
+            "$ref" : "#/components/schemas/Card"
+          },
+          "clip" : {
+            "$ref" : "#/components/schemas/Clip"
+          }
+        },
+        "required" : [ "card", "clip" ],
+        "type" : "object"
+      },
+      "Reels" : {
+        "properties" : {
+          "more" : {
+            "type" : "boolean"
+          },
+          "reels" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Reel"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "more", "reels" ],
         "type" : "object"
       },
       "Repair" : {
@@ -610,6 +678,48 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ProductPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "storefront-controller" ]
+      }
+    },
+    "/api/shop/videos" : {
+      "get" : {
+        "operationId" : "videos",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "start",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "default" : 0,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pin",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Reels"
                 }
               }
             },

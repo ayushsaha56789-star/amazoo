@@ -44,6 +44,26 @@
     opacity: 0.99;
   }
 }
+.watch {
+  position: absolute;
+  z-index: 2;
+  left: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px 0 12px;
+  border-radius: var(--radius);
+  background: #fff;
+  color: #0a0a0a;
+  font-weight: 600;
+  text-decoration: none;
+}
+.watch:focus-visible {
+  outline-color: #0a0a0a;
+  box-shadow: 0 0 0 6px #fff;
+}
 .info {
   display: grid;
   gap: 20px;
@@ -152,6 +172,9 @@
 }
 
 @media (hover: hover) {
+  .watch:hover {
+    background: #e8e8e8;
+  }
   .sw button:hover,
   .sz button:hover:not(:disabled, [aria-pressed='true']) {
     background: var(--s3);

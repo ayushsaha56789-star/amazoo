@@ -73,6 +73,15 @@ public class Catalogue {
                 .query(Catalogue::row).list()).stream().findFirst();
     }
 
+    /** Every product on sale that has a video, in the order of the shop. */
+    public List<Long> filmed() {
+        return jdbc.sql("""
+                select id from product p
+                where state = 'live' and exists (select 1 from product_video v where v.product_id = p.id)
+                order by position, id
+                """).query(Long.class).list();
+    }
+
     public Optional<Product> product(long id) {
         return products(List.of(id)).stream().findFirst();
     }

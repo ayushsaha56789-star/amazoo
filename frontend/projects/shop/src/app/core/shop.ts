@@ -1,5 +1,5 @@
 import { inject, Service, signal } from '@angular/core';
-import type { Place, ProductPage, ShopInfo, Wall } from 'ui';
+import type { Place, ProductPage, Reels, ShopInfo, Wall } from 'ui';
 
 import { address, type Asked } from '../search/asked';
 import { Api } from './api';
@@ -7,6 +7,12 @@ import { Pin } from './pin';
 
 /** What is on the wall, and how many pages of it. */
 export interface Goods extends Wall {
+  pages: number;
+}
+
+/** The videos, from the one of the product that was asked for, and how many pages of them. */
+export interface Feed extends Reels {
+  start: string | null;
   pages: number;
 }
 
@@ -55,6 +61,16 @@ export class Shop {
 
   prepareProduct(slug: string): void {
     this.api.prepare(this.productPath(slug));
+  }
+
+  async videos(start: string | null = null, pages = 1): Promise<Feed> {
+    const all = await Promise.all(
+      Array.from({ length: pages }, (_, page) =>
+        this.api.get<Reels>(this.path('/videos', { start, page: page ? String(page) : '' })),
+      ),
+    );
+    const reels = new Map(all.flatMap((v) => v.reels).map((r) => [r.card.slug, r]));
+    return { reels: [...reels.values()], more: all[pages - 1].more, start, pages };
   }
 
   place(pin: string): Promise<Place> {

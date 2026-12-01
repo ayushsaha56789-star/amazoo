@@ -98,6 +98,17 @@ public class CatalogueEditor {
         changed(id);
     }
 
+    /** The caption says what the video shows, also for people who cannot see it. */
+    @Transactional
+    public void addVideo(long id, UUID media, UUID poster, String caption) {
+        jdbc.sql("""
+                insert into product_video (product_id, media_id, poster_id, caption, position)
+                values (:id, :media, :poster, :caption, (select coalesce(max(position), 0) + 10 from product_video where product_id = :id))
+                """)
+                .param("id", id).param("media", media).param("poster", poster).param("caption", caption.strip()).update();
+        changed(id);
+    }
+
     @Transactional
     public void state(long id, State state) {
         jdbc.sql("update product set state = :state, changed_at = now() where id = :id")

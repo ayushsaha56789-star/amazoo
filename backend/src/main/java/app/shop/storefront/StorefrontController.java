@@ -9,6 +9,7 @@ import app.shop.search.Ask;
 import app.shop.search.Search;
 import app.shop.storefront.Views.Place;
 import app.shop.storefront.Views.ProductPage;
+import app.shop.storefront.Views.Reels;
 import app.shop.storefront.Views.ShopInfo;
 import app.shop.storefront.Views.Wall;
 
@@ -68,6 +69,13 @@ class StorefrontController {
     @GetMapping("/products/{slug}")
     ProductPage product(@PathVariable String slug, @RequestParam(required = false) @Nullable String pin) {
         return storefront.product(slug, pin);
+    }
+
+    /** One video of every product that has one. "start" is the product somebody wants to see first, the others follow. */
+    @GetMapping("/videos")
+    Reels videos(@RequestParam(required = false) @Nullable String start, @RequestParam(defaultValue = "0") int page,
+            @RequestParam(required = false) @Nullable String pin) {
+        return storefront.videos(start, Math.clamp(page, 0, LAST_PAGE) * Storefront.REELS, pin);
     }
 
     @GetMapping("/places/{pin}")

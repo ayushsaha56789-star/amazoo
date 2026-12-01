@@ -1,7 +1,7 @@
 import { Location } from '@angular/common';
 import { Component, computed, effect, inject, input, linkedSignal, makeStateKey, TransferState } from '@angular/core';
 import { Meta } from '@angular/platform-browser';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { type Colour, Icon, isZero, Messages, Photo, type ProductPage, Rupees } from 'ui';
 
 import { API_BASE } from '../core/api';
@@ -16,7 +16,7 @@ const TODAY = makeStateKey<string>('today');
 
 @Component({
   selector: 'shop-product',
-  imports: [Icon, Photo, Rupees, Missing, Chart, PinBox],
+  imports: [RouterLink, Icon, Photo, Rupees, Missing, Chart, PinBox],
   templateUrl: './product.html',
   styleUrl: './product.css',
 })

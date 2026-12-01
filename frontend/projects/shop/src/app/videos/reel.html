@@ -1,0 +1,41 @@
+@let c = reel().card;
+<div class="frame" #frame [style.view-transition-name]="here() ? 'photo' : null" (click)="toggle()">
+  <shop-film
+    [clip]="reel().clip"
+    [mode]="mode()"
+    [first]="first()"
+    sizes="(max-width: 640px) 100vw, 430px"
+    (progress)="at.set($event)"
+    (refused)="stopped.set(true)"
+  />
+  <div class="bar" aria-hidden="true" [hidden]="server">
+    <i [class.go]="at() > 0.05" [style.transform]="'scaleX(' + at() + ')'"></i>
+  </div>
+  <button
+    class="ib"
+    type="button"
+    [hidden]="server"
+    [attr.aria-label]="(stopped() ? 'Play the video of ' : 'Stop the video of ') + c.name"
+  >
+    <ui-icon [name]="stopped() ? 'start' : 'pause'" />
+  </button>
+</div>
+<div class="side">
+  <div class="who">
+    <h2 class="h">{{ c.name }}</h2>
+    <p class="price">{{ c.price.door | rupees }} <span class="m">at your door</span></p>
+    <p class="m when">
+      by {{ c.arrival.day
+      }}@if (!isZero(c.price.delivery)) {<!---->, with {{ c.price.delivery | rupees }} delivery}@if (c.soldOut) {<!---->.
+      Sold out now}
+    </p>
+  </div>
+  <p class="cap">{{ reel().clip.caption }}</p>
+  <a
+    class="btn p"
+    [routerLink]="['/p', c.slug]"
+    (pointerenter)="shop.prepareProduct(c.slug)"
+    (pointerdown)="shop.prepareProduct(c.slug)"
+    >See the product<span class="unseen">: {{ c.name }}</span></a
+  >
+</div>

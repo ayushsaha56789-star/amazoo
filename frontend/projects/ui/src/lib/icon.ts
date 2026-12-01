@@ -15,6 +15,8 @@ const ICONS = {
   plus: 'M12 5v14M5 12h14',
   tick: 'M4 12.5l5.5 5.5L20 7',
   filter: 'M4 7h16M7 12h10M10 17h4',
+  start: 'M8 5l11 7-11 7z',
+  pause: 'M8.5 5v14M15.5 5v14',
 } as const;
 
 export type IconName = keyof typeof ICONS;

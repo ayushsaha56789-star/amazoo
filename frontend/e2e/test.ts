@@ -45,9 +45,13 @@ export async function watchMovement(page: Page): Promise<void> {
 
 export const seenMoving = (page: Page) => page.evaluate(() => [...new Set((window as unknown as Watched).moving)]);
 
-/** Waits until nothing moves any more. */
+/** Waits until nothing moves any more, except the bar of a video that plays. */
 export const stillness = (page: Page) =>
-  page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+  page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== 'running' || (a.effect as KeyframeEffect).target?.closest('.bar')),
+  );
 
 /** The rules of WCAG 2.2, levels A and AA, as far as a program can check them. */
 export async function usableByEverybody(page: Page): Promise<void> {

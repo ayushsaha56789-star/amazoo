@@ -19,6 +19,9 @@ The first start builds everything and takes a few minutes. Then:
 | Admin website | http://localhost:4201 |
 | Server | http://localhost:8080/api/shop |
 
+For the product videos the server also needs [ffmpeg](https://ffmpeg.org/download.html) on its path. Without it
+everything else works and no product has a video; the Docker image of the server brings its own.
+
 Ctrl+C stops everything. All data of your computer (database, photos, logs) is in `.local/`, which never goes into git.
 Delete that folder to start again with fresh sample products.
 

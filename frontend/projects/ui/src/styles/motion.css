@@ -93,6 +93,9 @@
 ::view-transition-new(photo) {
   animation-name: appear;
 }
+::view-transition-old(photo):only-child {
+  animation-name: leave;
+}
 ::view-transition-group(frame),
 ::view-transition-group(tabs) {
   z-index: 2;

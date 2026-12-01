@@ -45,7 +45,15 @@ final class Views {
 
     record ProductPage(String slug, String name, String summary, Department department, List<Colour> colours,
             List<String> sizes, List<Choice> choices, List<String> facts, int returnDays, List<LabelLine> label,
-            Arrival arrival, Place place) {}
+            Arrival arrival, Place place, List<Clip> videos) {}
+
+    /** A short video without sound. The caption says what it shows. */
+    record Clip(UUID id, String caption, int seconds, int width, int height, List<Integer> widths, Picture poster) {}
+
+    /** A product as it moves. */
+    record Reel(Clip clip, Card card) {}
+
+    record Reels(List<Reel> reels, boolean more) {}
 
     record Colour(String name, String hex, boolean soldOut, List<Picture> pictures) {}
 
