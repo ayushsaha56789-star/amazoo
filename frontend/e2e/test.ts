@@ -25,10 +25,34 @@ export async function open(page: Page, path: string): Promise<void> {
 
 export const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 
+type Watched = Window & { moving: string[] };
+
+/** Remembers everything that moves from now on. */
+export async function watchMovement(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const moving: string[] = ((window as unknown as Watched).moving = []);
+    const look = () => {
+      for (const a of document.getAnimations()) {
+        const effect = a.effect as KeyframeEffect;
+        const { duration } = effect.getComputedTiming();
+        if (Number(duration) > 10) moving.push(`${effect.pseudoElement ?? effect.target?.tagName} ${duration}`);
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+}
+
+export const seenMoving = (page: Page) => page.evaluate(() => [...new Set((window as unknown as Watched).moving)]);
+
+/** Waits until nothing moves any more. */
+export const stillness = (page: Page) =>
+  page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+
 /** The rules of WCAG 2.2, levels A and AA, as far as a program can check them. */
 export async function usableByEverybody(page: Page): Promise<void> {
   // a colour that is still fading in would be measured as too pale
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+  await stillness(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -48,11 +72,28 @@ export async function bigEnoughToPress(page: Page): Promise<void> {
   expect(small).toEqual([]);
 }
 
-/** Nothing is cut off at the side and nobody has to scroll sideways. */
+/** Nothing is cut off at the side and nobody has to scroll sideways. Rows that slide are meant to be longer. */
 export async function fitsTheScreen(page: Page): Promise<void> {
   const tooWide = await page.evaluate(() => {
-    const { scrollWidth, clientWidth } = document.documentElement;
-    return scrollWidth - clientWidth;
+    const { body, documentElement: root } = document;
+    const room = root.getBoundingClientRect().width;
+    const slides = (e: Element | null): boolean =>
+      !!e && e !== body && (getComputedStyle(e).overflowX !== 'visible' || slides(e.parentElement));
+    const out = [...body.querySelectorAll<HTMLElement>('*')]
+      .filter((e) => e.checkVisibility() && !e.matches('.unseen, .skip') && !slides(e.parentElement))
+      .map((e) => ({ e, right: e.getBoundingClientRect().right }))
+      .filter(({ right }) => right > room + 0.5)
+      .map(({ e, right }) => `${e.tagName.toLowerCase()}.${e.className} ends at ${Math.round(right)} of ${room}`);
+    if (root.scrollWidth > Math.ceil(room)) out.unshift(`the page is ${root.scrollWidth} wide`);
+    return out.length ? [`${location.pathname}${location.search} at ${innerWidth}`, ...out.slice(0, 8)] : [];
   });
-  expect(tooWide).toBeLessThanOrEqual(0);
+  expect(tooWide).toEqual([]);
+}
+
+/** Letters as wide as any system has them, and the distances that WCAG 1.4.12 lets everybody set. */
+export async function wideLetters(page: Page): Promise<void> {
+  await page.addStyleTag({
+    content: `* { font-family: Verdana, 'DejaVu Sans' !important; line-height: 1.5 !important;
+      letter-spacing: 0.12em !important; word-spacing: 0.16em !important }`,
+  });
 }

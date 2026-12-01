@@ -8,13 +8,22 @@
   min-width: 0;
 }
 html {
-  scroll-padding-top: 88px;
+  scroll-padding-top: calc(var(--head) + 12px);
   scrollbar-gutter: stable;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
 html:has(dialog:modal) {
   overflow: hidden;
+}
+/* the place of the scrollbar looks like a part of the panel */
+@media (min-width: 641px) {
+  html {
+    transition: background-color var(--t-move) var(--ease);
+  }
+  html:has(dialog:modal) {
+    background-color: var(--s2);
+  }
 }
 body {
   margin: 0;

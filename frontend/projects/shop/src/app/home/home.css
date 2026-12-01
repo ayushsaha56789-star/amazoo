@@ -65,27 +65,15 @@
 }
 .say {
   display: flex;
-  gap: 8px;
+  gap: 16px;
   align-items: center;
-  min-height: var(--tap);
 }
 .say p {
-  flex: 1 0 auto;
-  margin-right: 8px;
+  flex: 1;
+  line-height: 20px;
 }
 .say shop-filters {
   flex: none;
-}
-select {
-  flex: 0 1 auto;
-  field-sizing: content;
-  height: var(--tap);
-  padding: 0 10px;
-  border: 1px solid var(--bold);
-  border-radius: var(--radius);
-  background: var(--s2);
-  font-size: 16px;
-  font-weight: 600;
 }
 
 .end {
@@ -112,9 +100,6 @@ select {
 @media (hover: hover) {
   .cats a:hover {
     color: var(--ink);
-  }
-  select:hover {
-    background: var(--s3);
   }
 }
 @media (min-width: 1101px) {
@@ -146,8 +131,8 @@ select {
   .ask {
     gap: 12px;
   }
-  .say {
-    flex-wrap: wrap;
+  .say span {
+    display: none;
   }
   .prom {
     grid-template-columns: minmax(0, 1fr);

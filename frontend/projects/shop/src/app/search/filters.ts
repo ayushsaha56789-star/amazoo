@@ -1,19 +1,31 @@
 import { Component, computed, input, output } from '@angular/core';
 import { type Filter, Icon, type Option, Sheet } from 'ui';
 
+import { type Sort, SORTS } from './asked';
+
 /** The button and the panel with everything that can be picked. Each tap answers at once, on the page behind it too. */
 @Component({
   selector: 'shop-filters',
   imports: [Icon, Sheet],
   template: `
     <button class="btn s" type="button" aria-haspopup="dialog" [disabled]="!filters().length" (click)="sheet.open()">
-      <ui-icon name="filter" />Filter
+      <ui-icon name="filter" />Filter and sort
       @if (on(); as n) {
         <span class="n">{{ n }}<span class="unseen"> picked</span></span>
       }
     </button>
-    <ui-sheet #sheet name="Filter">
+    <ui-sheet #sheet name="Filter and sort">
       @if (sheet.used()) {
+        <fieldset>
+          <legend class="l">Sort by</legend>
+          <div class="chips">
+            @for (s of sorts; track s.key) {
+              <button class="chip" type="button" [attr.aria-pressed]="s.key === sort()" (click)="order.emit(s.key)">
+                {{ s.label }}
+              </button>
+            }
+          </div>
+        </fieldset>
         @for (f of filters(); track f.kind) {
           <fieldset>
             <legend class="l">{{ f.label }}</legend>
@@ -32,7 +44,9 @@ import { type Filter, Icon, type Option, Sheet } from 'ui';
         }
       }
       <div class="foot" foot>
-        <button class="btn" type="button" [disabled]="!on()" (click)="clear.emit()">Clear</button>
+        <button class="btn" type="button" [disabled]="!on() && sort() === 'match'" (click)="clear.emit()">
+          Clear
+        </button>
         <button class="btn p" type="button" (click)="sheet.close()">
           {{ total() ? (total() === 1 ? 'Show 1 product' : 'Show ' + total() + ' products') : 'Close' }}
         </button>
@@ -85,9 +99,12 @@ import { type Filter, Icon, type Option, Sheet } from 'ui';
 })
 export class Filters {
   readonly filters = input.required<Filter[]>();
+  readonly sort = input.required<Sort>();
   readonly total = input.required<number>();
   readonly pick = output<Option>();
+  readonly order = output<Sort>();
   readonly clear = output<void>();
 
+  protected readonly sorts = Object.entries(SORTS).map(([key, label]) => ({ key: key as Sort, label }));
   protected readonly on = computed(() => this.filters().flatMap((f) => f.options).filter((o) => o.on).length);
 }

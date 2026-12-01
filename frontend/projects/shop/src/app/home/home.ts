@@ -12,19 +12,26 @@ import {
   signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { type Chip, Icon, Messages, type Option } from 'ui';
+import { calm, type Chip, Icon, Messages, type Option } from 'ui';
 
 import type { How } from '../core/pages';
 import { takes } from '../core/press';
 import { type Goods, Shop } from '../core/shop';
 import { Missing } from '../pages/missing';
-import { address, asked, type Asked, isOn, less, NOTHING, pick, say, searching, type Sort, SORTS } from '../search/asked';
+import { address, asked, type Asked, isOn, less, narrowed, NOTHING, pick, say, searching, type Sort } from '../search/asked';
 import { Box } from '../search/box';
 import { Filters } from '../search/filters';
 import { Wall } from '../wall/wall';
 
 /** Who looks at an answer this long has finished the sentence. */
 const LOOKED = 3000;
+
+const ORDER: Record<Sort, string> = {
+  match: 'best match first',
+  price: 'lowest price first',
+  fast: 'fastest delivery first',
+  origin: 'by country of origin',
+};
 
 const list = new Intl.ListFormat('en-IN');
 const quoted = (words: string) => `“${words}”`;
@@ -49,10 +56,10 @@ export class Home {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   protected readonly nothing = NOTHING;
-  protected readonly sorts = Object.entries(SORTS);
   protected readonly departments = computed(() => this.shop.info()?.departments ?? []);
   protected readonly examples = computed(() => this.shop.info()?.examples ?? []);
   protected readonly place = computed(() => (this.department() ? `/c/${this.department()}` : '/'));
+  protected readonly narrowed = computed(() => narrowed(this.asked()));
   protected readonly searched = computed(() => searching(this.asked()));
   protected readonly idle = computed(() => !this.searched() && !this.department());
 
@@ -98,8 +105,10 @@ export class Home {
   });
   protected readonly count = computed(() => {
     const { total = 0, near = false } = this.goods() ?? {};
-    if (this.idle()) return 'Prices include tax and delivery. No adverts.';
-    return !total || near ? '' : total === 1 ? '1 product.' : `${total} products.`;
+    if (this.idle()) return 'Prices include tax and delivery.';
+    if (!total || near) return '';
+    const order = this.searched() && total > 1 ? `, ${ORDER[this.asked().sort]}` : '';
+    return `${total === 1 ? '1 product' : `${total} products`}${order}.`;
   });
 
   constructor() {
@@ -115,6 +124,13 @@ export class Home {
   protected ask(q: string): void {
     const now = this.wanted();
     if (q !== now.q) this.go(say(now, q));
+  }
+
+  /** The sentence is finished. On a phone the box goes up, so the answer is on the screen. */
+  protected finish(q: string): void {
+    this.entered.set(q);
+    if (!matchMedia('(max-width: 640px)').matches) return;
+    this.host.querySelector('shop-box')?.scrollIntoView({ behavior: calm() ? 'instant' : 'smooth' });
   }
 
   protected without(chip: Chip): Asked {
@@ -135,19 +151,21 @@ export class Home {
 
   protected clear(): void {
     const on = this.filters().flatMap((f) => f.options.filter((o) => o.on));
-    this.go(on.reduce<Asked>(pick, this.wanted()));
+    this.go({ ...on.reduce<Asked>(pick, this.wanted()), sort: 'match' });
   }
 
-  protected sort(sort: string): void {
-    this.go({ ...this.wanted(), sort: sort as Sort });
+  protected order(sort: Sort): void {
+    this.go({ ...this.wanted(), sort });
   }
 
   protected href(next: Asked): string {
     return this.router.serializeUrl(this.router.createUrlTree([this.place()], { queryParams: address(next) }));
   }
 
-  protected tap(event: MouseEvent, next: Asked): void {
-    if (takes(event)) this.go(next);
+  protected tap(event: MouseEvent, next: Asked): boolean {
+    const ours = takes(event);
+    if (ours) this.go(next);
+    return ours;
   }
 
   /** Other goods on this page. Only the first step of a search is a step back, so "Back" does not go letter by letter. */
@@ -161,7 +179,7 @@ export class Home {
     }
     this.router
       .navigate([this.place()], {
-        queryParams: address(after || this.department() ? next : NOTHING),
+        queryParams: address(next),
         replaceUrl: before || !after,
         state: { began: after && (began || !before) },
         info: 'stay' satisfies How,

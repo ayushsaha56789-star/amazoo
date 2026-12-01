@@ -46,8 +46,11 @@ export function address({ q, with: picked, without, exact, sort }: Asked): Param
   };
 }
 
-/** True when there is something that can be taken away again. */
-export const searching = ({ q, with: picked }: Asked) => !!q || picked.length > 0;
+/** True when something was said or picked. */
+export const narrowed = ({ q, with: picked }: Asked) => !!q || picked.length > 0;
+
+/** True when there is something that can be taken back. */
+export const searching = (a: Asked) => narrowed(a) || a.sort !== 'match';
 
 /** Another sentence. What was picked stays, what belonged to the old words goes. */
 export const say = (a: Asked, q: string): Asked => ({ ...a, q, without: [], exact: false });

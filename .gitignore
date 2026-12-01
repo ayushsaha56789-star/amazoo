@@ -9,6 +9,7 @@ node_modules/
 .angular/
 test-results/
 playwright-report/
+*.log
 
 # secrets never belong in the repository
 .env

@@ -1,4 +1,4 @@
-import { expect, heading, open, test } from './test';
+import { expect, heading, open, seenMoving, test, watchMovement } from './test';
 
 test('a colour changes the photo', async ({ page }) => {
   await open(page, '/p/cotton-kurta');
@@ -74,39 +74,19 @@ test.describe('for people who want no movement', () => {
 
   test('pages change at once', async ({ page }) => {
     await open(page, '/');
-    await page.evaluate(() => {
-      const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
-      const look = () => {
-        for (const a of document.getAnimations()) {
-          const effect = a.effect as KeyframeEffect;
-          const { duration } = effect.getComputedTiming();
-          if (Number(duration) > 10) seen.push(`${effect.pseudoElement ?? effect.target?.tagName} ${duration}`);
-        }
-        requestAnimationFrame(look);
-      };
-      look();
-    });
+    await watchMovement(page);
     await page.locator('shop-card', { hasText: 'Cotton kurta' }).getByRole('link').click();
     await expect(heading(page)).toHaveText('Cotton kurta');
     await page.getByRole('button', { name: 'Blue' }).click();
     await page.waitForTimeout(300);
-    expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual([]);
+    expect(await seenMoving(page)).toEqual([]);
   });
 });
 
 test('the photo grows into the product page', async ({ page }) => {
   await open(page, '/');
-  await page.evaluate(() => {
-    const seen = ((window as unknown as { seen: Set<string> }).seen = new Set<string>());
-    const look = () => {
-      for (const a of document.getAnimations()) seen.add(String((a.effect as KeyframeEffect).pseudoElement));
-      requestAnimationFrame(look);
-    };
-    look();
-  });
+  await watchMovement(page);
   await page.locator('shop-card', { hasText: 'Cotton kurta' }).getByRole('link').click();
   await expect(heading(page)).toHaveText('Cotton kurta');
-  await expect
-    .poll(() => page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen]))
-    .toContain('::view-transition-group(photo)');
+  await expect.poll(() => seenMoving(page)).toContainEqual(expect.stringContaining('::view-transition-group(photo)'));
 });

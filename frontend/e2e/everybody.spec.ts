@@ -1,10 +1,23 @@
-import { bigEnoughToPress, expect, fitsTheScreen, heading, open, test, usableByEverybody } from './test';
+import {
+  bigEnoughToPress,
+  expect,
+  fitsTheScreen,
+  heading,
+  open,
+  stillness,
+  test,
+  usableByEverybody,
+  wideLetters,
+} from './test';
 
 const ADMIN = 'http://localhost:4201';
 
 const pages = {
   'the first page': '/',
   'a department': '/c/kitchen',
+  'a search': '/?q=gift+for+my+mother+under+1000&with=colour:red&sort=price',
+  'a search that comes close': '/?q=orange+umbrela',
+  'a search that finds nothing': '/c/tech?q=xyzzy',
   'a product': '/p/cotton-kurta',
   'a place that is not built yet': '/cart',
   'a page that is not here': '/p/no-such-product',
@@ -26,6 +39,25 @@ for (const scheme of ['light', 'dark'] as const) {
         await fitsTheScreen(page);
       });
     }
+
+    test('the panel to filter and sort can be used by everybody', async ({ page }) => {
+      await open(page, '/?with=colour:red');
+      await page.getByRole('button', { name: /^Filter and sort/ }).click();
+      await expect(page.getByRole('dialog', { name: 'Filter and sort' })).toBeVisible();
+      await usableByEverybody(page);
+      await bigEnoughToPress(page);
+      await fitsTheScreen(page);
+    });
+
+    test('what is said about speaking can be used by everybody', async ({ page }) => {
+      await page.addInitScript(() => Object.assign(window, { SpeechRecognition: class {} }));
+      await open(page, '/');
+      await page.getByRole('button', { name: 'Speak instead of typing' }).click();
+      await expect(page.getByRole('button', { name: 'Type instead' })).toBeVisible();
+      await usableByEverybody(page);
+      await bigEnoughToPress(page);
+      await fitsTheScreen(page);
+    });
   });
 }
 
@@ -45,13 +77,37 @@ test('the admin website shows that everything runs', async ({ page }) => {
   await expect(page.getByText('The server and the database are running.')).toBeVisible();
 });
 
-test('the shop fits every screen between a small phone and a large monitor', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'the widths are set here');
-  for (const path of ['/', '/p/cotton-kurta']) {
-    await open(page, path);
-    for (const width of [320, 360, 414, 600, 640, 641, 768, 820, 821, 1000, 1001, 1280, 1920]) {
-      await page.setViewportSize({ width, height: 800 });
-      await fitsTheScreen(page);
+const widths = [320, 360, 414, 600, 640, 641, 768, 820, 821, 1000, 1001, 1100, 1101, 1280, 1920];
+
+for (const letters of ['its own letters', 'much wider letters']) {
+  test(`the shop fits every screen with ${letters}`, async ({ page, isMobile }) => {
+    test.skip(isMobile, 'the widths are set here');
+    for (const path of ['/', '/?q=gift+for+my+mother+under+1000', '/p/cotton-kurta', `${ADMIN}/`]) {
+      await open(page, path);
+      if (letters !== 'its own letters') await wideLetters(page);
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 800 });
+        await fitsTheScreen(page);
+      }
     }
-  }
-});
+  });
+
+  test(`the panel fits every screen with ${letters}`, async ({ page, isMobile }) => {
+    test.skip(isMobile, 'the widths are set here');
+    await open(page, '/');
+    await page.getByRole('button', { name: /^Filter and sort/ }).click();
+    if (letters !== 'its own letters') await wideLetters(page);
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 800 });
+      await stillness(page);
+      const cut = await page.getByRole('dialog').evaluate((dialog) => {
+        const { right } = dialog.getBoundingClientRect();
+        return [dialog, ...dialog.querySelectorAll('*')]
+          .filter((e) => e.checkVisibility() && !e.matches('.unseen'))
+          .filter((e) => e.getBoundingClientRect().right > Math.min(right, innerWidth) + 0.5)
+          .map((e) => `${e.outerHTML.slice(0, 80)} at ${innerWidth}`);
+      });
+      expect(cut).toEqual([]);
+    }
+  });
+}
