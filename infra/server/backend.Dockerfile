@@ -8,7 +8,7 @@ COPY backend/src src
 RUN ./mvnw -q -B -DskipTests package
 
 FROM eclipse-temurin:21-jre-noble
-RUN useradd --system --uid 10001 shop && mkdir /media && chown shop /media
+RUN useradd --system --uid 10001 shop && mkdir -p /media && chown shop /media
 WORKDIR /app
 COPY --from=build /src/target/shop-backend-server.jar shop.jar
 USER shop

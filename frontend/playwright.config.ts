@@ -8,7 +8,8 @@ export default defineConfig({
   forbidOnly: onServer,
   retries: onServer ? 1 : 0,
   workers: onServer ? 2 : 3,
-  reporter: onServer ? [['list'], ['html', { open: 'never' }]] : 'list',
+  // 'github' puts every failure on the run itself, where it can be read without signing in
+  reporter: onServer ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     channel: 'chrome',
     baseURL: 'http://localhost:4200',
