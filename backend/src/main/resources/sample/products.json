@@ -1,0 +1,1213 @@
+{
+ "areas": [
+  {
+   "prefix": "110",
+   "place": "Delhi",
+   "extraDays": 1
+  },
+  {
+   "prefix": "400",
+   "place": "Mumbai",
+   "extraDays": 1
+  },
+  {
+   "prefix": "500",
+   "place": "Hyderabad",
+   "extraDays": 0
+  },
+  {
+   "prefix": "560",
+   "place": "Bengaluru",
+   "extraDays": 0
+  },
+  {
+   "prefix": "600",
+   "place": "Chennai",
+   "extraDays": 0
+  },
+  {
+   "prefix": "700",
+   "place": "Kolkata",
+   "extraDays": 2
+  }
+ ],
+ "departments": [
+  "Carry",
+  "Kitchen",
+  "Home",
+  "Wear",
+  "Kids",
+  "Tech"
+ ],
+ "label": {
+  "countryOfOrigin": "India",
+  "commonName": "",
+  "netQuantity": "",
+  "makerRole": "maker",
+  "makerName": "Sample Maker",
+  "makerAddress": "Sample Street 1, Bengaluru 560001",
+  "unitAmount": 1,
+  "unitName": "piece",
+  "careName": "Sample Care",
+  "careAddress": "Sample Street 1, Bengaluru 560001",
+  "carePhone": "0000 000 000",
+  "careEmail": "care@shop.example"
+ },
+ "products": [
+  {
+   "name": "Wide umbrella, one-hand open",
+   "department": "Carry",
+   "commonName": "Umbrella",
+   "netQuantity": "1 piece",
+   "summary": "A wide umbrella that opens and closes with one hand and covers two people.",
+   "facts": [
+    "Canopy 110 cm across, covers two people",
+    "Opens and closes with one hand",
+    "Weighs 420 g"
+   ],
+   "dispatchDays": 2,
+   "mrp": "649.00",
+   "prices": [
+    {
+     "daysAgo": 60,
+     "price": "649.00"
+    },
+    {
+     "daysAgo": 18,
+     "price": "599.00"
+    }
+   ],
+   "colours": [
+    {
+     "name": "Yellow",
+     "hex": "#f2b705",
+     "left": 25,
+     "photo": "media/umbrella-yellow.webp",
+     "alt": "Umbrella in yellow"
+    },
+    {
+     "name": "Red",
+     "hex": "#d7263d",
+     "left": 25,
+     "photo": "media/umbrella-red.webp",
+     "alt": "Umbrella in red"
+    },
+    {
+     "name": "Blue",
+     "hex": "#2452c8",
+     "left": 25,
+     "photo": "media/umbrella-blue.webp",
+     "alt": "Umbrella in blue"
+    }
+   ],
+   "sizes": [],
+   "soldOutSizes": [],
+   "tags": [
+    {
+     "kind": "word",
+     "value": "umbrella"
+    },
+    {
+     "kind": "use",
+     "value": "rain"
+    },
+    {
+     "kind": "use",
+     "value": "monsoon"
+    },
+    {
+     "kind": "word",
+     "value": "waterproof"
+    },
+    {
+     "kind": "use",
+     "value": "travel"
+    },
+    {
+     "kind": "occasion",
+     "value": "gift"
+    },
+    {
+     "kind": "person",
+     "value": "father"
+    },
+    {
+     "kind": "person",
+     "value": "mother"
+    },
+    {
+     "kind": "person",
+     "value": "friend"
+    }
+   ]
+  },
+  {
+   "name": "Steel bottle, 750 ml",
+   "department": "Kitchen",
+   "commonName": "Water bottle",
+   "netQuantity": "1 piece",
+   "summary": "A steel bottle that keeps water cold or hot and fits a bicycle or a car.",
+   "facts": [
+    "Double wall, keeps water cold or hot",
+    "Food-grade 304 stainless steel",
+    "Fits a bicycle or car holder"
+   ],
+   "dispatchDays": 2,
+   "mrp": "549.00",
+   "prices": [
+    {
+     "daysAgo": 60,
+     "price": "499.00"
+    },
+    {
+     "daysAgo": 21,
+     "price": "549.00"
+    },
+    {
+     "daysAgo": 9,
+     "price": "499.00"
+    }
+   ],
+   "colours": [
+    {
+     "name": "Teal",
+     "hex": "#0f8b8d",
+     "left": 25,
+     "photo": "media/bottle-teal.webp",
+     "alt": "Water bottle in teal"
+    },
+    {
+     "name": "Orange",
+     "hex": "#e4572e",
+     "left": 25,
+     "photo": "media/bottle-orange.webp",
+     "alt": "Water bottle in orange"
+    },
+    {
+     "name": "Black",
+     "hex": "#2d2d2d",
+     "left": 25,
+     "photo": "media/bottle-black.webp",
+     "alt": "Water bottle in black"
+    }
+   ],
+   "sizes": [],
+   "soldOutSizes": [],
+   "tags": [
+    {
+     "kind": "word",
+     "value": "bottle"
+    },
+    {
+     "kind": "material",
+     "value": "steel"
+    },
+    {
+     "kind": "word",
+     "value": "water"
+    },
+    {
+     "kind": "use",
+     "value": "gym"
+    },
+    {
+     "kind": "use",
+     "value": "office"
+    },
+    {
+     "kind": "use",
+     "value": "college"
+    },
+    {
+     "kind": "use",
+     "value": "school"
+    },
+    {
+     "kind": "use",
+     "value": "travel"
+    },
+    {
+     "kind": "word",
+     "value": "hot"
+    },
+    {
+     "kind": "word",
+     "value": "cold"
+    },
+    {
+     "kind": "occasion",
+     "value": "gift"
+    },
+    {
+     "kind": "person",
+     "value": "mother"
+    },
+    {
+     "kind": "person",
+     "value": "father"
+    },
+    {
+     "kind": "person",
+     "value": "friend"
+    }
+   ]
+  },
+  {
+   "name": "Reading lamp, warm light",
+   "department": "Home",
+   "commonName": "Table lamp",
+   "netQuantity": "1 piece",
+   "summary": "A reading lamp with warm light in three steps and an arm that bends.",
+   "facts": [
+    "Three brightness levels, warm light",
+    "Arm bends at two points",
+    "USB-C cable and adapter included"
+   ],
+   "dispatchDays": 3,
+   "mrp": "1399.00",
+   "prices": [
+    {
+     "daysAgo": 60,
+     "price": "1399.00"
+    },
+    {
+     "daysAgo": 12,
+     "price": "1299.00"
+    }
+   ],
+   "colours": [
+    {
+     "name": "Red",
+     "hex": "#d92b2b",
+     "left": 25,
+     "photo": "media/lamp-red.webp",
+     "alt": "Table lamp in red"
+    },
+    {
+     "name": "Green",
+     "hex": "#1d7d52",
+     "left": 2,
+     "photo": "media/lamp-green.webp",
+     "alt": "Table lamp in green"
+    },
+    {
+     "name": "White",
+     "hex": "#e9e6df",
+     "left": 25,
+     "photo": "media/lamp-white.webp",
+     "alt": "Table lamp in white"
+    }
+   ],
+   "sizes": [],
+   "soldOutSizes": [],
+   "tags": [
+    {
+     "kind": "word",
+     "value": "lamp"
+    },
+    {
+     "kind": "word",
+     "value": "light"
+    },
+    {
+     "kind": "use",
+     "value": "reading"
+    },
+    {
+     "kind": "use",
+     "value": "study"
+    },
+    {
+     "kind": "use",
+     "value": "desk"
+    },
+    {
+     "kind": "use",
+     "value": "office"
+    },
+    {
+     "kind": "use",
+     "value": "night"
+    },
+    {
+     "kind": "use",
+     "value": "table"
+    },
+    {
+     "kind": "use",
+     "value": "bedroom"
+    },
+    {
+     "kind": "occasion",
+     "value": "gift"
+    },
+    {
+     "kind": "person",
+     "value": "father"
+    },
+    {
+     "kind": "person",
+     "value": "student"
+    }
+   ]
+  },
+  {
+   "name": "Everyday shoes",
+   "department": "Wear",
+   "commonName": "Shoes",
+   "netQuantity": "1 pair",
+   "summary": "Light shoes for every day, with an upper that can be washed.",
+   "facts": [
+    "Sizes 6 to 10",
+    "Washable upper",
+    "Exchange the size for free within 7 days"
+   ],
+   "dispatchDays": 3,
+   "mrp": "1599.00",
+   "prices": [
+    {
+     "daysAgo": 60,
+     "price": "1599.00"
+    }
+   ],
+   "colours": [
+    {
+     "name": "Green",
+     "hex": "#12a150",
+     "left": 25,
+     "photo": "media/sneaker-green.webp",
+     "alt": "Shoes in green"
+    },
+    {
+     "name": "Pink",
+     "hex": "#ef4e8b",
+     "left": 25,
+     "photo": "media/sneaker-pink.webp",
+     "alt": "Shoes in pink"
+    },
+    {
+     "name": "Black",
+     "hex": "#2b2b2b",
+     "left": 0,
+     "photo": "media/sneaker-black.webp",
+     "alt": "Shoes in black"
+    }
+   ],
+   "sizes": [
+    "6",
+    "7",
+    "8",
+    "9",
+    "10"
+   ],
+   "soldOutSizes": [
+    "6"
+   ],
+   "tags": [
+    {
+     "kind": "word",
+     "value": "shoes"
+    },
+    {
+     "kind": "word",
+     "value": "sneakers"
+    },
+    {
+     "kind": "use",
+     "value": "walking"
+    },
+    {
+     "kind": "use",
+     "value": "running"
+    },
+    {
+     "kind": "use",
+     "value": "gym"
+    },
+    {
+     "kind": "use",
+     "value": "college"
+    },
+    {
+     "kind": "use",
+     "value": "sport"
+    },
+    {
+     "kind": "use",
+     "value": "casual"
+    },
+    {
+     "kind": "person",
+     "value": "friend"
+    },
+    {
+     "kind": "occasion",
+     "value": "gift"
+    }
+   ]
+  },
+  {
+   "name": "Table plant with clay pot",
+   "department": "Home",
+   "commonName": "Plant with pot",
+   "netQuantity": "1 piece",
+   "summary": "A living table plant in a clay pot that needs water twice a week.",
+   "facts": [
+    "Pot 12 cm, with a drainage hole",
+    "Needs water twice a week",
+    "Packed so that the soil does not spill"
+   ],
+   "dispatchDays": 2,
+   "mrp": "349.00",
+   "prices": [
+    {
+     "daysAgo": 60,
+     "price": "349.00"
+    }
+   ],
+   "colours": [
+    {
+     "name": "Clay",
+     "hex": "#c65a32",
+     "left": 25,
+     "photo": "media/planter-clay.webp",
+     "alt": "Plant with pot in clay"
+    },
+    {
+     "name": "White",
+     "hex": "#efece4",
+     "left": 25,
+     "photo": "media/planter-white.webp",
+     "alt": "Plant with pot in white"
+    },
+    {
+     "name": "Blue",
+     "hex": "#3559c7",
+     "left": 25,
+     "photo": "media/planter-blue.webp",
+     "alt": "Plant with pot in blue"
+    }
+   ],
+   "sizes": [],
+   "soldOutSizes": [],
+   "tags": [
+    {
+     "kind": "word",
+     "value": "plant"
+    },
+    {
+     "kind": "word",
+     "value": "planter"
+    },
+    {
+     "kind": "word",
+     "value": "pot"
+    },
+    {
+     "kind": "word",
+     "value": "green"
+    },
+    {
+     "kind": "use",
+     "value": "garden"
+    },
+    {
+     "kind": "use",
+     "value": "indoor"
+    },
+    {
+     "kind": "use",
+     "value": "balcony"
+    },
+    {
+     "kind": "use",
+     "value": "table"
+    },
+    {
+     "kind": "word",
+     "value": "decor"
+    },
+    {
+     "kind": "occasion",
+     "value": "gift"
+    },
+    {
+     "kind": "person",
+     "value": "mother"
+    },
+    {
+     "kind": "person",
+     "value": "friend"
+    }
+   ]
+  },
+  {
+   "name": "Chai mug, 320 ml",
+   "department": "Kitchen",
+   "commonName": "Mug",
+   "netQuantity": "1 piece",
+   "summary": "A stoneware mug that holds two small cups of chai.",
+   "facts": [
+    "Stoneware, safe for microwave",
+    "Handle fits four fingers",
+    "Holds two small cups of chai"
+   ],
+   "dispatchDays": 2,
+   "mrp": "279.00",
+   "prices": [
+    {
+     "daysAgo": 60,
+     "price": "279.00"
+    },
+    {
+     "daysAgo": 14,
+     "price": "249.00"
+    }
+   ],
+   "colours": [
+    {
+     "name": "Pink",
+     "hex": "#e5477d",
+     "left": 25,
+     "photo": "media/mug-pink.webp",
+     "alt": "Mug in pink"
+    },
+    {
+     "name": "Blue",
+     "hex": "#2b6fd1",
+     "left": 25,
+     "photo": "media/mug-blue.webp",
+     "alt": "Mug in blue"
+    },
+    {
+     "name": "Green",
+     "hex": "#3c8d4f",
+     "left": 25,
+     "photo": "media/mug-green.webp",
+     "alt": "Mug in green"
+    }
+   ],
+   "sizes": [],
+   "soldOutSizes": [],
+   "tags": [
+    {
+     "kind": "word",
+     "value": "mug"
+    },
+    {
+     "kind": "word",
+     "value": "cup"
+    },
+    {
+     "kind": "word",
+     "value": "chai"
+    },
+    {
+     "kind": "word",
+     "value": "tea"
+    },
+    {
+     "kind": "word",
+     "value": "coffee"
+    },
+    {
+     "kind": "use",
+     "value": "office"
+    },
+    {
+     "kind": "use",
+     "value": "morning"
+    },
+    {
+     "kind": "occasion",
+     "value": "gift"
+    },
+    {
+     "kind": "person",
+     "value": "mother"
+    },
+    {
+     "kind": "person",
+     "value": "father"
+    },
+    {
+     "kind": "person",
+     "value": "friend"
+    }
+   ]
+  },
+  {
+   "name": "Rainproof backpack, 24 L",
+   "department": "Carry",
+   "commonName": "Backpack",
+   "netQuantity": "1 piece",
+   "summary": "A rainproof backpack with a padded pocket for a laptop.",
+   "facts": [
+    "Padded pocket for a 15.6-inch laptop",
+    "Rainproof cloth and covered zips",
+    "One year of free repair"
+   ],
+   "dispatchDays": 2,
+   "mrp": "1249.00",
+   "prices": [
+    {
+     "daysAgo": 60,
+     "price": "1149.00"
+    },
+    {
+     "daysAgo": 20,
+     "price": "1249.00"
+    },
+    {
+     "daysAgo": 11,
+     "price": "1149.00"
+    }
+   ],
+   "colours": [
+    {
+     "name": "Orange",
+     "hex": "#f2711c",
+     "left": 25,
+     "photo": "media/backpack-orange.webp",
+     "alt": "Backpack in orange"
+    },
+    {
+     "name": "Purple",
+     "hex": "#6b3fa0",
+     "left": 25,
+     "photo": "media/backpack-purple.webp",
+     "alt": "Backpack in purple"
+    },
+    {
+     "name": "Green",
+     "hex": "#2f7d4a",
+     "left": 25,
+     "photo": "media/backpack-green.webp",
+     "alt": "Backpack in green"
+    }
+   ],
+   "sizes": [],
+   "soldOutSizes": [],
+   "tags": [
+    {
+     "kind": "word",
+     "value": "backpack"
+    },
+    {
+     "kind": "word",
+     "value": "bag"
+    },
+    {
+     "kind": "use",
+     "value": "college"
+    },
+    {
+     "kind": "use",
+     "value": "school"
+    },
+    {
+     "kind": "use",
+     "value": "office"
+    },
+    {
+     "kind": "use",
+     "value": "travel"
+    },
+    {
+     "kind": "word",
+     "value": "laptop"
+    },
+    {
+     "kind": "word",
+     "value": "waterproof"
+    },
+    {
+     "kind": "word",
+     "value": "rainproof"
+    },
+    {
+     "kind": "use",
+     "value": "rain"
+    },
+    {
+     "kind": "use",
+     "value": "monsoon"
+    },
+    {
+     "kind": "person",
+     "value": "student"
+    },
+    {
+     "kind": "person",
+     "value": "friend"
+    }
+   ]
+  },
+  {
+   "name": "Cotton kurta",
+   "department": "Wear",
+   "commonName": "Kurta",
+   "netQuantity": "1 piece",
+   "summary": "A soft kurta of pure cotton for every day and for festivals.",
+   "facts": [
+    "100% cotton, 120 gsm",
+    "Sizes S to XL",
+    "Machine wash cold"
+   ],
+   "dispatchDays": 3,
+   "mrp": "999.00",
+   "prices": [
+    {
+     "daysAgo": 60,
+     "price": "999.00"
+    },
+    {
+     "daysAgo": 16,
+     "price": "899.00"
+    }
+   ],
+   "colours": [
+    {
+     "name": "Yellow",
+     "hex": "#f0b21c",
+     "left": 25,
+     "photo": "media/kurta-yellow.webp",
+     "alt": "Kurta in yellow"
+    },
+    {
+     "name": "Red",
+     "hex": "#c9283c",
+     "left": 25,
+     "photo": "media/kurta-red.webp",
+     "alt": "Kurta in red"
+    },
+    {
+     "name": "White",
+     "hex": "#f3efe6",
+     "left": 25,
+     "photo": "media/kurta-white.webp",
+     "alt": "Kurta in white"
+    },
+    {
+     "name": "Blue",
+     "hex": "#2f55b5",
+     "left": 25,
+     "photo": "media/kurta-blue.webp",
+     "alt": "Kurta in blue"
+    }
+   ],
+   "sizes": [
+    "S",
+    "M",
+    "L",
+    "XL"
+   ],
+   "soldOutSizes": [
+    "XL"
+   ],
+   "tags": [
+    {
+     "kind": "word",
+     "value": "kurta"
+    },
+    {
+     "kind": "material",
+     "value": "cotton"
+    },
+    {
+     "kind": "word",
+     "value": "shirt"
+    },
+    {
+     "kind": "word",
+     "value": "clothes"
+    },
+    {
+     "kind": "occasion",
+     "value": "festival"
+    },
+    {
+     "kind": "occasion",
+     "value": "diwali"
+    },
+    {
+     "kind": "occasion",
+     "value": "wedding"
+    },
+    {
+     "kind": "word",
+     "value": "ethnic"
+    },
+    {
+     "kind": "word",
+     "value": "wear"
+    },
+    {
+     "kind": "occasion",
+     "value": "gift"
+    },
+    {
+     "kind": "person",
+     "value": "mother"
+    },
+    {
+     "kind": "person",
+     "value": "father"
+    }
+   ]
+  },
+  {
+   "name": "Wooden toy train",
+   "department": "Kids",
+   "commonName": "Toy train",
+   "netQuantity": "1 piece",
+   "summary": "A wooden train with rolling wheels and round edges for small hands.",
+   "facts": [
+    "Neem wood with water-based colour",
+    "For ages 3 and up",
+    "No small loose parts"
+   ],
+   "dispatchDays": 2,
+   "mrp": "649.00",
+   "prices": [
+    {
+     "daysAgo": 60,
+     "price": "649.00"
+    }
+   ],
+   "colours": [
+    {
+     "name": "Red",
+     "hex": "#e03131",
+     "left": 25,
+     "photo": "media/train-red.webp",
+     "alt": "Toy train in red"
+    },
+    {
+     "name": "Blue",
+     "hex": "#1c6dd0",
+     "left": 25,
+     "photo": "media/train-blue.webp",
+     "alt": "Toy train in blue"
+    },
+    {
+     "name": "Green",
+     "hex": "#2b9348",
+     "left": 25,
+     "photo": "media/train-green.webp",
+     "alt": "Toy train in green"
+    }
+   ],
+   "sizes": [],
+   "soldOutSizes": [],
+   "tags": [
+    {
+     "kind": "word",
+     "value": "toy"
+    },
+    {
+     "kind": "word",
+     "value": "train"
+    },
+    {
+     "kind": "material",
+     "value": "wooden"
+    },
+    {
+     "kind": "person",
+     "value": "child"
+    },
+    {
+     "kind": "use",
+     "value": "play"
+    },
+    {
+     "kind": "occasion",
+     "value": "birthday"
+    },
+    {
+     "kind": "occasion",
+     "value": "gift"
+    }
+   ]
+  },
+  {
+   "name": "Wireless headphones",
+   "department": "Tech",
+   "commonName": "Headphones",
+   "netQuantity": "1 piece",
+   "summary": "Wireless headphones that play for about 30 hours and work with a cable too.",
+   "facts": [
+    "About 30 hours on one charge",
+    "Works with a cable too",
+    "One year warranty, replaced at home"
+   ],
+   "dispatchDays": 2,
+   "mrp": "2099.00",
+   "prices": [
+    {
+     "daysAgo": 60,
+     "price": "2099.00"
+    },
+    {
+     "daysAgo": 22,
+     "price": "1899.00"
+    }
+   ],
+   "colours": [
+    {
+     "name": "Purple",
+     "hex": "#7a4fd0",
+     "left": 25,
+     "photo": "media/headphones-purple.webp",
+     "alt": "Headphones in purple"
+    },
+    {
+     "name": "White",
+     "hex": "#e8e8e8",
+     "left": 25,
+     "photo": "media/headphones-white.webp",
+     "alt": "Headphones in white"
+    },
+    {
+     "name": "Black",
+     "hex": "#333333",
+     "left": 25,
+     "photo": "media/headphones-black.webp",
+     "alt": "Headphones in black"
+    }
+   ],
+   "sizes": [],
+   "soldOutSizes": [],
+   "tags": [
+    {
+     "kind": "word",
+     "value": "headphones"
+    },
+    {
+     "kind": "word",
+     "value": "earphones"
+    },
+    {
+     "kind": "use",
+     "value": "music"
+    },
+    {
+     "kind": "word",
+     "value": "wireless"
+    },
+    {
+     "kind": "word",
+     "value": "bluetooth"
+    },
+    {
+     "kind": "use",
+     "value": "calls"
+    },
+    {
+     "kind": "use",
+     "value": "office"
+    },
+    {
+     "kind": "use",
+     "value": "gym"
+    },
+    {
+     "kind": "use",
+     "value": "travel"
+    },
+    {
+     "kind": "occasion",
+     "value": "gift"
+    },
+    {
+     "kind": "person",
+     "value": "friend"
+    },
+    {
+     "kind": "person",
+     "value": "student"
+    }
+   ]
+  },
+  {
+   "name": "Iron kadhai, 24 cm",
+   "department": "Kitchen",
+   "commonName": "Kadhai",
+   "netQuantity": "1 piece",
+   "summary": "A pre-seasoned iron kadhai for gas and induction.",
+   "facts": [
+    "Pre-seasoned cast iron, 2.4 kg",
+    "Works on gas and induction",
+    "Lid not included"
+   ],
+   "dispatchDays": 3,
+   "mrp": "1049.00",
+   "prices": [
+    {
+     "daysAgo": 60,
+     "price": "1049.00"
+    }
+   ],
+   "colours": [
+    {
+     "name": "Iron",
+     "hex": "#4a4e57",
+     "left": 25,
+     "photo": "media/kadhai-iron.webp",
+     "alt": "Kadhai in iron"
+    },
+    {
+     "name": "Red",
+     "hex": "#c62f2f",
+     "left": 25,
+     "photo": "media/kadhai-red.webp",
+     "alt": "Kadhai in red"
+    }
+   ],
+   "sizes": [],
+   "soldOutSizes": [],
+   "tags": [
+    {
+     "kind": "word",
+     "value": "kadhai"
+    },
+    {
+     "kind": "word",
+     "value": "pan"
+    },
+    {
+     "kind": "word",
+     "value": "wok"
+    },
+    {
+     "kind": "material",
+     "value": "iron"
+    },
+    {
+     "kind": "use",
+     "value": "cooking"
+    },
+    {
+     "kind": "word",
+     "value": "cookware"
+    },
+    {
+     "kind": "use",
+     "value": "kitchen"
+    },
+    {
+     "kind": "word",
+     "value": "utensil"
+    },
+    {
+     "kind": "occasion",
+     "value": "gift"
+    },
+    {
+     "kind": "person",
+     "value": "mother"
+    }
+   ]
+  },
+  {
+   "name": "Fitness watch",
+   "department": "Tech",
+   "commonName": "Fitness watch",
+   "netQuantity": "1 piece",
+   "summary": "A fitness watch that counts steps, sleep and heart rate for a week on one charge.",
+   "facts": [
+    "Steps, sleep and heart rate",
+    "About 7 days on one charge",
+    "Water resistant to 50 metres"
+   ],
+   "dispatchDays": 3,
+   "mrp": "2699.00",
+   "prices": [
+    {
+     "daysAgo": 60,
+     "price": "2499.00"
+    },
+    {
+     "daysAgo": 19,
+     "price": "2699.00"
+    },
+    {
+     "daysAgo": 8,
+     "price": "2499.00"
+    }
+   ],
+   "colours": [
+    {
+     "name": "Blue",
+     "hex": "#2a78e4",
+     "left": 25,
+     "photo": "media/watch-blue.webp",
+     "alt": "Fitness watch in blue"
+    },
+    {
+     "name": "Pink",
+     "hex": "#f06595",
+     "left": 25,
+     "photo": "media/watch-pink.webp",
+     "alt": "Fitness watch in pink"
+    },
+    {
+     "name": "Black",
+     "hex": "#3a3a3a",
+     "left": 25,
+     "photo": "media/watch-black.webp",
+     "alt": "Fitness watch in black"
+    }
+   ],
+   "sizes": [],
+   "soldOutSizes": [],
+   "tags": [
+    {
+     "kind": "word",
+     "value": "watch"
+    },
+    {
+     "kind": "use",
+     "value": "fitness"
+    },
+    {
+     "kind": "word",
+     "value": "smart"
+    },
+    {
+     "kind": "word",
+     "value": "steps"
+    },
+    {
+     "kind": "word",
+     "value": "heart"
+    },
+    {
+     "kind": "use",
+     "value": "gym"
+    },
+    {
+     "kind": "use",
+     "value": "running"
+    },
+    {
+     "kind": "use",
+     "value": "health"
+    },
+    {
+     "kind": "occasion",
+     "value": "gift"
+    },
+    {
+     "kind": "person",
+     "value": "father"
+    },
+    {
+     "kind": "person",
+     "value": "friend"
+    }
+   ]
+  }
+ ]
+}

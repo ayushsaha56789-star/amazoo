@@ -1,0 +1,28 @@
+# data of the shop on this computer: database, photos, logs
+/.local/
+
+# made by the builds
+/build/
+target/
+dist/
+node_modules/
+.angular/
+test-results/
+playwright-report/
+
+# secrets never belong in the repository
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# editors and systems
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+.claude/settings.local.json
+.DS_Store
+Thumbs.db

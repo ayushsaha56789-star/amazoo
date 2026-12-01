@@ -1,0 +1,11 @@
+{
+  "/api": {
+    "target": "http://127.0.0.1:8080"
+  },
+  "/media": {
+    "target": "http://127.0.0.1:8080"
+  },
+  "/actuator/health": {
+    "target": "http://127.0.0.1:8080"
+  }
+}

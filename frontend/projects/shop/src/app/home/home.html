@@ -1,0 +1,109 @@
+@if (goods(); as g) {
+  <div class="in ask">
+    <h1 class="xl" tabindex="-1">What do you need today?</h1>
+    <shop-box
+      [q]="asked().q"
+      [action]="place()"
+      (ask)="ask($event)"
+      (enter)="entered.set($event)"
+      (empty)="go(nothing)"
+    />
+    @if (g.chips.length) {
+      <div class="chips" role="group" aria-label="What we look for">
+        <span class="m">{{ asked().q ? 'Understood as:' : 'Picked:' }}</span>
+        @for (c of g.chips; track c.key) {
+          @let rest = without(c);
+          <a class="chip got" [href]="href(rest)" [attr.aria-label]="'Remove ' + c.label" (click)="tap($event, rest)">
+            {{ c.label }}<ui-icon name="close" />
+          </a>
+        }
+      </div>
+    } @else if (idle()) {
+      <div class="chips ex" role="group" aria-label="Examples">
+        @for (e of examples(); track e) {
+          @let words = example(e);
+          <a class="chip" [href]="href(words)" (click)="tap($event, words)">{{ e }}</a>
+        }
+      </div>
+    }
+    @if (notes()) {
+      <p class="note">
+        {{ notes() }}
+        @if (g.repairs.length) {
+          @let mine = spelling();
+          <a class="lk" [href]="href(mine)" (click)="tap($event, mine)">Keep my spelling</a>
+        }
+      </p>
+    }
+    <p class="unseen" role="status">{{ searched() ? notes() + ' ' + count() : '' }}</p>
+    <div class="row">
+      <nav class="cats" aria-label="Departments">
+        <a routerLink="/" [queryParams]="carried()" info="stay" [attr.aria-current]="department() ? null : 'page'">All</a>
+        @for (d of departments(); track d.slug) {
+          <a
+            [routerLink]="['/c', d.slug]"
+            [queryParams]="carried()"
+            info="stay"
+            [attr.aria-current]="department() === d.slug ? 'page' : null"
+            >{{ d.name }}</a
+          >
+        }
+      </nav>
+      <div class="say">
+        <p class="m">{{ count() }}</p>
+        <shop-filters [filters]="filters()" [total]="g.total" (pick)="pick($event)" (clear)="clear()" />
+        @if (!idle() && g.total > 1) {
+          <select #by aria-label="Sort" (change)="sort(by.value)">
+            @for (s of sorts; track s[0]) {
+              <option [value]="s[0]" [selected]="s[0] === wanted().sort">{{ s[1] }}</option>
+            }
+          </select>
+        }
+      </div>
+    </div>
+  </div>
+  <div class="in">
+    @if (g.cards.length) {
+      <shop-wall [cards]="g.cards" [lead]="idle()" [chosen]="chosen()" />
+      @if (g.more) {
+        <p class="more"><button class="btn" type="button" [disabled]="busy()" (click)="more()">Show more</button></p>
+      } @else if (g.chips.length && !g.near) {
+        <p class="m end">Nothing else matches. Remove a chip to see more.</p>
+      }
+    } @else {
+      <div class="none">
+        @if (searched()) {
+          <h2 class="h">Nothing fits that yet</h2>
+          <p class="m">Try fewer words, a higher price, or another department.</p>
+        } @else {
+          <h2 class="h">Nothing here yet</h2>
+          <p class="m">Try another department.</p>
+        }
+        <div class="chips">
+          @if (searched() && department()) {
+            <a class="btn" routerLink="/" [queryParams]="carried()" info="stay">Search the whole shop</a>
+          }
+          <a class="btn" routerLink="/" info="stay">Show everything</a>
+        </div>
+      </div>
+    }
+  </div>
+  @if (idle()) {
+    <div class="in prom">
+      <div>
+        <h2 class="h">The price at your door</h2>
+        <p class="m">Every price you see first already includes tax and delivery to you.</p>
+      </div>
+      <div>
+        <h2 class="h">Nobody pays to be first</h2>
+        <p class="m">Results are sorted by how well they match. No adverts sit between them.</p>
+      </div>
+      <div>
+        <h2 class="h">Pay when it arrives</h2>
+        <p class="m">Cash on delivery, confirmed with a code on your phone. Returns within 7 days.</p>
+      </div>
+    </div>
+  }
+} @else {
+  <shop-missing />
+}

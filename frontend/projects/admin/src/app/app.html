@@ -1,0 +1,19 @@
+<main class="in">
+  <h1 class="d">Admin</h1>
+  @if (state.error()) {
+    <p class="err" role="alert">The server cannot be reached.</p>
+    <button class="btn p" type="button" (click)="state.reload()">Try again</button>
+  } @else if (state.value(); as s) {
+    <p>The server and the database are running.</p>
+    <dl class="panel">
+      <div><dt>Shop</dt><dd>{{ s.name }}</dd></div>
+      <div><dt>Departments</dt><dd>{{ s.departments }}</dd></div>
+      <div><dt>Products shown</dt><dd>{{ s.products }}</dd></div>
+      <div><dt>Sold out</dt><dd>{{ s.soldOut }}</dd></div>
+      <div><dt>Home area</dt><dd>{{ s.place }}</dd></div>
+    </dl>
+    <p class="m">Signing in, products, prices, stock and photos come in phase 1.</p>
+  } @else {
+    <p class="m" role="status">Asking the server.</p>
+  }
+</main>

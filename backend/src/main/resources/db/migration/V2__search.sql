@@ -1,0 +1,131 @@
+-- Search in normal words: the word list the owner keeps, and the searches that found nothing.
+
+-- One line says: all these words mean this. "label" is what the chip shows; {word} stands for the typed word.
+create table search_word (
+  id         bigint generated always as identity primary key,
+  kind       text   not null check (kind in ('word', 'use', 'person', 'material', 'occasion', 'colour', 'origin', 'fast', 'cheap', 'skip')),
+  value      text   not null default '',
+  label      text   not null default '',
+  words      text[] not null check (cardinality(words) > 0),
+  changed_at timestamptz not null default now()
+);
+
+-- The words only. Nothing says who typed them.
+create table search_log (
+  words    text primary key check (length(words) between 1 and 120),
+  left_out text not null default '',
+  times    int  not null default 1,
+  first_at timestamptz not null default now(),
+  last_at  timestamptz not null default now()
+);
+
+insert into shop_setting (key, value) values
+  ('search.examples', E'Gift for my mother under 1000\nSomething for rainy days\nSteel bottle for the gym\nToy for a 4 year old\nYellow kurta\nBag for college, fast');
+
+insert into search_word (kind, value, label, words) values
+  ('skip', '', '', array['a', 'an', 'the', 'for', 'my', 'me', 'i', 'im', 'we', 'our', 'you', 'your', 'his', 'her', 'their', 'want',
+    'wants', 'need', 'needs', 'like', 'some', 'something', 'someone', 'any', 'anything', 'to', 'of', 'in', 'on', 'at', 'by', 'with',
+    'and', 'or', 'is', 'are', 'it', 'its', 'that', 'this', 'these', 'which', 'who', 'what', 'can', 'please', 'show', 'find', 'get',
+    'give', 'buy', 'buying', 'search', 'looking', 'look', 'good', 'nice', 'best', 'great', 'new', 'latest', 'very', 'only', 'also',
+    'day', 'days', 'use', 'using', 'used', 'old', 'year', 'years', 'rs', 'rupees', 'rupee', 'price', 'priced', 'cost', 'under',
+    'below', 'less', 'than', 'up', 'upto', 'within', 'max', 'over', 'above', 'more', 'between', 'from', 'around', 'about',
+    'size', 'sizes', 'colour', 'colours', 'color', 'colors', 'number', 'no', 'piece', 'pieces', 'item', 'items', 'product', 'products', 'thing', 'things', 'stuff', 'shop', 'shops', 'store', 'stores', 'online', 'delivery', 'cod']),
+  ('skip', '', '', array['ke', 'ka', 'ki', 'ko', 'se', 'kam', 'liye', 'hai', 'hain', 'ho', 'chahiye', 'chaiye', 'andar', 'wala', 'wali',
+    'wale', 'mujhe', 'mujhko', 'mere', 'meri', 'mera', 'apne', 'apni', 'apna', 'aur', 'ya', 'kuch', 'koi', 'dikhao', 'dikhaiye',
+    'dikha', 'do', 'de', 'dena', 'lena', 'acha', 'accha', 'achha', 'acchi', 'achhi', 'badhiya', 'mein', 'par', 'tak']),
+
+  ('cheap', '', 'Lowest price first', array['cheap', 'cheaper', 'cheapest', 'lowest price', 'low price', 'low cost', 'affordable',
+    'budget', 'sasta', 'saste', 'sasti']),
+  ('fast', '', 'Fastest delivery first', array['fast', 'fastest', 'fast delivery', 'quick', 'quickly', 'soon', 'tomorrow', 'today',
+    'urgent', 'urgently', 'this week', 'express', 'jaldi']),
+
+  ('person', 'mother', 'For your {word}', array['mother', 'mom', 'mum', 'mummy', 'mummyji', 'maa', 'ma', 'amma', 'aai', 'wife',
+    'sister', 'grandmother', 'grandma', 'nani', 'dadi', 'aunt', 'aunty', 'girlfriend', 'bhabhi', 'didi']),
+  ('person', 'mother', 'For women', array['women', 'woman', 'ladies', 'lady', 'womens']),
+  ('person', 'father', 'For your {word}', array['father', 'dad', 'daddy', 'papa', 'pita', 'pitaji', 'husband', 'brother',
+    'grandfather', 'grandpa', 'nana', 'dada', 'uncle', 'boyfriend', 'bhai']),
+  ('person', 'father', 'For men', array['men', 'man', 'gents', 'mens']),
+  ('person', 'child', 'For a child', array['child', 'children', 'childrens', 'kid', 'kids', 'son', 'daughter', 'baby', 'toddler',
+    'boy', 'girl', 'boys', 'girls', 'nephew', 'niece', 'grandson', 'granddaughter', 'bachcha', 'bachche', 'bacche', 'beta', 'beti']),
+  ('person', 'friend', 'For your {word}', array['friend', 'colleague', 'teacher', 'boss', 'neighbour', 'neighbor', 'dost']),
+  ('person', 'student', 'For a student', array['student', 'students']),
+
+  ('occasion', 'gift', 'Good as a gift', array['gift', 'gifts', 'gifting', 'present', 'tohfa']),
+  ('occasion', 'birthday', 'For a birthday', array['birthday', 'bday', 'birth day', 'janamdin']),
+  ('occasion', 'wedding', 'For a wedding', array['wedding', 'marriage', 'shaadi', 'shadi']),
+  ('occasion', 'festival', 'For a festival', array['festival', 'festive', 'tyohar', 'puja', 'pooja']),
+  ('occasion', 'diwali', 'For Diwali', array['diwali', 'deepavali', 'deepawali']),
+
+  ('use', 'rain', 'For rainy days', array['rain', 'rainy', 'rainy day', 'rainy days', 'rainy season', 'raining', 'barish', 'baarish',
+    'monsoon', 'wet weather']),
+  ('use', 'gym', 'For the gym', array['gym', 'workout', 'exercise', 'kasrat']),
+  ('use', 'sport', 'For sports', array['sport', 'sports', 'sporty', 'khel']),
+  ('use', 'running', 'For running', array['running', 'run', 'jogging', 'jog']),
+  ('use', 'walking', 'For walking', array['walking', 'walk', 'walks']),
+  ('use', 'fitness', 'For fitness', array['fitness', 'fit']),
+  ('use', 'health', 'For health', array['health', 'sehat']),
+  ('use', 'office', 'For the office', array['office', 'work', 'daftar']),
+  ('use', 'college', 'For college', array['college', 'university', 'campus']),
+  ('use', 'school', 'For school', array['school']),
+  ('use', 'travel', 'For travel', array['travel', 'travelling', 'traveling', 'trip', 'tour', 'journey', 'safar']),
+  ('use', 'study', 'For studying', array['study', 'studying', 'studies', 'padhai', 'exam', 'exams']),
+  ('use', 'reading', 'For reading', array['reading', 'read']),
+  ('use', 'music', 'For music', array['music', 'songs', 'gaane']),
+  ('use', 'calls', 'For calls', array['calls', 'calling', 'phone calls']),
+  ('use', 'cooking', 'For cooking', array['cooking', 'cook', 'khana', 'frying']),
+  ('use', 'garden', 'For the garden', array['garden', 'gardening']),
+  ('use', 'balcony', 'For the balcony', array['balcony']),
+  ('use', 'bedroom', 'For the bedroom', array['bedroom', 'bed room']),
+  ('use', 'indoor', 'For indoors', array['indoor', 'indoors']),
+  ('use', 'night', 'For the night', array['night', 'raat']),
+  ('use', 'morning', 'For the morning', array['morning', 'subah']),
+  ('use', 'desk', 'For the desk', array['desk']),
+  ('use', 'play', 'For playing', array['play', 'playing']),
+  ('use', 'casual', 'For every day', array['casual', 'everyday', 'every day', 'daily', 'daily use', 'rozana']),
+
+  ('material', 'steel', 'Steel', array['steel', 'stainless', 'stainless steel']),
+  ('material', 'iron', 'Iron', array['iron', 'cast iron', 'loha', 'lohe']),
+  ('material', 'cotton', 'Cotton', array['cotton', 'suti', 'sooti']),
+  ('material', 'wooden', 'Wooden', array['wooden', 'wood', 'lakdi']),
+  ('material', 'clay', 'Clay', array['clay', 'terracotta', 'mitti']),
+  ('material', 'copper', 'Copper', array['copper', 'tamba']),
+  ('material', 'brass', 'Brass', array['brass', 'pital', 'peetal']),
+  ('material', 'leather', 'Leather', array['leather', 'chamda']),
+  ('material', 'silk', 'Silk', array['silk', 'resham']),
+  ('material', 'glass', 'Glass', array['glass', 'kaanch']),
+  ('material', 'plastic', 'Plastic', array['plastic']),
+  ('material', 'jute', 'Jute', array['jute']),
+
+  ('colour', 'red', 'In red', array['red', 'lal', 'laal', 'maroon', 'crimson']),
+  ('colour', 'blue', 'In blue', array['blue', 'neela', 'neeli', 'nila', 'navy', 'navy blue', 'sky blue']),
+  ('colour', 'green', 'In green', array['green', 'hara', 'hari', 'olive']),
+  ('colour', 'yellow', 'In yellow', array['yellow', 'peela', 'peeli', 'pila', 'mustard']),
+  ('colour', 'white', 'In white', array['white', 'safed', 'off white']),
+  ('colour', 'black', 'In black', array['black', 'kala', 'kaala', 'kali', 'kaali']),
+  ('colour', 'pink', 'In pink', array['pink', 'gulabi']),
+  ('colour', 'orange', 'In orange', array['orange', 'narangi']),
+  ('colour', 'purple', 'In purple', array['purple', 'violet', 'baingani']),
+  ('colour', 'teal', 'In teal', array['teal', 'turquoise']),
+  ('colour', 'brown', 'In brown', array['brown', 'bhura']),
+  ('colour', 'grey', 'In grey', array['grey', 'gray']),
+  ('colour', 'gold', 'In gold', array['gold', 'golden', 'sunehra']),
+  ('colour', 'silver', 'In silver', array['silver']),
+
+  ('origin', 'India', 'Made in India', array['made in india', 'indian', 'swadeshi']),
+
+  ('word', 'kurta', '', array['kurta', 'kurti', 'kameez']),
+  ('word', 'umbrella', '', array['umbrella', 'chhata', 'chata', 'chatri', 'chhatri']),
+  ('word', 'bottle', '', array['bottle', 'botal', 'flask', 'sipper']),
+  ('word', 'water', '', array['water', 'pani', 'paani']),
+  ('word', 'shoe', 'Shoes', array['shoe', 'shoes', 'footwear', 'joota', 'joote', 'juta']),
+  ('word', 'bag', '', array['bag', 'jhola', 'thaila', 'basta']),
+  ('word', 'backpack', '', array['backpack', 'bagpack', 'rucksack', 'school bag', 'college bag', 'laptop bag']),
+  ('word', 'kadhai', '', array['kadhai', 'kadai', 'karahi', 'karhai', 'wok']),
+  ('word', 'mug', '', array['mug', 'cup', 'pyala']),
+  ('word', 'chai', '', array['chai', 'tea', 'chaay']),
+  ('word', 'toy', '', array['toy', 'khilona', 'khilone']),
+  ('word', 'watch', '', array['watch', 'ghadi', 'ghari']),
+  ('word', 'lamp', '', array['lamp', 'lantern']),
+  ('word', 'plant', '', array['plant', 'paudha', 'podha']),
+  ('word', 'headphone', 'Headphones', array['headphone', 'headphones', 'headset', 'earphone', 'earphones', 'earbuds']),
+  ('word', 'clothes', '', array['clothes', 'clothing', 'kapde', 'kapda', 'dress']);

@@ -1,0 +1,46 @@
+import { Component, computed, input } from '@angular/core';
+
+/** The drawings of both websites, each one line in a square of 24. */
+const ICONS = {
+  shop: 'M4 10h16v10H4zM3 10l2-6h14l2 6',
+  play: 'M6 3h12v18H6zM10.5 9v6l4.5-3z',
+  heart:
+    'M12 20.5C7 16.6 3.5 13.5 3.5 9.4A4.6 4.6 0 0 1 8.1 4.8c1.7 0 3 .9 3.9 2.2.9-1.3 2.2-2.2 3.9-2.2a4.6 4.6 0 0 1 4.6 4.6c0 4.1-3.5 7.2-8.5 11.1z',
+  box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
+  cart: 'M5 8h14l1 13H4zM8.5 8V7a3.5 3.5 0 0 1 7 0v1',
+  search: 'M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M16 16l5 5',
+  mic: 'M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3',
+  close: 'M6 6l12 12M18 6L6 18',
+  back: 'M19 12H5M11 6l-6 6 6 6',
+  plus: 'M12 5v14M5 12h14',
+  tick: 'M4 12.5l5.5 5.5L20 7',
+  filter: 'M4 7h16M7 12h10M10 17h4',
+} as const;
+
+export type IconName = keyof typeof ICONS;
+
+@Component({
+  selector: 'ui-icon',
+  template: `<svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="d()" /></svg>`,
+  styles: `
+    :host {
+      display: inline-grid;
+      flex: none;
+      width: 20px;
+      height: 20px;
+    }
+    svg {
+      width: 100%;
+      height: 100%;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  `,
+})
+export class Icon {
+  readonly name = input.required<IconName>();
+  protected readonly d = computed(() => ICONS[this.name()]);
+}

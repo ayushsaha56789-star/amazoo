@@ -1,0 +1,35 @@
+package app.shop.catalogue;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
+
+import org.jspecify.annotations.Nullable;
+
+/** A product as people know it. What it costs and how many are left belongs to its variants, in other modules. */
+public record Product(long id, String slug, State state, int version, Category category, String name, String summary,
+        List<String> facts, int dispatchDays, int returnDays, Label label, List<Variant> variants, List<Photo> photos,
+        List<Video> videos, List<Tag> tags) {
+
+    public enum State { DRAFT, LIVE, STOPPED }
+
+    /** One colour in one size. The sort order is the order the owner gave. */
+    public record Variant(long id, String sku, String colour, String colourHex, String size, boolean active,
+            @Nullable BigDecimal mrp) {}
+
+    /** A photo belongs to one colour, or to all of them when the colour is empty. */
+    public record Photo(long id, UUID media, String colour, String alt) {}
+
+    public record Video(long id, UUID media, UUID poster, String caption) {}
+
+    public record Tag(String kind, String value) {}
+
+    /** What the law wants to see beside the price. */
+    public record Label(String countryOfOrigin, String commonName, String netQuantity, String makerRole, String makerName,
+            String makerAddress, @Nullable BigDecimal unitAmount, String unitName, String careName, String careAddress,
+            String carePhone, String careEmail) {}
+
+    public List<Variant> activeVariants() {
+        return variants.stream().filter(Variant::active).toList();
+    }
+}

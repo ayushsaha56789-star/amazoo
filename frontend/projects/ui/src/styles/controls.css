@@ -1,0 +1,126 @@
+/* Things to press. One black main button on a screen. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: var(--radius);
+  border: 1px solid var(--bold);
+  background: var(--s2);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    background var(--t-press) ease-out,
+    transform var(--t-press) ease-out;
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn.p {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--on);
+}
+.btn.s {
+  min-height: var(--tap);
+  padding: 0 16px;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.lk {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 500;
+  min-height: var(--tap);
+  display: inline-flex;
+  align-items: center;
+}
+.ib {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.n {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--acc);
+  color: var(--on);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  padding: 0 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--s2);
+  font-size: 14px;
+  line-height: 18px;
+  text-decoration: none;
+  transition: background var(--t-press) ease-out;
+}
+.chip[aria-pressed='true'],
+.chip.got {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--on);
+  font-weight: 600;
+}
+.chip.got {
+  animation: pop var(--t-chip) var(--ease);
+}
+.panel {
+  background: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.field-in {
+  height: 48px;
+  width: 100%;
+  border: 1px solid var(--bold);
+  border-radius: var(--radius);
+  padding: 0 12px;
+  background: var(--s2);
+  font-size: 16px;
+}
+@media (hover: hover) {
+  .btn:hover:not(:disabled),
+  .ib:hover,
+  .chip:hover {
+    background: var(--s3);
+  }
+  .btn.p:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--acc), var(--s1) 16%);
+  }
+  .chip[aria-pressed='true']:hover,
+  .chip.got:hover {
+    background: color-mix(in oklab, var(--acc), var(--s1) 16%);
+  }
+  .lk:hover {
+    text-decoration-thickness: 2px;
+  }
+}

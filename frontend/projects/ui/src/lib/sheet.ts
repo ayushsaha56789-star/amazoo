@@ -1,0 +1,115 @@
+import { Component, type ElementRef, input, signal, viewChild } from '@angular/core';
+
+import { Icon } from './icon';
+
+/** A panel over the page, from the side or on a phone from the bottom. Escape, "Back" and a tap beside it close it. */
+@Component({
+  selector: 'ui-sheet',
+  imports: [Icon],
+  template: `
+    <dialog #panel [attr.aria-label]="name()" (click)="$event.target === panel && close()">
+      <div class="top">
+        <h2 class="h">{{ name() }}</h2>
+        <button class="ib" type="button" aria-label="Close" (click)="close()"><ui-icon name="close" /></button>
+      </div>
+      <div class="mid"><ng-content /></div>
+      <div class="foot"><ng-content select="[foot]" /></div>
+    </dialog>
+  `,
+  styles: `
+    dialog {
+      position: fixed;
+      inset: 0 0 0 auto;
+      width: min(480px, 100%);
+      height: 100dvh;
+      max-width: none;
+      max-height: none;
+      margin: 0;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 0;
+      border: 0;
+      background: var(--s2);
+      color: inherit;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition:
+        transform var(--t-move) var(--ease),
+        display var(--t-move) allow-discrete,
+        overlay var(--t-move) allow-discrete;
+    }
+    dialog[open] {
+      display: flex;
+      transform: none;
+    }
+    @starting-style {
+      dialog[open] {
+        transform: translateX(100%);
+      }
+    }
+    dialog::backdrop {
+      background: #0008;
+      opacity: 0;
+      transition:
+        opacity var(--t-message) ease-out,
+        display var(--t-move) allow-discrete,
+        overlay var(--t-move) allow-discrete;
+    }
+    dialog[open]::backdrop {
+      opacity: 1;
+    }
+    @starting-style {
+      dialog[open]::backdrop {
+        opacity: 0;
+      }
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px 8px 20px;
+      border-bottom: 1px solid var(--line);
+    }
+    .mid {
+      flex: 1;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 0 20px;
+    }
+    .foot {
+      border-top: 1px solid var(--line);
+      padding: 12px 20px max(12px, env(safe-area-inset-bottom, 0px));
+    }
+    @media (max-width: 640px) {
+      dialog {
+        inset: auto 0 0;
+        width: 100%;
+        height: auto;
+        max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px));
+        padding: 0;
+        border-radius: var(--radius-l) var(--radius-l) 0 0;
+        transform: translateY(100%);
+      }
+      @starting-style {
+        dialog[open] {
+          transform: translateY(100%);
+        }
+      }
+    }
+  `,
+})
+export class Sheet {
+  readonly name = input.required<string>();
+
+  /** True from the first time it was opened, so nothing is drawn before that. */
+  readonly used = signal(false);
+
+  private readonly panel = viewChild.required<ElementRef<HTMLDialogElement>>('panel');
+
+  open(): void {
+    this.used.set(true);
+    this.panel().nativeElement.showModal();
+  }
+
+  close(): void {
+    this.panel().nativeElement.close();
+  }
+}

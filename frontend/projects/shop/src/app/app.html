@@ -1,0 +1,34 @@
+<button class="skip btn p" type="button" (click)="main.focus()">Skip to the page</button>
+<header>
+  <div class="in">
+    <a class="logo" routerLink="/">{{ name() }}</a>
+    <a class="ib find" href="/" aria-label="Search" [class.off]="!pages.boxGone()" (click)="toBox($event)">
+      <ui-icon name="search" />
+    </a>
+    <nav aria-label="Main">
+      @for (p of places; track p.to) {
+        <a
+          [routerLink]="p.to"
+          routerLinkActive
+          #here="routerLinkActive"
+          [routerLinkActiveOptions]="{ exact: p.to === '/' }"
+          [attr.aria-current]="here.isActive || (p.to === '/' && inShop()) ? 'page' : null"
+        >
+          <ui-icon [name]="p.icon" />{{ p.name }}
+        </a>
+      }
+    </nav>
+  </div>
+  @if (busy()) {
+    <i class="run" aria-hidden="true"></i>
+  }
+</header>
+<main #main tabindex="-1">
+  <router-outlet />
+</main>
+<footer>
+  <div class="in">
+    Test shop. Products, prices and stock are samples, drawings stand in for photos, and nothing is sold yet.
+  </div>
+</footer>
+<ui-message-bar />

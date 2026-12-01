@@ -1,0 +1,626 @@
+{
+  "components" : {
+    "schemas" : {
+      "Arrival" : {
+        "properties" : {
+          "date" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "day" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "date", "day", "label" ],
+        "type" : "object"
+      },
+      "Card" : {
+        "properties" : {
+          "arrival" : {
+            "$ref" : "#/components/schemas/Arrival"
+          },
+          "colour" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "picture" : {
+            "$ref" : "#/components/schemas/Picture"
+          },
+          "price" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "soldOut" : {
+            "type" : "boolean"
+          },
+          "video" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "arrival", "colour", "name", "price", "slug", "soldOut", "video" ],
+        "type" : "object"
+      },
+      "Chip" : {
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "word" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "key", "label", "word" ],
+        "type" : "object"
+      },
+      "Choice" : {
+        "properties" : {
+          "colour" : {
+            "type" : "string"
+          },
+          "history" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PricePoint"
+            },
+            "type" : "array"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "left" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "mrp" : {
+            "type" : "string"
+          },
+          "price" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "size" : {
+            "type" : "string"
+          },
+          "soldOut" : {
+            "type" : "boolean"
+          },
+          "unitPrice" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "colour", "history", "id", "price", "size", "soldOut" ],
+        "type" : "object"
+      },
+      "Colour" : {
+        "properties" : {
+          "hex" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "pictures" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Picture"
+            },
+            "type" : "array"
+          },
+          "soldOut" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "hex", "name", "pictures", "soldOut" ],
+        "type" : "object"
+      },
+      "Department" : {
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "slug" ],
+        "type" : "object"
+      },
+      "Filter" : {
+        "properties" : {
+          "kind" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "options" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Option"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "kind", "label", "options" ],
+        "type" : "object"
+      },
+      "LabelLine" : {
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "value" ],
+        "type" : "object"
+      },
+      "Missed" : {
+        "properties" : {
+          "q" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "Money" : {
+        "properties" : {
+          "delivery" : {
+            "type" : "string"
+          },
+          "door" : {
+            "type" : "string"
+          },
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "delivery", "door", "items" ],
+        "type" : "object"
+      },
+      "Option" : {
+        "properties" : {
+          "count" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "hex" : {
+            "type" : "string"
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "on" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "count", "hex", "key", "label", "on" ],
+        "type" : "object"
+      },
+      "Picture" : {
+        "properties" : {
+          "alt" : {
+            "type" : "string"
+          },
+          "height" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "tone" : {
+            "type" : "string"
+          },
+          "width" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "widths" : {
+            "items" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "alt", "height", "id", "tone", "width", "widths" ],
+        "type" : "object"
+      },
+      "Place" : {
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "pin" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "pin" ],
+        "type" : "object"
+      },
+      "PricePoint" : {
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "from" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "from" ],
+        "type" : "object"
+      },
+      "ProductPage" : {
+        "properties" : {
+          "arrival" : {
+            "$ref" : "#/components/schemas/Arrival"
+          },
+          "choices" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Choice"
+            },
+            "type" : "array"
+          },
+          "colours" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Colour"
+            },
+            "type" : "array"
+          },
+          "department" : {
+            "$ref" : "#/components/schemas/Department"
+          },
+          "facts" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "label" : {
+            "items" : {
+              "$ref" : "#/components/schemas/LabelLine"
+            },
+            "type" : "array"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "place" : {
+            "$ref" : "#/components/schemas/Place"
+          },
+          "returnDays" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sizes" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "summary" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "arrival", "choices", "colours", "department", "facts", "label", "name", "place", "returnDays", "sizes", "slug", "summary" ],
+        "type" : "object"
+      },
+      "Repair" : {
+        "properties" : {
+          "typed" : {
+            "type" : "string"
+          },
+          "used" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "typed", "used" ],
+        "type" : "object"
+      },
+      "ShopInfo" : {
+        "properties" : {
+          "cashLimit" : {
+            "type" : "string"
+          },
+          "deliveryCharge" : {
+            "type" : "string"
+          },
+          "departments" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Department"
+            },
+            "type" : "array"
+          },
+          "examples" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "freeFrom" : {
+            "type" : "string"
+          },
+          "mostOfOne" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "place" : {
+            "$ref" : "#/components/schemas/Place"
+          }
+        },
+        "required" : [ "cashLimit", "deliveryCharge", "departments", "examples", "freeFrom", "mostOfOne", "name", "place" ],
+        "type" : "object"
+      },
+      "Wall" : {
+        "properties" : {
+          "cards" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Card"
+            },
+            "type" : "array"
+          },
+          "chips" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Chip"
+            },
+            "type" : "array"
+          },
+          "filters" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Filter"
+            },
+            "type" : "array"
+          },
+          "leftOut" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "more" : {
+            "type" : "boolean"
+          },
+          "near" : {
+            "type" : "boolean"
+          },
+          "repairs" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Repair"
+            },
+            "type" : "array"
+          },
+          "total" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "cards", "chips", "filters", "leftOut", "more", "near", "repairs", "total" ],
+        "type" : "object"
+      }
+    }
+  },
+  "info" : {
+    "title" : "Shop",
+    "version" : "1"
+  },
+  "openapi" : "3.1.0",
+  "paths" : {
+    "/api/shop" : {
+      "get" : {
+        "operationId" : "shop",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "pin",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ShopInfo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "storefront-controller" ]
+      }
+    },
+    "/api/shop/missed" : {
+      "post" : {
+        "operationId" : "missed",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Missed"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "storefront-controller" ]
+      }
+    },
+    "/api/shop/places/{pin}" : {
+      "get" : {
+        "operationId" : "place",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "pin",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Place"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "storefront-controller" ]
+      }
+    },
+    "/api/shop/products" : {
+      "get" : {
+        "operationId" : "products",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "department",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "default" : "",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "with",
+          "required" : false,
+          "schema" : {
+            "default" : [ ],
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        }, {
+          "in" : "query",
+          "name" : "without",
+          "required" : false,
+          "schema" : {
+            "default" : [ ],
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        }, {
+          "in" : "query",
+          "name" : "exact",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "default" : "match",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "default" : 0,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pin",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Wall"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "storefront-controller" ]
+      }
+    },
+    "/api/shop/products/{slug}" : {
+      "get" : {
+        "operationId" : "product",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "slug",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pin",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "storefront-controller" ]
+      }
+    }
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ]
+}

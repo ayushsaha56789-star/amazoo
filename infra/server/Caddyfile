@@ -1,0 +1,46 @@
+# The private test website: only people with the test password see it, and search engines are asked to stay away.
+(private) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+	basic_auth {
+		{$TEST_USER} {$TEST_PASSWORD_HASH}
+	}
+}
+
+{$SHOP_ADDRESS} {
+	import private
+	@server path /api/shop /api/shop/* /media/*
+	handle @server {
+		reverse_proxy backend:8080
+	}
+	handle /api/* {
+		respond 404
+	}
+	handle {
+		reverse_proxy website:4300
+	}
+}
+
+{$ADMIN_ADDRESS} {
+	import private
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+	}
+	@server path /api/* /media/*
+	handle @server {
+		reverse_proxy backend:8080
+	}
+	handle {
+		root * /srv/admin
+		try_files {path} /index.html
+		file_server
+		@built path_regexp -[A-Z0-9]{8}\.\w+$
+		header @built Cache-Control "public, max-age=31536000, immutable"
+	}
+}

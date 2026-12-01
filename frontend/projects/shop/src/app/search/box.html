@@ -1,0 +1,47 @@
+<form class="box" role="search" [attr.action]="action()" (submit)="submit($event)">
+  <input
+    #field
+    name="q"
+    type="text"
+    autocomplete="off"
+    enterkeyhint="search"
+    aria-label="Search in your own words"
+    [placeholder]="speech.listening() ? 'Listening. Say what you need.' : 'Say it in your own words'"
+    [attr.maxlength]="longest"
+    [value]="text()"
+    (input)="type(field.value)"
+  />
+  @if (text()) {
+    <button class="ib" type="button" aria-label="Clear the search" (click)="clear()"><ui-icon name="close" /></button>
+  }
+  @if (speech.possible()) {
+    <button
+      #mic
+      class="ib"
+      type="button"
+      [class.on]="speech.listening()"
+      [attr.aria-label]="speech.listening() ? 'Stop listening' : 'Speak instead of typing'"
+      [attr.aria-expanded]="explaining() || null"
+      (click)="speak()"
+    >
+      @if (speech.listening()) {
+        <span class="wave" aria-hidden="true"><i></i><i></i><i></i></span>
+      } @else {
+        <ui-icon name="mic" />
+      }
+    </button>
+  }
+</form>
+<p class="unseen" role="status">{{ speech.listening() ? 'Listening. Say what you need.' : '' }}</p>
+@if (explaining()) {
+  <div class="panel tell" animate.enter="rising">
+    <p>
+      Your browser turns your voice into words. To do that, it may send the sound to the company that makes the browser.
+      We only get the words, and you see them before anything is searched.
+    </p>
+    <div class="chips">
+      <button class="btn s" type="button" (click)="agree()"><ui-icon name="mic" />Speak</button>
+      <button class="btn s" type="button" (click)="refuse()">Type instead</button>
+    </div>
+  </div>
+}

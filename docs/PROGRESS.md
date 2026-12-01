@@ -1,0 +1,160 @@
+# How far the shop is
+
+Double-click `progress.cmd` in the main folder, or read this page. A line is ticked only after it was checked in the
+running shop or by a test. "Share" counts lines, not days of work. Lines marked **(you)** need the owner.
+
+<!-- table:start -->
+| Phase | What | Built | Share | Waits for you | State |
+| --- | --- | --- | --- | --- | --- |
+| 0 | Design and foundation | 11 of 14 | 78 % | 3 | in work |
+| 1 | Browse and search | 6 of 16 | 37 % | 2 | in work |
+| 2 | Cart, wishlist, account | 0 of 11 | 0 % | 3 | not started |
+| 3 | Checkout with cash on delivery | 0 of 9 | 0 % | 2 | not started |
+| 4 | After the order | 0 of 10 | 0 % | 2 | not started |
+| 5 | Get ready | 0 of 8 | 0 % | 4 | not started |
+| 6 | Launch small, cash on delivery only | 0 of 3 | 0 % | 2 | not started |
+| 7 | Online payment | 0 of 4 | 0 % | 1 | not started |
+| 8 | Grow | 0 of 8 | 0 % | 1 | not started |
+| 9 | Other sellers | 0 of 5 | 0 % | 1 | not started |
+|  | **Whole project** | 17 of 88 | **19 %** | 21 |  |
+<!-- table:end -->
+
+## Phase 0: Design and foundation
+
+- [x] The whole plan as a PDF
+- [x] Clickable design of all main pages
+- [x] The owner's go-ahead to build (1 December 2026)
+- [x] Shop website: home, departments, product page
+- [x] Admin website starts and shows the state of the shop
+- [x] Server and database, with sample products
+- [x] Shared design, icons and animation rules for both websites
+- [x] Everything starts with one double-click (`start.cmd`)
+- [x] Tests of the server
+- [x] Tests of the whole shop in a real browser
+- [x] The code is on GitHub
+- [ ] GitHub runs all tests on every change
+- [ ] The Docker images build
+- [ ] A change reaches the private test website by itself
+- [x] **(you)** Let the GitHub login of this laptop write to the repository
+- [ ] **(you)** A small server for the private test website
+- [ ] **(you)** Check whether the name may be used
+- [ ] **(you)** First list of products
+
+## Phase 1: Browse and search
+
+- [x] Home, departments and product pages
+- [x] Photos in several sizes
+- [x] The text of every page can be read before any script has loaded
+- [x] Server: search in normal words, with spelling help
+- [ ] Shop: search page with chips that can be removed
+- [ ] Spoken search, where the browser can
+- [ ] Filters, with country of origin
+- [ ] Short product videos, muted, with captions
+- [x] The photo grows into the product page
+- [x] Label details on every product page
+- [ ] Admin: sign-in
+- [ ] Admin: products
+- [ ] Admin: prices and stock
+- [ ] Admin: photos and videos
+- [ ] Admin: search word list
+- [ ] All tests pass, and the phase is on GitHub
+- [ ] **(you)** About 20 real products with photos, videos, prices and label details
+- [ ] **(you)** A few people who have never seen the shop try the search
+
+## Phase 2: Cart, wishlist, account
+
+- [ ] Add to cart from every card, the product page and the wishlist
+- [ ] The cart that slides over the page
+- [ ] Sizes and colours
+- [ ] The delivery meter
+- [ ] Wishlist with the heart that fills
+- [ ] Save for later
+- [ ] The row that turns into Undo
+- [ ] "Tell me when it is back"
+- [ ] Sign-in with a phone code (test inbox until phase 5)
+- [ ] A guest's cart and wishlist join the account
+- [ ] All tests pass, and the phase is on GitHub
+- [ ] **(you)** Delivery charge, and from which amount it is free
+- [ ] **(you)** The most of one thing a person may buy
+- [ ] **(you)** Try it on an Android phone, an iPhone and a desktop
+
+## Phase 3: Checkout with cash on delivery
+
+- [ ] One checkout page: address, PIN code check, delivery day, one button
+- [ ] Order as a guest with a phone code
+- [ ] Cash on delivery, with the largest cash order enforced
+- [ ] Stock is held for 15 minutes while the code is typed
+- [ ] Tapping the button twice makes one order
+- [ ] Two people buying the last one: one gets it, the other is told at once
+- [ ] The same total in the cart, at checkout and on the invoice
+- [ ] The drawn tick when the order is placed
+- [ ] All tests pass, and the phase is on GitHub
+- [ ] **(you)** A courier with cash on delivery, and the PIN codes you serve
+- [ ] **(you)** The return policy and the largest cash order
+
+## Phase 4: After the order
+
+- [ ] Order tracking
+- [ ] SMS and email messages (test inbox)
+- [ ] Invoices
+- [ ] Cancel
+- [ ] Return and refund
+- [ ] Help page
+- [ ] Admin: pack, label, hand over
+- [ ] Admin: record a return
+- [ ] Admin: match the cash against the courier's list
+- [ ] All tests pass, and the phase is on GitHub
+- [ ] **(you)** Who packs and where, the return address
+- [ ] **(you)** Invoice details, support phone and hours
+
+## Phase 5: Get ready
+
+- [ ] The live server, closed to the public
+- [ ] Backups, and one brought back to life
+- [ ] Error alerts
+- [ ] Security check
+- [ ] Load test
+- [ ] Check for people who use a keyboard or a screen reader
+- [ ] Legal pages
+- [ ] Real SMS texts in place of the test inbox
+- [ ] **(you)** SMS registration finished
+- [ ] **(you)** Courier contract signed
+- [ ] **(you)** Answers of the accountant and the lawyer
+- [ ] **(you)** Domain name
+
+## Phase 6: Launch small, cash on delivery only
+
+- [ ] The shop is open in a few PIN codes
+- [ ] What real shoppers run into is fixed
+- [ ] The daily matching of orders, parcels and cash adds up
+- [ ] **(you)** Stock and packing material
+- [ ] **(you)** One person who answers shoppers every day
+
+## Phase 7: Online payment
+
+- [ ] UPI and cards at checkout, next to cash on delivery
+- [ ] Refunds to the same source
+- [ ] Daily match between orders and the gateway's money
+- [ ] A phone that dies in the middle never loses an order or money
+- [ ] **(you)** Gateway account and bank account
+
+## Phase 8: Grow
+
+- [ ] Reviews from real buyers only
+- [ ] Coupons with clear rules
+- [ ] Recommendations that say why
+- [ ] Price alerts
+- [ ] Meaning-based search
+- [ ] A wishlist that can be shared
+- [ ] More languages
+- [ ] The installable app
+- [ ] **(you)** The order of these steps
+
+## Phase 9: Other sellers
+
+- [ ] Seller sign-up with checks
+- [ ] Seller panel for products, stock and orders
+- [ ] Commission and payouts
+- [ ] Ratings
+- [ ] The duties of a marketplace
+- [ ] **(you)** Seller agreement, commission, the accountant's answer on tax

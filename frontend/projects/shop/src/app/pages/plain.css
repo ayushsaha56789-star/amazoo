@@ -1,0 +1,6 @@
+.plain {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+  padding-block: clamp(32px, 6vw, 72px);
+}

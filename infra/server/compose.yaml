@@ -1,0 +1,70 @@
+# The whole shop on one server:  docker compose up -d --build
+# The settings are in a file called .env next to this one (see .env.example). It never goes into git.
+name: shop
+
+services:
+  database:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: ${SHOP_DB_PASSWORD:?}
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -U shop -d shop
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: infra/server/backend.Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SHOP_PROFILES:-}
+      SHOP_DB_URL: jdbc:postgresql://database:5432/shop
+      SHOP_DB_USER: shop
+      SHOP_DB_PASSWORD: ${SHOP_DB_PASSWORD:?}
+    volumes:
+      - media:/media
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: unless-stopped
+
+  website:
+    build:
+      context: ../..
+      dockerfile: infra/server/frontend.Dockerfile
+      target: website
+    environment:
+      SHOP_API: http://backend:8080
+      NG_ALLOWED_HOSTS: ${SHOP_ADDRESS:?}
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  door:
+    build:
+      context: ../..
+      dockerfile: infra/server/frontend.Dockerfile
+      target: door
+    environment:
+      SHOP_ADDRESS: ${SHOP_ADDRESS:?}
+      ADMIN_ADDRESS: ${ADMIN_ADDRESS:?}
+      TEST_USER: ${TEST_USER:?}
+      TEST_PASSWORD_HASH: ${TEST_PASSWORD_HASH:?}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - certificates:/data
+    depends_on:
+      - website
+    restart: unless-stopped
+
+volumes:
+  database:
+  media:
+  certificates:

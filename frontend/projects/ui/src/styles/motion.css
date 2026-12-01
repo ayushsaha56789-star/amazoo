@@ -1,0 +1,116 @@
+/* Every duration and curve. 150 to 300 ms, and nothing moves for people who asked their device for calm. */
+:root {
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --t-press: 120ms;
+  --t-fade: 150ms;
+  --t-chip: 180ms;
+  --t-message: 200ms;
+  --t-number: 220ms;
+  --t-page: 250ms;
+  --t-move: 260ms;
+  --t-recolour: 280ms;
+  /* these two go on until something has ended */
+  --t-wave: 700ms;
+  --t-run: 8s;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes wipe {
+  from {
+    clip-path: circle(0 at var(--x, 50%) var(--y, 100%));
+  }
+  to {
+    clip-path: circle(150% at var(--x, 50%) var(--y, 100%));
+  }
+}
+@keyframes wave {
+  from {
+    transform: scaleY(0.25);
+  }
+}
+@keyframes wait {
+  to {
+    opacity: 0.45;
+  }
+}
+@keyframes run {
+  from {
+    transform: scaleX(0);
+  }
+  50% {
+    transform: scaleX(0.7);
+  }
+  to {
+    transform: scaleX(0.95);
+  }
+}
+
+/* page changes: the page fades, the photo grows */
+::view-transition-group(*) {
+  animation-duration: var(--t-page);
+  animation-timing-function: var(--ease);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--t-fade);
+}
+::view-transition-group(photo) {
+  z-index: 1;
+}
+::view-transition-old(photo),
+::view-transition-new(photo) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mix-blend-mode: normal;
+  border-radius: var(--radius);
+}
+::view-transition-old(photo) {
+  animation-name: none;
+}
+::view-transition-new(photo) {
+  animation-name: appear;
+}
+::view-transition-group(frame),
+::view-transition-group(tabs) {
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::backdrop,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

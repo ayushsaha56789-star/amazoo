@@ -1,0 +1,10 @@
+.git
+.local
+**/.env
+**/node_modules
+**/dist
+**/.angular
+**/target
+**/test-results
+**/playwright-report
+docs

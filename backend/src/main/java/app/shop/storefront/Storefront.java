@@ -1,0 +1,230 @@
+package app.shop.storefront;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+import app.shop.catalogue.Catalogue;
+import app.shop.catalogue.Category;
+import app.shop.catalogue.Product;
+import app.shop.delivery.Area;
+import app.shop.delivery.Delivery;
+import app.shop.media.MediaStore;
+import app.shop.media.Photo;
+import app.shop.platform.NotFound;
+import app.shop.price.Prices;
+import app.shop.search.Ask;
+import app.shop.search.Found.Hit;
+import app.shop.search.Search;
+import app.shop.settings.Settings;
+import app.shop.stock.Stock;
+import app.shop.storefront.Views.Arrival;
+import app.shop.storefront.Views.Card;
+import app.shop.storefront.Views.Choice;
+import app.shop.storefront.Views.Colour;
+import app.shop.storefront.Views.Department;
+import app.shop.storefront.Views.LabelLine;
+import app.shop.storefront.Views.Money;
+import app.shop.storefront.Views.Picture;
+import app.shop.storefront.Views.Place;
+import app.shop.storefront.Views.PricePoint;
+import app.shop.storefront.Views.ProductPage;
+import app.shop.storefront.Views.ShopInfo;
+import app.shop.storefront.Views.Wall;
+
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Service;
+
+/** Puts the pages of the shop together. It asks the other modules and keeps nothing itself. */
+@Service
+class Storefront {
+
+    static final int WALL = 24;
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH);
+    private static final DateTimeFormatter LABEL = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH);
+
+    private final Catalogue catalogue;
+    private final Prices prices;
+    private final Stock stock;
+    private final Delivery delivery;
+    private final MediaStore media;
+    private final Settings settings;
+    private final Search search;
+
+    Storefront(Catalogue catalogue, Prices prices, Stock stock, Delivery delivery, MediaStore media, Settings settings,
+            Search search) {
+        this.catalogue = catalogue;
+        this.prices = prices;
+        this.stock = stock;
+        this.delivery = delivery;
+        this.media = media;
+        this.settings = settings;
+        this.search = search;
+    }
+
+    ShopInfo shop(@Nullable String pin) {
+        return new ShopInfo(settings.shopName(), text(settings.deliveryCharge()), text(settings.freeDeliveryFrom()),
+                text(settings.cashLimit()), settings.mostOfOne(), place(delivery.areaOrHome(pin)),
+                catalogue.departments().stream().map(Storefront::department).toList(), settings.searchExamples());
+    }
+
+    Place place(String pin) {
+        return place(delivery.area(pin));
+    }
+
+    Wall wall(Ask ask, @Nullable String pin) {
+        if (ask.department() != null && catalogue.category(ask.department()).isEmpty()) {
+            throw new NotFound("This department is not here any more.");
+        }
+        var found = search.find(ask);
+        return new Wall(cards(found.hits(), delivery.areaOrHome(pin)), found.total() > ask.from() + found.hits().size(),
+                found.total(), found.near(), found.chips(), found.repairs(), found.leftOut(), found.filters());
+    }
+
+    ProductPage product(String slug, @Nullable String pin) {
+        var p = catalogue.live(slug).orElseThrow(() -> new NotFound("This product is not in the shop any more."));
+        var facts = facts(List.of(p));
+        var area = delivery.areaOrHome(pin);
+        var sellable = facts.sellable(p);
+        if (sellable.isEmpty()) {
+            throw new NotFound("This product is not in the shop any more.");
+        }
+        var choices = sellable.stream().map(v -> choice(p, v, facts)).toList();
+        var colours = new LinkedHashMap<String, Colour>();
+        for (var v : sellable) {
+            colours.computeIfAbsent(v.colour(), name -> new Colour(name, v.colourHex(),
+                    choices.stream().filter(c -> c.colour().equals(name)).allMatch(Choice::soldOut),
+                    facts.pictures(p, name)));
+        }
+        var sizes = sellable.stream().map(Product.Variant::size).filter(s -> !s.isEmpty()).distinct().toList();
+        return new ProductPage(p.slug(), p.name(), p.summary(), department(p.category()), List.copyOf(colours.values()),
+                sizes, choices, p.facts(), p.returnDays(), label(p.label()), arrival(area, p.dispatchDays()), place(area));
+    }
+
+    /** Each product in the variant that fits best. If that one has gone in the meantime, another one of the product. */
+    private List<Card> cards(List<Hit> hits, Area area) {
+        var best = hits.stream().map(Hit::variant).collect(Collectors.toSet());
+        var products = catalogue.products(hits.stream().map(Hit::product).toList()).stream()
+                .filter(p -> p.state() == Product.State.LIVE).toList();
+        var facts = facts(products);
+        var cards = new ArrayList<Card>();
+        for (var p : products) {
+            facts.sellable(p).stream()
+                    .min(Comparator.<Product.Variant, Boolean>comparing(v -> !best.contains(v.id()))
+                            .thenComparing(v -> facts.left(v) == 0))
+                    .ifPresent(v -> cards.add(card(p, v, facts, area)));
+        }
+        return cards;
+    }
+
+    private Card card(Product p, Product.Variant v, Facts facts, Area area) {
+        var picture = facts.pictures(p, v.colour()).stream().findFirst().orElse(null);
+        boolean soldOut = facts.sellable(p).stream().filter(x -> x.colour().equals(v.colour())).allMatch(x -> facts.left(x) == 0);
+        return new Card(p.slug(), p.name(), v.colour(), picture, money(facts.price(v)),
+                arrival(area, p.dispatchDays()), soldOut, !p.videos().isEmpty());
+    }
+
+    private Choice choice(Product p, Product.Variant v, Facts facts) {
+        var price = facts.price(v);
+        int left = facts.left(v);
+        var history = prices.past(v.id()).stream().map(h -> new PricePoint(h.from(), text(h.amount()))).toList();
+        return new Choice(v.id(), v.colour(), v.size(), money(price), v.mrp() == null ? null : text(v.mrp()),
+                unitPrice(p.label(), price), left == 0, left > 0 && left < settings.mostOfOne() ? left : null, history);
+    }
+
+    /** The price of one unit. Not said when the pack is one unit, because then it is the same price twice. */
+    private static @Nullable String unitPrice(Product.Label label, BigDecimal price) {
+        if (label.unitAmount() == null || label.unitName().isEmpty()) {
+            return null;
+        }
+        var unit = price.divide(label.unitAmount(), 2, RoundingMode.HALF_UP);
+        return unit.compareTo(price) == 0 ? null : "₹" + unit.toPlainString() + " per " + label.unitName();
+    }
+
+    /** The label of the product, in the words the rules use. Empty lines are left out. */
+    private static List<LabelLine> label(Product.Label l) {
+        var made = switch (l.makerRole()) {
+            case "packer" -> "Packed by";
+            case "importer" -> "Imported by";
+            default -> "Made by";
+        };
+        var lines = new LinkedHashMap<String, String>();
+        lines.put("Country of origin", l.countryOfOrigin());
+        lines.put("Common name", l.commonName());
+        lines.put("Net quantity", l.netQuantity());
+        lines.put(made, joined(l.makerName(), l.makerAddress()));
+        lines.put("Consumer care", joined(l.careName(), l.careAddress(), l.carePhone(), l.careEmail()));
+        return lines.entrySet().stream().filter(e -> !e.getValue().isEmpty())
+                .map(e -> new LabelLine(e.getKey(), e.getValue())).toList();
+    }
+
+    private static String joined(String... parts) {
+        return String.join(", ", List.of(parts).stream().filter(p -> !p.isEmpty()).toList());
+    }
+
+    private Money money(BigDecimal items) {
+        var door = prices.atTheDoor(items);
+        return new Money(text(door.items()), text(door.delivery()), text(door.door()));
+    }
+
+    private Arrival arrival(Area area, int dispatchDays) {
+        LocalDate date = delivery.arrives(area, dispatchDays);
+        return new Arrival(date, DAY.format(date), LABEL.format(date));
+    }
+
+    private static Place place(Area area) {
+        return new Place(area.pin(), area.place());
+    }
+
+    private static Department department(Category c) {
+        return new Department(c.slug(), c.name());
+    }
+
+    private static String text(BigDecimal amount) {
+        return amount.setScale(2, RoundingMode.UNNECESSARY).toPlainString();
+    }
+
+    /** Prices, stock and photos of several products, read together. */
+    private Facts facts(List<Product> products) {
+        var variants = products.stream().flatMap(p -> p.activeVariants().stream()).map(Product.Variant::id).toList();
+        var photos = products.stream().flatMap(p -> p.photos().stream()).map(Product.Photo::media).distinct().toList();
+        return new Facts(prices.now(variants), stock.left(variants), media.photos(photos));
+    }
+
+    private record Facts(Map<Long, BigDecimal> prices, Map<Long, Integer> stock, Map<UUID, Photo> photos) {
+
+        /** A variant without a price cannot be sold and is not shown. */
+        List<Product.Variant> sellable(Product p) {
+            return p.activeVariants().stream().filter(v -> prices.containsKey(v.id())).toList();
+        }
+
+        BigDecimal price(Product.Variant v) {
+            return Optional.ofNullable(prices.get(v.id())).orElseThrow();
+        }
+
+        int left(Product.Variant v) {
+            return stock.getOrDefault(v.id(), 0);
+        }
+
+        /** The photos of this colour first; without any, the photos that belong to no colour. */
+        List<Picture> pictures(Product p, String colour) {
+            var own = p.photos().stream().filter(x -> x.colour().equals(colour)).toList();
+            Collection<Product.Photo> shown = own.isEmpty() ? p.photos().stream().filter(x -> x.colour().isEmpty()).toList() : own;
+            return shown.stream().filter(x -> photos.containsKey(x.media())).map(x -> {
+                var f = photos.get(x.media());
+                return new Picture(f.id(), x.alt(), f.tone(), f.width(), f.height(), f.widths());
+            }).toList();
+        }
+    }
+}

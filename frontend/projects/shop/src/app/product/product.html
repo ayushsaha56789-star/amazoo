@@ -1,0 +1,115 @@
+@if (page(); as p) {
+  <div class="in">
+    <a class="back" href="/" (click)="back($event)"><ui-icon name="back" />Back to the shop</a>
+    <div class="prod">
+      <div class="pic">
+        <div class="field" [style.background-color]="chosen()?.pictures?.[0]?.tone">
+          @for (photo of chosen()?.pictures?.slice(0, 1); track photo.id) {
+            <ui-photo
+              [picture]="photo"
+              [first]="true"
+              sizes="(max-width: 640px) 94vw, 50vw"
+              [animate.enter]="turned() ? ['wipe'] : []"
+              animate.leave="stay"
+            />
+          }
+        </div>
+      </div>
+      <div class="info">
+        <h1 class="d" tabindex="-1">{{ p.name }}</h1>
+        @if (shown(); as c) {
+          <div>
+            <p class="price">{{ c.price.door | rupees }} <span class="m">at your door</span></p>
+            <p class="m">
+              @if (free()) {
+                Tax and delivery included.
+              } @else {
+                {{ c.price.items | rupees }} + {{ c.price.delivery | rupees }} delivery, tax included.
+                @if (shop.info(); as s) {
+                  Delivery is free from {{ s.freeFrom | rupees }}.
+                }
+              }
+            </p>
+          </div>
+        }
+        <div>
+          <p class="l">
+            Colour: {{ chosen()?.name }}{{ chosen()?.soldOut ? ', sold out' : left() ? ', only ' + left() + ' left' : '' }}
+          </p>
+          <div class="sw" role="group" aria-label="Colour">
+            @for (c of p.colours; track c.name) {
+              <button
+                type="button"
+                [class.no]="c.soldOut"
+                [attr.aria-pressed]="c.name === chosen()?.name"
+                [attr.aria-label]="c.soldOut ? c.name + ', sold out' : null"
+                (click)="choose(c)"
+              >
+                <i [style.--c]="c.hex"></i>{{ c.name }}
+              </button>
+            }
+          </div>
+        </div>
+        @if (p.sizes.length) {
+          <div>
+            <p class="l">Size</p>
+            <div class="sz" role="group" aria-label="Size">
+              @for (s of p.sizes; track s) {
+                <button
+                  type="button"
+                  [disabled]="gone()[s]"
+                  [attr.aria-pressed]="s === picked()"
+                  [attr.aria-label]="gone()[s] ? s + ', sold out' : null"
+                  (click)="pick(s)"
+                >
+                  {{ s }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+        <shop-pin-box [place]="p.place" [arrival]="p.arrival" (changed)="again()" />
+        <div class="text">
+          <p>{{ p.summary }}</p>
+          <ul class="facts">
+            @for (f of p.facts; track f) {
+              <li>{{ f }}</li>
+            }
+            <li>Return within {{ p.returnDays }} days.</li>
+          </ul>
+        </div>
+        @if (shown(); as c) {
+          <div class="panel">
+            <h2 class="l">Price in the last 30 days (without delivery)</h2>
+            <shop-chart [history]="c.history" [today]="today" />
+          </div>
+          <div class="panel">
+            <h2 class="l">On the label</h2>
+            <dl class="label">
+              @for (line of p.label; track line.name) {
+                <div>
+                  <dt>{{ line.name }}</dt>
+                  <dd>{{ line.value }}</dd>
+                </div>
+              }
+              @if (c.mrp; as mrp) {
+                <div>
+                  <dt>Maximum retail price</dt>
+                  <dd>{{ mrp | rupees }}, all taxes included</dd>
+                </div>
+              }
+              @if (c.unitPrice; as unit) {
+                <div>
+                  <dt>Price of one unit</dt>
+                  <dd>{{ unit }}</dd>
+                </div>
+              }
+            </dl>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+} @else {
+  <shop-missing />
+}
