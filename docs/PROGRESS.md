@@ -6,7 +6,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 <!-- table:start -->
 | Phase | What | Built | Share | Waits for you | State |
 | --- | --- | --- | --- | --- | --- |
-| 0 | Design and foundation | 12 of 14 | 85 % | 3 | in work |
+| 0 | Design and foundation | 13 of 14 | 92 % | 3 | in work |
 | 1 | Browse and search | 8 of 16 | 50 % | 2 | in work |
 | 2 | Cart, wishlist, account | 0 of 11 | 0 % | 3 | not started |
 | 3 | Checkout with cash on delivery | 0 of 9 | 0 % | 2 | not started |
@@ -16,7 +16,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | 7 | Online payment | 0 of 4 | 0 % | 1 | not started |
 | 8 | Grow | 0 of 8 | 0 % | 1 | not started |
 | 9 | Other sellers | 0 of 5 | 0 % | 1 | not started |
-|  | **Whole project** | 20 of 88 | **22 %** | 21 |  |
+|  | **Whole project** | 21 of 88 | **23 %** | 21 |  |
 <!-- table:end -->
 
 ## Phase 0: Design and foundation
@@ -32,7 +32,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 - [x] Tests of the server
 - [x] Tests of the whole shop in a real browser
 - [x] The code is on GitHub
-- [ ] GitHub runs all tests on every change
+- [x] GitHub runs all tests on every change
 - [x] The Docker images build
 - [ ] A change reaches the private test website by itself
 - [x] **(you)** Let the GitHub login of this laptop write to the repository
