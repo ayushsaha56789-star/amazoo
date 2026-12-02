@@ -82,10 +82,12 @@ test('a colour with several photos shows them one by one', async ({ page, isMobi
   await expect(photo(/^Front pocket/)).toBeInViewport({ ratio: 0.9 });
   await expect(small.nth(1)).toHaveAttribute('aria-current', 'true');
 
-  // another colour starts again at its first photo; on a phone the press on the colour can scroll the page down
-  // until the photo is nearly out of sight (with wider letters, as on GitHub), so the page goes back up to it first
+  // another colour starts again at its first photo. Its photos come in over the old ones, so for a moment both are
+  // there: first the new ones must be in, then the old ones gone. On a phone the press on the colour can scroll the
+  // page down until the photo is nearly out of sight (with wider letters, as on GitHub), so the page goes back up to it
   await page.getByRole('button', { name: 'Green' }).click();
-  await expect(page.getByRole('region', { name: 'Photos' })).toHaveCount(1);
+  await expect(photo('Backpack in green')).toBeAttached();
+  await expect(strip).toHaveCount(1);
   await strip.scrollIntoViewIfNeeded();
   await expect(photo('Backpack in green')).toBeInViewport({ ratio: 0.9 });
   await expect(small.first()).toHaveAttribute('aria-current', 'true');
