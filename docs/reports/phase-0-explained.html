@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Amazoo – Phase 0 explained</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm; }
+* { box-sizing: border-box; }
+body { font: 11.3pt/1.55 "Segoe UI", Arial, sans-serif; color: #1d2430; margin: 0; }
+.cover { background: #123c69; color: #fff; padding: 22px 24px 20px; border-radius: 10px; }
+.cover h1 { margin: 0; font-size: 26pt; letter-spacing: .3px; }
+.cover p { margin: 6px 0 0; color: #dbe6f3; }
+.cover .tag { display: inline-block; background: #f2c14e; color: #123c69; font-weight: 700; border-radius: 99px; padding: 2px 12px; margin-top: 12px; font-size: 10pt; }
+h2 { font-size: 15.5pt; color: #123c69; margin: 24px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #f2c14e; page-break-after: avoid; }
+p { margin: 6px 0; }
+.lead { font-size: 12pt; }
+.card { border: 1px solid #d5dbe5; border-radius: 9px; padding: 12px 14px 10px; margin: 12px 0; page-break-inside: avoid; }
+.card h3 { margin: 0 0 6px; font-size: 12.5pt; color: #123c69; }
+.card h3 .n { display: inline-block; width: 24px; height: 24px; border-radius: 50%; background: #123c69; color: #fff; text-align: center; font-size: 10.5pt; line-height: 24px; margin-right: 8px; }
+.row { display: grid; grid-template-columns: 62px 1fr; gap: 2px 10px; margin: 3px 0; }
+.row > b { color: #5a6577; font-size: 9.5pt; text-transform: uppercase; letter-spacing: .6px; padding-top: 2px; }
+.tech { background: #f4f7fb; border-radius: 6px; padding: 6px 10px; margin-top: 7px; font-size: 10pt; color: #3b4658; }
+.tech::before { content: "Technical names: "; font-weight: 700; color: #123c69; }
+.box { background: #f4f7fb; border-left: 4px solid #123c69; padding: 10px 14px; margin: 12px 0; page-break-inside: avoid; }
+.you { background: #fff6e0; border-left-color: #e0a400; }
+table { border-collapse: collapse; width: 100%; font-size: 10.5pt; margin: 8px 0; }
+th, td { border: 1px solid #d5dbe5; padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: #123c69; color: #fff; }
+ul { margin: 4px 0 6px; padding-left: 20px; } li { margin: 2px 0; }
+.page { page-break-before: always; }
+svg { width: 100%; height: auto; display: block; margin: 6px 0 4px; }
+.small { font-size: 9.5pt; color: #5a6577; }
+</style></head><body>
+
+<div class="cover">
+  <h1>Phase 0 explained</h1>
+  <p>Design and foundation of the Amazoo shop: what was built, why it was needed and how it was done, in easy words.</p>
+  <span class="tag">Finished: 13 of 14 parts · 2 December 2026</span>
+</div>
+
+<h2>Phase 0 in one minute</h2>
+<p class="lead">Think of opening a real shop. Before the first customer walks in, you need a <b>plan</b>, a <b>design</b> of how the shop
+looks, a <b>building</b> with electricity and a <b>store room</b>, <b>keys</b>, and a <b>safety check</b> that runs every
+time something changes. Phase 0 built exactly this for the online shop. Customers cannot buy anything yet. Buying comes in
+phases 2 and 3. But everything later phases need now stands on a strong base.</p>
+
+<h2>The big picture: how the parts fit together</h2>
+<svg viewBox="0 0 680 300" role="img" aria-label="Customers use the shop website and you use the admin website; both talk to the server, which keeps everything in the database. GitHub keeps the code and tests every change.">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#123c69"/></marker></defs>
+  <g font-family="Segoe UI, Arial" text-anchor="middle">
+    <rect x="0" y="20" width="130" height="66" rx="10" fill="#fff6e0" stroke="#e0a400"/>
+    <text x="65" y="48" font-size="13" font-weight="700" fill="#1d2430">Customers</text>
+    <text x="65" y="67" font-size="10.5" fill="#5a6577">phone or computer</text>
+    <rect x="0" y="150" width="130" height="66" rx="10" fill="#fff6e0" stroke="#e0a400"/>
+    <text x="65" y="178" font-size="13" font-weight="700" fill="#1d2430">You and staff</text>
+    <text x="65" y="197" font-size="10.5" fill="#5a6577">laptop</text>
+    <rect x="170" y="20" width="150" height="66" rx="10" fill="#f4f7fb" stroke="#123c69"/>
+    <text x="245" y="48" font-size="13" font-weight="700" fill="#123c69">Shop website</text>
+    <text x="245" y="67" font-size="10.5" fill="#5a6577">what customers see</text>
+    <rect x="170" y="150" width="150" height="66" rx="10" fill="#f4f7fb" stroke="#123c69"/>
+    <text x="245" y="178" font-size="13" font-weight="700" fill="#123c69">Admin website</text>
+    <text x="245" y="197" font-size="10.5" fill="#5a6577">where you run the shop</text>
+    <rect x="362" y="85" width="140" height="66" rx="10" fill="#123c69"/>
+    <text x="432" y="113" font-size="13" font-weight="700" fill="#fff">Server</text>
+    <text x="432" y="132" font-size="10.5" fill="#dbe6f3">the back office</text>
+    <rect x="542" y="85" width="138" height="66" rx="10" fill="#f4f7fb" stroke="#123c69"/>
+    <text x="611" y="113" font-size="13" font-weight="700" fill="#123c69">Database</text>
+    <text x="611" y="132" font-size="10.5" fill="#5a6577">the store-room register</text>
+    <rect x="170" y="246" width="510" height="46" rx="10" fill="#fff" stroke="#5a6577" stroke-dasharray="5 4"/>
+    <text x="425" y="267" font-size="12.5" font-weight="700" fill="#1d2430">GitHub</text>
+    <text x="425" y="284" font-size="10.5" fill="#5a6577">keeps every version of the code and tests every change</text>
+  </g>
+  <g stroke="#123c69" stroke-width="2" fill="none">
+    <path d="M132 53 H166" marker-end="url(#a)"/>
+    <path d="M132 183 H166" marker-end="url(#a)"/>
+    <path d="M322 53 C342 53 342 105 358 105" marker-end="url(#a)"/>
+    <path d="M322 183 C342 183 342 131 358 131" marker-end="url(#a)"/>
+    <path d="M506 118 H538" marker-start="url(#a)" marker-end="url(#a)"/>
+  </g>
+</svg>
+<p class="small">The two websites never touch the database themselves. They always ask the server, and the server decides what
+is allowed. This keeps prices, stock and customer details safe.</p>
+
+<h2>What was built, part by part</h2>
+
+<div class="card"><h3><span class="n">1</span>The plan</h3>
+<div class="row"><b>What</b><span>A 33-page plan, as a PDF, of the whole shop in 10 phases (0 to 9). It starts with cash on delivery and adds online payment later.</span></div>
+<div class="row"><b>Why</b><span>So that money and time go to the right things in the right order, and you know what each phase gives you.</span></div>
+<div class="row"><b>How</b><span>Written from your goals: a real business in India, easy for everybody to use, an animated and modern look, and
+not a copy of any other shop. It lists what is needed and why, and what only you can do (such as the name check or real products).</span></div>
+</div>
+
+<div class="card"><h3><span class="n">2</span>The clickable design</h3>
+<div class="row"><b>What</b><span>A design of all the main pages that you could click through before anything was built.</span></div>
+<div class="row"><b>Why</b><span>Changing a drawing is cheap; changing a finished website is expensive. You saw the shop first and said "go" on 1 December 2026.</span></div>
+<div class="row"><b>How</b><span>It was made as one web page that you could open and click through, with sample products: the home page, search,
+a product page, the cart and the cash-on-delivery checkout. It used a calm grey-and-white base, so that the products bring the
+colour, and the stand-in name "yourshop" until the name Amazoo is checked. It was shared with you as a private page, and the
+real shop is built to look like it.</span></div>
+</div>
+
+<div class="card"><h3><span class="n">3</span>The shop website</h3>
+<div class="row"><b>What</b><span>The website customers use: the home page, the department pages and the product page, first with sample products.</span></div>
+<div class="row"><b>Why</b><span>It is the shop window. Most people in India shop on a phone, often on slow mobile data, so it is made for phones first.</span></div>
+<div class="row"><b>How</b><span>Built from small, reusable pieces called <i>components</i>: a product card, a price, a photo. Each piece is made once and used on
+every page. The website asks the server for products and shows them.</span></div>
+<div class="tech">Angular 22 (a toolkit for building websites, made by Google) and TypeScript. The shop, the admin and the shared design pieces sit side by side in one <i>frontend</i> folder.</div>
+</div>
+
+<div class="card"><h3><span class="n">4</span>The admin website</h3>
+<div class="row"><b>What</b><span>A second, separate website for you and your staff. In phase 0 it starts and shows the state of the shop. Its working pages
+(products, prices, staff) were added in phase 1.</span></div>
+<div class="row"><b>Why</b><span>It is kept separate for safety: customers never even download the admin's code, and the admin needs its own sign-in.</span></div>
+<div class="row"><b>How</b><span>Made with the same tools and the same design pieces as the shop, so both look and feel like one company.</span></div>
+</div>
+
+<div class="card"><h3><span class="n">5</span>The server and the database</h3>
+<div class="row"><b>What</b><span>The <b>server</b> is the back office: it knows the products, prices and stock, and answers the two websites. The
+<b>database</b> is the store-room register where all of it is written down and kept safe.</span></div>
+<div class="row"><b>Why</b><span>The rules of the shop must live in one trusted place, not in the customer's phone, where they could be changed.</span></div>
+<div class="row"><b>How</b><span>The server is a Java program. When a website asks, for example, "show me the kurtas", the server looks them up in
+the database, applies the shop's rules and sends the answer back. Inside, it is divided into separate parts, like the departments
+of a company: products, prices, stock, photos, search, delivery and settings. A tool keeps the parts apart, so that a change in
+one part is less likely to break another. Every change to the layout of the database is saved as a small numbered step, so the
+database can be built again in exactly the same way on any computer. On the laptop, the shop is filled with sample products, so
+there is something to look at. All questions the websites may ask, and the exact form of each answer, are written down in one
+<i>contract</i> file. The server writes this file from its own code, and the websites' side is made from it by a tool, not typed
+by hand, which avoids mistakes between the two.</span></div>
+<div class="tech">Java 21, Spring Boot 4.2 (a widely used toolkit for Java servers), Spring Modulith (keeps the parts apart), PostgreSQL (the database), Flyway (the numbered database steps), OpenAPI (the contract file).</div>
+</div>
+
+<div class="card"><h3><span class="n">6</span>One shared design</h3>
+<div class="row"><b>What</b><span>One set of colours, letters, icons and animation rules for both websites.</span></div>
+<div class="row"><b>Why</b><span>Customers trust a shop that looks the same everywhere. Building each piece once also saves time and mistakes.</span></div>
+<div class="row"><b>How</b><span>The colours (for both light and dark mode), the roundness of corners and the smallest size of anything you can
+press (44 pixels, big enough for a thumb) are written once, as named values, in one shared file. The websites use the fonts that
+are already on the phone or computer, so no font has to be downloaded and pages open faster. All icons are drawn by one shared
+piece of code. Every animation is short (under a third of a second) and moves with the same smooth curve. For people who have
+asked their phone for less movement, the animations are switched off.</span></div>
+</div>
+
+<div class="card"><h3><span class="n">7</span>Everything starts with one double-click</h3>
+<div class="row"><b>What</b><span>The file <b>start.cmd</b> in the project folder.</span></div>
+<div class="row"><b>Why</b><span>So that you, or anybody who helps you, can see the shop on a laptop without knowing any commands.</span></div>
+<div class="row"><b>How</b><span>start.cmd runs a small helper program. It first rebuilds only the parts that changed since last time. Then it
+starts the server, and the server starts its own database: a real PostgreSQL database packed inside the laptop version of the
+server, so you do not have to install one. Then the two websites start, each at its own address: the shop on 4200 and the
+admin on 4201. These addresses work only on the laptop itself.</span></div>
+</div>
+
+<div class="card"><h3><span class="n">8</span>Automatic tests</h3>
+<div class="row"><b>What</b><span>Small programs that use the shop the way people do and check that every answer is right.</span></div>
+<div class="row"><b>Why</b><span>A change in one place can break something somewhere else. Tests find this in minutes, before a customer does.</span></div>
+<div class="row"><b>How</b><span><b>Server tests</b> start the whole server with a fresh, real database, ask it questions and check every answer.
+<b>Browser tests</b> open the real shop in Chrome twice, once as a small phone (360 × 740) and once as a laptop (1280 × 800),
+and click and type like a person, some pages also in dark mode. On every page they also check that it works with a screen reader
+(the world-wide WCAG 2.2 AA accessibility rules), that every button is big enough for a thumb, that nothing sticks out of a small
+screen, and that the page reports no hidden errors. <b>Small tests</b> check single pieces of the websites on their own.</span></div>
+</div>
+
+<div class="card"><h3><span class="n">9</span>GitHub, which tests every change</h3>
+<div class="row"><b>What</b><span>All the code is kept on GitHub (github.com/ayushsaha56789-star/amazoo), with every version since the start.</span></div>
+<div class="row"><b>Why</b><span>Nothing gets lost even if a laptop breaks, any change can be undone, and every change gets checked.</span></div>
+<div class="row"><b>How</b><span>Every time a change is sent to GitHub, GitHub starts fresh computers of its own and does three jobs there: it runs
+the server tests, it runs the website tests, and it builds the Docker boxes (part 10). This is called <i>GitHub Actions</i>. A
+green tick next to the change means everything passed. A red cross means something broke, and it is fixed before the next
+step.</span></div>
+</div>
+
+<div class="card"><h3><span class="n">10</span>Docker images: the shop packed to travel</h3>
+<div class="row"><b>What</b><span>The server and the websites packed into sealed "boxes" called Docker images.</span></div>
+<div class="row"><b>Why</b><span>A box runs the same way on any server, so moving the shop from the laptop to a real server later is easy and safe.</span></div>
+<div class="row"><b>How</b><span>Each box is made in two steps. First a big "workshop" box builds the program. Then only the finished program is
+copied into a small, clean box with nothing extra inside, which makes it smaller and safer. There are three boxes: the
+<b>server</b>, which runs without administrator rights so that a mistake can do little harm; the <b>shop website</b>; and a
+<b>front door</b> that every visitor passes first. The front door adds the padlock in the address bar (HTTPS), asks for a
+password while the shop is only a private test website, and hands out the admin website. One file starts all three boxes
+together with the database.</span></div>
+</div>
+
+<h2>What is still open in phase 0</h2>
+<div class="box"><b>Every change reaches a private test website by itself.</b> When a change passes all tests on GitHub, it should
+go to a private test website on the internet, where you can try it on your own phone. This needs a small rented server first.</div>
+<div class="box you"><b>Waiting for you</b>
+<ul>
+<li><b>A small server</b> for the private test website. It costs a few hundred rupees a month, and we can choose it together.</li>
+<li><b>A check that the name "Amazoo" may be used</b>, such as a trademark search, before you spend money on the brand.</li>
+<li><b>The first list of products</b> you want to sell.</li>
+</ul>
+Done by you already: the GitHub login of this laptop may now save code to the project.</div>
+
+<h2>See it yourself</h2>
+<ol>
+<li>Double-click <b>start.cmd</b> in the project folder and leave its window open. The first start takes a few minutes.</li>
+<li>Open <b>http://localhost:4200</b> for the shop and <b>http://localhost:4201</b> for the admin.</li>
+<li>On GitHub, open the "Actions" tab of the project: a green tick means all tests passed for that change.</li>
+</ol>
+
+<h2>Words you may hear</h2>
+<table>
+<tr><th style="width:24%">Word</th><th>What it means</th></tr>
+<tr><td>Frontend / website</td><td>What runs in the browser and what people see and tap.</td></tr>
+<tr><td>Backend / server</td><td>The back office that keeps the rules and answers the websites.</td></tr>
+<tr><td>Database</td><td>Where everything is written down: products, stock, later orders.</td></tr>
+<tr><td>API</td><td>The list of questions the websites may ask the server, and the form of each answer.</td></tr>
+<tr><td>Component</td><td>A reusable piece of a page, such as a product card.</td></tr>
+<tr><td>Test</td><td>A small program that checks one thing works, every time.</td></tr>
+<tr><td>Commit / push</td><td>Saving a change with a note about it, and sending it to GitHub.</td></tr>
+<tr><td>localhost</td><td>"This computer". These addresses work only on the laptop where the shop runs.</td></tr>
+<tr><td>Docker image</td><td>The shop packed into a box that runs the same on every server.</td></tr>
+</table>
+
+<h2>What comes next</h2>
+<p><b>Phase 1, browse and search</b>, is almost finished. Customers can find products in normal words, filter them and watch short
+videos, and you can add products, prices, stock, photos and videos in the admin. What is left: one try of the spoken search
+with your own voice, and a final full test run. "Phase 1 explained" comes next.</p>
+</body></html>
