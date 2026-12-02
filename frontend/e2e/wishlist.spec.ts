@@ -198,6 +198,9 @@ for (const scheme of ['light', 'dark'] as const) {
 
     test('the wishlist can be used by everybody', async ({ page }) => {
       await save(page, MUG, KURTA, TRAIN);
+      // the hearts further down scrolled the page, and the name of a card can stop half under the top bar, which the
+      // check counts as too small to press: it looks at the shop as it is on arrival
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
       await usableByEverybody(page);
       await bigEnoughToPress(page);
       await open(page, '/wishlist');
