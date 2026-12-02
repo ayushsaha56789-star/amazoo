@@ -17,33 +17,6 @@
   position: sticky;
   top: calc(var(--head) + 16px + env(safe-area-inset-top, 0px));
 }
-.field {
-  position: relative;
-  aspect-ratio: 1 / 0.96;
-  max-height: 72svh;
-  width: 100%;
-  border-radius: var(--radius-l);
-  overflow: hidden;
-  view-transition-name: photo;
-}
-.field ui-photo {
-  position: absolute;
-  inset: 0;
-  border-radius: 0;
-  aspect-ratio: auto;
-}
-.wipe {
-  z-index: 1;
-  animation: wipe var(--t-recolour) var(--ease);
-}
-.stay {
-  animation: stay var(--t-recolour);
-}
-@keyframes stay {
-  to {
-    opacity: 0.99;
-  }
-}
 .watch {
   position: absolute;
   z-index: 2;
@@ -188,8 +161,5 @@
   .pic {
     position: relative;
     top: 0;
-  }
-  .field {
-    aspect-ratio: 1 / 0.8;
   }
 }

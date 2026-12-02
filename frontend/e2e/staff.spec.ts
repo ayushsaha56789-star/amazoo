@@ -5,6 +5,9 @@ import { bigEnoughToPress, expect, fitsTheScreen, heading, open, test, usableByE
 
 /** Usable with a screen reader and by touch, and nothing sticks out of a small screen. */
 async function fine(page: Page): Promise<void> {
+  // On a big screen the menu stays at the top while the page moves under it. A button that has slid under
+  // the menu's links would be measured as too small to press, so every check starts at the top of the page.
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await usableByEverybody(page);
   await bigEnoughToPress(page);
   await fitsTheScreen(page);
@@ -34,7 +37,7 @@ test.describe('somebody new', () => {
     await page.getByRole('checkbox', { name: /^Products and stock/ }).check();
     await page.getByRole('button', { name: 'Make the link' }).click();
     const address = page.locator('.address');
-    await expect(address).toHaveText(/^http:\/\/localhost:4201\/invitation#\S+$/);
+    await expect(address).toHaveText(new RegExp(String.raw`^${ADMIN}/invitation#\S+$`));
     const link = (await address.textContent())?.trim() ?? '';
     await fine(page);
     const people = (await (await page.request.get(`${ADMIN}/api/admin/staff`)).json()) as {

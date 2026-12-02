@@ -18,6 +18,7 @@ const pages = {
   'a search that comes close': '/?q=orange+umbrela',
   'a search that finds nothing': '/c/tech?q=xyzzy',
   'a product': '/p/cotton-kurta',
+  'a product with several photos': '/p/rainproof-backpack-24-l',
   'a product with a video': '/p/chai-mug-320-ml',
   'the videos': '/videos',
   'a place that is not built yet': '/cart',
@@ -84,7 +85,14 @@ const widths = [320, 360, 414, 600, 640, 641, 768, 820, 821, 1000, 1001, 1100, 1
 for (const letters of ['its own letters', 'much wider letters']) {
   test(`the shop fits every screen with ${letters}`, async ({ page, isMobile }) => {
     test.skip(isMobile, 'the widths are set here');
-    for (const path of ['/', '/?q=gift+for+my+mother+under+1000', '/p/cotton-kurta', '/p/chai-mug-320-ml', `${ADMIN}/`]) {
+    for (const path of [
+      '/',
+      '/?q=gift+for+my+mother+under+1000',
+      '/p/cotton-kurta',
+      '/p/rainproof-backpack-24-l',
+      '/p/chai-mug-320-ml',
+      `${ADMIN}/`,
+    ]) {
       await open(page, path);
       if (letters !== 'its own letters') await wideLetters(page);
       for (const width of widths) {

@@ -1,4 +1,100 @@
+import type { Locator, Page } from '@playwright/test';
+
 import { expect, heading, open, seenMoving, test, watchMovement } from './test';
+
+const BACKPACK = '/p/rainproof-backpack-24-l';
+
+/** A finger that slides over the photo, or two fingers on the touchpad of a laptop. */
+async function swipe(page: Page, on: Locator, by: number, touch: boolean): Promise<void> {
+  const box = await on.boundingBox();
+  if (!box) throw new Error('Nothing to swipe on.');
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const chrome = await page.context().newCDPSession(page);
+  if (touch) {
+    // Chrome's own made-up touch swipe moves nothing without a screen, so the finger is made of touch points.
+    // It stays on the photo, and it is quick, so that the photos would fly on past the next one.
+    const way = Math.sign(by) * Math.min(Math.abs(by), box.width - 40);
+    const at = (part: number) => [{ x: x + way / 2 - way * part, y }];
+    await chrome.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+    for (let step = 1; step <= 10; step++) {
+      await chrome.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(step / 10) });
+      await page.waitForTimeout(16);
+    }
+    await chrome.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } else {
+    await chrome.send('Input.synthesizeScrollGesture', { x, y, xDistance: -by, yDistance: 0, gestureSourceType: 'mouse' });
+  }
+  await chrome.detach();
+}
+
+/**
+ * The photos glide to their place, and a swipe that starts on the way only finishes that glide, as every
+ * swipe stops at the next photo. A test is quicker than any finger, so it waits until the photos stand still.
+ */
+const resting = (strip: Locator) =>
+  expect
+    .poll(() =>
+      strip.evaluate(
+        (el) =>
+          new Promise<boolean>((done) => {
+            const from = el.scrollLeft;
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => {
+                const at = el.scrollLeft / el.clientWidth;
+                done(el.scrollLeft === from && Math.abs(at - Math.round(at)) < 0.01);
+              }),
+            );
+          }),
+      ),
+    )
+    .toBe(true);
+
+test('a colour with several photos shows them one by one', async ({ page, isMobile }) => {
+  await open(page, BACKPACK);
+  const strip = page.getByRole('region', { name: 'Photos' });
+  const small = page.getByRole('group', { name: 'Choose a photo' }).getByRole('button');
+  const photo = (name: string | RegExp) => strip.getByRole('img', { name, exact: true });
+  await expect(small).toHaveCount(3);
+  await expect(small.first()).toHaveAccessibleName('Photo 1 of 3');
+  await expect(small.first()).toHaveAttribute('aria-current', 'true');
+  await expect(photo('Backpack in orange')).toBeInViewport({ ratio: 0.9 });
+
+  // a press on a small photo
+  await small.nth(2).click();
+  await expect(photo(/^Carry handle of the backpack in orange/)).toBeInViewport({ ratio: 0.9 });
+  await expect(small.nth(2)).toHaveAttribute('aria-current', 'true');
+  await expect(small.first()).not.toHaveAttribute('aria-current');
+
+  // the arrow keys
+  await strip.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(photo(/^Front pocket of the backpack in orange/)).toBeInViewport({ ratio: 0.9 });
+  await expect(small.nth(1)).toHaveAttribute('aria-current', 'true');
+
+  // a swipe goes one photo on, however long it is
+  await resting(strip);
+  await swipe(page, strip, -600, isMobile);
+  await expect(photo('Backpack in orange')).toBeInViewport({ ratio: 0.9 });
+  await expect(small.first()).toHaveAttribute('aria-current', 'true');
+  await resting(strip);
+  await swipe(page, strip, 900, isMobile);
+  await expect(photo(/^Front pocket/)).toBeInViewport({ ratio: 0.9 });
+  await expect(small.nth(1)).toHaveAttribute('aria-current', 'true');
+
+  // another colour starts again at its first photo
+  await page.getByRole('button', { name: 'Green' }).click();
+  await expect(photo('Backpack in green')).toBeInViewport({ ratio: 0.9 });
+  await expect(small.first()).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('region', { name: 'Photos' })).toHaveCount(1);
+});
+
+test('a colour with one photo has nothing to choose from', async ({ page }) => {
+  await open(page, '/p/cotton-kurta');
+  await expect(page.locator('shop-gallery img')).toHaveCount(1);
+  await expect(page.getByRole('group', { name: 'Choose a photo' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Photos' })).toHaveCount(0);
+});
 
 test('a colour changes the photo', async ({ page }) => {
   await open(page, '/p/cotton-kurta');
@@ -80,6 +176,14 @@ test.describe('for people who want no movement', () => {
     await page.getByRole('button', { name: 'Blue' }).click();
     await page.waitForTimeout(300);
     expect(await seenMoving(page)).toEqual([]);
+  });
+
+  test('another photo is there at once', async ({ page }) => {
+    await open(page, BACKPACK);
+    const strip = page.getByRole('region', { name: 'Photos' });
+    await page.getByRole('button', { name: 'Photo 3 of 3' }).click();
+    // no gliding: the third photo is in front as soon as the press is over
+    expect(await strip.evaluate((e) => e.scrollLeft / e.clientWidth)).toBeCloseTo(2, 2);
   });
 });
 

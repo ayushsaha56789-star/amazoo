@@ -689,21 +689,51 @@
      "hex": "#f2711c",
      "left": 25,
      "photo": "media/backpack-orange.webp",
-     "alt": "Backpack in orange"
+     "alt": "Backpack in orange",
+     "more": [
+      {
+       "photo": "media/backpack-orange-pocket.webp",
+       "alt": "Front pocket of the backpack in orange, close up"
+      },
+      {
+       "photo": "media/backpack-orange-handle.webp",
+       "alt": "Carry handle of the backpack in orange, close up"
+      }
+     ]
     },
     {
      "name": "Purple",
      "hex": "#6b3fa0",
      "left": 25,
      "photo": "media/backpack-purple.webp",
-     "alt": "Backpack in purple"
+     "alt": "Backpack in purple",
+     "more": [
+      {
+       "photo": "media/backpack-purple-pocket.webp",
+       "alt": "Front pocket of the backpack in purple, close up"
+      },
+      {
+       "photo": "media/backpack-purple-handle.webp",
+       "alt": "Carry handle of the backpack in purple, close up"
+      }
+     ]
     },
     {
      "name": "Green",
      "hex": "#2f7d4a",
      "left": 25,
      "photo": "media/backpack-green.webp",
-     "alt": "Backpack in green"
+     "alt": "Backpack in green",
+     "more": [
+      {
+       "photo": "media/backpack-green-pocket.webp",
+       "alt": "Front pocket of the backpack in green, close up"
+      },
+      {
+       "photo": "media/backpack-green-handle.webp",
+       "alt": "Carry handle of the backpack in green, close up"
+      }
+     ]
     }
    ],
    "sizes": [],

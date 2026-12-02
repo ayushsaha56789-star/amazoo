@@ -63,7 +63,10 @@ class SampleShop implements ApplicationRunner {
 
     record Past(int daysAgo, BigDecimal price) {}
 
-    record Colour(String name, String hex, int left, String photo, String alt) {}
+    /** The first photo of a colour, and maybe more of it, like close-ups. */
+    record Colour(String name, String hex, int left, String photo, String alt, @Nullable List<Shot> more) {}
+
+    record Shot(String photo, String alt) {}
 
     SampleShop(JsonMapper json, Catalogue catalogue, CatalogueEditor editor, Prices prices, Stock stock, MediaStore media,
             Delivery delivery, Clock clock) {
@@ -96,6 +99,7 @@ class SampleShop implements ApplicationRunner {
             for (var s : samples.products) {
                 if (p.name().equals(s.name) && p.label().makerName().equals(samples.label.makerName())) {
                     addColours(p, s);
+                    addPhotos(p.id(), s);
                     addVideo(p, s);
                 }
             }
@@ -134,6 +138,24 @@ class SampleShop implements ApplicationRunner {
                         prices.set(v.id(), past.price, clock.instant().minus(Duration.ofDays(past.daysAgo)));
                     }
                     stock.set(v.id(), s.soldOutSizes.contains(v.size()) ? 0 : c.left);
+                }
+            }
+        }
+    }
+
+    /**
+     * A colour that still has only its first photo gets the other photos of the samples, after it. A colour whose photos
+     * somebody has changed in the admin is left as it is.
+     */
+    private void addPhotos(long id, Sample s) throws IOException {
+        if (s.colours.stream().allMatch(c -> c.more == null || c.more.isEmpty())) {
+            return;
+        }
+        var photos = catalogue.product(id).orElseThrow().photos();
+        for (var c : s.colours) {
+            if (c.more != null && photos.stream().filter(x -> x.colour().equals(c.name)).count() == 1) {
+                for (var shot : c.more) {
+                    editor.addPhoto(id, media.addPhoto(file(shot.photo)).id(), c.name, shot.alt);
                 }
             }
         }

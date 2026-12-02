@@ -2,7 +2,7 @@ import { Location } from '@angular/common';
 import { Component, computed, effect, inject, input, linkedSignal, makeStateKey, TransferState } from '@angular/core';
 import { Meta } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
-import { type Colour, Icon, isZero, Messages, Photo, type ProductPage, Rupees } from 'ui';
+import { type Colour, Icon, isZero, Messages, type ProductPage, Rupees } from 'ui';
 
 import { API_BASE } from '../core/api';
 import { Pages } from '../core/pages';
@@ -10,13 +10,14 @@ import { takes } from '../core/press';
 import { Shop } from '../core/shop';
 import { Missing } from '../pages/missing';
 import { Chart } from './chart';
+import { Gallery } from './gallery';
 import { PinBox } from './pin-box';
 
 const TODAY = makeStateKey<string>('today');
 
 @Component({
   selector: 'shop-product',
-  imports: [RouterLink, Icon, Photo, Rupees, Missing, Chart, PinBox],
+  imports: [RouterLink, Icon, Rupees, Missing, Chart, Gallery, PinBox],
   templateUrl: './product.html',
   styleUrl: './product.css',
 })
