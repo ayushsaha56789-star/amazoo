@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, TestInfo } from '@playwright/test';
 
 import { ADMIN, asSampleOwner } from './admin';
 import { bigEnoughToPress, expect, fitsTheScreen, heading, open, test, usableByEverybody } from './test';
@@ -16,8 +16,11 @@ async function fine(page: Page): Promise<void> {
 /** The bar at the bottom that says what just happened. */
 const bar = (page: Page) => page.locator('ui-message-bar');
 
+/** The screen size in letters: names and words with it stay apart, as both sizes run at the same time. */
+const screen = (info: TestInfo) => (info.project.use.isMobile ? 'phone' : 'laptop');
+
 /** Different in every run and on every screen size, so that runs side by side do not meet. */
-const uniqueOf = (project: string) => `${Date.now().toString(36)}-${project}`;
+const uniqueOf = (info: TestInfo) => `${Date.now().toString(36)}-${screen(info)}`;
 
 /** A square photo, made by the browser, large enough for the shop: at least 600 pixels on each side. */
 async function photo(page: Page): Promise<Buffer> {
@@ -39,7 +42,7 @@ async function photo(page: Page): Promise<Buffer> {
 }
 
 test('departments are added, renamed, moved and removed', async ({ page }, info) => {
-  const name = `Test department ${uniqueOf(info.project.name)}`;
+  const name = `Test department ${uniqueOf(info)}`;
   const renamed = `${name} again`;
   await asSampleOwner(page);
   await open(page, `${ADMIN}/departments`);
@@ -75,7 +78,7 @@ test.describe('a product', () => {
   test('is added, gets a size, a price, a stock and a photo, goes on sale and off again', async ({ page, isMobile }, info) => {
     // the server prepares a video with ffmpeg, which can take a minute
     test.setTimeout(240_000);
-    const unique = uniqueOf(info.project.name);
+    const unique = uniqueOf(info);
     const name = `Test umbrella ${unique}`;
     const sku = `TEST-${unique}`.toUpperCase();
     const line = `${name}, Navy`;
@@ -220,7 +223,7 @@ test.describe('a product that is not there', () => {
 test('the search learns new words and forgets them again', async ({ page }, info) => {
   // letters only, as shoppers type words: the time in letters, and the screen size
   const letters = [...Date.now().toString(26)].map((d) => String.fromCharCode(97 + parseInt(d, 26))).join('');
-  const word = `zq${letters}${info.project.name}`;
+  const word = `zq${letters}${screen(info)}`;
   await asSampleOwner(page);
   await open(page, `${ADMIN}/search`);
   await expect(heading(page)).toHaveText('Search');
