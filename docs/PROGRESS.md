@@ -7,7 +7,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | Phase | What | Built | Share | Waits for you | State |
 | --- | --- | --- | --- | --- | --- |
 | 0 | Design and foundation | 13 of 14 | 92 % | 3 | in work |
-| 1 | Browse and search | 9 of 16 | 56 % | 2 | in work |
+| 1 | Browse and search | 14 of 16 | 87 % | 2 | in work |
 | 2 | Cart, wishlist, account | 0 of 11 | 0 % | 3 | not started |
 | 3 | Checkout with cash on delivery | 0 of 9 | 0 % | 2 | not started |
 | 4 | After the order | 0 of 10 | 0 % | 2 | not started |
@@ -16,7 +16,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | 7 | Online payment | 0 of 4 | 0 % | 1 | not started |
 | 8 | Grow | 0 of 8 | 0 % | 1 | not started |
 | 9 | Other sellers | 0 of 5 | 0 % | 1 | not started |
-|  | **Whole project** | 22 of 88 | **25 %** | 21 |  |
+|  | **Whole project** | 27 of 88 | **30 %** | 21 |  |
 <!-- table:end -->
 
 ## Phase 0: Design and foundation
@@ -52,11 +52,11 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 - [x] Short product videos, muted, with captions
 - [x] The photo grows into the product page
 - [x] Label details on every product page
-- [ ] Admin: sign-in
-- [ ] Admin: products
-- [ ] Admin: prices and stock
-- [ ] Admin: photos and videos
-- [ ] Admin: search word list
+- [x] Admin: sign-in
+- [x] Admin: products
+- [x] Admin: prices and stock
+- [x] Admin: photos and videos
+- [x] Admin: search word list
 - [ ] All tests pass, and the phase is on GitHub
 - [ ] **(you)** About 20 real products with photos, videos, prices and label details
 - [ ] **(you)** A few people who have never seen the shop try the search

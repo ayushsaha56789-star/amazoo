@@ -16,6 +16,14 @@ export interface Place {
 
 /** The places of the admin website, in the order of the menu. The routes are made from this list too. */
 export const MENU: readonly Place[] = [
+  { path: 'products', label: 'Products', load: () => import('../products/routes').then((m) => m.PRODUCTS) },
+  { path: 'stock', label: 'Stock and prices', load: () => import('../stock/stock-page').then((m) => m.StockPage) },
+  {
+    path: 'departments',
+    label: 'Departments',
+    load: () => import('../departments/departments-page').then((m) => m.DepartmentsPage),
+  },
+  { path: 'search', label: 'Search', load: () => import('../search/search-page').then((m) => m.SearchPage) },
   { path: 'staff', label: 'Staff', owners: true, load: () => import('../staff/staff-page').then((m) => m.StaffPage) },
   { path: 'log', label: 'Log', owners: true, load: () => import('../log/log-page').then((m) => m.LogPage) },
 ];
