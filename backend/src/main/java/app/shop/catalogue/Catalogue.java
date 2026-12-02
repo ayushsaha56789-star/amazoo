@@ -108,6 +108,46 @@ public class Catalogue {
         return jdbc.sql("select not exists (select 1 from product)").query(Boolean.class).single();
     }
 
+    /** How many products a department has, and how many of them are on sale. */
+    public record Count(int products, int live) {}
+
+    /**
+     * Every product, also drafts and stopped ones, in the order of the shop. The words are looked for in the name, the
+     * web address and the SKUs; empty words find everything.
+     */
+    public List<Product> all(String words, @Nullable State state, @Nullable Long category) {
+        var like = "%" + words.strip().toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                + "%";
+        return whole(jdbc.sql(PRODUCT + """
+                where (cast(:state as text) is null or p.state = :state)
+                  and (cast(:category as bigint) is null or p.category_id = :category)
+                  and (lower(p.name) like :like or p.slug like :like
+                       or exists (select 1 from product_variant v where v.product_id = p.id and lower(v.sku) like :like))
+                order by p.position, p.id
+                """)
+                .param("state", state == null ? null : state.name().toLowerCase(Locale.ROOT), java.sql.Types.VARCHAR)
+                .param("category", category, java.sql.Types.BIGINT).param("like", like)
+                .query(Catalogue::row).list());
+    }
+
+    /** Per department id. A department without products is left out. */
+    public Map<Long, Count> counts() {
+        var counts = new HashMap<Long, Count>();
+        jdbc.sql("""
+                select category_id, count(*) as products, count(*) filter (where state = 'live') as live
+                from product group by category_id
+                """).query(rs -> {
+                    counts.put(rs.getLong("category_id"), new Count(rs.getInt("products"), rs.getInt("live")));
+                });
+        return counts;
+    }
+
+    /** The product somebody changed last, if there is one. */
+    public Optional<Product> lastChanged() {
+        return whole(jdbc.sql(PRODUCT + "order by p.changed_at desc, p.id desc limit 1").query(Catalogue::row).list())
+                .stream().findFirst();
+    }
+
     private List<Product> whole(List<Product> bare) {
         if (bare.isEmpty()) {
             return bare;

@@ -83,8 +83,11 @@ class Films {
             throw new Refused("file", "This server cannot prepare videos, because the program ffmpeg is missing.");
         }
         var kind = kind(upload);
+        // One video at a time keeps the shop quick for shoppers. Who comes second waits a little, but not for ever.
         try {
-            turn.acquire();
+            if (!turn.tryAcquire(4, TimeUnit.MINUTES)) {
+                throw new Refused("file", "Another video is being prepared right now. Please try again in a few minutes.");
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new Refused("file", "The server is stopping. Please try again in a minute.");

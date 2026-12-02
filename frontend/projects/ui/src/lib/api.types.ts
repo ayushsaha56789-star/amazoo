@@ -4,6 +4,38 @@
  */
 
 export interface paths {
+    "/api/admin/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put: operations["order"];
+        post: operations["add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/departments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["rename"];
+        post?: never;
+        delete: operations["remove_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/log": {
         parameters: {
             query?: never;
@@ -14,6 +46,198 @@ export interface paths {
         get: operations["log"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/prices/{variant}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["price"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_1"];
+        put?: never;
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["form"];
+        put: operations["change_2"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/products/{id}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["orderPhotos"];
+        post: operations["addPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/products/{id}/photos/{photo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["changePhoto"];
+        post?: never;
+        delete: operations["removePhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/products/{id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["state"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/products/{id}/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["variants"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/products/{id}/videos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["orderVideos"];
+        post: operations["addVideo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/products/{id}/videos/{video}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["changeVideo"];
+        post?: never;
+        delete: operations["removeVideo"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/products/new": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["fresh"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["missed_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/searches/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["done"];
         delete?: never;
         options?: never;
         head?: never;
@@ -44,7 +268,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["change"];
+        put: operations["change_1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -94,6 +318,86 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["on"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/stock/{variant}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["stock"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["page"];
+        put?: never;
+        post: operations["add_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/words/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["change"];
+        post?: never;
+        delete: operations["remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/words/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["understand"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -465,6 +769,22 @@ export interface components {
             name: string;
             slug: string;
         };
+        DepartmentRow: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            live: number;
+            name: string;
+            /** Format: int32 */
+            products: number;
+            slug: string;
+        };
+        DepartmentText: {
+            name: string;
+        };
+        DoneText: {
+            words: string;
+        };
         Filter: {
             kind: string;
             label: string;
@@ -475,6 +795,17 @@ export interface components {
             email: string;
             name: string;
             password: string;
+        };
+        Image: {
+            alt: string;
+            /** Format: int32 */
+            height: number;
+            /** Format: uuid */
+            id: string;
+            tone: string;
+            /** Format: int32 */
+            width: number;
+            widths: number[];
         };
         Invitation: {
             email: string;
@@ -490,6 +821,21 @@ export interface components {
         LabelLine: {
             name: string;
             value: string;
+        };
+        LabelText: {
+            careAddress: string;
+            /** Format: email */
+            careEmail: string;
+            careName: string;
+            carePhone: string;
+            commonName: string;
+            countryOfOrigin: string;
+            makerAddress: string;
+            makerName: string;
+            makerRole: string;
+            netQuantity: string;
+            unitAmount?: number;
+            unitName: string;
         };
         Link: {
             /** Format: int64 */
@@ -537,6 +883,14 @@ export interface components {
         Missed: {
             q?: string;
         };
+        MissedSearch: {
+            /** Format: date-time */
+            last: string;
+            leftOut: string;
+            /** Format: int32 */
+            times: number;
+            words: string;
+        };
         Money: {
             delivery: string;
             door: string;
@@ -567,6 +921,17 @@ export interface components {
             address: string;
             secret: string;
         };
+        PhotoRow: {
+            alt: string;
+            colour: string;
+            /** Format: int64 */
+            id: number;
+            image: components["schemas"]["Image"];
+        };
+        PhotoText: {
+            alt: string;
+            colour: string;
+        };
         Picture: {
             alt: string;
             /** Format: int32 */
@@ -587,6 +952,30 @@ export interface components {
             /** Format: date */
             from: string;
         };
+        PriceText: {
+            price: number;
+        };
+        ProductForm: {
+            canFilm: boolean;
+            /** Format: int64 */
+            id: number;
+            missing: string[];
+            photos: components["schemas"]["PhotoRow"][];
+            slug: string;
+            state: string;
+            text: components["schemas"]["ProductText"];
+            variants: components["schemas"]["VariantRow"][];
+            videos: components["schemas"]["VideoRow"][];
+        };
+        ProductList: {
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pages: number;
+            rows: components["schemas"]["ProductRow"][];
+            /** Format: int32 */
+            total: number;
+        };
         ProductPage: {
             arrival: components["schemas"]["Arrival"];
             choices: components["schemas"]["Choice"][];
@@ -602,6 +991,36 @@ export interface components {
             slug: string;
             summary: string;
             videos: components["schemas"]["Clip"][];
+        };
+        ProductRow: {
+            department: string;
+            fewLeft: boolean;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            left: number;
+            missing: string[];
+            name: string;
+            photo?: components["schemas"]["Image"];
+            priceFrom?: number;
+            /** Format: int32 */
+            sizes: number;
+            state: string;
+        };
+        ProductText: {
+            /** Format: int64 */
+            department?: number;
+            /** Format: int32 */
+            dispatchDays?: number;
+            facts: string[];
+            label: components["schemas"]["LabelText"];
+            name: string;
+            /** Format: int32 */
+            returnDays?: number;
+            summary: string;
+            tags: components["schemas"]["TagText"][];
+            /** Format: int32 */
+            version?: number;
         };
         Reel: {
             card: components["schemas"]["Card"];
@@ -621,6 +1040,9 @@ export interface components {
             /** @enum {string} */
             role: "OWNER" | "PRODUCTS" | "PRICES";
         };
+        Sequence: {
+            ids: number[];
+        };
         ShopInfo: {
             cashLimit: string;
             deliveryCharge: string;
@@ -635,8 +1057,92 @@ export interface components {
         Spares: {
             codes: string[];
         };
+        StateText: {
+            state: string;
+        };
+        StockList: {
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pages: number;
+            rows: components["schemas"]["StockRow"][];
+            /** Format: int32 */
+            total: number;
+        };
+        StockRow: {
+            colour: string;
+            few: boolean;
+            /** Format: int32 */
+            left: number;
+            mrp?: number;
+            name: string;
+            price?: number;
+            /** Format: int64 */
+            product: number;
+            size: string;
+            sku: string;
+            state: string;
+            /** Format: int64 */
+            variant: number;
+        };
+        StockText: {
+            /** Format: int32 */
+            left: number;
+        };
+        TagText: {
+            kind: string;
+            value: string;
+        };
         Token: {
             token: string;
+        };
+        Understood: {
+            chips: string[];
+            leftOut: string[];
+            near: boolean;
+            products: string[];
+            repairs: string[];
+            /** Format: int32 */
+            total: number;
+            words: string;
+        };
+        VariantRow: {
+            colour: string;
+            colourHex: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            left: number;
+            mrp?: number;
+            price?: number;
+            size: string;
+            sku: string;
+        };
+        Variants: {
+            variants: components["schemas"]["VariantText"][];
+        };
+        VariantText: {
+            colour: string;
+            colourHex: string;
+            /** Format: int64 */
+            id?: number;
+            mrp?: number;
+            size: string;
+            sku: string;
+        };
+        VideoRow: {
+            caption: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: uuid */
+            media: string;
+            poster: components["schemas"]["Image"];
+            /** Format: double */
+            seconds: number;
+            widths: number[];
+        };
+        VideoText: {
+            caption: string;
         };
         View: {
             people: components["schemas"]["Member"][];
@@ -652,6 +1158,31 @@ export interface components {
             repairs: components["schemas"]["Repair"][];
             /** Format: int32 */
             total: number;
+        };
+        WordKind: {
+            code: string;
+            help: string;
+            label: boolean;
+            name: string;
+            value: boolean;
+        };
+        WordLine: {
+            /** Format: int64 */
+            id: number;
+            kind: string;
+            label: string;
+            value: string;
+            words: string[];
+        };
+        WordsPage: {
+            kinds: components["schemas"]["WordKind"][];
+            lines: components["schemas"]["WordLine"][];
+        };
+        WordText: {
+            kind: string;
+            label: string;
+            value: string;
+            words: string[];
         };
         Work: {
             name: string;
@@ -675,16 +1206,22 @@ export type Clip = components['schemas']['Clip'];
 export type Code = components['schemas']['Code'];
 export type Colour = components['schemas']['Colour'];
 export type Department = components['schemas']['Department'];
+export type DepartmentRow = components['schemas']['DepartmentRow'];
+export type DepartmentText = components['schemas']['DepartmentText'];
+export type DoneText = components['schemas']['DoneText'];
 export type Filter = components['schemas']['Filter'];
 export type First = components['schemas']['First'];
+export type Image = components['schemas']['Image'];
 export type Invitation = components['schemas']['Invitation'];
 export type Invite = components['schemas']['Invite'];
 export type LabelLine = components['schemas']['LabelLine'];
+export type LabelText = components['schemas']['LabelText'];
 export type Link = components['schemas']['Link'];
 export type LogEntry = components['schemas']['LogEntry'];
 export type Me = components['schemas']['Me'];
 export type Member = components['schemas']['Member'];
 export type Missed = components['schemas']['Missed'];
+export type MissedSearch = components['schemas']['MissedSearch'];
 export type Money = components['schemas']['Money'];
 export type NewLink = components['schemas']['NewLink'];
 export type NewPhone = components['schemas']['NewPhone'];
@@ -692,22 +1229,161 @@ export type OnlyPassword = components['schemas']['OnlyPassword'];
 export type Option = components['schemas']['Option'];
 export type Password = components['schemas']['Password'];
 export type Phone = components['schemas']['Phone'];
+export type PhotoRow = components['schemas']['PhotoRow'];
+export type PhotoText = components['schemas']['PhotoText'];
 export type Picture = components['schemas']['Picture'];
 export type Place = components['schemas']['Place'];
 export type PricePoint = components['schemas']['PricePoint'];
+export type PriceText = components['schemas']['PriceText'];
+export type ProductForm = components['schemas']['ProductForm'];
+export type ProductList = components['schemas']['ProductList'];
 export type ProductPage = components['schemas']['ProductPage'];
+export type ProductRow = components['schemas']['ProductRow'];
+export type ProductText = components['schemas']['ProductText'];
 export type Reel = components['schemas']['Reel'];
 export type Reels = components['schemas']['Reels'];
 export type Repair = components['schemas']['Repair'];
 export type RoleInfo = components['schemas']['RoleInfo'];
+export type Sequence = components['schemas']['Sequence'];
 export type ShopInfo = components['schemas']['ShopInfo'];
 export type Spares = components['schemas']['Spares'];
+export type StateText = components['schemas']['StateText'];
+export type StockList = components['schemas']['StockList'];
+export type StockRow = components['schemas']['StockRow'];
+export type StockText = components['schemas']['StockText'];
+export type TagText = components['schemas']['TagText'];
 export type Token = components['schemas']['Token'];
+export type Understood = components['schemas']['Understood'];
+export type VariantRow = components['schemas']['VariantRow'];
+export type Variants = components['schemas']['Variants'];
+export type VariantText = components['schemas']['VariantText'];
+export type VideoRow = components['schemas']['VideoRow'];
+export type VideoText = components['schemas']['VideoText'];
 export type View = components['schemas']['View'];
 export type Wall = components['schemas']['Wall'];
+export type WordKind = components['schemas']['WordKind'];
+export type WordLine = components['schemas']['WordLine'];
+export type WordsPage = components['schemas']['WordsPage'];
+export type WordText = components['schemas']['WordText'];
 export type Work = components['schemas']['Work'];
 export type $defs = Record<string, never>;
 export interface operations {
+    list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DepartmentRow"][];
+                };
+            };
+        };
+    };
+    order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Sequence"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DepartmentRow"][];
+                };
+            };
+        };
+    };
+    add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepartmentText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DepartmentRow"][];
+                };
+            };
+        };
+    };
+    rename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepartmentText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DepartmentRow"][];
+                };
+            };
+        };
+    };
+    remove_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DepartmentRow"][];
+                };
+            };
+        };
+    };
     log: {
         parameters: {
             query?: {
@@ -730,6 +1406,459 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["LogEntry"][];
                 };
+            };
+        };
+    };
+    price: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                variant: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StockRow"];
+                };
+            };
+        };
+    };
+    list_1: {
+        parameters: {
+            query?: {
+                department?: number | null;
+                few?: boolean;
+                page?: number;
+                q?: string;
+                state?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductList"];
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductForm"];
+                };
+            };
+        };
+    };
+    form: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductForm"];
+                };
+            };
+        };
+    };
+    change_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductForm"];
+                };
+            };
+        };
+    };
+    orderPhotos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Sequence"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductForm"];
+                };
+            };
+        };
+    };
+    addPhoto: {
+        parameters: {
+            query?: {
+                alt?: string;
+                colour?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductForm"];
+                };
+            };
+        };
+    };
+    changePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                photo: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhotoText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductForm"];
+                };
+            };
+        };
+    };
+    removePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                photo: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductForm"];
+                };
+            };
+        };
+    };
+    state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StateText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductForm"];
+                };
+            };
+        };
+    };
+    variants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Variants"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductForm"];
+                };
+            };
+        };
+    };
+    orderVideos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Sequence"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductForm"];
+                };
+            };
+        };
+    };
+    addVideo: {
+        parameters: {
+            query?: {
+                caption?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductForm"];
+                };
+            };
+        };
+    };
+    changeVideo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                video: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VideoText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductForm"];
+                };
+            };
+        };
+    };
+    removeVideo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                video: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductForm"];
+                };
+            };
+        };
+    };
+    fresh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductText"];
+                };
+            };
+        };
+    };
+    missed_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MissedSearch"][];
+                };
+            };
+        };
+    };
+    done: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DoneText"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -777,7 +1906,7 @@ export interface operations {
             };
         };
     };
-    change: {
+    change_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -864,6 +1993,170 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_2: {
+        parameters: {
+            query?: {
+                few?: boolean;
+                page?: number;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StockList"];
+                };
+            };
+        };
+    };
+    stock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                variant: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StockRow"];
+                };
+            };
+        };
+    };
+    page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WordsPage"];
+                };
+            };
+        };
+    };
+    add_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WordText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WordsPage"];
+                };
+            };
+        };
+    };
+    change: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WordText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WordsPage"];
+                };
+            };
+        };
+    };
+    remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WordsPage"];
+                };
+            };
+        };
+    };
+    understand: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Understood"];
+                };
             };
         };
     };
