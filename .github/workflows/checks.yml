@@ -78,8 +78,8 @@ jobs:
         shell: bash
         run: |
           build() { docker build "$@" . 2>&1 | tee build.log; }
-          # no tests run in here, so a second try only helps against a download that failed
-          image() { build "$@" || { sleep 20 && build "$@"; }; }
+          # no tests run in here, so more tries only help against a download that failed
+          image() { build "$@" || { sleep 30 && build "$@"; } || { sleep 90 && build "$@"; }; }
           image -f infra/server/backend.Dockerfile
           image -f infra/server/frontend.Dockerfile --target website
           image -f infra/server/frontend.Dockerfile --target door
