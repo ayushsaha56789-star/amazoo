@@ -1,3 +1,4 @@
+import { ADMIN, asSampleOwner } from './admin';
 import {
   bigEnoughToPress,
   expect,
@@ -9,8 +10,6 @@ import {
   usableByEverybody,
   wideLetters,
 } from './test';
-
-const ADMIN = 'http://localhost:4201';
 
 const pages = {
   'the first page': '/',
@@ -75,6 +74,7 @@ test('the PIN box and its mistake can be used by everybody', async ({ page }) =>
 });
 
 test('the admin website shows that everything runs', async ({ page }) => {
+  await asSampleOwner(page);
   await open(page, ADMIN);
   await expect(page.getByText('The server and the database are running.')).toBeVisible();
 });

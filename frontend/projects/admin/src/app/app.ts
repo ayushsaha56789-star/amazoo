@@ -1,29 +1,52 @@
-import { Component, resource } from '@angular/core';
-import type { ShopInfo, Wall } from 'ui';
+import { Component, computed, effect, type ElementRef, inject, untracked, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { MessageBar, Messages } from 'ui';
+import { filter, skip } from 'rxjs';
 
-const ask = async <T>(path: string): Promise<T> => {
-  const response = await fetch(path, { signal: AbortSignal.timeout(10_000) });
-  if (!response.ok) throw new Error(String(response.status));
-  return response.json();
-};
+import { MENU } from './core/menu';
+import { Server } from './core/server';
+import { Staff } from './core/staff';
 
-/** Phase 0: shows that the admin website, the server and the database work together. Phase 1 brings the real pages. */
+/** The frame around every page of the admin website: who is signed in, and the places this person may open. */
 @Component({
   selector: 'admin-root',
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, MessageBar],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
 export class App {
-  protected readonly state = resource({
-    loader: async () => {
-      const [info, wall] = await Promise.all([ask<ShopInfo>('/api/shop'), ask<Wall>('/api/shop/products')]);
-      return {
-        name: info.name,
-        departments: info.departments.length,
-        products: wall.cards.length,
-        soldOut: wall.cards.filter((c) => c.soldOut).length,
-        place: `${info.place.name} ${info.place.pin}`,
-      };
-    },
-  });
+  protected readonly staff = inject(Staff);
+  private readonly server = inject(Server);
+  private readonly router = inject(Router);
+  private readonly messages = inject(Messages);
+  private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
+
+  protected readonly places = computed(() => [
+    { path: '/', label: 'Overview' },
+    ...MENU.filter((p) => !p.owners || this.staff.owner()).map((p) => ({ path: `/${p.path}`, label: p.label })),
+  ]);
+
+  constructor() {
+    effect(() => {
+      if (this.server.gone()) untracked(() => void this.again());
+    });
+    // a new page: screen readers start reading at its top, and the Tab key goes on from there
+    this.router.events
+      .pipe(
+        filter((e) => e instanceof NavigationEnd),
+        skip(1),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.main().nativeElement.focus({ preventScroll: true }));
+  }
+
+  /** The server no longer knows this browser, for example after a new password on another device. */
+  private async again(): Promise<void> {
+    const me = await this.staff.load().catch(() => null);
+    if (me?.stage === 'IN') return;
+    const back = this.router.url;
+    await this.router.navigate(['/sign-in'], { queryParams: back === '/' ? {} : { back } });
+    this.messages.say('Please sign in again.');
+  }
 }

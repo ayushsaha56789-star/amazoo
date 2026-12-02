@@ -1,0 +1,51 @@
+import { computed, inject, Service, signal } from '@angular/core';
+import type { Me } from 'ui';
+
+import { Server } from './server';
+
+export type Role = Me['roles'][number];
+
+/** The names of the kinds of work, as the pages say them. */
+export const ROLE_NAMES: Readonly<Record<Role, string>> = {
+  OWNER: 'Owner',
+  PRODUCTS: 'Products and stock',
+  PRICES: 'Prices',
+};
+
+/** Who uses the admin website, and how far they have come in signing in. */
+@Service()
+export class Staff {
+  private readonly server = inject(Server);
+
+  /** Null until the server has answered once. */
+  readonly me = signal<Me | null>(null);
+  readonly signedIn = computed(() => this.me()?.stage === 'IN');
+  readonly owner = computed(() => this.may('OWNER'));
+
+  async load(): Promise<Me> {
+    const me = await this.server.get<Me>('/api/staff/me');
+    this.me.set(me);
+    return me;
+  }
+
+  /** Owners may do everything. */
+  may(role: Role): boolean {
+    const roles = this.me()?.roles ?? [];
+    return roles.includes('OWNER') || roles.includes(role);
+  }
+
+  /** The server answered a step of signing in with who this is now. */
+  took(me: Me): void {
+    this.me.set(me);
+  }
+
+  /** Is this the person signed in? The server tells the others apart by their e-mail address. */
+  isMe(email: string): boolean {
+    return this.me()?.email?.toLowerCase() === email.toLowerCase();
+  }
+
+  async signOut(): Promise<void> {
+    await this.server.send('POST', '/api/staff/sign-out');
+    await this.load();
+  }
+}

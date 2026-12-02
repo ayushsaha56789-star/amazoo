@@ -1,1 +1,112 @@
-/* The shared styles are in projects/ui/src/styles, listed in angular.json. */
+/* The shared styles are in projects/ui/src/styles, listed in angular.json. These are only for the admin website. */
+
+/* no tabs at the bottom here, so the message bar sits low on phones too */
+:root {
+  --tabs: 0px;
+}
+@media (min-width: 641px) {
+  /* the menu stays at the top: what gets the focus never hides under it */
+  html {
+    scroll-padding-top: calc(var(--head) + 76px);
+  }
+}
+
+/* the admin has longer button names: on a narrow screen they break into two lines instead of sticking out */
+.btn {
+  padding-block: 10px;
+  white-space: normal;
+  text-align: center;
+}
+.btn.s {
+  padding-block: 8px;
+}
+
+.page {
+  display: grid;
+  gap: 24px;
+  align-content: start;
+  padding-block: 28px 64px;
+}
+.form {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 440px);
+}
+.field {
+  display: grid;
+  gap: 6px;
+}
+.hint {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--mut);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.stack {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+fieldset {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.tick {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: var(--tap);
+  padding-block: 10px;
+  cursor: pointer;
+}
+.tick input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  accent-color: var(--acc);
+}
+/* a short list of facts: the name of each on the left, the value on the right */
+.facts {
+  display: grid;
+  width: min(100%, 520px);
+  padding-block: 8px;
+}
+.facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding-block: 8px;
+}
+.facts > div + div {
+  border-top: 1px solid var(--line);
+}
+.facts dt {
+  color: var(--mut);
+}
+.facts dd {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.code {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  letter-spacing: 0.02em;
+}
+.field-in[aria-invalid='true'] {
+  border-color: var(--sig);
+}

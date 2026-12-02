@@ -1,12 +1,42 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import type { Me } from 'ui';
 
 import { App } from './app';
+import { Staff } from './core/staff';
 
-describe('the overview', () => {
-  it('says so when the server cannot be reached', async () => {
-    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('no connection'));
-    const page = TestBed.createComponent(App);
-    await page.whenStable();
-    expect(page.nativeElement.textContent).toContain('The server cannot be reached.');
+const someone = (roles: Me['roles']): Me => ({
+  stage: 'IN',
+  name: 'Asha',
+  email: 'asha@example.in',
+  roles,
+  spares: 8,
+  first: false,
+  sample: false,
+});
+
+/** The names in the menu, for whoever is signed in. */
+async function menu(me: Me | null): Promise<string[]> {
+  TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  if (me) TestBed.inject(Staff).took(me);
+  const frame = TestBed.createComponent(App);
+  await frame.whenStable();
+  return [...(frame.nativeElement as HTMLElement).querySelectorAll('nav a')].map((a) => a.textContent?.trim() ?? '');
+}
+
+describe('the frame', () => {
+  it('shows no menu before signing in', async () => {
+    expect(await menu(null)).toEqual([]);
+  });
+
+  it('shows owners the staff and the log', async () => {
+    expect(await menu(someone(['OWNER']))).toEqual(expect.arrayContaining(['Overview', 'Staff', 'Log']));
+  });
+
+  it('keeps the staff and the log from the others', async () => {
+    const shown = await menu(someone(['PRODUCTS', 'PRICES']));
+    expect(shown).toContain('Overview');
+    expect(shown).not.toContain('Staff');
+    expect(shown).not.toContain('Log');
   });
 });

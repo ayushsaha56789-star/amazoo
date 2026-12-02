@@ -1,24 +1,92 @@
-main {
-  display: grid;
-  gap: 16px;
-  justify-items: start;
-  padding-block: 32px;
-}
-dl {
-  width: min(100%, 420px);
-}
-dl div {
+:host {
   display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding-block: 8px;
+  flex-direction: column;
+  min-height: 100svh;
 }
-dl div + div {
-  border-top: 1px solid var(--line);
+main {
+  flex: 1;
 }
-dt {
-  color: var(--mut);
+.skip {
+  position: fixed;
+  z-index: 50;
+  left: 8px;
+  top: 8px;
 }
-dd {
+.skip:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+header {
+  position: relative;
+  z-index: 20;
+  background: var(--s1);
+  border-bottom: 1px solid var(--line);
+  padding-top: env(safe-area-inset-top, 0px);
+  view-transition-name: frame;
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--head);
+}
+.logo {
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: -0.04em;
+  text-decoration: none;
+  margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+.who,
+nav a {
+  border-radius: var(--radius);
+  text-decoration: none;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.who {
+  display: block;
+  max-width: 60%;
+  padding: 0 12px;
+  line-height: var(--tap);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* more places than fit on a phone: the row slides sideways */
+nav {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-block: 4px 8px;
+}
+nav a {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 14px;
+}
+.who[aria-current],
+nav a[aria-current] {
+  background: var(--s3);
   font-weight: 600;
+}
+
+@media (hover: hover) {
+  .who:hover,
+  nav a:hover {
+    background: var(--s3);
+  }
+}
+/* on a big screen the menu stays in view; on a phone it would take too much of the screen */
+@media (min-width: 641px) {
+  header {
+    position: sticky;
+    top: 0;
+  }
 }
