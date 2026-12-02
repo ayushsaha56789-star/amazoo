@@ -45,12 +45,15 @@ export async function watchMovement(page: Page): Promise<void> {
 
 export const seenMoving = (page: Page) => page.evaluate(() => [...new Set((window as unknown as Watched).moving)]);
 
-/** Waits until nothing moves any more, except the bar of a video that plays. */
+/**
+ * Waits until nothing moves any more, except the bar of a video that plays. The message bar is a ".bar" too, but it
+ * is waited for: while it fades in, its words would be measured too pale.
+ */
 export const stillness = (page: Page) =>
   page.waitForFunction(() =>
     document
       .getAnimations()
-      .every((a) => a.playState !== 'running' || (a.effect as KeyframeEffect).target?.closest('.bar')),
+      .every((a) => a.playState !== 'running' || (a.effect as KeyframeEffect).target?.closest('shop-reel .bar')),
   );
 
 /** The rules of WCAG 2.2, levels A and AA, as far as a program can check them. */
