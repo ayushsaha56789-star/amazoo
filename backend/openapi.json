@@ -54,11 +54,134 @@
           "soldOut" : {
             "type" : "boolean"
           },
+          "variant" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
           "video" : {
             "type" : "boolean"
           }
         },
         "required" : [ "arrival", "colour", "name", "price", "slug", "soldOut", "video" ],
+        "type" : "object"
+      },
+      "CartChange" : {
+        "properties" : {
+          "key" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "quantity" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "CartLine" : {
+        "properties" : {
+          "colour" : {
+            "type" : "string"
+          },
+          "each" : {
+            "type" : "string"
+          },
+          "left" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "most" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "picture" : {
+            "$ref" : "#/components/schemas/Picture"
+          },
+          "quantity" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "stand" : {
+            "enum" : [ "OK", "FEW", "SOLD_OUT", "STOPPED" ],
+            "type" : "string"
+          },
+          "sum" : {
+            "type" : "string"
+          },
+          "variant" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "was" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "colour", "each", "most", "name", "quantity", "size", "slug", "stand", "sum", "variant" ],
+        "type" : "object"
+      },
+      "CartPage" : {
+        "properties" : {
+          "arrival" : {
+            "$ref" : "#/components/schemas/Arrival"
+          },
+          "count" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CartLine"
+            },
+            "type" : "array"
+          },
+          "place" : {
+            "$ref" : "#/components/schemas/Place"
+          },
+          "total" : {
+            "$ref" : "#/components/schemas/CartTotal"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "count", "lines", "place", "total", "version" ],
+        "type" : "object"
+      },
+      "CartTotal" : {
+        "properties" : {
+          "cashLimit" : {
+            "type" : "string"
+          },
+          "delivery" : {
+            "type" : "string"
+          },
+          "door" : {
+            "type" : "string"
+          },
+          "freeFrom" : {
+            "type" : "string"
+          },
+          "items" : {
+            "type" : "string"
+          },
+          "overCashLimit" : {
+            "type" : "boolean"
+          },
+          "toFree" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "cashLimit", "delivery", "door", "freeFrom", "items", "overCashLimit" ],
         "type" : "object"
       },
       "Change" : {
@@ -2837,6 +2960,76 @@
           }
         },
         "tags" : [ "storefront-controller" ]
+      }
+    },
+    "/api/shop/cart" : {
+      "get" : {
+        "operationId" : "cart",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "pin",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CartPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cart-controller" ]
+      }
+    },
+    "/api/shop/cart/{variant}" : {
+      "put" : {
+        "operationId" : "set",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "variant",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pin",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CartChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CartPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cart-controller" ]
       }
     },
     "/api/shop/missed" : {

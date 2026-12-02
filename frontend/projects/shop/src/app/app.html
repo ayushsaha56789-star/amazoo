@@ -7,15 +7,26 @@
     </a>
     <nav aria-label="Main">
       @for (p of places; track p.to) {
-        <a
-          [routerLink]="p.to"
-          routerLinkActive
-          #here="routerLinkActive"
-          [routerLinkActiveOptions]="{ exact: p.to === '/' }"
-          [attr.aria-current]="here.isActive || (p.to === '/' && inShop()) ? 'page' : null"
-        >
-          <ui-icon [name]="p.icon" />{{ p.name }}
-        </a>
+        @if (p.to === '/cart') {
+          <a href="/cart" [attr.aria-current]="onCart() ? 'page' : null" [attr.aria-label]="cartName()" (click)="toCart($event)">
+            <ui-icon name="cart" />Cart
+            @if (cart.count(); as n) {
+              @for (shown of [n]; track shown) {
+                <span class="n" aria-hidden="true" animate.enter="bump">{{ shown }}</span>
+              }
+            }
+          </a>
+        } @else {
+          <a
+            [routerLink]="p.to"
+            routerLinkActive
+            #here="routerLinkActive"
+            [routerLinkActiveOptions]="{ exact: p.to === '/' }"
+            [attr.aria-current]="here.isActive || (p.to === '/' && inShop()) ? 'page' : null"
+          >
+            <ui-icon [name]="p.icon" />{{ p.name }}
+          </a>
+        }
       }
     </nav>
   </div>
@@ -33,4 +44,6 @@
     </div>
   </footer>
 }
+<shop-cart-drawer />
+<shop-sizes />
 <ui-message-bar />

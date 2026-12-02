@@ -1,9 +1,21 @@
 import { Location } from '@angular/common';
-import { Component, computed, effect, inject, input, linkedSignal, makeStateKey, TransferState } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  type ElementRef,
+  inject,
+  input,
+  linkedSignal,
+  makeStateKey,
+  TransferState,
+  viewChild,
+} from '@angular/core';
 import { Meta } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { type Colour, Icon, isZero, Messages, type ProductPage, Rupees } from 'ui';
 
+import { Counter } from '../cart/counter';
 import { API_BASE } from '../core/api';
 import { Pages } from '../core/pages';
 import { takes } from '../core/press';
@@ -17,7 +29,7 @@ const TODAY = makeStateKey<string>('today');
 
 @Component({
   selector: 'shop-product',
-  imports: [RouterLink, Icon, Rupees, Missing, Chart, Gallery, PinBox],
+  imports: [RouterLink, Icon, Rupees, Missing, Chart, Gallery, PinBox, Counter],
   templateUrl: './product.html',
   styleUrl: './product.css',
 })
@@ -67,6 +79,15 @@ export class Product {
     !this.page()?.sizes.length || this.picked() ? this.shown()?.left : undefined,
   );
   protected readonly free = computed(() => isZero(this.shown()?.price.delivery ?? ''));
+  /** What "Add to cart" puts in: the chosen kind, and where there are sizes only once a size is chosen. */
+  protected readonly buying = computed(() => {
+    const c = this.shown();
+    return !c || c.soldOut || (this.page()?.sizes.length && !this.picked()) ? null : c;
+  });
+  /** Nothing of the chosen colour can be had. */
+  protected readonly soldOut = computed(() => this.ofColour().every((c) => c.soldOut));
+
+  private readonly sizeGroup = viewChild<ElementRef<HTMLElement>>('sizeGroup');
 
   constructor() {
     effect(() => {
@@ -89,6 +110,19 @@ export class Product {
       this.location.path().split('?')[0],
       new URLSearchParams(chosen).toString(),
       this.location.getState(),
+    );
+  }
+
+  /** "Add to cart" before a size is chosen: the sizes give a little shake, and the first that can be had takes the focus. */
+  protected sizeFirst(): void {
+    this.messages.say('Choose a size first.');
+    const group = this.sizeGroup()?.nativeElement;
+    if (!group) return;
+    group.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    if (group.ownerDocument.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    group.animate(
+      [{ transform: 'none' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }],
+      { duration: 300, easing: 'ease-in-out' },
     );
   }
 

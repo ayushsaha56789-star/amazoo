@@ -4,7 +4,6 @@ import { RouterLink } from '@angular/router';
 const TEXTS = {
   wishlist: ['Wishlist', 'The wishlist comes together with the cart, in phase 2 of the build.'],
   orders: ['Orders', 'Orders come together with the checkout, in phase 3 of the build.'],
-  cart: ['Cart', 'The cart comes in phase 2 of the build.'],
 } as const;
 
 /** A place of the shop that is not built yet. Every phase takes one of these away. */

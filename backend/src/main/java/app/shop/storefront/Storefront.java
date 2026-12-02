@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -17,6 +18,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import app.shop.cart.Carts;
 import app.shop.catalogue.Catalogue;
 import app.shop.catalogue.Category;
 import app.shop.catalogue.Product;
@@ -34,6 +36,9 @@ import app.shop.settings.Settings;
 import app.shop.stock.Stock;
 import app.shop.storefront.Views.Arrival;
 import app.shop.storefront.Views.Card;
+import app.shop.storefront.Views.CartLine;
+import app.shop.storefront.Views.CartPage;
+import app.shop.storefront.Views.CartTotal;
 import app.shop.storefront.Views.Choice;
 import app.shop.storefront.Views.Clip;
 import app.shop.storefront.Views.Colour;
@@ -47,6 +52,7 @@ import app.shop.storefront.Views.ProductPage;
 import app.shop.storefront.Views.Reel;
 import app.shop.storefront.Views.Reels;
 import app.shop.storefront.Views.ShopInfo;
+import app.shop.storefront.Views.Stand;
 import app.shop.storefront.Views.Wall;
 
 import org.jspecify.annotations.Nullable;
@@ -68,9 +74,10 @@ class Storefront {
     private final MediaStore media;
     private final Settings settings;
     private final Search search;
+    private final Carts carts;
 
     Storefront(Catalogue catalogue, Prices prices, Stock stock, Delivery delivery, MediaStore media, Settings settings,
-            Search search) {
+            Search search, Carts carts) {
         this.catalogue = catalogue;
         this.prices = prices;
         this.stock = stock;
@@ -78,6 +85,7 @@ class Storefront {
         this.media = media;
         this.settings = settings;
         this.search = search;
+        this.carts = carts;
     }
 
     ShopInfo shop(@Nullable String pin) {
@@ -139,6 +147,58 @@ class Storefront {
         return new Reels(reels, filmed.size() > from + REELS);
     }
 
+    /** The cart of a guest. Somebody who has not put anything in yet has none. */
+    CartPage cart(@Nullable UUID owner, @Nullable String pin) {
+        return cart(owner == null ? new Carts.Cart(0, List.of()) : carts.of(owner), pin);
+    }
+
+    /**
+     * A cart with today's prices and stock. A thing that is sold out or not sold any more stays in it, so its owner
+     * sees what happened, but it is not counted; of a thing with fewer left, only those are counted.
+     */
+    CartPage cart(Carts.Cart cart, @Nullable String pin) {
+        var products = catalogue.products(List.copyOf(catalogue.productsOf(cart.lines().stream().map(Carts.Line::variant).toList())));
+        var facts = facts(products);
+        var kinds = new HashMap<Long, Product>();
+        products.forEach(p -> p.variants().forEach(v -> kinds.put(v.id(), p)));
+        int most = settings.mostOfOne();
+        var lines = new ArrayList<CartLine>();
+        var items = BigDecimal.ZERO;
+        int count = 0;
+        int dispatchDays = -1;
+        for (var line : cart.lines()) {
+            var p = kinds.get(line.variant());
+            if (p == null) {
+                continue;
+            }
+            var v = p.variants().stream().filter(x -> x.id() == line.variant()).findFirst().orElseThrow();
+            var price = p.state() == Product.State.LIVE && v.active() ? facts.prices().get(v.id()) : null;
+            int left = price == null ? 0 : facts.left(v);
+            var stand = price == null ? Stand.STOPPED
+                    : left == 0 ? Stand.SOLD_OUT : left < line.quantity() ? Stand.FEW : Stand.OK;
+            int counted = Math.min(line.quantity(), left);
+            var each = price == null ? line.price() : price;
+            var sum = each.multiply(BigDecimal.valueOf(counted));
+            items = items.add(sum);
+            count += line.quantity();
+            if (counted > 0) {
+                dispatchDays = Math.max(dispatchDays, p.dispatchDays());
+            }
+            lines.add(new CartLine(v.id(), p.slug(), p.name(), v.colour(), v.size(),
+                    facts.pictures(p, v.colour()).stream().findFirst().orElse(null), line.quantity(), Math.min(most, left),
+                    text(each), text(sum), price == null || price.compareTo(line.price()) == 0 ? null : text(line.price()),
+                    left > 0 && left < most ? left : null, stand));
+        }
+        var door = prices.atTheDoor(items);
+        var free = settings.freeDeliveryFrom();
+        var total = new CartTotal(text(door.items()), text(door.delivery()), text(door.door()), text(free),
+                door.delivery().signum() > 0 ? text(free.subtract(items)) : null, text(settings.cashLimit()),
+                door.door().compareTo(settings.cashLimit()) > 0);
+        var area = delivery.areaOrHome(pin);
+        return new CartPage(cart.version(), count, lines, total, dispatchDays < 0 ? null : arrival(area, dispatchDays),
+                place(area));
+    }
+
     /** Each product in the variant that fits best. If that one has gone in the meantime, another one of the product. */
     private List<Card> cards(List<Hit> hits, Area area) {
         var best = hits.stream().map(Hit::variant).collect(Collectors.toSet());
@@ -157,9 +217,11 @@ class Storefront {
 
     private Card card(Product p, Product.Variant v, Facts facts, Area area) {
         var picture = facts.pictures(p, v.colour()).stream().findFirst().orElse(null);
-        boolean soldOut = facts.sellable(p).stream().filter(x -> x.colour().equals(v.colour())).allMatch(x -> facts.left(x) == 0);
+        var kinds = facts.sellable(p).stream().filter(x -> x.colour().equals(v.colour())).toList();
+        boolean soldOut = kinds.stream().allMatch(x -> facts.left(x) == 0);
+        var only = kinds.size() == 1 && v.size().isEmpty() ? v.id() : null;
         return new Card(p.slug(), p.name(), v.colour(), picture, money(facts.price(v)),
-                arrival(area, p.dispatchDays()), soldOut, !p.videos().isEmpty());
+                arrival(area, p.dispatchDays()), soldOut, !p.videos().isEmpty(), only);
     }
 
     private Choice choice(Product p, Product.Variant v, Facts facts) {

@@ -1,0 +1,129 @@
+package app.shop.cart;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import app.shop.catalogue.Catalogue;
+import app.shop.catalogue.Product;
+import app.shop.platform.Refused;
+import app.shop.price.Prices;
+import app.shop.settings.Settings;
+import app.shop.stock.Stock;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The carts. A change sets the number of one thing ("2 mugs") instead of adding one, so a change that is sent again
+ * does no harm; its key makes sure it counts once all the same.
+ */
+@Service
+public class Carts {
+
+    /** How many different things one cart holds. */
+    public static final int MOST_LINES = 50;
+
+    /** One thing in the cart: the variant, how many, and its price when it was put in. */
+    public record Line(long variant, int quantity, BigDecimal price, Instant added) {}
+
+    /** The things in a cart, newest first. The version grows with every change. */
+    public record Cart(int version, List<Line> lines) {}
+
+    private final JdbcClient jdbc;
+    private final Catalogue catalogue;
+    private final Prices prices;
+    private final Stock stock;
+    private final Settings settings;
+
+    Carts(JdbcClient jdbc, Catalogue catalogue, Prices prices, Stock stock, Settings settings) {
+        this.jdbc = jdbc;
+        this.catalogue = catalogue;
+        this.prices = prices;
+        this.stock = stock;
+        this.settings = settings;
+    }
+
+    public Cart of(UUID owner) {
+        int version = jdbc.sql("select version from cart where owner = :o").param("o", owner).query(Integer.class)
+                .optional().orElse(0);
+        var lines = jdbc.sql("""
+                select variant_id, quantity, price, added_at from cart_line
+                where owner = :o and quantity > 0
+                order by added_at desc, variant_id
+                """)
+                .param("o", owner)
+                .query((rs, n) -> new Line(rs.getLong("variant_id"), rs.getInt("quantity"), rs.getBigDecimal("price"),
+                        rs.getTimestamp("added_at").toInstant()))
+                .list();
+        return new Cart(version, lines);
+    }
+
+    /**
+     * Sets how many of one thing are in the cart; 0 takes it out. More is only taken while the thing is on sale and in
+     * stock; less is always taken. A thing taken out and put back within ten minutes comes back as it was, with the
+     * price and the place it had: that is what Undo does.
+     */
+    @Transactional
+    public Cart set(UUID owner, long variant, int quantity, UUID key) {
+        jdbc.sql("insert into cart (owner) values (:o) on conflict do nothing").param("o", owner).update();
+        // the changes of one cart are made one after the other
+        jdbc.sql("select version from cart where owner = :o for update").param("o", owner).query(Integer.class).single();
+        boolean fresh = jdbc.sql("insert into cart_change (owner, key) values (:o, :k) on conflict do nothing")
+                .param("o", owner).param("k", key).update() == 1;
+        if (fresh) {
+            // taken out more than ten minutes ago: too late for Undo, so it is put in again as a new thing
+            jdbc.sql("delete from cart_line where owner = :o and quantity = 0 and changed_at < now() - interval '10 minutes'")
+                    .param("o", owner).update();
+            change(owner, variant, quantity);
+            jdbc.sql("update cart set version = version + 1, changed_at = now() where owner = :o").param("o", owner)
+                    .update();
+            jdbc.sql("delete from cart_change where owner = :o and at < now() - interval '1 day'").param("o", owner)
+                    .update();
+        }
+        return of(owner);
+    }
+
+    private void change(UUID owner, long variant, int quantity) {
+        int most = settings.mostOfOne();
+        if (quantity < 0 || quantity > most) {
+            throw new Refused("quantity", most + " is the most of one thing in one order.");
+        }
+        int had = jdbc.sql("select quantity from cart_line where owner = :o and variant_id = :v")
+                .param("o", owner).param("v", variant).query(Integer.class).optional().orElse(0);
+        if (quantity <= had) {
+            jdbc.sql("update cart_line set quantity = :q, changed_at = now() where owner = :o and variant_id = :v")
+                    .param("q", quantity).param("o", owner).param("v", variant).update();
+            return;
+        }
+        var price = prices.now(List.of(variant)).get(variant);
+        if (price == null || !onSale(variant)) {
+            throw new Refused("variant", "This is not sold any more.");
+        }
+        int left = stock.left(List.of(variant)).getOrDefault(variant, 0);
+        if (quantity > left) {
+            throw new Refused("quantity", left == 0 ? "This is sold out." : "Only " + left + " left.");
+        }
+        if (had == 0 && lines(owner) >= MOST_LINES) {
+            throw new Refused("variant", "A cart holds up to " + MOST_LINES + " different things.");
+        }
+        jdbc.sql("""
+                insert into cart_line (owner, variant_id, quantity, price) values (:o, :v, :q, :p)
+                on conflict (owner, variant_id) do update set quantity = excluded.quantity, changed_at = now()
+                """)
+                .param("o", owner).param("v", variant).param("q", quantity).param("p", price).update();
+    }
+
+    private int lines(UUID owner) {
+        return jdbc.sql("select count(*) from cart_line where owner = :o and quantity > 0").param("o", owner)
+                .query(Integer.class).single();
+    }
+
+    private boolean onSale(long variant) {
+        return catalogue.products(List.copyOf(catalogue.productsOf(List.of(variant)))).stream()
+                .filter(p -> p.state() == Product.State.LIVE)
+                .anyMatch(p -> p.activeVariants().stream().anyMatch(v -> v.id() == variant));
+    }
+}

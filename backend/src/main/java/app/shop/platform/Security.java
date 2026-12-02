@@ -26,9 +26,12 @@ class Security {
                                 "/api/shop", "/api/shop/**", "/api/openapi", "/media/**", "/actuator/health/**")
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/shop/missed").permitAll()
+                        .requestMatchers(HttpMethod.PUT, "/api/shop/cart/*").permitAll()
                         .anyRequest().denyAll())
-                // It belongs to no account, so no other website can do it in somebody's name.
-                .csrf(c -> c.ignoringRequestMatchers("/api/shop/missed"))
+                // A missed search belongs to no account. A change of the cart is a PUT of JSON, which a browser only
+                // sends to another website after asking that website first, and we never say yes; the cookie of the
+                // guest is SameSite=Lax besides. So no other website can do either in somebody's name.
+                .csrf(c -> c.ignoringRequestMatchers("/api/shop/missed", "/api/shop/cart/*"))
                 .headers(h -> h.contentSecurityPolicy(c -> c.policyDirectives("default-src 'none'; frame-ancestors 'none'")))
                 .requestCache(c -> c.disable())
                 .build();

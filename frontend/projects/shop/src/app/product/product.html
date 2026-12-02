@@ -51,7 +51,7 @@
         @if (p.sizes.length) {
           <div>
             <p class="l">Size</p>
-            <div class="sz" role="group" aria-label="Size">
+            <div #sizeGroup class="sz" role="group" aria-label="Size">
               @for (s of p.sizes; track s) {
                 <button
                   type="button"
@@ -65,6 +65,18 @@
               }
             </div>
           </div>
+        }
+        @if (soldOut()) {
+          <p class="out">Sold out.</p>
+        } @else {
+          <shop-counter
+            class="buy"
+            look="wide"
+            [variant]="buying()?.id ?? null"
+            [name]="p.name"
+            [most]="buying()?.left"
+            (ask)="sizeFirst()"
+          />
         }
         <shop-pin-box [place]="p.place" [arrival]="p.arrival" (changed)="again()" />
         <div class="text">

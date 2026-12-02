@@ -1,19 +1,24 @@
-import { Component, type ElementRef, input, signal, viewChild } from '@angular/core';
+import { Component, type ElementRef, input, output, signal, viewChild } from '@angular/core';
 
 import { Icon } from './icon';
+import { MessageBar } from './messages';
 
 /** A panel over the page, from the side or on a phone from the bottom. Escape, "Back" and a tap beside it close it. */
 @Component({
   selector: 'ui-sheet',
-  imports: [Icon],
+  imports: [Icon, MessageBar],
   template: `
-    <dialog #panel [attr.aria-label]="name()" (click)="$event.target === panel && close()">
+    <dialog #panel [attr.aria-label]="name()" (click)="$event.target === panel && close()" (close)="showing.set(false); closed.emit()">
       <div class="top">
         <h2 class="h">{{ name() }}</h2>
         <button class="ib" type="button" aria-label="Close" (click)="close()"><ui-icon name="close" /></button>
       </div>
       <div class="mid"><ng-content /></div>
       <div class="foot"><ng-content select="[foot]" /></div>
+      <!-- the page and its messages are behind the sheet while it is open, so the messages show in it too -->
+      @if (showing()) {
+        <ui-message-bar />
+      }
     </dialog>
   `,
   styles: `
@@ -102,10 +107,20 @@ export class Sheet {
   /** True from the first time it was opened, so nothing is drawn before that. */
   readonly used = signal(false);
 
+  /**
+   * True while it is open. Only then are the messages in it too: as soon as it slides away the page's own
+   * messages can be seen again, and a message must not be there twice, nor be read out twice.
+   */
+  readonly showing = signal(false);
+
+  /** It closed, whichever way: Escape, "Back", the close button or a tap beside it. */
+  readonly closed = output<void>();
+
   private readonly panel = viewChild.required<ElementRef<HTMLDialogElement>>('panel');
 
   open(): void {
     this.used.set(true);
+    this.showing.set(true);
     this.panel().nativeElement.showModal();
   }
 

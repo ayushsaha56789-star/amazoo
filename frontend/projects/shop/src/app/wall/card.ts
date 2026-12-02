@@ -1,14 +1,16 @@
 import { Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { type Card as CardView, isZero, Photo, Rupees } from 'ui';
+import { type Card as CardView, Icon, isZero, Photo, Rupees } from 'ui';
 
+import { Counter } from '../cart/counter';
+import { Cart } from '../core/cart';
 import { Pages } from '../core/pages';
 import { Shop } from '../core/shop';
 
-/** One product on the wall: the photo, the name and the price at the door. */
+/** One product on the wall: the photo, the name, the price at the door, and a "+" that puts it in the cart. */
 @Component({
   selector: 'shop-card',
-  imports: [RouterLink, Photo, Rupees],
+  imports: [RouterLink, Photo, Rupees, Icon, Counter],
   template: `
     @let c = card();
     <a
@@ -39,6 +41,22 @@ import { Shop } from '../core/shop';
       }
       @if (c.soldOut) {
         <span class="sold">Sold out</span>
+      } @else {
+        @if (c.variant; as v) {
+          <shop-counter class="put" [variant]="v" [name]="c.name" />
+        } @else {
+          <!-- a thing in sizes: the + asks which size first -->
+          <button
+            class="put add"
+            type="button"
+            aria-haspopup="dialog"
+            [attr.aria-label]="'Add ' + c.name + ' to the cart'"
+            (click)="cart.choosing.set(c)"
+            (pointerenter)="shop.prepareProduct(c.slug)"
+          >
+            <ui-icon name="plus" />
+          </button>
+        }
       }
     </div>
   `,
@@ -88,6 +106,32 @@ import { Shop } from '../core/shop';
       font-size: 14px;
       color: var(--mut);
     }
+    .put {
+      position: absolute;
+      z-index: 2;
+      right: 8px;
+      bottom: 8px;
+    }
+    .add {
+      display: grid;
+      place-items: center;
+      width: var(--tap);
+      height: var(--tap);
+      border-radius: 50%;
+      background: var(--s2);
+      box-shadow: 0 1px 4px #0003;
+      transition:
+        transform var(--t-press) ease-out,
+        background var(--t-press) ease-out;
+    }
+    .add:active {
+      transform: scale(0.9);
+    }
+    @media (hover: hover) {
+      .add:hover {
+        background: var(--s3);
+      }
+    }
     .sold {
       position: absolute;
       z-index: 2;
@@ -111,5 +155,6 @@ export class Card {
 
   protected readonly pages = inject(Pages);
   protected readonly shop = inject(Shop);
+  protected readonly cart = inject(Cart);
   protected readonly isZero = isZero;
 }

@@ -32,9 +32,12 @@ final class Views {
     record Wall(List<Card> cards, boolean more, int total, boolean near, List<Chip> chips, List<Repair> repairs,
             List<String> leftOut, List<Filter> filters) {}
 
-    /** One product on a wall of products, in one colour. */
+    /**
+     * One product on a wall of products, in one colour. "variant" is what a press on + puts in the cart when there is
+     * nothing to choose: one size only. Without it, + asks for the size first.
+     */
     record Card(String slug, String name, String colour, @Nullable Picture picture, Money price, Arrival arrival,
-            boolean soldOut, boolean video) {}
+            boolean soldOut, boolean video, @Nullable Long variant) {}
 
     record Picture(UUID id, String alt, String tone, int width, int height, List<Integer> widths) {}
 
@@ -64,4 +67,30 @@ final class Views {
     record PricePoint(LocalDate from, String amount) {}
 
     record LabelLine(String name, String value) {}
+
+    /**
+     * A cart, newest thing first. "count" is how many things are in it, all together, and "version" grows with every
+     * change, so that of two answers the newer one wins. "arrival" is the day the last of the things arrives, and is
+     * not said while nothing can be sent.
+     */
+    record CartPage(int version, int count, List<CartLine> lines, CartTotal total, @Nullable Arrival arrival,
+            Place place) {}
+
+    /**
+     * One thing in the cart. "each" is today's price, and "was" the price when it was put in, only when that was
+     * different. "sum" counts only what can be sent. "left" is only said when it is fewer than a person may order;
+     * "most" is how many the cart takes now.
+     */
+    record CartLine(long variant, String slug, String name, String colour, String size, @Nullable Picture picture,
+            int quantity, int most, String each, String sum, @Nullable String was, @Nullable Integer left, Stand stand) {}
+
+    /** FEW: fewer are left than are in the cart, and only those are counted. STOPPED: not sold any more. */
+    enum Stand { OK, FEW, SOLD_OUT, STOPPED }
+
+    /**
+     * What the things that can be sent cost. "toFree" is what is missing for free delivery, and is not said when
+     * delivery is free. Cash on delivery goes up to "cashLimit" at the door.
+     */
+    record CartTotal(String items, String delivery, String door, String freeFrom, @Nullable String toFree,
+            String cashLimit, boolean overCashLimit) {}
 }

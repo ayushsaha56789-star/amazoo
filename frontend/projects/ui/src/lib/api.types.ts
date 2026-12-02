@@ -420,6 +420,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shop/cart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["cart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/cart/{variant}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop/missed": {
         parameters: {
             query?: never;
@@ -714,7 +746,54 @@ export interface components {
             price: components["schemas"]["Money"];
             slug: string;
             soldOut: boolean;
+            /** Format: int64 */
+            variant?: number;
             video: boolean;
+        };
+        CartChange: {
+            /** Format: uuid */
+            key?: string;
+            /** Format: int32 */
+            quantity?: number;
+        };
+        CartLine: {
+            colour: string;
+            each: string;
+            /** Format: int32 */
+            left?: number;
+            /** Format: int32 */
+            most: number;
+            name: string;
+            picture?: components["schemas"]["Picture"];
+            /** Format: int32 */
+            quantity: number;
+            size: string;
+            slug: string;
+            /** @enum {string} */
+            stand: "OK" | "FEW" | "SOLD_OUT" | "STOPPED";
+            sum: string;
+            /** Format: int64 */
+            variant: number;
+            was?: string;
+        };
+        CartPage: {
+            arrival?: components["schemas"]["Arrival"];
+            /** Format: int32 */
+            count: number;
+            lines: components["schemas"]["CartLine"][];
+            place: components["schemas"]["Place"];
+            total: components["schemas"]["CartTotal"];
+            /** Format: int32 */
+            version: number;
+        };
+        CartTotal: {
+            cashLimit: string;
+            delivery: string;
+            door: string;
+            freeFrom: string;
+            items: string;
+            overCashLimit: boolean;
+            toFree?: string;
         };
         Change: {
             after: string;
@@ -1198,6 +1277,10 @@ export interface components {
 export type Accept = components['schemas']['Accept'];
 export type Arrival = components['schemas']['Arrival'];
 export type Card = components['schemas']['Card'];
+export type CartChange = components['schemas']['CartChange'];
+export type CartLine = components['schemas']['CartLine'];
+export type CartPage = components['schemas']['CartPage'];
+export type CartTotal = components['schemas']['CartTotal'];
 export type Change = components['schemas']['Change'];
 export type ChangePassword = components['schemas']['ChangePassword'];
 export type Chip = components['schemas']['Chip'];
@@ -2178,6 +2261,56 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ShopInfo"];
+                };
+            };
+        };
+    };
+    cart: {
+        parameters: {
+            query?: {
+                pin?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CartPage"];
+                };
+            };
+        };
+    };
+    set: {
+        parameters: {
+            query?: {
+                pin?: string | null;
+            };
+            header?: never;
+            path: {
+                variant: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CartChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CartPage"];
                 };
             };
         };

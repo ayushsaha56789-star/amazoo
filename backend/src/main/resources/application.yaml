@@ -84,6 +84,9 @@ springdoc:
 shop:
   media:
     folder: ../.local/media
+  guest:
+    # the cookie that knows the cart of a guest; a laptop has no https
+    secure: false
   local:
     folder: ../.local
     database-port: 5433

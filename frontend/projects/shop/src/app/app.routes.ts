@@ -106,7 +106,7 @@ export const routes: Routes = [
   },
   { path: 'wishlist', loadComponent: soon, title: titled('Wishlist'), data: { page: 'wishlist' } },
   { path: 'orders', loadComponent: soon, title: titled('Orders'), data: { page: 'orders' } },
-  { path: 'cart', loadComponent: soon, title: titled('Cart'), data: { page: 'cart' } },
+  { path: 'cart', loadComponent: () => import('./cart/page').then((m) => m.CartScreen), title: titled('Cart') },
   {
     path: 'trouble',
     loadComponent: () => import('./pages/trouble').then((m) => m.Trouble),

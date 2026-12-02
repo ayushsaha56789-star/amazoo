@@ -55,6 +55,13 @@
 .l {
   margin-bottom: 8px;
 }
+.buy {
+  max-width: 440px;
+}
+.out {
+  font-weight: 600;
+  color: var(--mut);
+}
 .sw,
 .sz {
   display: flex;

@@ -21,7 +21,8 @@ const pages = {
   'a product with several photos': '/p/rainproof-backpack-24-l',
   'a product with a video': '/p/chai-mug-320-ml',
   'the videos': '/videos',
-  'a place that is not built yet': '/cart',
+  'the cart': '/cart',
+  'a place that is not built yet': '/wishlist',
   'a page that is not here': '/p/no-such-product',
   'the admin website': `${ADMIN}/`,
 };
