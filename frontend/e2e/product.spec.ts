@@ -82,11 +82,13 @@ test('a colour with several photos shows them one by one', async ({ page, isMobi
   await expect(photo(/^Front pocket/)).toBeInViewport({ ratio: 0.9 });
   await expect(small.nth(1)).toHaveAttribute('aria-current', 'true');
 
-  // another colour starts again at its first photo
+  // another colour starts again at its first photo; on a phone the press on the colour can scroll the page down
+  // until the photo is nearly out of sight (with wider letters, as on GitHub), so the page goes back up to it first
   await page.getByRole('button', { name: 'Green' }).click();
+  await expect(page.getByRole('region', { name: 'Photos' })).toHaveCount(1);
+  await strip.scrollIntoViewIfNeeded();
   await expect(photo('Backpack in green')).toBeInViewport({ ratio: 0.9 });
   await expect(small.first()).toHaveAttribute('aria-current', 'true');
-  await expect(page.getByRole('region', { name: 'Photos' })).toHaveCount(1);
 });
 
 test('a colour with one photo has nothing to choose from', async ({ page }) => {
