@@ -10,6 +10,7 @@ import { Cart } from './core/cart';
 import { Pages } from './core/pages';
 import { takes } from './core/press';
 import { Shop } from './core/shop';
+import { Wishlist } from './core/wishlist';
 
 const PLACES: { to: string; name: string; icon: IconName }[] = [
   { to: '/', name: 'Shop', icon: 'shop' },
@@ -52,6 +53,12 @@ export class App {
   protected readonly cartName = computed(() => {
     const n = this.cart.count();
     return n ? `Cart, ${n} ${n === 1 ? 'thing' : 'things'}` : null;
+  });
+
+  protected readonly wishlist = inject(Wishlist);
+  protected readonly wishlistName = computed(() => {
+    const n = this.wishlist.count();
+    return n ? `Wishlist, ${n} ${n === 1 ? 'thing' : 'things'}` : null;
   });
 
   protected toBox(event: MouseEvent): void {

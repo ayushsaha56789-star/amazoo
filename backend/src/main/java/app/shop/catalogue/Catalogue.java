@@ -73,6 +73,12 @@ public class Catalogue {
                 .query(Catalogue::row).list()).stream().findFirst();
     }
 
+    /** The product with this web name, whatever its state: a shopper may have kept one that is not sold any more. */
+    public Optional<Product> withSlug(String slug) {
+        return whole(jdbc.sql(PRODUCT + "where p.slug = :slug").param("slug", slug).query(Catalogue::row).list())
+                .stream().findFirst();
+    }
+
     /** Every product on sale that has a video, in the order of the shop. */
     public List<Long> filmed() {
         return jdbc.sql("""

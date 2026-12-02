@@ -22,7 +22,8 @@ const pages = {
   'a product with a video': '/p/chai-mug-320-ml',
   'the videos': '/videos',
   'the cart': '/cart',
-  'a place that is not built yet': '/wishlist',
+  'the wishlist': '/wishlist',
+  'a place that is not built yet': '/orders',
   'a page that is not here': '/p/no-such-product',
   'the admin website': `${ADMIN}/`,
 };

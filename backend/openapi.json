@@ -587,6 +587,18 @@
         "required" : [ "id", "token" ],
         "type" : "object"
       },
+      "Lists" : {
+        "properties" : {
+          "cart" : {
+            "$ref" : "#/components/schemas/CartPage"
+          },
+          "wishlist" : {
+            "$ref" : "#/components/schemas/WishlistPage"
+          }
+        },
+        "required" : [ "cart", "wishlist" ],
+        "type" : "object"
+      },
       "LogEntry" : {
         "properties" : {
           "at" : {
@@ -737,6 +749,25 @@
           }
         },
         "required" : [ "delivery", "door", "items" ],
+        "type" : "object"
+      },
+      "Move" : {
+        "properties" : {
+          "colour" : {
+            "type" : "string"
+          },
+          "key" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "quantity" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "NewLink" : {
@@ -1604,6 +1635,87 @@
           }
         },
         "required" : [ "cards", "chips", "filters", "leftOut", "more", "near", "repairs", "total" ],
+        "type" : "object"
+      },
+      "WishChange" : {
+        "properties" : {
+          "colour" : {
+            "type" : "string"
+          },
+          "key" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "saved" : {
+            "type" : "boolean"
+          },
+          "size" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "WishRow" : {
+        "properties" : {
+          "colour" : {
+            "type" : "string"
+          },
+          "left" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "picture" : {
+            "$ref" : "#/components/schemas/Picture"
+          },
+          "price" : {
+            "type" : "string"
+          },
+          "saved" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "size" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "stand" : {
+            "enum" : [ "OK", "FEW", "SOLD_OUT", "STOPPED" ],
+            "type" : "string"
+          },
+          "variant" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "was" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "colour", "name", "saved", "size", "slug", "stand" ],
+        "type" : "object"
+      },
+      "WishlistPage" : {
+        "properties" : {
+          "count" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "rows" : {
+            "items" : {
+              "$ref" : "#/components/schemas/WishRow"
+            },
+            "type" : "array"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "count", "rows", "version" ],
         "type" : "object"
       },
       "WordKind" : {
@@ -3032,6 +3144,50 @@
         "tags" : [ "cart-controller" ]
       }
     },
+    "/api/shop/cart/{variant}/to-wishlist" : {
+      "post" : {
+        "operationId" : "toWishlist",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "variant",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pin",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CartChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Lists"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cart-controller" ]
+      }
+    },
     "/api/shop/missed" : {
       "post" : {
         "operationId" : "missed",
@@ -3240,6 +3396,103 @@
           }
         },
         "tags" : [ "storefront-controller" ]
+      }
+    },
+    "/api/shop/wishlist" : {
+      "get" : {
+        "operationId" : "wishlist",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WishlistPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "wishlist-controller" ]
+      }
+    },
+    "/api/shop/wishlist/{slug}" : {
+      "put" : {
+        "operationId" : "save",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "slug",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WishChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WishlistPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "wishlist-controller" ]
+      }
+    },
+    "/api/shop/wishlist/{slug}/to-cart" : {
+      "post" : {
+        "operationId" : "toCart",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "slug",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pin",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Move"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Lists"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "wishlist-controller" ]
       }
     },
     "/api/staff/code" : {

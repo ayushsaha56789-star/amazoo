@@ -1,10 +1,14 @@
 import { afterRenderEffect, Component, computed, inject, linkedSignal, resource, viewChild } from '@angular/core';
-import { type Card, type Choice, Messages, Rupees, Sheet } from 'ui';
+import { type Choice, Messages, Rupees, Sheet } from 'ui';
 
-import { Cart } from '../core/cart';
+import { Cart, type Choosing } from '../core/cart';
 import { Shop } from '../core/shop';
+import { Wishlist } from '../core/wishlist';
 
-/** The sizes of one colour, for a "+" on the wall of a product that comes in sizes. One press puts the size in. */
+/**
+ * The sizes of one colour, for a "+" on the wall of a product that comes in sizes, or for "Choose size" of a saved
+ * thing in the wishlist. One press puts the size in the cart, or moves the saved thing there in that size.
+ */
 @Component({
   selector: 'shop-sizes',
   imports: [Sheet, Rupees],
@@ -12,6 +16,9 @@ import { Shop } from '../core/shop';
     <ui-sheet #sheet name="Choose a size" (closed)="cart.choosing.set(null)">
       @if (shown(); as card) {
         <p class="for">{{ card.name }}, {{ card.colour }}</p>
+        @if (card.moving) {
+          <p class="m hint">Press a size to move it to your cart.</p>
+        }
         @if (product.hasValue()) {
           <div class="sizes">
             @for (c of choices(); track c.id) {
@@ -33,6 +40,9 @@ import { Shop } from '../core/shop';
     .for {
       margin: 16px 0 12px;
       font-weight: 500;
+    }
+    .hint {
+      margin: -8px 0 12px;
     }
     .sizes {
       display: grid;
@@ -78,12 +88,13 @@ import { Shop } from '../core/shop';
 })
 export class Sizes {
   protected readonly cart = inject(Cart);
+  private readonly wishlist = inject(Wishlist);
   private readonly shop = inject(Shop);
   private readonly messages = inject(Messages);
   private readonly sheet = viewChild.required(Sheet);
 
   /** The product asked about, kept while the sheet slides away so it does not empty itself on the way out. */
-  protected readonly shown = linkedSignal<Card | null, Card | null>({
+  protected readonly shown = linkedSignal<Choosing | null, Choosing | null>({
     source: this.cart.choosing,
     computation: (now, before) => now ?? before?.value ?? null,
   });
@@ -107,7 +118,11 @@ export class Sizes {
       this.messages.say(`Size ${c.size} is sold out.`);
       return;
     }
+    const moving = this.shown()?.moving;
+    // the sheet goes first, so that the message that follows shows on the page, once
+    this.sheet().close();
     this.cart.choosing.set(null);
-    this.cart.add(c.id);
+    if (moving) this.wishlist.move(moving, c.id, c.size);
+    else this.cart.add(c.id);
   }
 }

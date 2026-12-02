@@ -6,11 +6,12 @@ import { Counter } from '../cart/counter';
 import { Cart } from '../core/cart';
 import { Pages } from '../core/pages';
 import { Shop } from '../core/shop';
+import { Heart } from '../wishlist/heart';
 
-/** One product on the wall: the photo, the name, the price at the door, and a "+" that puts it in the cart. */
+/** One product on the wall: the photo, the name, the price at the door, a heart that saves it, and a "+" that puts it in the cart. */
 @Component({
   selector: 'shop-card',
-  imports: [RouterLink, Photo, Rupees, Icon, Counter],
+  imports: [RouterLink, Photo, Rupees, Icon, Counter, Heart],
   template: `
     @let c = card();
     <a
@@ -39,6 +40,7 @@ import { Shop } from '../core/shop';
           [style.view-transition-name]="pages.photo() === c.slug ? 'photo' : null"
         />
       }
+      <shop-heart class="heart" [slug]="c.slug" [name]="c.name" [colour]="c.colour" [size]="chosen()?.size ?? ''" />
       @if (c.soldOut) {
         <span class="sold">Sold out</span>
       } @else {
@@ -111,6 +113,12 @@ import { Shop } from '../core/shop';
       z-index: 2;
       right: 8px;
       bottom: 8px;
+    }
+    .heart {
+      position: absolute;
+      z-index: 2;
+      right: 8px;
+      top: 8px;
     }
     .add {
       display: grid;

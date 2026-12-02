@@ -16,6 +16,21 @@
               }
             }
           </a>
+        } @else if (p.to === '/wishlist') {
+          <a
+            routerLink="/wishlist"
+            routerLinkActive
+            #here="routerLinkActive"
+            [attr.aria-current]="here.isActive ? 'page' : null"
+            [attr.aria-label]="wishlistName()"
+          >
+            <ui-icon name="heart" />Wishlist
+            @if (wishlist.count(); as n) {
+              @for (shown of [n]; track shown) {
+                <span class="n" aria-hidden="true" animate.enter="bump">{{ shown }}</span>
+              }
+            }
+          </a>
         } @else {
           <a
             [routerLink]="p.to"

@@ -54,6 +54,9 @@ import app.shop.storefront.Views.Reels;
 import app.shop.storefront.Views.ShopInfo;
 import app.shop.storefront.Views.Stand;
 import app.shop.storefront.Views.Wall;
+import app.shop.storefront.Views.WishRow;
+import app.shop.storefront.Views.WishlistPage;
+import app.shop.wishlist.Wishes;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -75,9 +78,10 @@ class Storefront {
     private final Settings settings;
     private final Search search;
     private final Carts carts;
+    private final Wishes wishes;
 
     Storefront(Catalogue catalogue, Prices prices, Stock stock, Delivery delivery, MediaStore media, Settings settings,
-            Search search, Carts carts) {
+            Search search, Carts carts, Wishes wishes) {
         this.catalogue = catalogue;
         this.prices = prices;
         this.stock = stock;
@@ -86,6 +90,7 @@ class Storefront {
         this.settings = settings;
         this.search = search;
         this.carts = carts;
+        this.wishes = wishes;
     }
 
     ShopInfo shop(@Nullable String pin) {
@@ -197,6 +202,51 @@ class Storefront {
         var area = delivery.areaOrHome(pin);
         return new CartPage(cart.version(), count, lines, total, dispatchDays < 0 ? null : arrival(area, dispatchDays),
                 place(area));
+    }
+
+    /** The wishlist of a guest. Somebody who has not saved anything yet has none. */
+    WishlistPage wishlist(@Nullable UUID owner) {
+        return wishlist(owner == null ? new Wishes.Wishlist(0, List.of()) : wishes.of(owner));
+    }
+
+    /**
+     * A wishlist with today's prices and stock, each thing with what changed since it was saved. A thing that is not
+     * sold any more stays, so that its owner sees what happened.
+     */
+    WishlistPage wishlist(Wishes.Wishlist list) {
+        var products = catalogue.products(list.wishes().stream().map(Wishes.Wish::product).distinct().toList());
+        var facts = facts(products);
+        var byId = new HashMap<Long, Product>();
+        products.forEach(p -> byId.put(p.id(), p));
+        int most = settings.mostOfOne();
+        var rows = new ArrayList<WishRow>();
+        for (var wish : list.wishes()) {
+            var p = byId.get(wish.product());
+            if (p == null) {
+                continue;
+            }
+            var kinds = p.state() != Product.State.LIVE ? List.<Product.Variant>of()
+                    : facts.sellable(p).stream().filter(v -> v.colour().equals(wish.colour())).toList();
+            // a size that is not sold any more is to be chosen again
+            var chosen = kinds.stream().filter(v -> wish.size().isEmpty()
+                    ? kinds.size() == 1 && v.size().isEmpty() : v.size().equals(wish.size())).findFirst();
+            var size = chosen.map(Product.Variant::size).orElse("");
+            var picture = facts.pictures(p, wish.colour()).stream().findFirst().orElse(null);
+            if (kinds.isEmpty()) {
+                rows.add(new WishRow(p.slug(), p.name(), wish.colour(), size, picture, null, null, null, null,
+                        Stand.STOPPED, wish.saved()));
+                continue;
+            }
+            var price = chosen.map(facts::price)
+                    .orElseGet(() -> kinds.stream().map(facts::price).min(Comparator.naturalOrder()).orElseThrow());
+            int left = chosen.map(facts::left).orElseGet(() -> kinds.stream().mapToInt(facts::left).sum());
+            rows.add(new WishRow(p.slug(), p.name(), wish.colour(), size, picture,
+                    chosen.map(Product.Variant::id).orElse(null), text(price),
+                    price.compareTo(wish.price()) == 0 ? null : text(wish.price()),
+                    chosen.isPresent() && left > 0 && left < most ? left : null,
+                    left == 0 ? Stand.SOLD_OUT : Stand.OK, wish.saved()));
+        }
+        return new WishlistPage(list.version(), rows.size(), rows);
     }
 
     /** Each product in the variant that fits best. If that one has gone in the meantime, another one of the product. */

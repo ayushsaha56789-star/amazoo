@@ -1,5 +1,6 @@
 package app.shop.storefront;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -86,6 +87,23 @@ final class Views {
 
     /** FEW: fewer are left than are in the cart, and only those are counted. STOPPED: not sold any more. */
     enum Stand { OK, FEW, SOLD_OUT, STOPPED }
+
+    /** A wishlist, newest thing first. "version" grows with every change, so that of two answers the newer one wins. */
+    record WishlistPage(int version, int count, List<WishRow> rows) {}
+
+    /**
+     * One saved thing: a product in one colour, with its size once one is chosen. "variant" is what "Move to cart" puts
+     * in the cart; there is none while a size is still to be chosen. "price" is today's price, of the cheapest size
+     * while none is chosen, and is not said when it is not sold any more; "was" is the price when it was saved, only
+     * when that was different. "left" is only said when it is fewer than a person may order. Stand is OK, SOLD_OUT or
+     * STOPPED.
+     */
+    record WishRow(String slug, String name, String colour, String size, @Nullable Picture picture,
+            @Nullable Long variant, @Nullable String price, @Nullable String was, @Nullable Integer left, Stand stand,
+            Instant saved) {}
+
+    /** Both lists, after a thing moved from one to the other. */
+    record Lists(CartPage cart, WishlistPage wishlist) {}
 
     /**
      * What the things that can be sent cost. "toFree" is what is missing for free delivery, and is not said when

@@ -12,6 +12,7 @@
   --acc: light-dark(#171717, #ededed); /* the one main button */
   --on: light-dark(#fafafa, #0f0f0f);
   --sig: light-dark(#c81e1e, #f87171); /* only for mistakes */
+  --love: light-dark(#d81b4f, #ff6f8f); /* only for the heart of a saved thing */
 
   --radius: 8px;
   --radius-l: 16px;

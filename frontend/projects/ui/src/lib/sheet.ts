@@ -125,6 +125,8 @@ export class Sheet {
   }
 
   close(): void {
+    // the messages leave the sheet at once, not when it is gone: from here on the page shows them, and only the page
+    this.showing.set(false);
     this.panel().nativeElement.close();
   }
 }

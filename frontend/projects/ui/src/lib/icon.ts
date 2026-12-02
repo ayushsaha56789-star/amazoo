@@ -37,7 +37,8 @@ export type IconName = keyof typeof ICONS;
     svg {
       width: 100%;
       height: 100%;
-      fill: none;
+      /* a drawing that is filled in, like the heart of a saved thing, sets --fill */
+      fill: var(--fill, none);
       stroke: currentColor;
       stroke-width: 2;
       stroke-linecap: round;

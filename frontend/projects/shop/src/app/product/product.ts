@@ -21,6 +21,7 @@ import { Pages } from '../core/pages';
 import { takes } from '../core/press';
 import { Shop } from '../core/shop';
 import { Missing } from '../pages/missing';
+import { Heart } from '../wishlist/heart';
 import { Chart } from './chart';
 import { Gallery } from './gallery';
 import { PinBox } from './pin-box';
@@ -29,7 +30,7 @@ const TODAY = makeStateKey<string>('today');
 
 @Component({
   selector: 'shop-product',
-  imports: [RouterLink, Icon, Rupees, Missing, Chart, Gallery, PinBox, Counter],
+  imports: [RouterLink, Icon, Rupees, Missing, Chart, Gallery, PinBox, Counter, Heart],
   templateUrl: './product.html',
   styleUrl: './product.css',
 })

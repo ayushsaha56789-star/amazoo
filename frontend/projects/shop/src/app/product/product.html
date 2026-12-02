@@ -66,18 +66,23 @@
             </div>
           </div>
         }
-        @if (soldOut()) {
-          <p class="out">Sold out.</p>
-        } @else {
-          <shop-counter
-            class="buy"
-            look="wide"
-            [variant]="buying()?.id ?? null"
-            [name]="p.name"
-            [most]="buying()?.left"
-            (ask)="sizeFirst()"
-          />
-        }
+        <div class="act">
+          @if (soldOut()) {
+            <p class="out">Sold out.</p>
+          } @else {
+            <shop-counter
+              class="buy"
+              look="wide"
+              [variant]="buying()?.id ?? null"
+              [name]="p.name"
+              [most]="buying()?.left"
+              (ask)="sizeFirst()"
+            />
+          }
+          @if (chosen(); as c) {
+            <shop-heart look="square" [slug]="p.slug" [name]="p.name" [colour]="c.name" [size]="picked()" />
+          }
+        </div>
         <shop-pin-box [place]="p.place" [arrival]="p.arrival" (changed)="again()" />
         <div class="text">
           <p>{{ p.summary }}</p>

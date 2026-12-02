@@ -452,6 +452,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shop/cart/{variant}/to-wishlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["toWishlist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop/missed": {
         parameters: {
             query?: never;
@@ -526,6 +542,54 @@ export interface paths {
         get: operations["videos"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/wishlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["wishlist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/wishlist/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["save"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/wishlist/{slug}/to-cart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["toCart"];
         delete?: never;
         options?: never;
         head?: never;
@@ -921,6 +985,10 @@ export interface components {
             id: number;
             token: string;
         };
+        Lists: {
+            cart: components["schemas"]["CartPage"];
+            wishlist: components["schemas"]["WishlistPage"];
+        };
         LogEntry: {
             /** Format: date-time */
             at: string;
@@ -974,6 +1042,14 @@ export interface components {
             delivery: string;
             door: string;
             items: string;
+        };
+        Move: {
+            colour?: string;
+            /** Format: uuid */
+            key?: string;
+            /** Format: int32 */
+            quantity?: number;
+            size?: string;
         };
         NewLink: {
             phone: boolean;
@@ -1238,6 +1314,37 @@ export interface components {
             /** Format: int32 */
             total: number;
         };
+        WishChange: {
+            colour?: string;
+            /** Format: uuid */
+            key?: string;
+            saved?: boolean;
+            size?: string;
+        };
+        WishlistPage: {
+            /** Format: int32 */
+            count: number;
+            rows: components["schemas"]["WishRow"][];
+            /** Format: int32 */
+            version: number;
+        };
+        WishRow: {
+            colour: string;
+            /** Format: int32 */
+            left?: number;
+            name: string;
+            picture?: components["schemas"]["Picture"];
+            price?: string;
+            /** Format: date-time */
+            saved: string;
+            size: string;
+            slug: string;
+            /** @enum {string} */
+            stand: "OK" | "FEW" | "SOLD_OUT" | "STOPPED";
+            /** Format: int64 */
+            variant?: number;
+            was?: string;
+        };
         WordKind: {
             code: string;
             help: string;
@@ -1300,12 +1407,14 @@ export type Invite = components['schemas']['Invite'];
 export type LabelLine = components['schemas']['LabelLine'];
 export type LabelText = components['schemas']['LabelText'];
 export type Link = components['schemas']['Link'];
+export type Lists = components['schemas']['Lists'];
 export type LogEntry = components['schemas']['LogEntry'];
 export type Me = components['schemas']['Me'];
 export type Member = components['schemas']['Member'];
 export type Missed = components['schemas']['Missed'];
 export type MissedSearch = components['schemas']['MissedSearch'];
 export type Money = components['schemas']['Money'];
+export type Move = components['schemas']['Move'];
 export type NewLink = components['schemas']['NewLink'];
 export type NewPhone = components['schemas']['NewPhone'];
 export type OnlyPassword = components['schemas']['OnlyPassword'];
@@ -1344,6 +1453,9 @@ export type VideoRow = components['schemas']['VideoRow'];
 export type VideoText = components['schemas']['VideoText'];
 export type View = components['schemas']['View'];
 export type Wall = components['schemas']['Wall'];
+export type WishChange = components['schemas']['WishChange'];
+export type WishlistPage = components['schemas']['WishlistPage'];
+export type WishRow = components['schemas']['WishRow'];
 export type WordKind = components['schemas']['WordKind'];
 export type WordLine = components['schemas']['WordLine'];
 export type WordsPage = components['schemas']['WordsPage'];
@@ -2315,6 +2427,34 @@ export interface operations {
             };
         };
     };
+    toWishlist: {
+        parameters: {
+            query?: {
+                pin?: string | null;
+            };
+            header?: never;
+            path: {
+                variant: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CartChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Lists"];
+                };
+            };
+        };
+    };
     missed: {
         parameters: {
             query?: never;
@@ -2432,6 +2572,80 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Reels"];
+                };
+            };
+        };
+    };
+    wishlist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WishlistPage"];
+                };
+            };
+        };
+    };
+    save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WishChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WishlistPage"];
+                };
+            };
+        };
+    };
+    toCart: {
+        parameters: {
+            query?: {
+                pin?: string | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Move"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Lists"];
                 };
             };
         };

@@ -104,7 +104,11 @@ export const routes: Routes = [
     resolve: { feed },
     title: titled('Videos'),
   },
-  { path: 'wishlist', loadComponent: soon, title: titled('Wishlist'), data: { page: 'wishlist' } },
+  {
+    path: 'wishlist',
+    loadComponent: () => import('./wishlist/page').then((m) => m.WishlistScreen),
+    title: titled('Wishlist'),
+  },
   { path: 'orders', loadComponent: soon, title: titled('Orders'), data: { page: 'orders' } },
   { path: 'cart', loadComponent: () => import('./cart/page').then((m) => m.CartScreen), title: titled('Cart') },
   {

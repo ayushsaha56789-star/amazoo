@@ -8,10 +8,13 @@ import jakarta.servlet.http.HttpServletResponse;
 import app.shop.cart.Carts;
 import app.shop.platform.Refused;
 import app.shop.storefront.Views.CartPage;
+import app.shop.storefront.Views.Lists;
+import app.shop.wishlist.Wishes;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,6 +29,7 @@ class CartController {
     private final Carts carts;
     private final Storefront storefront;
     private final Guests guests;
+    private final Wishes wishes;
 
     /**
      * How many of one thing are to be in the cart; 0 takes it out. "key" is new for every change and the same when a
@@ -33,10 +37,11 @@ class CartController {
      */
     record CartChange(@Nullable Integer quantity, @Nullable UUID key) {}
 
-    CartController(Carts carts, Storefront storefront, Guests guests) {
+    CartController(Carts carts, Storefront storefront, Guests guests, Wishes wishes) {
         this.carts = carts;
         this.storefront = storefront;
         this.guests = guests;
+        this.wishes = wishes;
     }
 
     @GetMapping
@@ -54,5 +59,20 @@ class CartController {
             throw new Refused("quantity", "A change says how many, and has a key of its own.");
         }
         return storefront.cart(carts.set(guests.owner(request, response), variant, quantity, key), pin);
+    }
+
+    /** "Save for later": "quantity" of a thing leave the cart, 1 if it is not said, and it is saved with its size. */
+    @PostMapping("/{variant}/to-wishlist")
+    Lists toWishlist(@PathVariable long variant, @RequestBody CartChange change,
+            @RequestParam(required = false) @Nullable String pin, HttpServletRequest request,
+            HttpServletResponse response) {
+        var key = change.key();
+        if (key == null) {
+            throw new Refused("quantity", "A move has a key of its own.");
+        }
+        var owner = guests.owner(request, response);
+        var quantity = change.quantity();
+        var list = wishes.fromCart(owner, variant, quantity == null ? 1 : quantity, key);
+        return new Lists(storefront.cart(carts.of(owner), pin), storefront.wishlist(list));
     }
 }
