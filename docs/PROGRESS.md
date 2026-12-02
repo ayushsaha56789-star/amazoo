@@ -7,8 +7,8 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | Phase | What | Built | Share | Waits for you | State |
 | --- | --- | --- | --- | --- | --- |
 | 0 | Design and foundation | 13 of 14 | 92 % | 3 | in work |
-| 1 | Browse and search | 15 of 17 | 88 % | 2 | in work |
-| 2 | Cart, wishlist, account | 0 of 11 | 0 % | 3 | not started |
+| 1 | Browse and search | 16 of 17 | 94 % | 2 | in work |
+| 2 | Cart, wishlist, account | 4 of 11 | 36 % | 3 | in work |
 | 3 | Checkout with cash on delivery | 0 of 9 | 0 % | 2 | not started |
 | 4 | After the order | 0 of 10 | 0 % | 2 | not started |
 | 5 | Get ready | 0 of 8 | 0 % | 4 | not started |
@@ -16,7 +16,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | 7 | Online payment | 0 of 4 | 0 % | 1 | not started |
 | 8 | Grow | 0 of 8 | 0 % | 1 | not started |
 | 9 | Other sellers | 0 of 5 | 0 % | 1 | not started |
-|  | **Whole project** | 28 of 89 | **31 %** | 21 |  |
+|  | **Whole project** | 33 of 89 | **37 %** | 21 |  |
 <!-- table:end -->
 
 ## Phase 0: Design and foundation
@@ -58,19 +58,19 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 - [x] Admin: prices and stock
 - [x] Admin: photos and videos
 - [x] Admin: search word list
-- [ ] All tests pass, and the phase is on GitHub
+- [x] All tests pass, and the phase is on GitHub
 - [ ] **(you)** About 20 real products with photos, videos, prices and label details
 - [ ] **(you)** A few people who have never seen the shop try the search
 
 ## Phase 2: Cart, wishlist, account
 
 - [ ] Add to cart from every card, the product page and the wishlist
-- [ ] The cart that slides over the page
-- [ ] Sizes and colours
-- [ ] The delivery meter
+- [x] The cart that slides over the page
+- [x] Sizes and colours
+- [x] The delivery meter
 - [ ] Wishlist with the heart that fills
 - [ ] Save for later
-- [ ] The row that turns into Undo
+- [x] The row that turns into Undo
 - [ ] "Tell me when it is back"
 - [ ] Sign-in with a phone code (test inbox until phase 5)
 - [ ] A guest's cart and wishlist join the account
