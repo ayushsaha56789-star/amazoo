@@ -129,7 +129,7 @@ class StorefrontTests {
 
     @Test
     void everythingElseIsClosed() {
-        assertThat(mvc.get().uri("/api/staff")).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(mvc.get().uri("/api/anything-else")).hasStatus(HttpStatus.FORBIDDEN);
         assertThat(mvc.post().uri(SHOP + "/products")).hasStatus(HttpStatus.FORBIDDEN);
         assertThat(mvc.get().uri("/actuator/env")).hasStatus(HttpStatus.FORBIDDEN);
     }

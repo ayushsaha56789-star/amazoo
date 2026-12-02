@@ -16,6 +16,8 @@ spring:
     multipart:
       max-file-size: 120MB
       max-request-size: 121MB
+      # only read after the safety rules let the request in
+      resolve-lazily: true
 
 server:
   port: ${PORT:8080}
@@ -23,6 +25,15 @@ server:
   forward-headers-strategy: framework
   compression:
     enabled: true
+  # the sign-in of the staff; the shoppers have no session
+  servlet:
+    session:
+      timeout: 2h
+      cookie:
+        name: __Host-staff
+        http-only: true
+        same-site: strict
+        secure: true
 
 management:
   endpoints:
@@ -44,6 +55,11 @@ shop:
   media:
     folder: ${SHOP_MEDIA_FOLDER:media}
     ffmpeg: ${SHOP_FFMPEG:ffmpeg}
+  staff:
+    # locks the secrets of the phone apps in the database; make one with: openssl rand -base64 32
+    key: ${SHOP_STAFF_KEY:}
+    # the e-mail address of an owner who lost both password and phone; take it away again afterwards
+    rescue: ${SHOP_STAFF_RESCUE:}
 
 ---
 # The laptop: a PostgreSQL of its own, sample products, nothing to install.
@@ -54,6 +70,12 @@ spring:
 
 server:
   address: 127.0.0.1
+  servlet:
+    session:
+      cookie:
+        # a laptop has no https
+        name: staff
+        secure: false
 
 springdoc:
   api-docs:
@@ -67,6 +89,8 @@ shop:
     database-port: 5433
     samples: true
     lifeline: false
+  staff:
+    key-file: ${shop.local.folder}/staff.key
 
 ---
 # The private test website: a real database, filled with the sample products while it is empty.

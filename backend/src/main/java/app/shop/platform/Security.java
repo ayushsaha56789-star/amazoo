@@ -10,7 +10,10 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 
-/** Closed by default: what a shopper may read is listed here by name, everything else is refused. */
+/**
+ * Closed by default: what a shopper may read is listed here by name, everything else is refused. The admin website has
+ * rules of its own, in the staff module.
+ */
 @Configuration(proxyBeanMethods = false)
 class Security {
 
@@ -31,7 +34,7 @@ class Security {
                 .build();
     }
 
-    /** Nobody can sign in yet. Staff accounts come with the admin pages. */
+    /** Staff sign in through the staff module. This empty list keeps Spring from making up a user of its own. */
     @Bean
     UserDetailsService nobody() {
         return new InMemoryUserDetailsManager();

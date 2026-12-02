@@ -25,6 +25,23 @@ everything else works and no product has a video; the Docker image of the server
 Ctrl+C stops everything. All data of your computer (database, photos, logs) is in `.local/`, which never goes into git.
 Delete that folder to start again with fresh sample products.
 
+## Signing in to the admin website
+
+Staff sign in with a password and then a six-digit code from an app on their phone (Google Authenticator, Microsoft
+Authenticator, 2FAS or any other). On your computer the button "Sign in as the sample owner" skips both; it only exists
+on http://localhost.
+
+- **The first account.** While nobody has one, the server writes a code into its log: "To make the first account, open
+  it and type this code". Open the admin website, type the code, your name, e-mail address and a password, then scan the
+  square with the phone app. Keep the 8 spare codes somewhere safe: each one works once, in place of the phone.
+- **Everybody else** gets a link from an owner on the page "Staff". It works once, for 3 days.
+- **Who may do what.** Owners may do everything, and only they see the staff and the log. "Products and stock" and
+  "Prices" may change only those. Every change is written into the log, which can only grow.
+- **On a server**, `SHOP_STAFF_KEY` in `.env` locks the secrets of the phone apps in the database. Make it once with
+  `openssl rand -base64 32` and keep a copy somewhere safe: without it, everybody has to set up the phone app again.
+- **An owner who lost both password and phone**: put their e-mail address into `SHOP_STAFF_RESCUE` in `.env`, start the
+  server again, read the link with `docker compose logs backend`, and then empty `SHOP_STAFF_RESCUE` again.
+
 ## What is where
 
 | Folder | What it holds |

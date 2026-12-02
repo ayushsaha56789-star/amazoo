@@ -1,6 +1,20 @@
 {
   "components" : {
     "schemas" : {
+      "Accept" : {
+        "properties" : {
+          "password" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "token" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "password", "token" ],
+        "type" : "object"
+      },
       "Arrival" : {
         "properties" : {
           "date" : {
@@ -45,6 +59,35 @@
           }
         },
         "required" : [ "arrival", "colour", "name", "price", "slug", "soldOut", "video" ],
+        "type" : "object"
+      },
+      "Change" : {
+        "properties" : {
+          "after" : {
+            "type" : "string"
+          },
+          "before" : {
+            "type" : "string"
+          },
+          "what" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "after", "before", "what" ],
+        "type" : "object"
+      },
+      "ChangePassword" : {
+        "properties" : {
+          "next" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "now" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "next", "now" ],
         "type" : "object"
       },
       "Chip" : {
@@ -135,6 +178,16 @@
         "required" : [ "caption", "height", "id", "poster", "seconds", "width", "widths" ],
         "type" : "object"
       },
+      "Code" : {
+        "properties" : {
+          "code" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "code" ],
+        "type" : "object"
+      },
       "Colour" : {
         "properties" : {
           "hex" : {
@@ -186,6 +239,68 @@
         "required" : [ "kind", "label", "options" ],
         "type" : "object"
       },
+      "First" : {
+        "properties" : {
+          "code" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "email" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "name" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "password" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "email", "name", "password" ],
+        "type" : "object"
+      },
+      "Invitation" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "joining" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "newPhone" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "email", "joining", "name", "newPhone" ],
+        "type" : "object"
+      },
+      "Invite" : {
+        "properties" : {
+          "email" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "name" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "roles" : {
+            "items" : {
+              "enum" : [ "OWNER", "PRODUCTS", "PRICES" ],
+              "type" : "string"
+            },
+            "type" : "array",
+            "uniqueItems" : true
+          }
+        },
+        "required" : [ "email", "name", "roles" ],
+        "type" : "object"
+      },
       "LabelLine" : {
         "properties" : {
           "name" : {
@@ -196,6 +311,128 @@
           }
         },
         "required" : [ "name", "value" ],
+        "type" : "object"
+      },
+      "Link" : {
+        "properties" : {
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "token" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "token" ],
+        "type" : "object"
+      },
+      "LogEntry" : {
+        "properties" : {
+          "at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "changes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Change"
+            },
+            "type" : "array"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "sentence" : {
+            "type" : "string"
+          },
+          "staffId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "staffName" : {
+            "type" : "string"
+          },
+          "subject" : {
+            "type" : "string"
+          },
+          "subjectId" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "at", "changes", "id", "sentence", "staffName", "subject", "subjectId" ],
+        "type" : "object"
+      },
+      "Me" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "first" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "roles" : {
+            "items" : {
+              "enum" : [ "OWNER", "PRODUCTS", "PRICES" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "sample" : {
+            "type" : "boolean"
+          },
+          "spares" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "stage" : {
+            "enum" : [ "OUT", "PHONE", "CODE", "IN" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "first", "roles", "sample", "spares", "stage" ],
+        "type" : "object"
+      },
+      "Member" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "lastIn" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "link" : {
+            "type" : "boolean"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "boolean"
+          },
+          "roles" : {
+            "items" : {
+              "enum" : [ "OWNER", "PRODUCTS", "PRICES" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "waiting" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "active", "email", "id", "link", "name", "phone", "roles", "waiting" ],
         "type" : "object"
       },
       "Missed" : {
@@ -221,6 +458,33 @@
         "required" : [ "delivery", "door", "items" ],
         "type" : "object"
       },
+      "NewLink" : {
+        "properties" : {
+          "phone" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "phone" ],
+        "type" : "object"
+      },
+      "NewPhone" : {
+        "properties" : {
+          "password" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "OnlyPassword" : {
+        "properties" : {
+          "password" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "password" ],
+        "type" : "object"
+      },
       "Option" : {
         "properties" : {
           "count" : {
@@ -241,6 +505,32 @@
           }
         },
         "required" : [ "count", "hex", "key", "label", "on" ],
+        "type" : "object"
+      },
+      "Password" : {
+        "properties" : {
+          "email" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "password" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "password" ],
+        "type" : "object"
+      },
+      "Phone" : {
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "secret" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "address", "secret" ],
         "type" : "object"
       },
       "Picture" : {
@@ -402,6 +692,22 @@
         "required" : [ "typed", "used" ],
         "type" : "object"
       },
+      "RoleInfo" : {
+        "properties" : {
+          "about" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "role" : {
+            "enum" : [ "OWNER", "PRODUCTS", "PRICES" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "about", "name", "role" ],
+        "type" : "object"
+      },
       "ShopInfo" : {
         "properties" : {
           "cashLimit" : {
@@ -437,6 +743,46 @@
           }
         },
         "required" : [ "cashLimit", "deliveryCharge", "departments", "examples", "freeFrom", "mostOfOne", "name", "place" ],
+        "type" : "object"
+      },
+      "Spares" : {
+        "properties" : {
+          "codes" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "codes" ],
+        "type" : "object"
+      },
+      "Token" : {
+        "properties" : {
+          "token" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "token" ],
+        "type" : "object"
+      },
+      "View" : {
+        "properties" : {
+          "people" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Member"
+            },
+            "type" : "array"
+          },
+          "roles" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RoleInfo"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "people", "roles" ],
         "type" : "object"
       },
       "Wall" : {
@@ -484,6 +830,24 @@
         },
         "required" : [ "cards", "chips", "filters", "leftOut", "more", "near", "repairs", "total" ],
         "type" : "object"
+      },
+      "Work" : {
+        "properties" : {
+          "name" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "roles" : {
+            "items" : {
+              "enum" : [ "OWNER", "PRODUCTS", "PRICES" ],
+              "type" : "string"
+            },
+            "type" : "array",
+            "uniqueItems" : true
+          }
+        },
+        "required" : [ "name", "roles" ],
+        "type" : "object"
       }
     }
   },
@@ -493,6 +857,210 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/admin/log" : {
+      "get" : {
+        "operationId" : "log",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "staff",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "subject",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "id",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "before",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/LogEntry"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "staff-controller" ]
+      }
+    },
+    "/api/admin/staff" : {
+      "get" : {
+        "operationId" : "staff",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/View"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "staff-controller" ]
+      },
+      "post" : {
+        "operationId" : "invite",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Invite"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Link"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "staff-controller" ]
+      }
+    },
+    "/api/admin/staff/{id}" : {
+      "put" : {
+        "operationId" : "change",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Work"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "staff-controller" ]
+      }
+    },
+    "/api/admin/staff/{id}/link" : {
+      "post" : {
+        "operationId" : "link",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewLink"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Link"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "staff-controller" ]
+      }
+    },
+    "/api/admin/staff/{id}/off" : {
+      "post" : {
+        "operationId" : "off",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "staff-controller" ]
+      }
+    },
+    "/api/admin/staff/{id}/on" : {
+      "post" : {
+        "operationId" : "on",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "staff-controller" ]
+      }
+    },
     "/api/shop" : {
       "get" : {
         "operationId" : "shop",
@@ -727,6 +1295,298 @@
           }
         },
         "tags" : [ "storefront-controller" ]
+      }
+    },
+    "/api/staff/code" : {
+      "post" : {
+        "operationId" : "code",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Code"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Me"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "staff-controller" ]
+      }
+    },
+    "/api/staff/first" : {
+      "post" : {
+        "operationId" : "first",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/First"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Me"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "staff-controller" ]
+      }
+    },
+    "/api/staff/invitation" : {
+      "post" : {
+        "operationId" : "invitation",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Token"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Invitation"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "staff-controller" ]
+      }
+    },
+    "/api/staff/invitation/accept" : {
+      "post" : {
+        "operationId" : "accept",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Accept"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Me"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "staff-controller" ]
+      }
+    },
+    "/api/staff/me" : {
+      "get" : {
+        "operationId" : "me",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Me"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "staff-controller" ]
+      }
+    },
+    "/api/staff/password" : {
+      "post" : {
+        "operationId" : "password",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChangePassword"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "staff-controller" ]
+      }
+    },
+    "/api/staff/phone" : {
+      "post" : {
+        "operationId" : "phone",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewPhone"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Phone"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "staff-controller" ]
+      }
+    },
+    "/api/staff/phone/confirm" : {
+      "post" : {
+        "operationId" : "confirm",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Code"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Spares"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "staff-controller" ]
+      }
+    },
+    "/api/staff/sample" : {
+      "post" : {
+        "operationId" : "sample",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Me"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "staff-controller" ]
+      }
+    },
+    "/api/staff/sign-in" : {
+      "post" : {
+        "operationId" : "signIn",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Password"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Me"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "staff-controller" ]
+      }
+    },
+    "/api/staff/sign-out" : {
+      "post" : {
+        "operationId" : "signOut",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "staff-controller" ]
+      }
+    },
+    "/api/staff/spares" : {
+      "post" : {
+        "operationId" : "spares",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OnlyPassword"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Spares"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "staff-controller" ]
       }
     }
   },

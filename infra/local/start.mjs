@@ -153,11 +153,27 @@ function answers(port, path = '/') {
   });
 }
 
+const THIS_COMPUTER = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+
+/** Answers only to the names of this computer, so no website elsewhere can reach the shop with a trick of addresses. */
 function open(port, handle) {
-  const door = createServer(handle);
+  const guarded = (req, res) => {
+    if (!THIS_COMPUTER.test(req.headers.host ?? '')) {
+      res.writeHead(421, { 'content-type': 'text/plain; charset=utf-8' });
+      res.end('This shop only answers to http://localhost.');
+      return;
+    }
+    try {
+      handle(req, res);
+    } catch {
+      if (!res.headersSent) res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });
+      res.end('This address does not work.');
+    }
+  };
+  const door = createServer(guarded);
   door.on('error', (e) => fail(`Port ${port} cannot be used: ${e.message}`));
   door.listen(port, '127.0.0.1');
-  const also = createServer(handle);
+  const also = createServer(guarded);
   also.on('error', () => undefined); // a computer without IPv6
   also.listen(port, '::1');
   doors.push(door, also);

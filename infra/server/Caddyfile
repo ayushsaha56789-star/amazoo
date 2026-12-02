@@ -13,6 +13,10 @@
 
 {$SHOP_ADDRESS} {
 	import private
+	# shoppers only send a few words
+	request_body {
+		max_size 64KB
+	}
 	@server path /api/shop /api/shop/* /media/*
 	handle @server {
 		reverse_proxy backend:8080

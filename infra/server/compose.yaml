@@ -26,6 +26,8 @@ services:
       SHOP_DB_URL: jdbc:postgresql://database:5432/shop
       SHOP_DB_USER: shop
       SHOP_DB_PASSWORD: ${SHOP_DB_PASSWORD:?}
+      SHOP_STAFF_KEY: ${SHOP_STAFF_KEY:?}
+      SHOP_STAFF_RESCUE: ${SHOP_STAFF_RESCUE:-}
     volumes:
       - media:/media
     depends_on:
