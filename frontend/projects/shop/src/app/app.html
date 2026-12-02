@@ -59,6 +59,9 @@
     </div>
   </footer>
 }
-<shop-cart-drawer />
+<!-- the cart comes after the first page: while the shop is idle, or at once when it is opened -->
+@defer (when cart.open(); prefetch on idle) {
+  <shop-cart-drawer />
+}
 <shop-sizes />
 <ui-message-bar />

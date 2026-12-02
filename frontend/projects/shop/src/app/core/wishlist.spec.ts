@@ -76,10 +76,10 @@ function shop(options: { hold?: (sent: Sent) => Promise<void> | undefined; refus
     version++;
     if (move === 'to-cart') {
       saved = null;
-      mugs++;
+      mugs += Number(one.body?.['quantity'] ?? 1);
     } else if (move === 'to-wishlist') {
       saved = row();
-      mugs--;
+      mugs = Math.max(mugs - Number(one.body?.['quantity'] ?? 1), 0);
     } else if (list === 'cart') {
       mugs = Number(one.body?.['quantity']);
       return answer(200, cart());
@@ -176,6 +176,95 @@ describe('the wishlist', () => {
     await settle();
     expect(changes(sent).at(-1)).toMatchObject({ method: 'POST', path: `/api/shop/cart/${MUG}/to-wishlist` });
     expect(cart.page()?.lines).toEqual([]);
+    expect(wishlist.page()?.rows.map((r) => r.name)).toEqual(['Chai mug']);
+  });
+
+  it('moves every thing whose kind is known in one step, and one Undo moves them all back', async () => {
+    const sent = shop();
+    const wishlist = await start();
+    const cart = TestBed.inject(Cart);
+    wishlist.set(PINK, true);
+    await settle();
+    // a thing in sizes whose size was not chosen stays
+    const kurta = row({ slug: 'cotton-kurta', name: 'Cotton kurta', colour: 'Indigo', variant: undefined });
+    wishlist.moveAll([wishlist.rows()[0], kurta]);
+    expect(said()?.text).toBe('Moved 1 thing to your cart.');
+    expect(cart.quantity(MUG)).toBe(1);
+    expect(wishlist.count()).toBe(0);
+    await settle();
+    expect(changes(sent).at(-1)).toEqual({
+      method: 'POST',
+      path: '/api/shop/wishlist/chai-mug/to-cart',
+      body: expect.objectContaining({ colour: 'Pink', size: '', quantity: 1 }),
+    });
+    expect(sent.some((s) => s.path.includes('cotton-kurta'))).toBe(false);
+
+    said()?.action?.run();
+    expect(cart.quantity(MUG)).toBe(0);
+    expect(wishlist.rows().map((r) => r.name)).toEqual(['Chai mug']);
+    await settle();
+    expect(changes(sent).at(-1)).toEqual({
+      method: 'POST',
+      path: `/api/shop/cart/${MUG}/to-wishlist`,
+      body: expect.objectContaining({ quantity: 1 }),
+    });
+    expect(cart.page()?.lines).toEqual([]);
+    expect(wishlist.page()?.rows.map((r) => r.name)).toEqual(['Chai mug']);
+  });
+
+  it('saves a cart line for later in one step, and Undo puts back as many as can be had', async () => {
+    const sent = shop();
+    const wishlist = await start();
+    const cart = TestBed.inject(Cart);
+    cart.set(MUG, 3);
+    await settle();
+    // since they were put in, only 2 are left
+    const undo = wishlist.later({ ...cart.lines()[0], stand: 'FEW', left: 2 });
+    expect(cart.quantity(MUG)).toBe(0);
+    expect(cart.count()).toBe(0);
+    expect(wishlist.saved('chai-mug', 'Pink')).toBe(true);
+    expect(wishlist.count()).toBe(1);
+    await settle();
+    expect(changes(sent).at(-1)).toEqual({
+      method: 'POST',
+      path: `/api/shop/cart/${MUG}/to-wishlist`,
+      body: expect.objectContaining({ quantity: 3 }),
+    });
+    expect(cart.page()?.lines).toEqual([]);
+    expect(wishlist.page()?.rows.map((r) => r.name)).toEqual(['Chai mug']);
+
+    undo();
+    expect(cart.quantity(MUG)).toBe(2);
+    expect(wishlist.saved('chai-mug', 'Pink')).toBe(false);
+    await settle();
+    expect(changes(sent).at(-1)).toEqual({
+      method: 'POST',
+      path: '/api/shop/wishlist/chai-mug/to-cart',
+      body: expect.objectContaining({ colour: 'Pink', size: '', quantity: 2 }),
+    });
+    expect(cart.page()?.lines.map((l) => l.quantity)).toEqual([2]);
+    expect(wishlist.page()?.rows).toEqual([]);
+  });
+
+  it('keeps a thing that was saved before saved, when Undo brings back a line saved for later', async () => {
+    const sent = shop();
+    const wishlist = await start();
+    const cart = TestBed.inject(Cart);
+    wishlist.set(PINK, true);
+    cart.set(MUG, 1);
+    await settle();
+    const undo = wishlist.later(cart.lines()[0]);
+    await settle();
+    undo();
+    expect(cart.quantity(MUG)).toBe(1);
+    expect(wishlist.saved('chai-mug', 'Pink')).toBe(true);
+    await settle();
+    expect(changes(sent).slice(-2).map((s) => `${s.method} ${s.path}`)).toEqual([
+      'POST /api/shop/wishlist/chai-mug/to-cart',
+      'PUT /api/shop/wishlist/chai-mug',
+    ]);
+    expect(changes(sent).at(-1)?.body).toMatchObject({ colour: 'Pink', saved: true });
+    expect(cart.page()?.lines.map((l) => l.quantity)).toEqual([1]);
     expect(wishlist.page()?.rows.map((r) => r.name)).toEqual(['Chai mug']);
   });
 

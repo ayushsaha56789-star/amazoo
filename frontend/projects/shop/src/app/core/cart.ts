@@ -104,6 +104,11 @@ export class Cart {
   }
 }
 
+/** How many of a line that left the cart can go back in: all of them, or as many as are left. */
+export function canHave(line: CartLine): number {
+  return line.stand === 'FEW' && line.left ? line.left : line.quantity;
+}
+
 function find(page: CartPage | null, variant: number): CartLine | undefined {
   return page?.lines.find((line) => line.variant === variant);
 }

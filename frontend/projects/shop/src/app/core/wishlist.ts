@@ -1,9 +1,9 @@
 import { computed, inject, linkedSignal, Service } from '@angular/core';
 import { Router } from '@angular/router';
-import { Messages, type WishRow } from 'ui';
+import { type CartLine, Messages, type WishRow } from 'ui';
 
-import { Cart } from './cart';
-import { Lists, newKey, wishId } from './lists';
+import { canHave, Cart } from './cart';
+import { type Change, Lists, newKey, wishId } from './lists';
 
 /** What a heart saves: a product in one colour, with its size when one is chosen. */
 export interface Saving {
@@ -105,28 +105,62 @@ export class Wishlist {
 
   /** "Move to cart": one of the kind leaves the wishlist and goes into the cart, in one step, and Undo moves it back. */
   move(row: WishRow, variant: number, size: string): void {
-    this.lists.add({
-      method: 'POST',
-      path: `/api/shop/wishlist/${encodeURIComponent(row.slug)}/to-cart`,
-      body: { colour: row.colour, size, quantity: 1, key: newKey() },
-      answers: 'both',
-      cart: { variant, quantity: this.cart.quantity(variant) + 1 },
-      wish: { id: rowId(row), saved: false },
-      sets: false,
-    });
-    this.messages.say('Moved to your cart.', { label: 'Undo', run: () => this.back(row, variant) });
+    this.lists.add(this.moving(row, variant, size, 1));
+    this.messages.say('Moved to your cart.', { label: 'Undo', run: () => this.back(row, variant, 1) });
   }
 
-  /** One goes back from the cart to the wishlist, which keeps the day it was saved. */
-  private back(row: WishRow, variant: number): void {
+  /** "Move all to cart": every thing whose kind is known goes in one step, and one Undo moves them all back. */
+  moveAll(rows: readonly WishRow[]): void {
+    const moved = rows.flatMap((row) => (row.variant ? [{ row, variant: row.variant }] : []));
+    if (!moved.length) return;
+    for (const { row, variant } of moved) this.lists.add(this.moving(row, variant, row.size, 1));
+    this.messages.say(`Moved ${things(moved.length)} to your cart.`, {
+      label: 'Undo',
+      run: () => moved.forEach(({ row, variant }) => this.back(row, variant, 1)),
+    });
+  }
+
+  /**
+   * "Save for later": a line leaves the cart and is saved with its size, in one step. Gives back what undoes it: the
+   * line goes back into the cart, as many as can be had, and a thing that was saved before stays saved as it was.
+   */
+  later(line: CartLine): () => void {
+    const id = wishId(line.slug, line.colour);
+    const before = this.saved(line.slug, line.colour) ? this.rows().find((row) => rowId(row) === id) : undefined;
+    this.back(line, line.variant, line.quantity);
+    return () => {
+      this.lists.add(this.moving(line, line.variant, line.size, canHave(line)));
+      if (before) this.set(before, true);
+    };
+  }
+
+  /** "quantity" of a kind leave the wishlist and go into the cart. */
+  private moving(thing: Saving, variant: number, size: string, quantity: number): Change {
+    return {
+      method: 'POST',
+      path: `/api/shop/wishlist/${encodeURIComponent(thing.slug)}/to-cart`,
+      body: { colour: thing.colour, size, quantity, key: newKey() },
+      answers: 'both',
+      cart: { variant, quantity: this.cart.quantity(variant) + quantity },
+      wish: { id: rowId(thing), saved: false },
+      sets: false,
+    };
+  }
+
+  /** "quantity" of a kind go back from the cart to the wishlist, which keeps the day the thing was saved. */
+  private back(thing: Saving, variant: number, quantity: number): void {
     this.lists.add({
       method: 'POST',
       path: `/api/shop/cart/${variant}/to-wishlist`,
-      body: { quantity: 1, key: newKey() },
+      body: { quantity, key: newKey() },
       answers: 'both',
-      cart: { variant, quantity: Math.max(this.cart.quantity(variant) - 1, 0) },
-      wish: { id: rowId(row), saved: true },
+      cart: { variant, quantity: Math.max(this.cart.quantity(variant) - quantity, 0) },
+      wish: { id: rowId(thing), saved: true },
       sets: false,
     });
   }
+}
+
+function things(n: number): string {
+  return n === 1 ? '1 thing' : `${n} things`;
 }

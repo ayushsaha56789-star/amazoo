@@ -2,7 +2,8 @@ import { afterNextRender, Component, computed, ElementRef, inject, Injector, sig
 import { RouterLink } from '@angular/router';
 import { type CartLine, Photo, rupees, Rupees } from 'ui';
 
-import { Cart } from '../core/cart';
+import { canHave, Cart } from '../core/cart';
+import { Wishlist } from '../core/wishlist';
 import { Counter } from './counter';
 import { paise, text } from './money';
 
@@ -13,11 +14,20 @@ interface Gone {
   line: CartLine;
   /** Where the line was, so it comes back in its place. */
   at: number;
+  /** What the row says after the name: where the line went. */
+  said: string;
+  /** Puts the line back as it was. */
+  undo: () => void;
   /** Undo was pressed: the line shows again while the server is told. */
   back: boolean;
+  /** Every leaving is its own, so that a line that leaves, comes back and leaves again keeps its Undo the full time. */
+  token: number;
 }
 
-/** The things in the cart, each with what changed since it was put in. A thing taken out leaves a row with Undo. */
+/**
+ * The things in the cart, each with what changed since it was put in. A thing taken out or saved for later leaves a
+ * row that says where it went, with Undo.
+ */
 @Component({
   selector: 'shop-cart-lines',
   imports: [RouterLink, Photo, Rupees, Counter],
@@ -37,7 +47,7 @@ interface Gone {
           <li [attr.data-v]="l.variant" animate.leave="going">
             @if (row.gone) {
               <div class="gone" animate.enter="appear">
-                <span>{{ l.name }} was taken out.</span>
+                <span>{{ l.name }} {{ row.said }}</span>
                 <button class="lk" type="button" (click)="back(l)">Undo</button>
               </div>
             } @else {
@@ -60,6 +70,9 @@ interface Gone {
                 }
                 @if (news(l); as n) {
                   <span class="news">{{ n }}</span>
+                }
+                @if (l.stand !== 'STOPPED') {
+                  <button class="lk later" type="button" (click)="later(l, $index)">Save for later</button>
                 }
               </div>
               <div class="end">
@@ -146,6 +159,10 @@ interface Gone {
       gap: 12px;
       min-height: var(--tap);
     }
+    .gone .lk {
+      /* a long name wraps, and Undo stays whole */
+      flex: none;
+    }
     .none {
       display: grid;
       justify-items: start;
@@ -162,12 +179,15 @@ interface Gone {
     .appear {
       animation: appear var(--t-fade) ease-out;
     }
+    .later {
+      align-self: start;
+    }
     .going {
       animation: going var(--t-move) var(--ease) forwards;
     }
     @keyframes going {
       from {
-        max-height: 120px;
+        max-height: 200px;
       }
       to {
         max-height: 0;
@@ -192,17 +212,21 @@ interface Gone {
 })
 export class Lines {
   protected readonly cart = inject(Cart);
+  private readonly wishlist = inject(Wishlist);
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly injector = inject(Injector);
   private readonly gone = signal<Gone[]>([]);
+  private tokens = 0;
 
   /** The lines, with a row in place of each line just taken out. */
   protected readonly rows = computed(() => {
     const lines = this.cart.lines();
     const shown = new Set(lines.map((l) => l.variant));
-    const rows = lines.map((line) => ({ line, gone: false }));
+    const rows = lines.map((line) => ({ line, gone: false, said: '' }));
     for (const g of this.gone()) {
-      if (!shown.has(g.line.variant)) rows.splice(Math.min(g.at, rows.length), 0, { line: g.line, gone: !g.back });
+      if (!shown.has(g.line.variant)) {
+        rows.splice(Math.min(g.at, rows.length), 0, { line: g.line, gone: !g.back, said: g.said });
+      }
     }
     return rows;
   });
@@ -240,19 +264,30 @@ export class Lines {
 
   protected out(line: CartLine, at: number): void {
     this.cart.set(line.variant, 0);
-    this.gone.update((all) => [...all.filter((g) => g.line.variant !== line.variant), { line, at, back: false }]);
-    setTimeout(() => this.gone.update((all) => all.filter((g) => g.line !== line)), UNDO);
-    this.focus(line, '.gone button');
+    this.leaves(line, at, 'was taken out.', () => this.cart.set(line.variant, canHave(line)));
+  }
+
+  /** "Save for later": the line moves to the wishlist, with its size. */
+  protected later(line: CartLine, at: number): void {
+    this.leaves(line, at, 'was moved to your wishlist.', this.wishlist.later(line));
   }
 
   protected back(line: CartLine): void {
-    this.cart.set(line.variant, line.quantity);
+    this.gone().find((g) => g.line === line)?.undo();
     this.gone.update((all) => all.map((g) => (g.line === line ? { ...g, back: true } : g)));
     this.focus(line, '.nm');
   }
 
   protected leave(): void {
     this.cart.open.set(false);
+  }
+
+  /** The line turns into a row that says where it went, with Undo for a while. */
+  private leaves(line: CartLine, at: number, said: string, undo: () => void): void {
+    const token = ++this.tokens;
+    this.gone.update((all) => [...all.filter((g) => g.line.variant !== line.variant), { line, at, said, undo, back: false, token }]);
+    setTimeout(() => this.gone.update((all) => all.filter((g) => g.token !== token)), UNDO);
+    this.focus(line, '.gone button');
   }
 
   /** The pressed button went away with its row: the focus goes to what took its place. */

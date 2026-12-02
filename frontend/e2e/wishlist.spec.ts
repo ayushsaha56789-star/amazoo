@@ -4,6 +4,7 @@ import { bigEnoughToPress, expect, fitsTheScreen, heading, open, test, usableByE
 
 const MUG = 'Chai mug, 320 ml';
 const KURTA = 'Cotton kurta';
+const TRAIN = 'Wooden toy train';
 
 /** The places in the menu. Their names also say how many things are in them. */
 const wishlistTab = (page: Page) => page.getByRole('link', { name: /^Wishlist(,|$)/ });
@@ -111,6 +112,53 @@ test('a saved thing in sizes asks for its size before it moves', async ({ page }
   await expect(page.getByRole('dialog', { name: 'Cart' }).getByText('Yellow, size M')).toBeVisible();
 });
 
+test('"Move all to cart" moves everything that can go as it is, and one Undo moves it all back', async ({ page }) => {
+  await save(page, KURTA, TRAIN, MUG);
+  await open(page, '/wishlist');
+  await expect(page.getByRole('listitem')).toHaveCount(3);
+  const all = page.getByRole('button', { name: 'Move all to cart' });
+  await all.click();
+  await expect(page.getByText('Moved 2 things to your cart.')).toBeVisible();
+  await expect(cartTab(page)).toHaveAccessibleName('Cart, 2 things');
+  await expect(wishlistTab(page)).toHaveAccessibleName('Wishlist, 1 thing');
+  // the kurta waits for its size, and the focus went on to it
+  await expect(page.getByRole('listitem')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: KURTA })).toBeFocused();
+  await expect(all).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(wishlistTab(page)).toHaveAccessibleName('Wishlist, 3 things');
+  await expect(cartTab(page)).toHaveAccessibleName('Cart');
+  await expect(page.getByRole('listitem')).toHaveCount(3);
+  await expect(all).toBeVisible();
+});
+
+test('a thing in the cart is saved for later with one press, and Undo puts it back', async ({ page }) => {
+  await open(page, '/');
+  await page.getByRole('button', { name: `Add ${MUG} to the cart` }).click();
+  await page.getByRole('button', { name: 'View cart' }).click();
+  const cart = page.getByRole('dialog', { name: 'Cart' });
+  const later = cart.getByRole('button', { name: 'Save for later' });
+  await later.click();
+  await expect(cart.getByText(`${MUG} was moved to your wishlist.`)).toBeVisible();
+  const undo = cart.getByRole('button', { name: 'Undo' });
+  await expect(undo).toBeFocused();
+  await undo.click();
+  await expect(cart.getByRole('link', { name: MUG })).toBeFocused();
+
+  // pressed again, it stays in the wishlist
+  await later.click();
+  await expect(undo).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(cart).toBeHidden();
+  await expect(cartTab(page)).toHaveAccessibleName('Cart');
+  await expect(wishlistTab(page)).toHaveAccessibleName('Wishlist, 1 thing');
+  await page.waitForLoadState('networkidle');
+  await open(page, '/wishlist');
+  await expect(row(page, MUG).getByRole('button', { name: 'Move to cart' })).toBeVisible();
+  await expect(cartTab(page)).toHaveAccessibleName('Cart');
+});
+
 test('the wishlist page takes a thing out, and Undo puts it back in its place', async ({ page }) => {
   await save(page, MUG);
   await open(page, '/wishlist');
@@ -149,11 +197,12 @@ for (const scheme of ['light', 'dark'] as const) {
     test.use({ colorScheme: scheme });
 
     test('the wishlist can be used by everybody', async ({ page }) => {
-      await save(page, MUG, KURTA);
+      await save(page, MUG, KURTA, TRAIN);
       await usableByEverybody(page);
       await bigEnoughToPress(page);
       await open(page, '/wishlist');
-      await expect(page.getByRole('listitem')).toHaveCount(2);
+      await expect(page.getByRole('listitem')).toHaveCount(3);
+      await expect(page.getByRole('button', { name: 'Move all to cart' })).toBeVisible();
       await usableByEverybody(page);
       await bigEnoughToPress(page);
       await fitsTheScreen(page);

@@ -40,14 +40,19 @@ interface Shown {
 
 /**
  * The wishlist: everything saved with the heart, newest first, at today's price and with what changed since it was
- * saved. Each thing moves to the cart with one press, and goes back with Undo.
+ * saved. Each thing moves to the cart with one press, or all of them with one, and goes back with Undo.
  */
 @Component({
   selector: 'shop-wishlist',
   imports: [RouterLink, Icon, Photo, Rupees],
   template: `
     <div class="in">
-      <h1 class="d" tabindex="-1">Wishlist</h1>
+      <div class="top">
+        <h1 class="d" tabindex="-1">Wishlist</h1>
+        @if (movable().length > 1) {
+          <button class="btn s" type="button" animate.enter="appear" (click)="moveAll()">Move all to cart</button>
+        }
+      </div>
       @if (!wishlist.page()) {
         <p class="m wait">One moment…</p>
       } @else if (!rows().length) {
@@ -131,7 +136,13 @@ interface Shown {
     .in {
       padding-block: clamp(20px, 4vw, 40px) 48px;
     }
-    h1 {
+    .top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+      max-width: 820px;
       margin-bottom: 8px;
     }
     ul {
@@ -199,6 +210,10 @@ interface Shown {
       gap: 12px;
       min-height: var(--tap);
     }
+    .gone .lk {
+      /* a long name wraps, and Undo stays whole */
+      flex: none;
+    }
     .none {
       display: grid;
       justify-items: start;
@@ -265,6 +280,9 @@ export class WishlistScreen {
     return rows;
   });
 
+  /** The things that can go into the cart as they are: their kind is known, and they are not in it yet. */
+  protected readonly movable = computed(() => this.rows().filter((r) => r.action === 'move'));
+
   constructor() {
     // once its size is chosen the thing moves to the cart, and when the sheet has given back the focus, it goes on to
     // the next row: the row it came from is on its way out
@@ -306,6 +324,12 @@ export class WishlistScreen {
     if (!row.variant) return;
     this.wishlist.move(row, row.variant, row.size);
     afterNextRender(() => this.focusNext(at), { injector: this.injector });
+  }
+
+  /** The button goes away with the things it moved: the focus goes to the first thing left, or to the heading. */
+  protected moveAll(): void {
+    this.wishlist.moveAll(this.movable().map((r) => r.row));
+    afterNextRender(() => this.focusNext(0), { injector: this.injector });
   }
 
   /** The sizes open over the page; one press on a size moves the thing to the cart in that size. */

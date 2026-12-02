@@ -141,11 +141,18 @@ test('the cart works with the keyboard alone', async ({ page }) => {
   await expect(drawer(page)).toBeHidden();
   await expect(cartTab(page)).toBeFocused();
 
-  // a tap beside the drawer closes it too
+  // a tap beside the drawer closes it too: once it is in place, above it on a phone and left of it on a laptop (a fixed
+  // spot can be on the drawer itself, when it holds more)
   await cartTab(page).click();
-  await expect(drawer(page)).toBeVisible();
-  await page.mouse.click(5, 300);
-  await expect(drawer(page)).toBeHidden();
+  const sheet = drawer(page);
+  await expect(sheet).toBeVisible();
+  await sheet.evaluate(async (d) => {
+    await Promise.all(d.getAnimations().map((a) => a.finished));
+  });
+  const box = await sheet.boundingBox();
+  if (!box) throw new Error('The cart is not on the screen.');
+  await page.mouse.click(Math.max(box.x / 2, 5), Math.max(box.y / 2, 5));
+  await expect(sheet).toBeHidden();
 });
 
 test('the product page puts the chosen kind in the cart', async ({ page }) => {
