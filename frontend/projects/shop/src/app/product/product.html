@@ -80,7 +80,7 @@
             />
           }
           @if (chosen(); as c) {
-            <shop-heart look="square" [slug]="p.slug" [name]="p.name" [colour]="c.name" [size]="picked()" />
+            <shop-heart look="labelled" [slug]="p.slug" [name]="p.name" [colour]="c.name" [size]="picked()" />
           }
         </div>
         <shop-pin-box [place]="p.place" [arrival]="p.arrival" (changed)="again()" />

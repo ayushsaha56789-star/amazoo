@@ -6,21 +6,32 @@ import { Wishlist } from '../core/wishlist';
 /**
  * The heart: saves a product in one colour to the wishlist, and a second press takes it out. It fills when the thing
  * is saved, and is in the same place everywhere: on the photo of a product on the wall, and beside "Add to cart".
- * "round" sits on a photo, "square" stands beside a button.
+ * "round" sits on a photo and says what it does when pointed at; "labelled" stands beside a button and says it in
+ * words: "Add to wishlist", then "In your wishlist".
  */
 @Component({
   selector: 'shop-heart',
   imports: [Icon],
   template: `
-    <button
-      type="button"
-      [class.beat]="beat() && saved()"
-      [attr.aria-pressed]="saved()"
-      [attr.aria-label]="'Save ' + name() + ' to your wishlist'"
-      (click)="press()"
-    >
-      <ui-icon name="heart" />
-    </button>
+    @if (look() === 'labelled') {
+      <!-- the words change with the state, so they alone name it: no "pressed" on top -->
+      <button type="button" [class.on]="saved()" [class.beat]="beat() && saved()" (click)="press()">
+        <ui-icon name="heart" />
+        <span>{{ saved() ? 'In your wishlist' : 'Add to wishlist' }}</span>
+      </button>
+    } @else {
+      <button
+        type="button"
+        [class.on]="saved()"
+        [class.beat]="beat() && saved()"
+        [attr.aria-pressed]="saved()"
+        [attr.aria-label]="'Save ' + name() + ' to your wishlist'"
+        [title]="saved() ? 'In your wishlist' : 'Add to wishlist'"
+        (click)="press()"
+      >
+        <ui-icon name="heart" />
+      </button>
+    }
   `,
   host: { '[class]': 'look()' },
   styles: `
@@ -40,17 +51,27 @@ import { Wishlist } from '../core/wishlist';
         background var(--t-press) ease-out,
         color var(--t-press) ease-out;
     }
-    :host(.square) button {
-      width: 48px;
+    :host(.labelled) button {
+      grid-auto-flow: column;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
       height: 48px;
+      padding: 0 16px;
       border-radius: var(--radius);
       border: 1px solid var(--bold);
       box-shadow: none;
+      font-weight: 600;
+      white-space: nowrap;
     }
     button:active {
       transform: scale(0.9);
     }
-    button[aria-pressed='true'] {
+    :host(.labelled) button:active {
+      transform: scale(0.97);
+    }
+    :host(.round) .on,
+    :host(.labelled) .on ui-icon {
       color: var(--love);
       --fill: currentColor;
     }
@@ -79,7 +100,7 @@ export class Heart {
   readonly colour = input.required<string>();
   /** The size that is chosen, if any: it is saved with the thing. */
   readonly size = input('');
-  readonly look = input<'round' | 'square'>('round');
+  readonly look = input<'round' | 'labelled'>('round');
 
   private readonly wishlist = inject(Wishlist);
   protected readonly saved = computed(() => this.wishlist.saved(this.slug(), this.colour()));

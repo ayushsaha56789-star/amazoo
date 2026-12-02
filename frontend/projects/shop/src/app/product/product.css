@@ -55,18 +55,22 @@
 .l {
   margin-bottom: 8px;
 }
-/* "Add to cart" and the heart, side by side */
+/* "Add to cart" and "Add to wishlist", side by side, or one under the other on a narrow phone */
 .act {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   max-width: 496px;
 }
-.buy {
-  flex: 1;
+.buy,
+.out {
+  flex: 1 1 220px;
+}
+.act shop-heart {
+  flex: 1 1 160px;
 }
 .out {
-  flex: 1;
   margin: 0;
   font-weight: 600;
   color: var(--mut);

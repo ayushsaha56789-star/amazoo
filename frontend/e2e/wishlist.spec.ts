@@ -10,6 +10,9 @@ const TRAIN = 'Wooden toy train';
 const wishlistTab = (page: Page) => page.getByRole('link', { name: /^Wishlist(,|$)/ });
 const cartTab = (page: Page) => page.getByRole('link', { name: /^Cart(,|$)/ });
 const heart = (page: Page, name: string) => page.getByRole('button', { name: `Save ${name} to your wishlist` });
+/** The heart of a product page says in words what it does. */
+const addToWishlist = (page: Page) => page.getByRole('button', { name: 'Add to wishlist', exact: true });
+const inWishlist = (page: Page) => page.getByRole('button', { name: 'In your wishlist', exact: true });
 const row = (page: Page, name: string) => page.getByRole('listitem').filter({ hasText: name });
 
 /** The server has the change: what the page shows at once is also what comes back after a reload. */
@@ -31,9 +34,11 @@ test('the heart on a product saves it, and the menu counts it', async ({ page })
   await expect(wishlistTab(page)).toHaveAccessibleName('Wishlist');
   const mug = heart(page, MUG);
   await expect(mug).toHaveAttribute('aria-pressed', 'false');
+  await expect(mug).toHaveAttribute('title', 'Add to wishlist');
   const done = saved(page);
   await mug.click();
   await expect(mug).toHaveAttribute('aria-pressed', 'true');
+  await expect(mug).toHaveAttribute('title', 'In your wishlist');
   await expect(page.getByText('Saved to your wishlist.')).toBeVisible();
   await expect(wishlistTab(page)).toHaveAccessibleName('Wishlist, 1 thing');
 
@@ -172,12 +177,29 @@ test('the wishlist page takes a thing out, and Undo puts it back in its place', 
   await expect(wishlistTab(page)).toHaveAccessibleName('Wishlist, 1 thing');
 });
 
+test('the product page says in words whether a thing is in the wishlist', async ({ page }) => {
+  await open(page, '/p/chai-mug-320-ml');
+  await expect(inWishlist(page)).toHaveCount(0);
+  const done = saved(page);
+  await addToWishlist(page).click();
+  await expect(inWishlist(page)).toBeVisible();
+  await expect(addToWishlist(page)).toHaveCount(0);
+  await expect(wishlistTab(page)).toHaveAccessibleName('Wishlist, 1 thing');
+  await done;
+
+  // it is still in the wishlist when the page comes again, and a second press takes it out
+  await open(page, '/p/chai-mug-320-ml');
+  await inWishlist(page).click();
+  await expect(addToWishlist(page)).toBeVisible();
+  await expect(page.getByText('Removed from your wishlist.')).toBeVisible();
+  await expect(wishlistTab(page)).toHaveAccessibleName('Wishlist');
+});
+
 test('the product page saves the chosen colour and size', async ({ page }) => {
   await open(page, '/p/cotton-kurta');
   await page.getByRole('group', { name: 'Size' }).getByRole('button', { name: 'L', exact: true }).click();
-  const kurta = heart(page, KURTA);
-  await kurta.click();
-  await expect(kurta).toHaveAttribute('aria-pressed', 'true');
+  await addToWishlist(page).click();
+  await expect(inWishlist(page)).toBeVisible();
   await expect(wishlistTab(page)).toHaveAccessibleName('Wishlist, 1 thing');
   await page.getByRole('button', { name: 'View', exact: true }).click();
   await expect(row(page, KURTA)).toContainText('Yellow, size L');
@@ -210,7 +232,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await bigEnoughToPress(page);
       await fitsTheScreen(page);
       await open(page, '/p/cotton-kurta');
-      await expect(heart(page, KURTA)).toHaveAttribute('aria-pressed', 'true');
+      await expect(inWishlist(page)).toBeVisible();
       await usableByEverybody(page);
       await bigEnoughToPress(page);
       await fitsTheScreen(page);
