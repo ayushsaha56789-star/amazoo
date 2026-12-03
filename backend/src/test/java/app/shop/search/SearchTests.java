@@ -81,6 +81,17 @@ class SearchTests {
     }
 
     @Test
+    void wordsSaidAloudAroundAWishAreSkippedQuietly() {
+        var plain = find("kitchen");
+        for (var spoken : List.of("I wanted some kitchen objects", "hello, kindly show me kitchen items",
+                "looking for kitchen things", "need some kitchen stuff")) {
+            var found = find(spoken);
+            assertThat(slugs(found)).as(spoken).containsExactlyInAnyOrderElementsOf(slugs(plain));
+            assertThat(found.leftOut()).as(spoken).isEmpty();
+        }
+    }
+
+    @Test
     void thePriceIsTheOneAtTheDoor() {
         // The bottle costs 499 and is delivered free. The plant costs 349, with its delivery 398.
         assertThat(slugs(find("plant under 350"))).isEmpty();
