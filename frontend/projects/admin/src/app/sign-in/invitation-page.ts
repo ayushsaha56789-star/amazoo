@@ -14,7 +14,9 @@ import { Staff } from '../core/staff';
   selector: 'admin-invitation-page',
   imports: [Field, RouterLink],
   template: `
-    <div class="in page">
+    <div class="door">
+      <div class="card">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 8h12M6 12h12M6 16h7" /></svg></span>
       @if (invitation(); as i) {
         <h1 class="d">{{ i.joining ? 'Welcome, ' + i.name : 'A new password for ' + i.name }}</h1>
         <p>{{ intro() }}</p>
@@ -47,6 +49,7 @@ import { Staff } from '../core/staff';
         <h1 class="d">Your link</h1>
         <p class="m" role="status">Asking the server.</p>
       }
+      </div>
     </div>
   `,
 })

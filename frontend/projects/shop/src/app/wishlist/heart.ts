@@ -45,7 +45,7 @@ import { Wishlist } from '../core/wishlist';
       height: var(--tap);
       border-radius: 50%;
       background: var(--s2);
-      box-shadow: 0 1px 4px #0003;
+      box-shadow: var(--lift);
       transition:
         transform var(--t-press) ease-out,
         background var(--t-press) ease-out,
@@ -58,7 +58,7 @@ import { Wishlist } from '../core/wishlist';
       width: 100%;
       height: 48px;
       padding: 0 16px;
-      border-radius: var(--radius);
+      border-radius: var(--round);
       border: 1px solid var(--bold);
       box-shadow: none;
       font-weight: 600;

@@ -3,19 +3,35 @@
   grid-template-columns: minmax(0, 1fr);
   position: relative;
 }
+/* a pill with a ring of the bright colours, glowing softly */
 .box {
   display: flex;
   align-items: center;
   gap: 4px;
-  background: var(--s2);
-  border: 2px solid var(--acc);
-  border-radius: var(--radius-l);
+  background:
+    linear-gradient(var(--s2), var(--s2)) padding-box,
+    var(--aurora) border-box;
+  border: 2px solid transparent;
+  border-radius: var(--round);
   padding: 6px 6px 6px 18px;
   min-height: 64px;
+  box-shadow:
+    var(--lift-l),
+    0 12px 36px -14px color-mix(in oklab, var(--g3) 55%, transparent);
+  transition: box-shadow var(--t-move) var(--ease);
 }
 .box:has(input:focus) {
   outline: 2px solid var(--acc);
-  outline-offset: 2px;
+  outline-offset: 3px;
+  box-shadow:
+    var(--lift-l),
+    0 0 0 7px color-mix(in oklab, var(--acc) 16%, transparent);
+}
+.lead {
+  width: 22px;
+  height: 22px;
+  margin-right: 8px;
+  color: var(--acc);
 }
 input {
   flex: 1;
@@ -30,13 +46,29 @@ input::placeholder {
   color: var(--mut);
   opacity: 1;
 }
+.ib {
+  border-radius: var(--round);
+}
 .ib ui-icon {
   width: 22px;
   height: 22px;
 }
-.on {
-  background: var(--acc);
+/* the microphone: a round button in the brand's colours, that rings while it listens */
+.mic {
+  background: var(--acc) var(--brand);
   color: var(--on);
+  box-shadow: 0 6px 16px -6px color-mix(in oklab, var(--acc) 80%, transparent);
+}
+.on {
+  animation: ring 1.4s ease-out infinite;
+}
+@keyframes ring {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--acc) 45%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 14px transparent;
+  }
 }
 .wave {
   display: flex;
@@ -67,7 +99,8 @@ input::placeholder {
   animation: rise var(--t-message) var(--ease);
 }
 @media (hover: hover) {
-  .on:hover {
-    background: color-mix(in oklab, var(--acc), var(--s1) 16%);
+  .mic:hover {
+    background: var(--acc) var(--brand);
+    filter: brightness(1.08);
   }
 }

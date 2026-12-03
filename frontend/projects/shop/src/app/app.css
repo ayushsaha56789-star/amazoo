@@ -22,10 +22,20 @@ header {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: var(--s1);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
   padding-top: env(safe-area-inset-top, 0px);
   view-transition-name: frame;
+}
+/* glass (see --glass): the blur sits on a layer behind the bar. On the bar itself it would hold the phone's tabs,
+   which are fixed to the bottom of the screen, inside the bar. */
+header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
 }
 header .in {
   display: flex;
@@ -41,7 +51,29 @@ header .in {
   margin-right: auto;
   display: inline-flex;
   align-items: center;
+  gap: 10px;
   min-height: var(--tap);
+}
+.mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--acc) var(--brand);
+  color: var(--on);
+  box-shadow: 0 6px 16px -6px color-mix(in oklab, var(--acc) 80%, transparent);
+  transition: transform var(--t-move) var(--ease);
+}
+.mark ui-icon {
+  width: 18px;
+  height: 18px;
+}
+/* keeps the place of the light and dark switch until it comes (see app.html), so nothing moves when it does */
+.theme {
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
 }
 .find {
   transition:
@@ -62,7 +94,7 @@ header .in {
   position: absolute;
   inset: auto 0 -2px;
   height: 2px;
-  background: var(--acc);
+  background: var(--acc) var(--brand);
   transform-origin: left;
   animation: run var(--t-run) var(--ease) 0.3s both;
 }
@@ -76,15 +108,17 @@ nav a,
   align-items: center;
   gap: 8px;
   min-height: var(--tap);
-  padding: 0 12px;
-  border-radius: var(--radius);
+  padding: 0 14px;
+  border-radius: var(--round);
   text-decoration: none;
   font-weight: 500;
+  transition: background var(--t-press) ease-out;
 }
 nav a[aria-current],
 .me[aria-current] {
-  background: var(--s3);
-  font-weight: 600;
+  background: var(--tint);
+  color: var(--acc);
+  font-weight: 650;
 }
 /* signing in stays at the top, on the phone too */
 .me {
@@ -102,9 +136,12 @@ footer {
 }
 
 @media (hover: hover) {
-  nav a:hover,
-  .me:hover {
+  nav a:not([aria-current]):hover,
+  .me:not([aria-current]):hover {
     background: var(--s3);
+  }
+  .logo:hover .mark {
+    transform: rotate(-8deg) scale(1.06);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -127,8 +164,10 @@ footer {
     position: fixed;
     z-index: 22;
     inset: auto 0 0;
-    background: var(--s2);
-    border-top: 1px solid var(--line);
+    background: color-mix(in oklab, var(--s2) 94%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.6);
+    backdrop-filter: blur(18px) saturate(1.6);
+    border-top: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -145,6 +184,7 @@ footer {
     padding: 4px 0;
     min-height: 56px;
     justify-content: center;
+    border-radius: 16px;
     font-size: 13px;
     line-height: 18px;
   }

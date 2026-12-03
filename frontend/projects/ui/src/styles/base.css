@@ -27,7 +27,12 @@ html:has(dialog:modal) {
 }
 body {
   margin: 0;
-  background: var(--s1);
+  /* two soft lights at the top of the page, mint on the right and peach on the left */
+  background:
+    radial-gradient(56rem 26rem at 92% -6rem, color-mix(in oklab, var(--acc2) 13%, transparent), transparent 70%),
+    radial-gradient(44rem 22rem at -4% -4rem, color-mix(in oklab, var(--pop) 11%, transparent), transparent 70%),
+    var(--s1);
+  background-repeat: no-repeat;
   color: var(--ink);
   font:
     400 15px/24px ui-sans-serif,
@@ -95,15 +100,15 @@ a {
   outline: 0;
 }
 ::selection {
-  background: var(--ink);
-  color: var(--s1);
+  background: var(--acc);
+  color: var(--on);
 }
 
 .xl {
-  font-size: clamp(34px, 4.6vw, 48px);
-  line-height: 1.08;
+  font-size: clamp(34px, 4.6vw, 52px);
+  line-height: 1.06;
   font-weight: 800;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.035em;
   text-wrap: balance;
 }
 .d {

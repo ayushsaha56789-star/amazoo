@@ -99,18 +99,18 @@ const SETTLE = 300;
     }
     .add {
       background: var(--s2);
-      box-shadow: 0 1px 4px #0003;
+      box-shadow: var(--lift);
     }
     :host(.wide) .add {
       width: 100%;
       height: 48px;
-      border-radius: var(--radius);
+      border-radius: var(--round);
       display: inline-flex;
       gap: 8px;
-      background: var(--acc);
+      background: var(--acc) var(--brand);
       color: var(--on);
       font-weight: 600;
-      box-shadow: none;
+      box-shadow: 0 6px 18px -6px color-mix(in oklab, var(--acc) 70%, transparent);
     }
     .pill {
       display: flex;
@@ -118,7 +118,7 @@ const SETTLE = 300;
       height: var(--tap);
       border-radius: calc(var(--tap) / 2);
       background: var(--s2);
-      box-shadow: 0 1px 4px #0003;
+      box-shadow: var(--lift);
     }
     :host(.line) .pill {
       box-shadow: none;
@@ -127,7 +127,7 @@ const SETTLE = 300;
     :host(.wide) .pill {
       width: 100%;
       height: 48px;
-      border-radius: var(--radius);
+      border-radius: var(--round);
       box-shadow: none;
       border: 1px solid var(--bold);
       justify-content: space-between;
@@ -175,7 +175,8 @@ const SETTLE = 300;
         background: var(--s3);
       }
       :host(.wide) .add:hover {
-        background: color-mix(in oklab, var(--acc), var(--s1) 16%);
+        background: var(--acc) var(--brand);
+        box-shadow: 0 10px 24px -8px color-mix(in oklab, var(--acc) 80%, transparent);
       }
     }
   `,

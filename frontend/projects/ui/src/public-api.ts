@@ -5,3 +5,4 @@ export * from './lib/motion';
 export * from './lib/photo';
 export * from './lib/rupees';
 export * from './lib/sheet';
+export * from './lib/theme';

@@ -110,3 +110,99 @@ legend {
 .field-in[aria-invalid='true'] {
   border-color: var(--sig);
 }
+
+/* the sign of the admin website, at the top and on the way in: the lines of a list, in the brand's colours */
+.mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--acc) var(--brand);
+  color: var(--on);
+  box-shadow: 0 6px 16px -6px color-mix(in oklab, var(--acc) 80%, transparent);
+}
+.mark svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+/* the way in (signing in, a link from an owner): one card on slow-moving light in the brand's colours */
+.door {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  min-height: calc(100svh - var(--head) - 1px - env(safe-area-inset-top, 0px));
+  padding: clamp(20px, 5vw, 56px) var(--pr) 64px var(--pl);
+}
+.door::before,
+.door::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: min(110vw, 760px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: drift 16s ease-in-out infinite alternate;
+}
+.door::before {
+  top: -30%;
+  left: -18%;
+  background: radial-gradient(closest-side, light-dark(#2ec4b047, #3fd6c238), transparent);
+}
+.door::after {
+  right: -22%;
+  bottom: -38%;
+  background: radial-gradient(closest-side, light-dark(#4aa3e047, #7cc4ff33), transparent);
+  animation-delay: -8s;
+}
+@keyframes drift {
+  to {
+    transform: translate(10%, 8%) scale(1.15);
+  }
+}
+.card {
+  display: grid;
+  gap: 20px;
+  width: min(100%, 460px);
+  padding: clamp(24px, 6vw, 40px);
+  border-radius: 28px;
+  background: color-mix(in oklab, var(--s2) 86%, transparent);
+  border: 1px solid color-mix(in oklab, var(--line) 80%, transparent);
+  box-shadow: var(--lift-l);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  animation: rise var(--t-page) var(--ease) both;
+}
+.card > .mark {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+}
+.card > .mark svg {
+  width: 28px;
+  height: 28px;
+}
+.card .form {
+  width: 100%;
+}
+.card .field-in {
+  background: var(--s1);
+}
+/* the button that goes on: the whole width, as thumbs expect */
+.card .form > div:last-child > .btn,
+.card .or .btn {
+  width: 100%;
+}
+.or {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}

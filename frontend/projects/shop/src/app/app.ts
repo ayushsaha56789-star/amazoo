@@ -2,9 +2,12 @@ import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { Icon, type IconName, MessageBar } from 'ui';
+// its own entry, not the 'ui' barrel: it comes later, in a piece of its own (see app.html)
+import { Theme } from 'ui/theme';
 import { filter, map } from 'rxjs';
 
 import { AlertSheet } from './alerts/sheet';
+import { Ambient } from './ambient';
 import { Drawer } from './cart/drawer';
 import { Sizes } from './cart/sizes';
 import { Account } from './core/account';
@@ -31,7 +34,7 @@ function within(url: string, place: string): boolean {
 /** The frame around every page: five places at the top, on the phone at the bottom, and signing in at the top. */
 @Component({
   selector: 'shop-root',
-  imports: [RouterOutlet, RouterLink, Icon, MessageBar, Drawer, Sizes, AlertSheet],
+  imports: [RouterOutlet, RouterLink, Icon, MessageBar, Theme, Ambient, Drawer, Sizes, AlertSheet],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

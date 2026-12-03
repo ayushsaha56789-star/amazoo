@@ -1,7 +1,7 @@
 <button class="skip btn p" type="button" (click)="main.focus()">Skip to the page</button>
 <header>
   <div class="in">
-    <a class="logo" routerLink="/">{{ name() }}</a>
+    <a class="logo" routerLink="/"><span class="mark" aria-hidden="true"><ui-icon name="cart" /></span>{{ name() }}</a>
     <a class="ib find" href="/" aria-label="Search" [class.off]="!pages.boxGone()" (click)="toBox($event)">
       <ui-icon name="search" />
     </a>
@@ -39,6 +39,12 @@
     <a class="me" routerLink="/account" [attr.aria-current]="onAccount() ? 'page' : null">
       <ui-icon name="person" />{{ account.signedIn() ? 'Account' : 'Sign in' }}
     </a>
+    <!-- the light and dark switch comes once the first page is there; index.html already put back the kept colours -->
+    @defer (on idle) {
+      <ui-theme />
+    } @placeholder {
+      <span class="theme" aria-hidden="true"></span>
+    }
   </div>
   @if (busy()) {
     <i class="run" aria-hidden="true"></i>
@@ -50,9 +56,13 @@
 @if (!full()) {
   <footer>
     <div class="in">
-      Test shop. Products, prices and stock are samples, drawings stand in for photos, and nothing is sold yet.
+      Test shop. Products, prices and stock are samples, and nothing is sold yet.
     </div>
   </footer>
+}
+<!-- the soft colours behind every page come once the first page is there -->
+@defer (on idle) {
+  <shop-ambient />
 }
 <!-- the cart comes after the first page: while the shop is idle, or at once when it is opened -->
 @defer (when cart.open(); prefetch on idle) {

@@ -1,8 +1,16 @@
 .ask {
-  padding-block: clamp(20px, 3vw, 36px) 20px;
+  padding-block: clamp(24px, 4vw, 52px) 20px;
   display: grid;
-  gap: 16px;
+  gap: 18px;
   grid-template-columns: minmax(0, 1fr);
+}
+/* the last word in the bright sweep of colour */
+.glow {
+  color: var(--g2);
+  background: var(--hot);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 /* examples: one line that slides */
@@ -34,34 +42,53 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
+/* departments: pills, the open one in the bright sweep */
 .cats {
   display: flex;
+  gap: 6px;
   overflow-x: auto;
   scrollbar-width: none;
-  margin-inline: calc(-1 * var(--pl)) calc(-1 * var(--pr));
-  padding-inline: calc(var(--pl) - 12px) var(--pr);
-  box-shadow: inset 0 -1px var(--line);
+  /* room below for the glow under the chosen one, which a sliding row would cut off; the margin gives it back */
+  margin: 0 calc(-1 * var(--pr)) -12px calc(-1 * var(--pl));
+  padding: 4px var(--pr) 16px var(--pl);
 }
 .cats a {
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 48px;
+  min-height: 44px;
   min-width: 48px;
-  padding: 0 12px;
+  padding: 0 18px;
   white-space: nowrap;
   font-weight: 500;
   color: var(--mut);
   text-decoration: none;
-  outline-offset: -3px;
-  border-radius: var(--radius);
-  transition: color var(--t-press) ease-out;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  background: var(--s2);
+  transition:
+    color var(--t-press) ease-out,
+    background var(--t-press) ease-out,
+    border-color var(--t-press) ease-out;
 }
 .cats a[aria-current] {
-  color: var(--ink);
-  box-shadow: inset 0 -3px var(--acc);
-  border-radius: 0;
+  color: var(--on-hot);
+  background: var(--g2) var(--hot) border-box;
+  border-color: transparent;
+  font-weight: 650;
+  /* a glow only below it, 14px deep and 4px to the sides, so it stays inside the row's room */
+  box-shadow: 0 10px 14px -10px color-mix(in oklab, var(--g2) 80%, transparent);
+}
+/* kept for the bold tiles while they come (deals.ts): as high as they will be. Without JavaScript they never come, so
+   no empty gap either */
+.room {
+  min-height: 206px;
+}
+@media (scripting: none) {
+  .room {
+    display: none;
+  }
 }
 .say {
   display: flex;
@@ -98,8 +125,14 @@
 }
 
 @media (hover: hover) {
-  .cats a:hover {
+  .cats a:not([aria-current]):hover {
     color: var(--ink);
+    background: var(--s3);
+  }
+}
+@media (min-width: 1180px) {
+  .room {
+    min-height: 184px;
   }
 }
 @media (min-width: 1101px) {
@@ -111,17 +144,12 @@
     gap: 24px;
     align-items: center;
     margin-inline: calc(-1 * var(--pl)) calc(-1 * var(--pr));
-    padding-inline: calc(var(--pl) - 12px) var(--pr);
-    box-shadow: inset 0 -1px var(--line);
+    padding: 8px var(--pr) 12px var(--pl);
   }
   .cats {
     flex: 1;
-    margin: 0;
-    padding: 0;
-    box-shadow: none;
-  }
-  .cats a {
-    min-height: 60px;
+    margin: 0 0 -12px;
+    padding: 4px 4px 16px;
   }
   .say {
     flex: none;

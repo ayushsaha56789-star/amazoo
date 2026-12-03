@@ -12,7 +12,8 @@
     "target": "ES2022",
     "module": "preserve",
     "paths": {
-      "ui": ["./projects/ui/src/public-api.ts"]
+      "ui": ["./projects/ui/src/public-api.ts"],
+      "ui/theme": ["./projects/ui/src/lib/theme.ts"]
     }
   },
   "angularCompilerOptions": {

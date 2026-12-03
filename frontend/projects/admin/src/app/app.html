@@ -1,7 +1,7 @@
 <button class="skip btn p" type="button" (click)="main.focus()">Skip to the page</button>
 <header>
   <div class="in top">
-    <a class="logo" routerLink="/">Admin</a>
+    <a class="logo" routerLink="/"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 8h12M6 12h12M6 16h7" /></svg></span>Admin</a>
     @if (staff.signedIn()) {
       <a
         class="who"
@@ -13,6 +13,7 @@
         <span class="unseen">Your account: </span>{{ staff.me()?.name }}
       </a>
     }
+    <ui-theme />
   </div>
   @if (staff.signedIn()) {
     <nav class="in" aria-label="Main">

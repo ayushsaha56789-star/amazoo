@@ -1,21 +1,50 @@
-/* Every colour, size and distance of both websites. Plain neutrals: the goods bring the colour. */
+/*
+ * Every colour, size and distance of both websites.
+ * By day warm paper, white cards and one deep teal for what matters most; at night a deep blue-black with a bright
+ * mint. The goods bring the other colours. Light, dark or the device's choice: see theme.ts, which sets color-scheme.
+ */
 :root {
   color-scheme: light dark;
 
-  --s1: light-dark(#f5f5f5, #0f0f0f); /* page */
-  --s2: light-dark(#fff, #1a1a1a); /* panel, field */
-  --s3: light-dark(#e5e5e5, #262626); /* pointed at */
-  --line: light-dark(#d4d4d4, #333);
-  --bold: light-dark(#8a8a8a, #6a6a6a); /* border of something you can press */
-  --ink: light-dark(#0a0a0a, #fafafa);
-  --mut: light-dark(#5f5f5f, #a3a3a3);
-  --acc: light-dark(#171717, #ededed); /* the one main button */
-  --on: light-dark(#fafafa, #0f0f0f);
+  --s1: light-dark(#f7f3ec, #0e1116); /* page */
+  --s2: light-dark(#fff, #161a21); /* panel, field */
+  --s3: light-dark(#efe8dc, #212732); /* pointed at */
+  --line: light-dark(#e6ddcf, #2a313d);
+  --bold: light-dark(#8f8576, #677285); /* border of something you can press */
+  --ink: light-dark(#1d1a16, #f2efe9);
+  --mut: light-dark(#5b5248, #a8a299); /* dark enough to read on the soft colours behind the page too */
+  --acc: light-dark(#0b6e66, #3fd6c2); /* the one main button */
+  --acc2: light-dark(#1d6f9a, #7cc4ff); /* its other end, ocean blue: the brand sweeps from teal to sea */
+  --on: light-dark(#fff, #04201c); /* words on the main button */
+  --tint: light-dark(#e3f2ee, #12302d); /* a quiet wash of the main colour: what is chosen */
+  --pop: light-dark(#ff7a59, #ff8f73); /* a warm spark behind dark words: new, saved money */
   --sig: light-dark(#c81e1e, #f87171); /* only for mistakes */
   --love: light-dark(#d81b4f, #ff6f8f); /* only for the heart of a saved thing */
+  --dim: light-dark(transparent, rgb(0 0 0 / 0.08)); /* over photos and films at night, so white does not glare */
 
-  --radius: 8px;
-  --radius-l: 16px;
+  --brand: linear-gradient(135deg, var(--acc), var(--acc2));
+  /* the bright sweep, coral to pink to violet: the word that matters, the department you are in. White words on it by
+     day and near-black at night both read at 4.5 : 1 or more along the whole sweep. */
+  --g1: light-dark(#d43c22, #ff8a65);
+  --g2: light-dark(#d6246e, #ff5fa2);
+  --g3: light-dark(#7c3aed, #b69cff);
+  --hot: linear-gradient(100deg, var(--g1), var(--g2) 50%, var(--g3));
+  --on-hot: light-dark(#fff, #1a0f1f);
+  /* the same sweep running on into sea blue, for rings */
+  --aurora: linear-gradient(100deg, var(--g1), var(--g2) 35%, var(--g3) 65%, var(--acc2));
+  /* a bar that is nearly solid: the page shows through a little, blurred where the browser can. Chrome keeps the
+     blur inside a bar with a view-transition-name, so without this much colour the page would show through sharp. */
+  --glass: color-mix(in oklab, var(--s1) 94%, transparent);
+  --lift:
+    0 1px 2px light-dark(rgb(70 50 20 / 0.06), rgb(0 0 0 / 0.5)),
+    0 6px 20px light-dark(rgb(70 50 20 / 0.07), rgb(0 0 0 / 0.35));
+  --lift-l:
+    0 2px 6px light-dark(rgb(70 50 20 / 0.06), rgb(0 0 0 / 0.5)),
+    0 18px 48px light-dark(rgb(70 50 20 / 0.12), rgb(0 0 0 / 0.5));
+
+  --radius: 12px;
+  --radius-l: 20px;
+  --round: 999px; /* pill */
   --tap: 44px; /* nothing to press is smaller */
 
   --pad: max(3vw, 16px);

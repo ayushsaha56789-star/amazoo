@@ -61,10 +61,15 @@ export const mayStart = () => !calm() && !line()?.saveData;
       aspect-ratio: auto;
       object-fit: cover;
     }
-    @media (prefers-color-scheme: dark) {
-      video {
-        filter: brightness(0.92);
-      }
+    :host::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--dim);
+      pointer-events: none;
+    }
+    ui-photo::after {
+      content: none;
     }
   `,
 })

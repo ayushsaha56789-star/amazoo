@@ -1,7 +1,7 @@
 import { Component, computed, effect, type ElementRef, inject, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { MessageBar, Messages } from 'ui';
+import { MessageBar, Messages, Theme } from 'ui';
 import { filter, skip } from 'rxjs';
 
 import { MENU } from './core/menu';
@@ -11,7 +11,7 @@ import { Staff } from './core/staff';
 /** The frame around every page of the admin website: who is signed in, and the places this person may open. */
 @Component({
   selector: 'admin-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MessageBar],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, MessageBar, Theme],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

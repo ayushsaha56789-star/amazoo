@@ -1,6 +1,6 @@
 @if (goods(); as g) {
   <div class="in ask">
-    <h1 class="xl" tabindex="-1">What do you need today?</h1>
+    <h1 class="xl" tabindex="-1">What do you need <span class="glow">today?</span></h1>
     <shop-box
       [q]="asked().q"
       [action]="place()"
@@ -36,6 +36,14 @@
       </p>
     }
     <p class="unseen" role="status">{{ searched() ? notes() + ' ' + count() : '' }}</p>
+    @if (idle() && g.cards.length) {
+      <!-- the bold tiles come just after the first page, from a file of their own; their room is kept for them -->
+      @defer (on immediate) {
+        <shop-deals [cards]="g.cards" />
+      } @placeholder {
+        <div class="room"></div>
+      }
+    }
     <div class="row">
       <nav class="cats" aria-label="Departments">
         <a routerLink="/" [queryParams]="carried()" info="stay" [attr.aria-current]="department() ? null : 'page'">All</a>

@@ -20,10 +20,19 @@ main {
 header {
   position: relative;
   z-index: 20;
-  background: var(--s1);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
   padding-top: env(safe-area-inset-top, 0px);
   view-transition-name: frame;
+}
+/* glass (see --glass), on a layer of its own, so nothing fixed inside the header gets caught in it */
+header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
 }
 .top {
   display: flex;
@@ -39,11 +48,15 @@ header {
   margin-right: auto;
   display: inline-flex;
   align-items: center;
+  gap: 10px;
   min-height: var(--tap);
+}
+.mark {
+  transition: transform var(--t-move) var(--ease);
 }
 .who,
 nav a {
-  border-radius: var(--radius);
+  border-radius: var(--round);
   text-decoration: none;
   font-weight: 500;
   white-space: nowrap;
@@ -71,16 +84,21 @@ nav a {
   min-height: var(--tap);
   padding: 0 14px;
 }
+/* the open page: washed in the main colour */
 .who[aria-current],
 nav a[aria-current] {
-  background: var(--s3);
-  font-weight: 600;
+  background: var(--tint);
+  color: var(--acc);
+  font-weight: 650;
 }
 
 @media (hover: hover) {
-  .who:hover,
-  nav a:hover {
+  .who:not([aria-current]):hover,
+  nav a:not([aria-current]):hover {
     background: var(--s3);
+  }
+  .logo:hover .mark {
+    transform: rotate(-8deg) scale(1.06);
   }
 }
 /* on a big screen the menu stays in view; on a phone it would take too much of the screen */

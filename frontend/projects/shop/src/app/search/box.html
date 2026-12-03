@@ -1,4 +1,5 @@
 <form class="box" role="search" [attr.action]="action()" (submit)="submit($event)">
+  <ui-icon class="lead" name="search" />
   <input
     #field
     name="q"
@@ -17,7 +18,7 @@
   @if (speech.possible()) {
     <button
       #mic
-      class="ib"
+      class="ib mic"
       type="button"
       [class.on]="speech.listening()"
       [attr.aria-label]="speech.listening() ? 'Stop listening' : 'Speak instead of typing'"

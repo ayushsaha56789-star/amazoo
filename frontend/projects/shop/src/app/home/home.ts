@@ -22,6 +22,7 @@ import { address, asked, type Asked, isOn, less, narrowed, NOTHING, pick, say, s
 import { Box } from '../search/box';
 import { Filters } from '../search/filters';
 import { Wall } from '../wall/wall';
+import { Deals } from './deals';
 import { Strip } from './strip';
 
 /** Who looks at an answer this long has finished the sentence. */
@@ -40,7 +41,7 @@ const quoted = (words: string) => `“${words}”`;
 /** The front page, the departments and the search. */
 @Component({
   selector: 'shop-home',
-  imports: [RouterLink, Icon, Box, Filters, Wall, Strip, Missing],
+  imports: [RouterLink, Icon, Box, Filters, Wall, Strip, Missing, Deals],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })

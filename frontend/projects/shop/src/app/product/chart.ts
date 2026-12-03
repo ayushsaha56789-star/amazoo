@@ -41,7 +41,7 @@ const DAY = 86_400_000;
     }
     path {
       fill: none;
-      stroke: var(--ink);
+      stroke: var(--acc);
       stroke-width: 2.5;
       vector-effect: non-scaling-stroke;
     }
@@ -52,7 +52,8 @@ const DAY = 86_400_000;
       height: 10px;
       margin-top: -5px;
       border-radius: 50%;
-      background: var(--ink);
+      background: var(--acc);
+      box-shadow: 0 0 0 4px color-mix(in oklab, var(--acc) 22%, transparent);
     }
     b {
       position: absolute;

@@ -19,10 +19,13 @@ const NEW_PASSWORD = 'At least 12 letters. Three or four words are strong and ea
   selector: 'admin-sign-in-page',
   imports: [Field, PhoneSetup, SpareCodes],
   template: `
-    <div class="in page">
+    <div class="door">
+      <div class="card">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 8h12M6 12h12M6 16h7" /></svg></span>
       @switch (step()) {
         @case ('password') {
           <h1 class="d">Sign in</h1>
+          <p class="m">Welcome back. Sign in to look after the shop.</p>
           <form class="form" novalidate (submit)="signIn($event)">
             <admin-field
               label="E-mail address"
@@ -152,11 +155,12 @@ const NEW_PASSWORD = 'At least 12 letters. Three or four words are strong and ea
         }
       }
       @if ((step() === 'password' || step() === 'first') && staff.me()?.sample) {
-        <div class="panel stack">
+        <div class="or stack">
           <p>On this computer you can look around without a password and a phone.</p>
-          <div><button class="btn" type="button" [disabled]="form.busy()" (click)="sample()">Sign in as the sample owner</button></div>
+          <button class="btn" type="button" [disabled]="form.busy()" (click)="sample()">Sign in as the sample owner</button>
         </div>
       }
+      </div>
     </div>
   `,
 })
