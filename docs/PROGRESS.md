@@ -8,7 +8,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | --- | --- | --- | --- | --- | --- |
 | 0 | Design and foundation | 13 of 14 | 92 % | 3 | in work |
 | 1 | Browse and search | 16 of 17 | 94 % | 2 | in work |
-| 2 | Cart, wishlist, account | 11 of 11 | 100 % | 3 | built, waits for you |
+| 2 | Cart, wishlist, account | 11 of 11 | 100 % | 1 | built, waits for you |
 | 3 | Checkout with cash on delivery | 0 of 9 | 0 % | 2 | not started |
 | 4 | After the order | 0 of 10 | 0 % | 2 | not started |
 | 5 | Get ready | 0 of 8 | 0 % | 4 | not started |
@@ -16,7 +16,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | 7 | Online payment | 0 of 4 | 0 % | 1 | not started |
 | 8 | Grow | 0 of 8 | 0 % | 1 | not started |
 | 9 | Other sellers | 0 of 5 | 0 % | 1 | not started |
-|  | **Whole project** | 40 of 89 | **44 %** | 21 |  |
+|  | **Whole project** | 40 of 89 | **44 %** | 19 |  |
 <!-- table:end -->
 
 ## Phase 0: Design and foundation
@@ -75,9 +75,9 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 - [x] Sign-in with a phone code (test inbox until phase 5)
 - [x] A guest's cart and wishlist join the account
 - [x] All tests pass, and the phase is on GitHub
-- [ ] **(you)** Delivery charge, and from which amount it is free
-- [ ] **(you)** The most of one thing a person may buy
-- [ ] **(you)** Try it on an Android phone, an iPhone and a desktop
+- [x] **(you)** Delivery charge, and from which amount it is free: ₹49, free from ₹499
+- [x] **(you)** The most of one thing a person may buy: 9
+- [ ] **(you)** Try it on a desktop now, and on an Android phone and an iPhone later
 
 ## Phase 3: Checkout with cash on delivery
 
