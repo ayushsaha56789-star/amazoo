@@ -4,6 +4,54 @@
  */
 
 export interface paths {
+    "/api/admin/cash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_5"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/cash/parcels/{number}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/cash/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["payments"];
+        put?: never;
+        post: operations["record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/departments": {
         parameters: {
             query?: never;
@@ -1429,6 +1477,48 @@ export interface components {
             overCashLimit: boolean;
             toFree?: string;
         };
+        CashList: {
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pages: number;
+            rows: components["schemas"]["CashRow"][];
+            sums: components["schemas"]["CashSums"];
+            /** Format: int32 */
+            total: number;
+        };
+        CashRow: {
+            city: string;
+            courier?: string;
+            /** Format: date-time */
+            deliveredAt: string;
+            expected: string;
+            name: string;
+            number: string;
+            open: string;
+            received: string;
+            settled: string;
+            /** @enum {string} */
+            state: "WAITING" | "MISSING" | "DONE";
+            tooMuch: boolean;
+            tracking?: string;
+        };
+        CashSums: {
+            /** Format: int32 */
+            doneCount: number;
+            expected: string;
+            missing: string;
+            /** Format: int32 */
+            missingCount: number;
+            /** Format: int32 */
+            payments: number;
+            received: string;
+            settled: string;
+            tooMuch?: string;
+            waiting: string;
+            /** Format: int32 */
+            waitingCount: number;
+        };
         Change: {
             after: string;
             before: string;
@@ -1476,6 +1566,9 @@ export interface components {
             /** Format: int32 */
             width: number;
             widths: number[];
+        };
+        CloseText: {
+            reason: string;
         };
         Code: {
             code: string;
@@ -1776,6 +1869,15 @@ export interface components {
             /** Format: date-time */
             until?: string;
         };
+        PaidRow: {
+            amount: string;
+            number: string;
+            open: string;
+            /** @enum {string} */
+            state: "WAITING" | "MISSING" | "DONE";
+            tooMuch: boolean;
+            tracking?: string;
+        };
         Parcel: {
             /** Format: date-time */
             at: string;
@@ -1796,6 +1898,37 @@ export interface components {
             /** @enum {string} */
             to: "UPI" | "BANK";
             upi?: string;
+        };
+        PaymentList: {
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pages: number;
+            rows: components["schemas"]["PaymentRow"][];
+            sums: components["schemas"]["CashSums"];
+            /** Format: int32 */
+            total: number;
+        };
+        PaymentRow: {
+            amount: string;
+            courier: string;
+            day: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            madeAt: string;
+            madeBy?: string;
+            /** Format: date */
+            paidOn: string;
+            parcels: components["schemas"]["PaidRow"][];
+            reference: string;
+        };
+        PaymentText: {
+            amount: string;
+            courier: string;
+            paidOn: string;
+            parcels: string;
+            reference: string;
         };
         Phone: {
             address: string;
@@ -1932,6 +2065,10 @@ export interface components {
         ReceivedForm: {
             deliveryBack: boolean;
         };
+        Recorded: {
+            payment: components["schemas"]["PaymentRow"];
+            said: string;
+        };
         Reel: {
             card: components["schemas"]["Card"];
             clip: components["schemas"]["Clip"];
@@ -2055,6 +2192,10 @@ export interface components {
         };
         Sequence: {
             ids: number[];
+        };
+        Settled: {
+            parcel: components["schemas"]["CashRow"];
+            said: string;
         };
         ShipTo: {
             area: string;
@@ -2311,12 +2452,16 @@ export type CartChange = components['schemas']['CartChange'];
 export type CartLine = components['schemas']['CartLine'];
 export type CartPage = components['schemas']['CartPage'];
 export type CartTotal = components['schemas']['CartTotal'];
+export type CashList = components['schemas']['CashList'];
+export type CashRow = components['schemas']['CashRow'];
+export type CashSums = components['schemas']['CashSums'];
 export type Change = components['schemas']['Change'];
 export type ChangePassword = components['schemas']['ChangePassword'];
 export type CheckoutPage = components['schemas']['CheckoutPage'];
 export type Chip = components['schemas']['Chip'];
 export type Choice = components['schemas']['Choice'];
 export type Clip = components['schemas']['Clip'];
+export type CloseText = components['schemas']['CloseText'];
 export type Code = components['schemas']['Code'];
 export type CodeAsk = components['schemas']['CodeAsk'];
 export type CodeSent = components['schemas']['CodeSent'];
@@ -2358,9 +2503,13 @@ export type Option = components['schemas']['Option'];
 export type OrderCode = components['schemas']['OrderCode'];
 export type OrderLine = components['schemas']['OrderLine'];
 export type OrderPage = components['schemas']['OrderPage'];
+export type PaidRow = components['schemas']['PaidRow'];
 export type Parcel = components['schemas']['Parcel'];
 export type Password = components['schemas']['Password'];
 export type PayeeDetails = components['schemas']['PayeeDetails'];
+export type PaymentList = components['schemas']['PaymentList'];
+export type PaymentRow = components['schemas']['PaymentRow'];
+export type PaymentText = components['schemas']['PaymentText'];
 export type Phone = components['schemas']['Phone'];
 export type PhotoRow = components['schemas']['PhotoRow'];
 export type PhotoText = components['schemas']['PhotoText'];
@@ -2376,6 +2525,7 @@ export type ProductPage = components['schemas']['ProductPage'];
 export type ProductRow = components['schemas']['ProductRow'];
 export type ProductText = components['schemas']['ProductText'];
 export type ReceivedForm = components['schemas']['ReceivedForm'];
+export type Recorded = components['schemas']['Recorded'];
 export type Reel = components['schemas']['Reel'];
 export type Reels = components['schemas']['Reels'];
 export type RefuseText = components['schemas']['RefuseText'];
@@ -2390,6 +2540,7 @@ export type ReturnRow = components['schemas']['ReturnRow'];
 export type ReturnStep = components['schemas']['ReturnStep'];
 export type RoleInfo = components['schemas']['RoleInfo'];
 export type Sequence = components['schemas']['Sequence'];
+export type Settled = components['schemas']['Settled'];
 export type ShipTo = components['schemas']['ShipTo'];
 export type ShopDetails = components['schemas']['ShopDetails'];
 export type ShopDetailsText = components['schemas']['ShopDetailsText'];
@@ -2426,6 +2577,102 @@ export type WordText = components['schemas']['WordText'];
 export type Work = components['schemas']['Work'];
 export type $defs = Record<string, never>;
 export interface operations {
+    list_5: {
+        parameters: {
+            query?: {
+                page?: number;
+                q?: string;
+                state?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CashList"];
+                };
+            };
+        };
+    };
+    close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Settled"];
+                };
+            };
+        };
+    };
+    payments: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PaymentList"];
+                };
+            };
+        };
+    };
+    record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Recorded"];
+                };
+            };
+        };
+    };
     list: {
         parameters: {
             query?: never;

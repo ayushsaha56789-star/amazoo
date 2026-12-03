@@ -555,6 +555,9 @@ class StaffTests {
         if (path.matches("/api/admin/returns(/.*)?")) {
             return Set.of(Role.OWNER, Role.PACKING, Role.MONEY);
         }
+        if (path.matches("/api/admin/cash(/.*)?")) {
+            return Set.of(Role.OWNER, Role.MONEY);
+        }
         if (method == RequestMethod.GET) {
             return Set.of(Role.values());
         }

@@ -304,6 +304,117 @@
         "required" : [ "cashLimit", "delivery", "door", "freeFrom", "items", "overCashLimit" ],
         "type" : "object"
       },
+      "CashList" : {
+        "properties" : {
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pages" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "rows" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CashRow"
+            },
+            "type" : "array"
+          },
+          "sums" : {
+            "$ref" : "#/components/schemas/CashSums"
+          },
+          "total" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "page", "pages", "rows", "sums", "total" ],
+        "type" : "object"
+      },
+      "CashRow" : {
+        "properties" : {
+          "city" : {
+            "type" : "string"
+          },
+          "courier" : {
+            "type" : "string"
+          },
+          "deliveredAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "expected" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "open" : {
+            "type" : "string"
+          },
+          "received" : {
+            "type" : "string"
+          },
+          "settled" : {
+            "type" : "string"
+          },
+          "state" : {
+            "enum" : [ "WAITING", "MISSING", "DONE" ],
+            "type" : "string"
+          },
+          "tooMuch" : {
+            "type" : "boolean"
+          },
+          "tracking" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "city", "deliveredAt", "expected", "name", "number", "open", "received", "settled", "state", "tooMuch" ],
+        "type" : "object"
+      },
+      "CashSums" : {
+        "properties" : {
+          "doneCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "expected" : {
+            "type" : "string"
+          },
+          "missing" : {
+            "type" : "string"
+          },
+          "missingCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "payments" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "received" : {
+            "type" : "string"
+          },
+          "settled" : {
+            "type" : "string"
+          },
+          "tooMuch" : {
+            "type" : "string"
+          },
+          "waiting" : {
+            "type" : "string"
+          },
+          "waitingCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "doneCount", "expected", "missing", "missingCount", "payments", "received", "settled", "waiting", "waitingCount" ],
+        "type" : "object"
+      },
       "Change" : {
         "properties" : {
           "after" : {
@@ -446,6 +557,17 @@
           }
         },
         "required" : [ "caption", "height", "id", "poster", "seconds", "width", "widths" ],
+        "type" : "object"
+      },
+      "CloseText" : {
+        "properties" : {
+          "reason" : {
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "reason" ],
         "type" : "object"
       },
       "Code" : {
@@ -1339,6 +1461,31 @@
         "required" : [ "address", "arrival", "canCancel", "canReturn", "lines", "number", "payment", "phone", "placedAt", "status", "total", "track" ],
         "type" : "object"
       },
+      "PaidRow" : {
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "open" : {
+            "type" : "string"
+          },
+          "state" : {
+            "enum" : [ "WAITING", "MISSING", "DONE" ],
+            "type" : "string"
+          },
+          "tooMuch" : {
+            "type" : "boolean"
+          },
+          "tracking" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "number", "open", "state", "tooMuch" ],
+        "type" : "object"
+      },
       "Parcel" : {
         "properties" : {
           "at" : {
@@ -1398,6 +1545,102 @@
           }
         },
         "required" : [ "back", "sentTo", "to" ],
+        "type" : "object"
+      },
+      "PaymentList" : {
+        "properties" : {
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pages" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "rows" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PaymentRow"
+            },
+            "type" : "array"
+          },
+          "sums" : {
+            "$ref" : "#/components/schemas/CashSums"
+          },
+          "total" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "page", "pages", "rows", "sums", "total" ],
+        "type" : "object"
+      },
+      "PaymentRow" : {
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "courier" : {
+            "type" : "string"
+          },
+          "day" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "madeAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "madeBy" : {
+            "type" : "string"
+          },
+          "paidOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "parcels" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PaidRow"
+            },
+            "type" : "array"
+          },
+          "reference" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "courier", "day", "id", "madeAt", "paidOn", "parcels", "reference" ],
+        "type" : "object"
+      },
+      "PaymentText" : {
+        "properties" : {
+          "amount" : {
+            "maxLength" : 30,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "courier" : {
+            "maxLength" : 60,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "paidOn" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "parcels" : {
+            "maxLength" : 100000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "reference" : {
+            "maxLength" : 60,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "courier", "paidOn", "parcels", "reference" ],
         "type" : "object"
       },
       "Phone" : {
@@ -1827,6 +2070,18 @@
         "required" : [ "deliveryBack" ],
         "type" : "object"
       },
+      "Recorded" : {
+        "properties" : {
+          "payment" : {
+            "$ref" : "#/components/schemas/PaymentRow"
+          },
+          "said" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "payment", "said" ],
+        "type" : "object"
+      },
       "Reel" : {
         "properties" : {
           "card" : {
@@ -2175,6 +2430,18 @@
           }
         },
         "required" : [ "ids" ],
+        "type" : "object"
+      },
+      "Settled" : {
+        "properties" : {
+          "parcel" : {
+            "$ref" : "#/components/schemas/CashRow"
+          },
+          "said" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "parcel", "said" ],
         "type" : "object"
       },
       "ShipTo" : {
@@ -2932,6 +3199,140 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/admin/cash" : {
+      "get" : {
+        "operationId" : "list_5",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "state",
+          "required" : false,
+          "schema" : {
+            "default" : "missing",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "default" : "",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "default" : 1,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CashList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cash-controller" ]
+      }
+    },
+    "/api/admin/cash/parcels/{number}/close" : {
+      "post" : {
+        "operationId" : "close",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CloseText"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Settled"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cash-controller" ]
+      }
+    },
+    "/api/admin/cash/payments" : {
+      "get" : {
+        "operationId" : "payments",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "default" : 1,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cash-controller" ]
+      },
+      "post" : {
+        "operationId" : "record",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PaymentText"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Recorded"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cash-controller" ]
+      }
+    },
     "/api/admin/departments" : {
       "get" : {
         "operationId" : "list",

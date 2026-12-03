@@ -61,6 +61,8 @@ class StaffSecurity {
                         .hasRole("MONEY")
                         .requestMatchers(HttpMethod.POST, "/api/admin/returns/**").hasRole("PACKING")
                         .requestMatchers("/api/admin/returns", "/api/admin/returns/**").hasAnyRole("PACKING", "MONEY")
+                        // the couriers' cash, matched with the parcels: only who looks after the money
+                        .requestMatchers("/api/admin/cash", "/api/admin/cash/**").hasRole("MONEY")
                         .requestMatchers(HttpMethod.GET, "/api/admin/**").authenticated()
                         .requestMatchers("/api/admin/prices/**", "/api/admin/products/*/state").hasRole("PRICES")
                         .requestMatchers("/api/admin/products/**", "/api/admin/departments/**", "/api/admin/stock/**",

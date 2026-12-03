@@ -87,10 +87,6 @@ import { RETURN_NAMES, RETURN_STEPS } from './steps';
       align-items: center;
       gap: 8px;
     }
-    .n {
-      font-variant-numeric: tabular-nums;
-      opacity: 0.8;
-    }
     .find {
       display: grid;
       gap: 4px;

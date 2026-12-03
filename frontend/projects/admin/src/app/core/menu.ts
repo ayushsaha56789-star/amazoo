@@ -28,6 +28,7 @@ export const MENU: readonly Place[] = [
     work: ['PACKING', 'MONEY'],
     load: () => import('../returns/routes').then((m) => m.RETURNS),
   },
+  { path: 'cash', label: 'Cash', work: 'MONEY', load: () => import('../cash/cash-page').then((m) => m.CashPage) },
   { path: 'products', label: 'Products', load: () => import('../products/routes').then((m) => m.PRODUCTS) },
   { path: 'stock', label: 'Stock and prices', load: () => import('../stock/stock-page').then((m) => m.StockPage) },
   {
