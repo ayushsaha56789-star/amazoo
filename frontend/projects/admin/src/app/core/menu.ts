@@ -1,6 +1,8 @@
 import type { Routes } from '@angular/router';
 import type { Type } from '@angular/core';
 
+import type { Role } from './staff';
+
 /** One place in the menu of the admin website. */
 export interface Place {
   /** The address after the first slash, for example "staff". */
@@ -10,12 +12,15 @@ export interface Place {
   /** Only owners see it. Without it everybody signed in sees the place, and each page shows only the changes the
    * person may make: ask inject(Staff).may('PRODUCTS') and the like. */
   owners?: boolean;
+  /** Only who has this work sees it (owners have every work), such as the orders, with shoppers' addresses on them. */
+  work?: Role;
   /** The page, or the routes of a place with several pages (the first with path ''), loaded when first opened. */
   load: () => Promise<Type<unknown> | Routes>;
 }
 
 /** The places of the admin website, in the order of the menu. The routes are made from this list too. */
 export const MENU: readonly Place[] = [
+  { path: 'orders', label: 'Orders', work: 'PACKING', load: () => import('../orders/routes').then((m) => m.ORDERS) },
   { path: 'products', label: 'Products', load: () => import('../products/routes').then((m) => m.PRODUCTS) },
   { path: 'stock', label: 'Stock and prices', load: () => import('../stock/stock-page').then((m) => m.StockPage) },
   {

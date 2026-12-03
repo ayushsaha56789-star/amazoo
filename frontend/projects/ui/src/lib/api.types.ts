@@ -52,6 +52,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/orders/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["order_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/orders/{number}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/orders/{number}/delivered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["delivered"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/orders/{number}/out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["out"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/orders/{number}/packed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["packed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/orders/{number}/shipped": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["shipped"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/prices/{variant}": {
         parameters: {
             query?: never;
@@ -580,6 +692,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shop/orders/{number}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop/orders/{number}/code": {
         parameters: {
             query?: never;
@@ -1026,6 +1154,16 @@ export interface components {
             day: string;
             label: string;
         };
+        CancelNote: {
+            /** Format: date-time */
+            at?: string;
+            /** @enum {string} */
+            by: "SHOPPER" | "SHOP";
+            reason?: string;
+        };
+        CancelText: {
+            reason: string;
+        };
         Card: {
             arrival: components["schemas"]["Arrival"];
             colour: string;
@@ -1169,6 +1307,65 @@ export interface components {
         DepartmentText: {
             name: string;
         };
+        DispatchLine: {
+            colour: string;
+            each: string;
+            name: string;
+            /** Format: int32 */
+            quantity: number;
+            size: string;
+            sku: string;
+            sum: string;
+        };
+        DispatchList: {
+            counts: components["schemas"]["StepCount"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pages: number;
+            rows: components["schemas"]["DispatchRow"][];
+            /** Format: int32 */
+            total: number;
+        };
+        DispatchOrder: {
+            address: components["schemas"]["ShipTo"];
+            /** Format: date */
+            arrivesOn: string;
+            cancelledBy?: string;
+            cancelReason?: string;
+            delivery: string;
+            items: string;
+            lines: components["schemas"]["DispatchLine"][];
+            number: string;
+            parcel?: components["schemas"]["Handed"];
+            phone: string;
+            /** @enum {string} */
+            status: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "CANCELLED" | "LAPSED";
+            steps: components["schemas"]["DispatchStep"][];
+            total: string;
+        };
+        DispatchRow: {
+            /** Format: date */
+            arrivesOn: string;
+            city: string;
+            /** Format: date-time */
+            confirmedAt: string;
+            name: string;
+            number: string;
+            phone: string;
+            pin: string;
+            /** @enum {string} */
+            status: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "CANCELLED" | "LAPSED";
+            /** Format: int32 */
+            things: number;
+            total: string;
+        };
+        DispatchStep: {
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            step: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "CANCELLED" | "LAPSED";
+        };
         DoneText: {
             words: string;
         };
@@ -1182,6 +1379,18 @@ export interface components {
             email: string;
             name: string;
             password: string;
+        };
+        Handed: {
+            /** Format: date-time */
+            at: string;
+            courier: string;
+            link?: string;
+            tracking: string;
+        };
+        HandOver: {
+            courier: string;
+            link?: string;
+            tracking: string;
         };
         Image: {
             alt: string;
@@ -1208,7 +1417,7 @@ export interface components {
         Invite: {
             email: string;
             name: string;
-            roles: ("OWNER" | "PRODUCTS" | "PRICES")[];
+            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING")[];
         };
         LabelLine: {
             name: string;
@@ -1256,7 +1465,7 @@ export interface components {
             email?: string;
             first: boolean;
             name?: string;
-            roles: ("OWNER" | "PRODUCTS" | "PRICES")[];
+            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING")[];
             sample: boolean;
             /** Format: int32 */
             spares: number;
@@ -1273,7 +1482,7 @@ export interface components {
             link: boolean;
             name: string;
             phone: boolean;
-            roles: ("OWNER" | "PRODUCTS" | "PRICES")[];
+            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING")[];
             waiting: boolean;
         };
         Missed: {
@@ -1334,17 +1543,28 @@ export interface components {
         OrderPage: {
             address: components["schemas"]["AddressForm"];
             arrival: components["schemas"]["Arrival"];
+            canCancel: boolean;
+            cancelled?: components["schemas"]["CancelNote"];
             lines: components["schemas"]["OrderLine"][];
             number: string;
+            parcel?: components["schemas"]["Parcel"];
             payment: string;
             phone: string;
             /** Format: date-time */
             placedAt: string;
             /** @enum {string} */
-            status: "WAITING" | "CONFIRMED" | "LAPSED";
+            status: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "CANCELLED" | "LAPSED";
             total: components["schemas"]["Money"];
+            track: components["schemas"]["TrackStep"][];
             /** Format: date-time */
             until?: string;
+        };
+        Parcel: {
+            /** Format: date-time */
+            at: string;
+            courier: string;
+            link?: string;
+            tracking: string;
         };
         Password: {
             email: string;
@@ -1387,7 +1607,7 @@ export interface components {
             number: string;
             phone: string;
             /** @enum {string} */
-            status: "WAITING" | "CONFIRMED" | "LAPSED";
+            status: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "CANCELLED" | "LAPSED";
             total: components["schemas"]["Money"];
             /** Format: date-time */
             until: string;
@@ -1497,10 +1717,18 @@ export interface components {
             about: string;
             name: string;
             /** @enum {string} */
-            role: "OWNER" | "PRODUCTS" | "PRICES";
+            role: "OWNER" | "PRODUCTS" | "PRICES" | "PACKING";
         };
         Sequence: {
             ids: number[];
+        };
+        ShipTo: {
+            area: string;
+            city: string;
+            house: string;
+            name: string;
+            pin: string;
+            state: string;
         };
         ShopInfo: {
             cashLimit: string;
@@ -1526,6 +1754,12 @@ export interface components {
         };
         StateText: {
             state: string;
+        };
+        StepCount: {
+            /** Format: int32 */
+            count: number;
+            /** @enum {string} */
+            step: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "CANCELLED" | "LAPSED";
         };
         StockList: {
             /** Format: int32 */
@@ -1565,6 +1799,13 @@ export interface components {
         };
         Token: {
             token: string;
+        };
+        TrackStep: {
+            /** Format: date-time */
+            at?: string;
+            done: boolean;
+            /** @enum {string} */
+            step: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "CANCELLED" | "LAPSED";
         };
         Understood: {
             chips: string[];
@@ -1692,7 +1933,7 @@ export interface components {
         };
         Work: {
             name: string;
-            roles: ("OWNER" | "PRODUCTS" | "PRICES")[];
+            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING")[];
         };
     };
     responses: never;
@@ -1708,6 +1949,8 @@ export type AlertOffer = components['schemas']['AlertOffer'];
 export type AlertRow = components['schemas']['AlertRow'];
 export type AlertsPage = components['schemas']['AlertsPage'];
 export type Arrival = components['schemas']['Arrival'];
+export type CancelNote = components['schemas']['CancelNote'];
+export type CancelText = components['schemas']['CancelText'];
 export type Card = components['schemas']['Card'];
 export type CartChange = components['schemas']['CartChange'];
 export type CartLine = components['schemas']['CartLine'];
@@ -1727,9 +1970,16 @@ export type Colour = components['schemas']['Colour'];
 export type Department = components['schemas']['Department'];
 export type DepartmentRow = components['schemas']['DepartmentRow'];
 export type DepartmentText = components['schemas']['DepartmentText'];
+export type DispatchLine = components['schemas']['DispatchLine'];
+export type DispatchList = components['schemas']['DispatchList'];
+export type DispatchOrder = components['schemas']['DispatchOrder'];
+export type DispatchRow = components['schemas']['DispatchRow'];
+export type DispatchStep = components['schemas']['DispatchStep'];
 export type DoneText = components['schemas']['DoneText'];
 export type Filter = components['schemas']['Filter'];
 export type First = components['schemas']['First'];
+export type Handed = components['schemas']['Handed'];
+export type HandOver = components['schemas']['HandOver'];
 export type Image = components['schemas']['Image'];
 export type InboxText = components['schemas']['InboxText'];
 export type Invitation = components['schemas']['Invitation'];
@@ -1752,6 +2002,7 @@ export type Option = components['schemas']['Option'];
 export type OrderCode = components['schemas']['OrderCode'];
 export type OrderLine = components['schemas']['OrderLine'];
 export type OrderPage = components['schemas']['OrderPage'];
+export type Parcel = components['schemas']['Parcel'];
 export type Password = components['schemas']['Password'];
 export type Phone = components['schemas']['Phone'];
 export type PhotoRow = components['schemas']['PhotoRow'];
@@ -1772,17 +2023,20 @@ export type Reels = components['schemas']['Reels'];
 export type Repair = components['schemas']['Repair'];
 export type RoleInfo = components['schemas']['RoleInfo'];
 export type Sequence = components['schemas']['Sequence'];
+export type ShipTo = components['schemas']['ShipTo'];
 export type ShopInfo = components['schemas']['ShopInfo'];
 export type Shopper = components['schemas']['Shopper'];
 export type SignOut = components['schemas']['SignOut'];
 export type Spares = components['schemas']['Spares'];
 export type StateText = components['schemas']['StateText'];
+export type StepCount = components['schemas']['StepCount'];
 export type StockList = components['schemas']['StockList'];
 export type StockRow = components['schemas']['StockRow'];
 export type StockText = components['schemas']['StockText'];
 export type TagText = components['schemas']['TagText'];
 export type TestInbox = components['schemas']['TestInbox'];
 export type Token = components['schemas']['Token'];
+export type TrackStep = components['schemas']['TrackStep'];
 export type Understood = components['schemas']['Understood'];
 export type VariantRow = components['schemas']['VariantRow'];
 export type Variants = components['schemas']['Variants'];
@@ -1939,6 +2193,170 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LogEntry"][];
+                };
+            };
+        };
+    };
+    list_3: {
+        parameters: {
+            query?: {
+                page?: number;
+                q?: string;
+                step?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DispatchList"];
+                };
+            };
+        };
+    };
+    order_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DispatchOrder"];
+                };
+            };
+        };
+    };
+    cancel_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DispatchOrder"];
+                };
+            };
+        };
+    };
+    delivered: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DispatchOrder"];
+                };
+            };
+        };
+    };
+    out: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DispatchOrder"];
+                };
+            };
+        };
+    };
+    packed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DispatchOrder"];
+                };
+            };
+        };
+    };
+    shipped: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandOver"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DispatchOrder"];
                 };
             };
         };
@@ -2971,6 +3389,28 @@ export interface operations {
         };
     };
     order_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrderPage"];
+                };
+            };
+        };
+    };
+    cancel: {
         parameters: {
             query?: never;
             header?: never;

@@ -123,6 +123,34 @@
         "required" : [ "date", "day", "label" ],
         "type" : "object"
       },
+      "CancelNote" : {
+        "properties" : {
+          "at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "by" : {
+            "enum" : [ "SHOPPER", "SHOP" ],
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "by" ],
+        "type" : "object"
+      },
+      "CancelText" : {
+        "properties" : {
+          "reason" : {
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "reason" ],
+        "type" : "object"
+      },
       "Card" : {
         "properties" : {
           "arrival" : {
@@ -528,6 +556,171 @@
         "required" : [ "name" ],
         "type" : "object"
       },
+      "DispatchLine" : {
+        "properties" : {
+          "colour" : {
+            "type" : "string"
+          },
+          "each" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "sum" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "colour", "each", "name", "quantity", "size", "sku", "sum" ],
+        "type" : "object"
+      },
+      "DispatchList" : {
+        "properties" : {
+          "counts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/StepCount"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pages" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "rows" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DispatchRow"
+            },
+            "type" : "array"
+          },
+          "total" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "counts", "page", "pages", "rows", "total" ],
+        "type" : "object"
+      },
+      "DispatchOrder" : {
+        "properties" : {
+          "address" : {
+            "$ref" : "#/components/schemas/ShipTo"
+          },
+          "arrivesOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "cancelReason" : {
+            "type" : "string"
+          },
+          "cancelledBy" : {
+            "type" : "string"
+          },
+          "delivery" : {
+            "type" : "string"
+          },
+          "items" : {
+            "type" : "string"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DispatchLine"
+            },
+            "type" : "array"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "parcel" : {
+            "$ref" : "#/components/schemas/Handed"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "CANCELLED", "LAPSED" ],
+            "type" : "string"
+          },
+          "steps" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DispatchStep"
+            },
+            "type" : "array"
+          },
+          "total" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "address", "arrivesOn", "delivery", "items", "lines", "number", "phone", "status", "steps", "total" ],
+        "type" : "object"
+      },
+      "DispatchRow" : {
+        "properties" : {
+          "arrivesOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "city" : {
+            "type" : "string"
+          },
+          "confirmedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "pin" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "CANCELLED", "LAPSED" ],
+            "type" : "string"
+          },
+          "things" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "total" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "arrivesOn", "city", "confirmedAt", "name", "number", "phone", "pin", "status", "things", "total" ],
+        "type" : "object"
+      },
+      "DispatchStep" : {
+        "properties" : {
+          "at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "step" : {
+            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "CANCELLED", "LAPSED" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "step" ],
+        "type" : "object"
+      },
       "DoneText" : {
         "properties" : {
           "words" : {
@@ -576,6 +769,46 @@
           }
         },
         "required" : [ "code", "email", "name", "password" ],
+        "type" : "object"
+      },
+      "HandOver" : {
+        "properties" : {
+          "courier" : {
+            "maxLength" : 60,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "link" : {
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "tracking" : {
+            "maxLength" : 40,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "courier", "tracking" ],
+        "type" : "object"
+      },
+      "Handed" : {
+        "properties" : {
+          "at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "courier" : {
+            "type" : "string"
+          },
+          "link" : {
+            "type" : "string"
+          },
+          "tracking" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "courier", "tracking" ],
         "type" : "object"
       },
       "Image" : {
@@ -652,7 +885,7 @@
           },
           "roles" : {
             "items" : {
-              "enum" : [ "OWNER", "PRODUCTS", "PRICES" ],
+              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING" ],
               "type" : "string"
             },
             "type" : "array",
@@ -813,7 +1046,7 @@
           },
           "roles" : {
             "items" : {
-              "enum" : [ "OWNER", "PRODUCTS", "PRICES" ],
+              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING" ],
               "type" : "string"
             },
             "type" : "array"
@@ -860,7 +1093,7 @@
           },
           "roles" : {
             "items" : {
-              "enum" : [ "OWNER", "PRODUCTS", "PRICES" ],
+              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING" ],
               "type" : "string"
             },
             "type" : "array"
@@ -1030,6 +1263,12 @@
           "arrival" : {
             "$ref" : "#/components/schemas/Arrival"
           },
+          "canCancel" : {
+            "type" : "boolean"
+          },
+          "cancelled" : {
+            "$ref" : "#/components/schemas/CancelNote"
+          },
           "lines" : {
             "items" : {
               "$ref" : "#/components/schemas/OrderLine"
@@ -1038,6 +1277,9 @@
           },
           "number" : {
             "type" : "string"
+          },
+          "parcel" : {
+            "$ref" : "#/components/schemas/Parcel"
           },
           "payment" : {
             "type" : "string"
@@ -1050,18 +1292,43 @@
             "type" : "string"
           },
           "status" : {
-            "enum" : [ "WAITING", "CONFIRMED", "LAPSED" ],
+            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "CANCELLED", "LAPSED" ],
             "type" : "string"
           },
           "total" : {
             "$ref" : "#/components/schemas/Money"
+          },
+          "track" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TrackStep"
+            },
+            "type" : "array"
           },
           "until" : {
             "format" : "date-time",
             "type" : "string"
           }
         },
-        "required" : [ "address", "arrival", "lines", "number", "payment", "phone", "placedAt", "status", "total" ],
+        "required" : [ "address", "arrival", "canCancel", "lines", "number", "payment", "phone", "placedAt", "status", "total", "track" ],
+        "type" : "object"
+      },
+      "Parcel" : {
+        "properties" : {
+          "at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "courier" : {
+            "type" : "string"
+          },
+          "link" : {
+            "type" : "string"
+          },
+          "tracking" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "courier", "tracking" ],
         "type" : "object"
       },
       "Password" : {
@@ -1221,7 +1488,7 @@
             "type" : "string"
           },
           "status" : {
-            "enum" : [ "WAITING", "CONFIRMED", "LAPSED" ],
+            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "CANCELLED", "LAPSED" ],
             "type" : "string"
           },
           "total" : {
@@ -1541,7 +1808,7 @@
             "type" : "string"
           },
           "role" : {
-            "enum" : [ "OWNER", "PRODUCTS", "PRICES" ],
+            "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING" ],
             "type" : "string"
           }
         },
@@ -1559,6 +1826,30 @@
           }
         },
         "required" : [ "ids" ],
+        "type" : "object"
+      },
+      "ShipTo" : {
+        "properties" : {
+          "area" : {
+            "type" : "string"
+          },
+          "city" : {
+            "type" : "string"
+          },
+          "house" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "pin" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "area", "city", "house", "name", "pin", "state" ],
         "type" : "object"
       },
       "ShopInfo" : {
@@ -1641,6 +1932,20 @@
           }
         },
         "required" : [ "state" ],
+        "type" : "object"
+      },
+      "StepCount" : {
+        "properties" : {
+          "count" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "step" : {
+            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "CANCELLED", "LAPSED" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "count", "step" ],
         "type" : "object"
       },
       "StockList" : {
@@ -1756,6 +2061,23 @@
           }
         },
         "required" : [ "token" ],
+        "type" : "object"
+      },
+      "TrackStep" : {
+        "properties" : {
+          "at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "done" : {
+            "type" : "boolean"
+          },
+          "step" : {
+            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "CANCELLED", "LAPSED" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "done", "step" ],
         "type" : "object"
       },
       "Understood" : {
@@ -2171,7 +2493,7 @@
           },
           "roles" : {
             "items" : {
-              "enum" : [ "OWNER", "PRODUCTS", "PRICES" ],
+              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING" ],
               "type" : "string"
             },
             "type" : "array",
@@ -2387,6 +2709,225 @@
           }
         },
         "tags" : [ "staff-controller" ]
+      }
+    },
+    "/api/admin/orders" : {
+      "get" : {
+        "operationId" : "list_3",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "step",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "default" : "",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "default" : 1,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DispatchList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dispatch-controller" ]
+      }
+    },
+    "/api/admin/orders/{number}" : {
+      "get" : {
+        "operationId" : "order_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DispatchOrder"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dispatch-controller" ]
+      }
+    },
+    "/api/admin/orders/{number}/cancel" : {
+      "post" : {
+        "operationId" : "cancel_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CancelText"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DispatchOrder"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dispatch-controller" ]
+      }
+    },
+    "/api/admin/orders/{number}/delivered" : {
+      "post" : {
+        "operationId" : "delivered",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DispatchOrder"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dispatch-controller" ]
+      }
+    },
+    "/api/admin/orders/{number}/out" : {
+      "post" : {
+        "operationId" : "out",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DispatchOrder"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dispatch-controller" ]
+      }
+    },
+    "/api/admin/orders/{number}/packed" : {
+      "post" : {
+        "operationId" : "packed",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DispatchOrder"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dispatch-controller" ]
+      }
+    },
+    "/api/admin/orders/{number}/shipped" : {
+      "post" : {
+        "operationId" : "shipped",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/HandOver"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DispatchOrder"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dispatch-controller" ]
       }
     },
     "/api/admin/prices/{variant}" : {
@@ -3743,6 +4284,32 @@
     "/api/shop/orders/{number}" : {
       "get" : {
         "operationId" : "order_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "order-controller" ]
+      }
+    },
+    "/api/shop/orders/{number}/cancel" : {
+      "post" : {
+        "operationId" : "cancel",
         "parameters" : [ {
           "in" : "path",
           "name" : "number",

@@ -7,7 +7,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,6 +23,7 @@ import app.shop.delivery.States;
 import app.shop.orders.Orders;
 import app.shop.platform.NotFound;
 import app.shop.platform.Refused;
+import app.shop.platform.Rupees;
 import app.shop.settings.Settings;
 import app.shop.stock.Holds;
 import app.shop.storefront.Views.Arrival;
@@ -79,9 +79,25 @@ class Checkout {
     record OrderLine(String slug, String name, String colour, String size, @Nullable Picture picture, int quantity,
             String each, String sum) {}
 
-    /** One order, as its shopper sees it. */
+    /** One step of a confirmed order on its way: done, and when, or still to come. */
+    record TrackStep(Orders.Status step, boolean done, @Nullable Instant at) {}
+
+    /** The parcel with the courier. "link" follows it on the courier's website, when there is one. */
+    record Parcel(String courier, String tracking, @Nullable String link, Instant at) {}
+
+    /** Who cancelled the order, why (when the shop did), and when. */
+    record CancelNote(Orders.By by, @Nullable String reason, @Nullable Instant at) {}
+
+    /**
+     * One order, as its shopper sees it. "track" is the way of a confirmed order, from confirmed to delivered; it is
+     * empty for one that was never confirmed. "canCancel" says the shopper may still cancel it.
+     */
     record OrderPage(String number, Orders.Status status, Instant placedAt, @Nullable Instant until, String phone,
-            AddressForm address, List<OrderLine> lines, Money total, Arrival arrival, String payment) {}
+            AddressForm address, List<OrderLine> lines, Money total, Arrival arrival, String payment,
+            List<TrackStep> track, @Nullable Parcel parcel, @Nullable CancelNote cancelled, boolean canCancel) {}
+
+    private static final List<Orders.Status> WAY = List.of(Orders.Status.CONFIRMED, Orders.Status.PACKED,
+            Orders.Status.SHIPPED, Orders.Status.OUT, Orders.Status.DELIVERED);
 
     private final Storefront storefront;
     private final Carts carts;
@@ -164,11 +180,11 @@ class Checkout {
             throw new Refused("cart", "Nothing in your cart can be ordered right now. Please look at it again.");
         }
         if (total.overCashLimit()) {
-            throw new Refused("total", "Cash orders go up to " + rupees(settings.cashLimit())
+            throw new Refused("total", "Cash orders go up to " + Rupees.of(settings.cashLimit())
                     + ". Take something out, or save it for later.");
         }
         if (!same(form.total(), total.door())) {
-            throw new Refused("total", "The total is " + rupees(new BigDecimal(total.door()))
+            throw new Refused("total", "The total is " + Rupees.of(new BigDecimal(total.door()))
                     + " now. Please look at it again before you place the order.");
         }
         var arrives = priced.arrivesOn();
@@ -195,7 +211,7 @@ class Checkout {
     /** A new code for an order that waits; while another may not be sent yet, the last one is to be used. */
     Placed code(Who who, String number, String address) {
         var order = mine(who, number);
-        if (order.status() != Orders.Status.CONFIRMED && !order.open()) {
+        if (!order.status().confirmed() && !order.open()) {
             throw new Refused("code", Orders.LATE);
         }
         return placed(order, again(order, address));
@@ -263,7 +279,38 @@ class Checkout {
         return new OrderPage(order.shown(), order.status(), order.placedAt(),
                 order.status() == Orders.Status.WAITING ? order.until() : null, new Phone(order.phone()).shown(),
                 form(order.address()), lines, new Money(text(order.items()), text(order.delivery()), text(order.total())),
-                storefront.arrival(order.arrivesOn()), "Cash on delivery");
+                storefront.arrival(order.arrivesOn()), "Cash on delivery", track(order), parcel(order),
+                note(order), order.status().cancellable());
+    }
+
+    /** The shopper cancels their order, while it is still in the shop. */
+    OrderPage cancel(Who who, String number) {
+        var order = mine(who, number);
+        return page(orders.cancel(order.number(), Orders.By.SHOPPER, "").order());
+    }
+
+    private static List<TrackStep> track(Orders.Order order) {
+        if (!order.status().confirmed()) {
+            return List.of();
+        }
+        return WAY.stream().map(step -> {
+            var at = step == Orders.Status.CONFIRMED ? order.confirmedAt() : order.at(step);
+            return new TrackStep(step, at != null, at);
+        }).toList();
+    }
+
+    private static @Nullable Parcel parcel(Orders.Order order) {
+        var s = order.shipment();
+        return s == null ? null : new Parcel(s.courier(), s.tracking(), s.link(), s.handedAt());
+    }
+
+    private static @Nullable CancelNote note(Orders.Order order) {
+        var c = order.cancelled();
+        if (c == null) {
+            return null;
+        }
+        return new CancelNote(c.by(), c.by() == Orders.By.SHOP ? c.reason() : null,
+                order.at(Orders.Status.CANCELLED));
     }
 
     /** What the waiting orders of this browser hold: its shopper may still buy those. */
@@ -341,26 +388,5 @@ class Checkout {
 
     private static String text(BigDecimal amount) {
         return amount.setScale(2, RoundingMode.UNNECESSARY).toPlainString();
-    }
-
-    /** ₹5,000 and ₹1,00,000: Indian grouping, and paise only when there are some. */
-    static String rupees(BigDecimal amount) {
-        var exact = amount.setScale(2, RoundingMode.HALF_UP);
-        var whole = exact.toBigInteger().toString();
-        int paise = exact.remainder(BigDecimal.ONE).movePointRight(2).intValue();
-        var grouped = new StringBuilder();
-        if (whole.length() <= 3) {
-            grouped.append(whole);
-        } else {
-            var head = whole.substring(0, whole.length() - 3);
-            for (int i = 0; i < head.length(); i++) {
-                if (i > 0 && (head.length() - i) % 2 == 0) {
-                    grouped.append(',');
-                }
-                grouped.append(head.charAt(i));
-            }
-            grouped.append(',').append(whole.substring(whole.length() - 3));
-        }
-        return "₹" + grouped + (paise == 0 ? "" : String.format(Locale.ROOT, ".%02d", paise));
     }
 }

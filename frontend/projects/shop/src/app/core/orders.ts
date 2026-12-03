@@ -43,6 +43,11 @@ export class Orders {
     return this.ask(`/api/shop/orders/${number}/confirm`, { code });
   }
 
+  /** Cancels an order that is still in the shop; asked twice, it stays cancelled. */
+  cancel(number: string): Promise<OrderPage> {
+    return this.ask(`/api/shop/orders/${number}/cancel`, {});
+  }
+
   order(number: string): Promise<OrderPage> {
     return this.ask(`/api/shop/orders/${number}`);
   }

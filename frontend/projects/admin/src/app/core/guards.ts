@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { type CanActivateChildFn, type CanActivateFn, Router } from '@angular/router';
 
-import { Staff } from './staff';
+import { type Role, Staff } from './staff';
 
 /** Where to go after signing in: only addresses of this website, and never back to signing in. */
 export const backTo = (wanted: unknown): string =>
@@ -23,6 +23,12 @@ export const signedOut: CanActivateFn = async (route) => {
   const me = staff.me() ?? (await staff.load().catch(() => null));
   return me?.stage === 'IN' ? router.parseUrl(backTo(route.queryParamMap.get('back'))) : true;
 };
+
+/** A place for one kind of work, such as the orders for who packs them. */
+export const working =
+  (work: Role): CanActivateFn =>
+  () =>
+    inject(Staff).may(work) || inject(Router).createUrlTree(['/']);
 
 /** The staff and the log are only for owners. */
 export const owners: CanActivateFn = () => inject(Staff).owner() || inject(Router).createUrlTree(['/']);

@@ -12,9 +12,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import app.shop.platform.NotFound;
 import app.shop.platform.Refused;
 import app.shop.stock.Holds;
 
@@ -27,6 +29,11 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The orders. Placing one holds its things at once; confirming it sells them; one that waits longer than 15 minutes
  * lapses and gives them back. The same key twice is one order, and one cart places one order at a time.
+ *
+ * <p>A confirmed order is then packed, handed to the courier, taken out for delivery and delivered, one step after the
+ * other and never back. Until it leaves the shop it can be cancelled, by its shopper or by the shop, and what it sold
+ * can be bought again. A step asked for again does nothing more, and every step is written down with its time. The
+ * shopper gets a text at each step that matters to them.
  */
 @Service
 public class Orders {
@@ -43,18 +50,63 @@ public class Orders {
     /** How many orders a shopper's list shows: the newest. */
     public static final int LISTED = 50;
 
+    /** Said to a shopper who wants to cancel an order that has left the shop. */
+    public static final String LEFT = "Your order has left our shop, so it cannot be cancelled now. You can refuse the"
+            + " parcel at the door: you pay nothing.";
+
     public enum Status {
         /** Placed, its things held, waiting for the code from the text. */
         WAITING,
         /** The code was right, or the shopper was signed in: the things are sold and the cash is due at the door. */
         CONFIRMED,
+        /** In its box, waiting for the courier. */
+        PACKED,
+        /** With the courier, who gave the parcel a number of their own. */
+        SHIPPED,
+        /** Out for delivery: it comes today. */
+        OUT,
+        /** At the door, and the cash was paid to the courier. */
+        DELIVERED,
+        /** Cancelled before it left the shop, by its shopper or by the shop: what it sold can be bought again. */
+        CANCELLED,
         /** Not confirmed in time, or placed again: what it held can be bought again. */
         LAPSED;
+
+        /** One of the shopper's orders: it was confirmed, whatever happened to it since. */
+        public boolean confirmed() {
+            return this != WAITING && this != LAPSED;
+        }
+
+        /** Still in the shop, so it can be cancelled. */
+        public boolean cancellable() {
+            return this == CONFIRMED || this == PACKED;
+        }
 
         String kept() {
             return name().toLowerCase(Locale.ROOT);
         }
     }
+
+    /** Who cancelled an order. */
+    public enum By {
+        SHOPPER, SHOP;
+
+        String kept() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** Who cancelled an order, and why. The shopper's reason may be empty; the shop always says why. */
+    public record Cancelled(By by, String reason) {}
+
+    /** The parcel with the courier: the courier, their number for it, and the page where it can be followed. */
+    public record Shipment(String courier, String tracking, @Nullable String link, Instant handedAt) {}
+
+    /** A step an order took, and when. The first is WAITING: when it was placed. */
+    public record Step(Status status, Instant at) {}
+
+    /** What a step did: the order as it is now, and whether it moved. A step taken already does nothing more. */
+    public record Moved(Order order, boolean moved) {}
 
     /** Where an order goes, and who takes it. "area" is the street, area or landmark, and may be empty. */
     public record Address(String name, String house, String area, String city, String state, String pin) {}
@@ -70,31 +122,51 @@ public class Orders {
     public record NewOrder(UUID key, UUID owner, @Nullable Long customer, String phone, Address address,
             List<Line> lines, BigDecimal items, BigDecimal delivery, LocalDate arrivesOn) {}
 
-    /** An order. "open" says that it waits and its 15 minutes are not over. */
+    /**
+     * An order. "open" says that it waits and its 15 minutes are not over. "steps" are those it took, oldest first;
+     * "shipment" is there once it was handed to the courier, and "cancelled" once it was cancelled.
+     */
     public record Order(long id, long number, UUID owner, @Nullable Long customer, String phone, Address address,
             List<Line> lines, BigDecimal items, BigDecimal delivery, BigDecimal total, LocalDate arrivesOn,
-            Status status, boolean open, Instant until, Instant placedAt, @Nullable Instant confirmedAt) {
+            Status status, boolean open, Instant until, Instant placedAt, @Nullable Instant confirmedAt,
+            List<Step> steps, @Nullable Shipment shipment, @Nullable Cancelled cancelled) {
 
         /** As a shopper reads it out: 123-456-789. */
         public String shown() {
             return Orders.shown(number);
         }
 
-        private Order with(List<Line> things) {
+        /** When the order took this step, or null when it did not (yet). */
+        public @Nullable Instant at(Status step) {
+            Instant at = null;
+            for (var s : steps) {
+                if (s.status() == step) {
+                    at = s.at();
+                }
+            }
+            return at;
+        }
+
+        private Order with(List<Line> things, List<Step> taken, @Nullable Shipment parcel) {
             return new Order(id, number, owner, customer, phone, address, things, items, delivery, total, arrivesOn,
-                    status, open, until, placedAt, confirmedAt);
+                    status, open, until, placedAt, confirmedAt, taken, parcel, cancelled);
         }
     }
+
+    /** One page of a list of orders, and how many there are in all. */
+    public record Listed(List<Order> orders, int total) {}
 
     private record Head(long id, Status status, UUID hold, boolean open) {}
 
     private final JdbcClient jdbc;
     private final Holds holds;
+    private final OrderTexts texts;
     private final SecureRandom random = new SecureRandom();
 
-    Orders(JdbcClient jdbc, Holds holds) {
+    Orders(JdbcClient jdbc, Holds holds, OrderTexts texts) {
         this.jdbc = jdbc;
         this.holds = holds;
+        this.texts = texts;
     }
 
     /** One order at a time for one cart: a second tap waits for the first, and then finds its order by the key. */
@@ -112,21 +184,13 @@ public class Orders {
     }
 
     public Optional<Order> withNumber(long number) {
-        var lines = jdbc.sql("""
-                select i.variant_id, i.slug, i.name, i.colour, i.size, i.sku, i.quantity, i.price
-                from order_item i join orders o on o.id = i.order_id
-                where o.number = :n
-                order by i.position
-                """)
-                .param("n", number)
-                .query((rs, n) -> line(rs))
-                .list();
         return jdbc.sql("""
                 select *, status = 'waiting' and until > now() as open from orders where number = :n
                 """)
                 .param("n", number)
-                .query((rs, n) -> order(rs, lines))
-                .optional();
+                .query((rs, n) -> order(rs))
+                .optional()
+                .map(o -> complete(List.of(o)).getFirst());
     }
 
     /**
@@ -134,7 +198,7 @@ public class Orders {
      * guest. Only confirmed ones: one that waits for its code is not an order yet.
      */
     public List<Order> ofCustomer(long customer) {
-        return withLines(jdbc.sql("""
+        return complete(jdbc.sql("""
                 select *, false as open from orders
                 where customer_id = :c and confirmed_at is not null
                 order by placed_at desc, id desc
@@ -142,13 +206,13 @@ public class Orders {
                 """)
                 .param("c", customer)
                 .param("most", LISTED)
-                .query((rs, n) -> order(rs, List.of()))
+                .query((rs, n) -> order(rs))
                 .list());
     }
 
     /** The confirmed orders placed from one cart, such as a guest's, newest first. */
     public List<Order> ofCart(UUID owner) {
-        return withLines(jdbc.sql("""
+        return complete(jdbc.sql("""
                 select *, false as open from orders
                 where owner = :o and confirmed_at is not null
                 order by placed_at desc, id desc
@@ -156,7 +220,7 @@ public class Orders {
                 """)
                 .param("o", owner)
                 .param("most", LISTED)
-                .query((rs, n) -> order(rs, List.of()))
+                .query((rs, n) -> order(rs))
                 .list());
     }
 
@@ -282,16 +346,8 @@ public class Orders {
      */
     @Transactional
     public Order confirm(long number) {
-        var head = jdbc.sql("""
-                select id, status, hold, status = 'waiting' and until > now() as open
-                from orders where number = :n
-                for update
-                """)
-                .param("n", number)
-                .query((rs, n) -> head(rs))
-                .optional()
-                .orElseThrow(() -> new IllegalArgumentException("No order " + number));
-        if (head.status() == Status.CONFIRMED) {
+        var head = locked(number);
+        if (head.status().confirmed()) {
             return withNumber(number).orElseThrow();
         }
         if (!head.open()) {
@@ -305,7 +361,176 @@ public class Orders {
         jdbc.sql("update payment set status = 'due', changed_at = now() where order_id = :id")
                 .param("id", head.id()).update();
         history(head.id(), "confirmed");
-        return withNumber(number).orElseThrow();
+        var order = withNumber(number).orElseThrow();
+        texts.placed(order);
+        return order;
+    }
+
+    /** The things are in their box, waiting for the courier. The shopper gets no text: nothing changes for them. */
+    @Transactional
+    public Moved pack(long number) {
+        var head = locked(number);
+        if (head.status() == Status.PACKED) {
+            return unmoved(number);
+        }
+        allowed(head, Status.PACKED, Status.CONFIRMED);
+        move(head, Status.PACKED);
+        return new Moved(withNumber(number).orElseThrow(), true);
+    }
+
+    /**
+     * Handed to the courier, who gave the parcel a number of their own; the shopper gets it by text, with the page
+     * where it can be followed. One number is one parcel. "courier", "tracking" and "link" come tidied.
+     */
+    @Transactional
+    public Moved ship(long number, String courier, String tracking, @Nullable String link) {
+        if (courier.isEmpty() || courier.length() > 60 || !tracking.matches("[A-Za-z0-9-]{4,40}")
+                || link != null && !link.matches("https://\\S{1,292}")) {
+            throw new IllegalArgumentException("A parcel as the admin website does not send it");
+        }
+        var head = locked(number);
+        if (head.status() == Status.SHIPPED) {
+            var order = withNumber(number).orElseThrow();
+            var parcel = Objects.requireNonNull(order.shipment(), "A parcel with the courier has a number");
+            if (parcel.courier().equals(courier) && parcel.tracking().equals(tracking)
+                    && Objects.equals(parcel.link(), link)) {
+                return new Moved(order, false);
+            }
+            throw new Refused("tracking", "This order was handed to " + parcel.courier() + " already, with the number "
+                    + parcel.tracking() + ".");
+        }
+        allowed(head, Status.SHIPPED, Status.PACKED);
+        var other = jdbc.sql("""
+                select o.number from shipment s join orders o on o.id = s.order_id
+                where lower(s.courier) = lower(:courier) and upper(s.tracking) = upper(:tracking)
+                """)
+                .param("courier", courier)
+                .param("tracking", tracking)
+                .query(Long.class)
+                .optional();
+        if (other.isPresent()) {
+            throw new Refused("tracking", "This number is already on order " + shown(other.get()) + ".");
+        }
+        jdbc.sql("insert into shipment (order_id, courier, tracking, link) values (:order, :courier, :tracking, :link)")
+                .param("order", head.id())
+                .param("courier", courier)
+                .param("tracking", tracking)
+                .param("link", link)
+                .update();
+        move(head, Status.SHIPPED);
+        var order = withNumber(number).orElseThrow();
+        texts.shipped(order, Objects.requireNonNull(order.shipment()));
+        return new Moved(order, true);
+    }
+
+    /** Out for delivery: it comes today, and the shopper keeps the cash ready. */
+    @Transactional
+    public Moved out(long number) {
+        var head = locked(number);
+        if (head.status() == Status.OUT) {
+            return unmoved(number);
+        }
+        allowed(head, Status.OUT, Status.SHIPPED);
+        move(head, Status.OUT);
+        var order = withNumber(number).orElseThrow();
+        texts.out(order);
+        return new Moved(order, true);
+    }
+
+    /** At the door: the courier has the parcel's cash, and pays it to the shop later. */
+    @Transactional
+    public Moved deliver(long number) {
+        var head = locked(number);
+        if (head.status() == Status.DELIVERED) {
+            return unmoved(number);
+        }
+        allowed(head, Status.DELIVERED, Status.SHIPPED, Status.OUT);
+        move(head, Status.DELIVERED);
+        jdbc.sql("update payment set status = 'collected', changed_at = now() where order_id = :id")
+                .param("id", head.id()).update();
+        var order = withNumber(number).orElseThrow();
+        texts.delivered(order);
+        return new Moved(order, true);
+    }
+
+    /**
+     * Cancelled before it left the shop: what it sold can be bought again, and nothing is to be paid. The shop always
+     * says why, and its shopper reads it; the shopper's own reason may be empty. "reason" comes tidied.
+     */
+    @Transactional
+    public Moved cancel(long number, By by, String reason) {
+        if (by == By.SHOP && reason.isEmpty() || reason.length() > 300) {
+            throw new IllegalArgumentException("A reason as the admin website does not send it");
+        }
+        var head = locked(number);
+        if (head.status() == Status.CANCELLED) {
+            return unmoved(number);
+        }
+        if (by == By.SHOPPER && (head.status() == Status.SHIPPED || head.status() == Status.OUT)) {
+            throw new Refused("step", LEFT);
+        }
+        allowed(head, Status.CANCELLED, Status.CONFIRMED, Status.PACKED);
+        holds.cancel(head.hold());
+        jdbc.sql("update orders set status = 'cancelled', cancelled_by = :by, cancel_reason = :reason where id = :id")
+                .param("by", by.kept()).param("reason", reason).param("id", head.id()).update();
+        jdbc.sql("update payment set status = 'void', changed_at = now() where order_id = :id")
+                .param("id", head.id()).update();
+        history(head.id(), Status.CANCELLED.kept());
+        var order = withNumber(number).orElseThrow();
+        texts.cancelled(order, by, reason);
+        return new Moved(order, true);
+    }
+
+    /**
+     * One page of the orders of a step, or of all confirmed ones when "step" is null, that have the words in their
+     * number, phone, name, town or PIN code. Those still to be done come oldest first, so that what waits longest is
+     * done first; the others newest first.
+     */
+    public Listed listed(@Nullable Status step, String words, int offset, int limit) {
+        if (step == Status.WAITING || step == Status.LAPSED) {
+            return new Listed(List.of(), 0);
+        }
+        var typed = words.strip().toLowerCase(Locale.ROOT);
+        var digits = typed.replaceAll("[\\s+-]", "");
+        var where = """
+                where confirmed_at is not null
+                  and (cast(:step as text) is null or status = :step)
+                  and (:typed = ''
+                       or :digits ~ '^[0-9]{3,}$' and (cast(number as text) like :digits || '%'
+                                                     or phone like '%' || :digits || '%' or pin = :digits)
+                       or lower(name) like '%' || :like || '%' escape '\\'
+                       or lower(city) like '%' || :like || '%' escape '\\')
+                """;
+        boolean todo = step != null && step.confirmed() && step != Status.DELIVERED && step != Status.CANCELLED;
+        var like = typed.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        int total = jdbc.sql("select count(*) from orders " + where)
+                .param("step", step == null ? null : step.kept(), java.sql.Types.VARCHAR)
+                .param("typed", typed).param("digits", digits).param("like", like)
+                .query(Integer.class).single();
+        var page = complete(jdbc.sql("select *, false as open from orders " + where
+                        + (todo ? " order by confirmed_at, id" : " order by confirmed_at desc, id desc")
+                        + " offset :offset limit :limit")
+                .param("step", step == null ? null : step.kept(), java.sql.Types.VARCHAR)
+                .param("typed", typed).param("digits", digits).param("like", like)
+                .param("offset", offset).param("limit", limit)
+                .query((rs, n) -> order(rs))
+                .list());
+        return new Listed(page, total);
+    }
+
+    /** How many confirmed orders are at each step now. */
+    public Map<Status, Integer> counts() {
+        var counts = new java.util.EnumMap<Status, Integer>(Status.class);
+        for (var s : Status.values()) {
+            if (s.confirmed()) {
+                counts.put(s, 0);
+            }
+        }
+        jdbc.sql("select status, count(*) as n from orders where confirmed_at is not null group by status")
+                .query(rs -> {
+                    counts.put(status(rs.getString("status")), rs.getInt("n"));
+                });
+        return counts;
     }
 
     /** Orders that waited longer than 15 minutes lapse, and what they held can be bought again. Says how many. */
@@ -345,6 +570,48 @@ public class Orders {
         history(head.id(), "lapsed");
     }
 
+    /** The order with this number, locked to the end of the transaction, so that two steps never cross. */
+    private Head locked(long number) {
+        return jdbc.sql("""
+                select id, status, hold, status = 'waiting' and until > now() as open
+                from orders where number = :n
+                for update
+                """)
+                .param("n", number)
+                .query((rs, n) -> head(rs))
+                .optional()
+                .orElseThrow(() -> new NotFound("There is no order " + shown(number) + "."));
+    }
+
+    private Moved unmoved(long number) {
+        return new Moved(withNumber(number).orElseThrow(), false);
+    }
+
+    /** Refused unless the order is at one of the steps "to" comes after. */
+    private static void allowed(Head head, Status to, Status... from) {
+        for (var f : from) {
+            if (head.status() == f) {
+                return;
+            }
+        }
+        var now = head.status();
+        throw new Refused("step", switch (now) {
+            case WAITING, LAPSED -> "This order is not confirmed.";
+            case CANCELLED -> "This order was cancelled.";
+            case DELIVERED -> "This order was delivered already.";
+            case SHIPPED, OUT -> to == Status.CANCELLED
+                    ? "This order is with the courier now, so it cannot be cancelled."
+                    : "This order has left the shop already.";
+            case CONFIRMED, PACKED -> to == Status.SHIPPED ? "Please pack it first." : "It is not with the courier yet.";
+        });
+    }
+
+    private void move(Head head, Status to) {
+        jdbc.sql("update orders set status = :status where id = :id")
+                .param("status", to.kept()).param("id", head.id()).update();
+        history(head.id(), to.kept());
+    }
+
     private void history(long order, String status) {
         jdbc.sql("insert into order_status_history (order_id, status) values (:order, :status)")
                 .param("order", order).param("status", status).update();
@@ -362,22 +629,39 @@ public class Orders {
         }
     }
 
-    /** The things of these orders, in one go. */
-    private List<Order> withLines(List<Order> heads) {
+    /** The things, the steps and the parcels of these orders, each read in one go. */
+    private List<Order> complete(List<Order> heads) {
         if (heads.isEmpty()) {
             return heads;
         }
+        var ids = heads.stream().map(Order::id).toList();
         var lines = new HashMap<Long, List<Line>>();
         jdbc.sql("""
                 select order_id, variant_id, slug, name, colour, size, sku, quantity, price from order_item
                 where order_id in (:ids)
                 order by order_id, position
                 """)
-                .param("ids", heads.stream().map(Order::id).toList())
+                .param("ids", ids)
                 .query(rs -> {
                     lines.computeIfAbsent(rs.getLong("order_id"), id -> new ArrayList<>()).add(line(rs));
                 });
-        return heads.stream().map(o -> o.with(List.copyOf(lines.getOrDefault(o.id(), List.of())))).toList();
+        var steps = new HashMap<Long, List<Step>>();
+        jdbc.sql("select order_id, status, at from order_status_history where order_id in (:ids) order by order_id, at, id")
+                .param("ids", ids)
+                .query(rs -> {
+                    var kept = rs.getString("status");
+                    steps.computeIfAbsent(rs.getLong("order_id"), id -> new ArrayList<>()).add(new Step(
+                            "placed".equals(kept) ? Status.WAITING : status(kept), rs.getTimestamp("at").toInstant()));
+                });
+        var parcels = new HashMap<Long, Shipment>();
+        jdbc.sql("select order_id, courier, tracking, link, handed_at from shipment where order_id in (:ids)")
+                .param("ids", ids)
+                .query(rs -> {
+                    parcels.put(rs.getLong("order_id"), new Shipment(rs.getString("courier"), rs.getString("tracking"),
+                            rs.getString("link"), rs.getTimestamp("handed_at").toInstant()));
+                });
+        return heads.stream().map(o -> o.with(List.copyOf(lines.getOrDefault(o.id(), List.of())),
+                List.copyOf(steps.getOrDefault(o.id(), List.of())), parcels.get(o.id()))).toList();
     }
 
     private static Line line(ResultSet rs) throws SQLException {
@@ -394,17 +678,20 @@ public class Orders {
         return Status.valueOf(kept.toUpperCase(Locale.ROOT));
     }
 
-    private static Order order(ResultSet rs, List<Line> lines) throws SQLException {
+    /** An order without its things, steps and parcel yet: see complete. */
+    private static Order order(ResultSet rs) throws SQLException {
         long id = rs.getLong("customer_id");
         @Nullable Long customer = rs.wasNull() ? null : id;
         var confirmed = rs.getTimestamp("confirmed_at");
+        var by = rs.getString("cancelled_by");
         return new Order(rs.getLong("id"), rs.getLong("number"), rs.getObject("owner", UUID.class), customer,
                 rs.getString("phone"),
                 new Address(rs.getString("name"), rs.getString("house"), rs.getString("area"), rs.getString("city"),
                         rs.getString("state"), rs.getString("pin")),
-                lines, rs.getBigDecimal("items"), rs.getBigDecimal("delivery"), rs.getBigDecimal("total"),
+                List.of(), rs.getBigDecimal("items"), rs.getBigDecimal("delivery"), rs.getBigDecimal("total"),
                 rs.getObject("arrives_on", LocalDate.class), status(rs.getString("status")), rs.getBoolean("open"),
                 rs.getTimestamp("until").toInstant(), rs.getTimestamp("placed_at").toInstant(),
-                confirmed == null ? null : confirmed.toInstant());
+                confirmed == null ? null : confirmed.toInstant(), List.of(), null,
+                by == null ? null : new Cancelled(By.valueOf(by.toUpperCase(Locale.ROOT)), rs.getString("cancel_reason")));
     }
 }

@@ -32,7 +32,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The admin website. Only who has done both steps gets in, and every kind of change needs its own work. Reading is open
- * to everybody signed in, except the accounts of the staff and the log, which only owners see.
+ * to everybody signed in, except the accounts of the staff and the log, which only owners see, and the orders, with the
+ * names, numbers and addresses of shoppers on them, which only who packs them sees.
  */
 @Configuration(proxyBeanMethods = false)
 class StaffSecurity {
@@ -51,6 +52,7 @@ class StaffSecurity {
                                 "/api/staff/invitation/accept", "/api/staff/sample", "/api/staff/sign-out").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/staff/password", "/api/staff/spares").authenticated()
                         .requestMatchers("/api/admin/staff/**", "/api/admin/log/**").hasRole("OWNER")
+                        .requestMatchers("/api/admin/orders", "/api/admin/orders/**").hasRole("PACKING")
                         .requestMatchers(HttpMethod.GET, "/api/admin/**").authenticated()
                         .requestMatchers("/api/admin/prices/**", "/api/admin/products/*/state").hasRole("PRICES")
                         .requestMatchers("/api/admin/products/**", "/api/admin/departments/**", "/api/admin/stock/**",

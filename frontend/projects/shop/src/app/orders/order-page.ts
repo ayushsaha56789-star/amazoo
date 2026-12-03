@@ -50,23 +50,73 @@ import { arrives, counted, placedOn } from './when';
           <div class="main">
             <section class="panel state" aria-labelledby="state" animate.enter="rise">
               @switch (o.status) {
-                @case ('CONFIRMED') {
-                  <h2 class="h when" id="state">
-                    <ui-icon name="van" />
-                    <span>{{ arrives(o.arrival.date) }} {{ o.arrival.label }}</span>
-                  </h2>
-                  <p class="m">Placed {{ placedOn(o.placedAt) }}. Pay {{ t.door | rupees }} in cash when the parcel comes.</p>
+                @case ('CANCELLED') {
+                  <h2 class="h" id="state">Cancelled</h2>
+                  @if (o.cancelled?.by === 'SHOP') {
+                    <p>We are sorry, we had to cancel this order. {{ o.cancelled?.reason }}</p>
+                  } @else {
+                    <p>You cancelled this order.</p>
+                  }
+                  <p class="m">There is nothing to pay.</p>
+                }
+                @case ('DELIVERED') {
+                  <h2 class="h when" id="state"><ui-icon name="tick" /><span>Delivered</span></h2>
+                  <p class="m">Placed {{ placedOn(o.placedAt) }}. Thank you for shopping with us!</p>
                 }
                 @case ('WAITING') {
                   <h2 class="h" id="state">Not placed yet</h2>
                   <p>It waits for the code we texted to <b>{{ o.phone }}</b>. Type the code at the checkout to place it.</p>
                   <a class="btn" routerLink="/checkout">Back to the checkout</a>
                 }
-                @default {
+                @case ('LAPSED') {
                   <h2 class="h" id="state">Not placed</h2>
                   <p>The code was not typed within 15 minutes, so this order was not placed. Nothing is paid.</p>
                   <a class="btn" routerLink="/cart">Go to your cart</a>
                 }
+                @default {
+                  <h2 class="h when" id="state">
+                    <ui-icon name="van" />
+                    @if (o.status === 'OUT') {
+                      <span>Out for delivery today</span>
+                    } @else {
+                      <span>{{ arrives(o.arrival.date) }} {{ o.arrival.label }}</span>
+                    }
+                  </h2>
+                  <p class="m">Placed {{ placedOn(o.placedAt) }}. Pay {{ t.door | rupees }} in cash when the parcel comes.</p>
+                }
+              }
+              @if (o.track.length) {
+                <ol class="track" aria-label="Where your order is">
+                  @for (s of o.track; track s.step) {
+                    <li [class.done]="s.done">
+                      <span class="dot" aria-hidden="true"></span>
+                      <span>{{ STEPS[s.step] }}</span>
+                      <span class="unseen">{{ s.done ? ', done' : ', still to come' }}</span>
+                    </li>
+                  }
+                </ol>
+              }
+              @if (o.parcel; as p) {
+                <p class="m">
+                  With {{ p.courier }}, parcel number <b>{{ p.tracking }}</b>.
+                  @if (p.link) {
+                    <a class="lk" [href]="p.link" target="_blank" rel="noopener">Follow your parcel</a>
+                  }
+                </p>
+              }
+              @if (o.canCancel) {
+                @if (asking()) {
+                  <div class="ask" role="group" aria-label="Cancel this order?">
+                    <p>Cancel this order? You pay nothing.</p>
+                    <button class="btn" type="button" (click)="cancel()" [disabled]="busy()">Yes, cancel it</button>
+                    <button class="btn p" type="button" (click)="asking.set(false)">No, keep it</button>
+                  </div>
+                } @else {
+                  <button class="btn" type="button" (click)="asking.set(true)">Cancel order</button>
+                }
+              }
+              @if (said(); as w) {
+                <p class="err" role="status">{{ w }}</p>
               }
             </section>
 
@@ -303,6 +353,43 @@ import { arrives, counted, placedOn } from './when';
     .rise {
       animation: rise var(--t-move) var(--ease);
     }
+    .track {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 20px;
+      margin: 12px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    .track li {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted, #666);
+    }
+    .track .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 2px solid currentColor;
+    }
+    .track .done {
+      color: inherit;
+      font-weight: 600;
+    }
+    .track .done .dot {
+      background: currentColor;
+    }
+    .ask {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+    }
+    .state > .btn,
+    .ask {
+      margin-top: 12px;
+    }
     .wait {
       animation: wait 0.6s 0.3s ease-in-out infinite alternate both;
     }
@@ -329,6 +416,17 @@ export class OrderScreen {
   protected readonly missing = signal(false);
   protected readonly failed = signal('');
   protected readonly count = computed(() => counted(this.order()?.lines ?? []));
+
+  protected readonly asking = signal(false);
+  protected readonly busy = signal(false);
+  protected readonly said = signal('');
+  protected readonly STEPS: Readonly<Record<string, string>> = {
+    CONFIRMED: 'Confirmed',
+    PACKED: 'Packed',
+    SHIPPED: 'With the courier',
+    OUT: 'Out for delivery',
+    DELIVERED: 'Delivered',
+  };
 
   protected readonly isZero = isZero;
   protected readonly placedOn = placedOn;
@@ -374,6 +472,21 @@ export class OrderScreen {
       } else if (!this.order()) {
         this.failed.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
       }
+    }
+  }
+
+  /** Cancels the order; when it has left the shop meanwhile, says so and shows it as it is now. */
+  protected async cancel(): Promise<void> {
+    this.busy.set(true);
+    this.said.set('');
+    try {
+      this.order.set(await this.orders.cancel(this.number()));
+      this.asking.set(false);
+    } catch (e) {
+      this.said.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+      void this.load();
+    } finally {
+      this.busy.set(false);
     }
   }
 

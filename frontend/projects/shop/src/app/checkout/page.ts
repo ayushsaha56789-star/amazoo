@@ -1059,7 +1059,7 @@ export class CheckoutScreen {
   /** An answer about the order: on to the code, or done. */
   private got(placed: Placed): void {
     this.placed.set(placed);
-    if (placed.status === 'CONFIRMED') {
+    if (placed.status !== 'WAITING' && placed.status !== 'LAPSED') {
       this.finish(placed);
       return;
     }

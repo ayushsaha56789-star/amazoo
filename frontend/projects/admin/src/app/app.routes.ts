@@ -1,6 +1,6 @@
 import type { Routes } from '@angular/router';
 
-import { owners, signedIn, signedOut } from './core/guards';
+import { owners, signedIn, signedOut, working } from './core/guards';
 import { MENU } from './core/menu';
 
 /** Signing in is open to everybody; everything else needs both steps, and the places of the menu come from MENU. */
@@ -34,7 +34,7 @@ export const routes: Routes = [
       ...MENU.map((place) => ({
         path: place.path,
         title: `${place.label} · Admin`,
-        canActivate: place.owners ? [owners] : [],
+        canActivate: place.owners ? [owners] : place.work ? [working(place.work)] : [],
         loadChildren: async () => {
           const page = await place.load();
           return Array.isArray(page) ? page : [{ path: '', component: page }];

@@ -419,7 +419,8 @@ class StaffTests {
 
         var owner = new Browser(SignedIn.as(jdbc, Role.OWNER));
         var view = read(owner.get("/api/admin/staff"));
-        assertThat(view.get("roles").findValuesAsString("name")).containsExactly("Owner", "Products and stock", "Prices");
+        assertThat(view.get("roles").findValuesAsString("name"))
+                .containsExactly("Owner", "Products and stock", "Prices", "Packing");
         assertThat(view.get("people").findValuesAsString("email")).doesNotContain("").allMatch(e -> e.contains("@"));
     }
 
@@ -538,6 +539,9 @@ class StaffTests {
         var owner = Set.of(Role.OWNER);
         if (path.matches("/api/admin/(staff|log)(/.*)?")) {
             return owner;
+        }
+        if (path.matches("/api/admin/orders(/.*)?")) {
+            return Set.of(Role.OWNER, Role.PACKING);
         }
         if (method == RequestMethod.GET) {
             return Set.of(Role.values());

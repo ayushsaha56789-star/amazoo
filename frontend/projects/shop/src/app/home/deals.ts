@@ -23,6 +23,7 @@ const shown = (c: Card) => !!c.picture && !c.soldOut;
  */
 @Component({
   selector: 'shop-deals',
+  host: { '[class.none]': '!deals().length' },
   imports: [RouterLink, Icon, Photo],
   template: `
     @for (d of deals(); track d.look) {
@@ -49,6 +50,8 @@ const shown = (c: Card) => !!c.picture && !c.soldOut;
       /* room below for the coloured shadows, which a sliding row would cut off; the margin gives the room back */
       margin: 0 calc(-1 * var(--pr)) -12px calc(-1 * var(--pl));
       padding: 8px var(--pr) 26px var(--pl);
+      /* as high as the room kept for the tiles (home.css), also in the moment before they are drawn: nothing below moves */
+      min-height: calc(184px + 8px + 26px);
       animation: appear var(--t-page) ease-out both;
     }
     /* the words on top across the whole tile, the things in a row below them; everything fits 184px high */
@@ -180,6 +183,10 @@ const shown = (c: Card) => !!c.picture && !c.soldOut;
     .st ui-photo:only-child {
       width: 88px;
     }
+    /* no tiles: no room kept */
+    :host(.none) {
+      min-height: 0 !important;
+    }
     @media (hover: hover) {
       .deal:hover {
         transform: translateY(-3px);
@@ -208,6 +215,7 @@ const shown = (c: Card) => !!c.picture && !c.soldOut;
         overflow: visible;
         margin: 0;
         padding: 0;
+        min-height: 184px;
       }
     }
   `,

@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * What orders hold. A hold takes from what is left at once, all or nothing, so two shoppers never both get the last
  * one: the second is told straight away. A hold is sold when its order is confirmed, or released when the order
- * lapses; a release gives the things back once, however often it is asked for.
+ * lapses or is cancelled before it leaves; a release gives the things back once, however often it is asked for.
  */
 @Service
 public class Holds {
@@ -87,12 +87,26 @@ public class Holds {
     /** The things held can be bought again. Asked again, nothing more comes back. */
     @Transactional
     public void release(UUID ref) {
+        free(ref, "held");
+    }
+
+    /**
+     * The things sold go back on the shelf, such as for an order that was cancelled before it left the shop. Asked
+     * again, nothing more comes back.
+     */
+    @Transactional
+    public void cancel(UUID ref) {
+        free(ref, "sold");
+    }
+
+    private void free(UUID ref, String state) {
         var freed = new ArrayList<>(jdbc.sql("""
                 update stock_hold set state = 'released', changed_at = now()
-                where ref = :r and state = 'held'
+                where ref = :r and state = :state
                 returning variant_id, quantity
                 """)
                 .param("r", ref)
+                .param("state", state)
                 .query((rs, n) -> new Freed(rs.getLong("variant_id"), rs.getInt("quantity")))
                 .list());
         freed.sort((a, b) -> Long.compare(a.variant(), b.variant()));

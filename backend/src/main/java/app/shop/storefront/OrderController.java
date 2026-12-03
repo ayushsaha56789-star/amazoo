@@ -76,7 +76,7 @@ class OrderController {
     Placed confirm(@PathVariable String number, @RequestBody OrderCode typed, HttpServletRequest request) {
         var who = who(request);
         var order = checkout.mine(who, number);
-        if (order.status() != Orders.Status.CONFIRMED) {
+        if (!order.status().confirmed()) {
             if (!order.open()) {
                 throw new Refused("code", Orders.LATE);
             }
@@ -84,7 +84,7 @@ class OrderController {
                 codes.useForOrder(new Phone(order.phone()), typed.code());
             } catch (Refused wrong) {
                 var now = checkout.mine(who, number);
-                if (now.status() != Orders.Status.CONFIRMED) {
+                if (!now.status().confirmed()) {
                     throw wrong;
                 }
                 return checkout.placed(now, Duration.ZERO);
@@ -106,6 +106,15 @@ class OrderController {
     @GetMapping("/orders/{number}")
     OrderPage order(@PathVariable String number, HttpServletRequest request) {
         return checkout.page(checkout.mine(who(request), number));
+    }
+
+    /**
+     * The shopper cancels their order while it is still in the shop. The request is JSON ({}), so that no other website
+     * can cancel it; pressed twice, the order stays cancelled.
+     */
+    @PostMapping(path = "/orders/{number}/cancel", consumes = MediaType.APPLICATION_JSON_VALUE)
+    OrderPage cancel(@PathVariable String number, HttpServletRequest request) {
+        return checkout.cancel(who(request), number);
     }
 
     private Who who(HttpServletRequest request) {

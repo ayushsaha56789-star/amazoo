@@ -24,7 +24,7 @@ export class App {
 
   protected readonly places = computed(() => [
     { path: '/', label: 'Overview' },
-    ...MENU.filter((p) => !p.owners || this.staff.owner()).map((p) => ({ path: `/${p.path}`, label: p.label })),
+    ...MENU.filter((p) => (!p.owners || this.staff.owner()) && (!p.work || this.staff.may(p.work))).map((p) => ({ path: `/${p.path}`, label: p.label })),
   ]);
 
   constructor() {

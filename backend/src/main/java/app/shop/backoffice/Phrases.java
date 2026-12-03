@@ -1,12 +1,11 @@
 package app.shop.backoffice;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.List;
-import java.util.Locale;
 
 import app.shop.catalogue.Product;
 import app.shop.catalogue.Product.Variant;
+import app.shop.platform.Rupees;
 
 import org.jspecify.annotations.Nullable;
 
@@ -19,26 +18,7 @@ final class Phrases {
 
     /** ₹1,00,000 and ₹849.50: Indian grouping, and paise only when there are some. */
     static String rupees(@Nullable BigDecimal amount) {
-        if (amount == null) {
-            return "none";
-        }
-        var exact = amount.setScale(2, RoundingMode.HALF_UP);
-        var whole = exact.toBigInteger().toString();
-        int paise = exact.remainder(BigDecimal.ONE).movePointRight(2).intValue();
-        var grouped = new StringBuilder();
-        if (whole.length() <= 3) {
-            grouped.append(whole);
-        } else {
-            var head = whole.substring(0, whole.length() - 3);
-            for (int i = 0; i < head.length(); i++) {
-                if (i > 0 && (head.length() - i) % 2 == 0) {
-                    grouped.append(',');
-                }
-                grouped.append(head.charAt(i));
-            }
-            grouped.append(',').append(whole.substring(whole.length() - 3));
-        }
-        return "₹" + grouped + (paise == 0 ? "" : String.format(Locale.ROOT, ".%02d", paise));
+        return amount == null ? "none" : Rupees.of(amount);
     }
 
     /** "Cotton kurta, Yellow M", or only the name of the product when it comes in one kind only. */
