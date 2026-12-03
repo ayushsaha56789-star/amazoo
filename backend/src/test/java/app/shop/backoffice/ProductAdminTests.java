@@ -23,8 +23,10 @@ import app.shop.backoffice.Forms.Sequence;
 import app.shop.backoffice.Forms.StateText;
 import app.shop.backoffice.Forms.StockText;
 import app.shop.backoffice.Forms.TagText;
+import app.shop.backoffice.Forms.TaxText;
 import app.shop.backoffice.Forms.VariantText;
 import app.shop.backoffice.Forms.Variants;
+import app.shop.settings.Settings;
 import app.shop.staff.ActivityLog;
 import app.shop.staff.Role;
 
@@ -55,6 +57,9 @@ class ProductAdminTests {
     @Autowired
     JdbcClient jdbc;
 
+    @Autowired
+    Settings settings;
+
     Admin admin;
     long department;
 
@@ -66,6 +71,8 @@ class ProductAdminTests {
                 .get("id").asLong();
     }
 
+    static final TaxText UNTAXED = new TaxText("", null);
+
     static LabelText label() {
         return new LabelText("India", "Umbrella", "1 piece", "maker", "Zq Works", "1 Test Road, Pune 411001", null, "",
                 "Zq Care", "1 Test Road, Pune 411001", "1800 123 4567", "care@test.invalid");
@@ -73,7 +80,13 @@ class ProductAdminTests {
 
     ProductText text(String name, int version) {
         return new ProductText(version, department, name, "Opens with one hand and fits in any bag.",
-                List.of("Opens with one hand"), 2, 7, label(), List.of(new TagText("use", "rain")));
+                List.of("Opens with one hand"), 2, 7, label(), UNTAXED, List.of(new TagText("use", "rain")));
+    }
+
+    /** The same words with this HSN code and GST rate. */
+    static ProductText taxed(ProductText t, String hsn, String rate) {
+        return new ProductText(t.version(), t.department(), t.name(), t.summary(), t.facts(), t.dispatchDays(),
+                t.returnDays(), t.label(), new TaxText(hsn, new BigDecimal(rate)), t.tags());
     }
 
     Variants yellow(long id, String sku, String mrp) {
@@ -105,7 +118,7 @@ class ProductAdminTests {
     @Test
     void aProductGoesOnSaleOnlyWhenItHasEverythingItNeeds() {
         var draft = admin.post("/products", new ProductText(0, department, "Zqx folding umbrella", "", List.of(), 2, 7,
-                new LabelText("", "", "", "maker", "", "", null, "", "", "", "", ""), List.of()));
+                new LabelText("", "", "", "maker", "", "", null, "", "", "", "", ""), UNTAXED, List.of()));
         long id = draft.get("id").asLong();
         assertThat(draft.get("state").asString()).isEqualTo("draft");
         assertThat(strings(draft.get("missing"))).contains("a description", "at least one size or colour", "a photo",
@@ -161,7 +174,7 @@ class ProductAdminTests {
     @Test
     void wrongInputIsMarkedFieldByField() {
         var bad = new ProductText(0, department, " ", "", List.of(""), 0, 99, new LabelText("", "", "", "seller", "", "",
-                null, "", "", "", "call me", "not an address"), List.of(new TagText("use", "")));
+                null, "", "", "", "call me", "not an address"), new TaxText("69 12", null), List.of(new TagText("use", "")));
         var answer = admin.send(POST, "/products", bad);
         assertThat(answer).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
         var fields = admin.read(answer).get("fields");
@@ -173,9 +186,51 @@ class ProductAdminTests {
         assertThat(fields.get("label.carePhone")).isNotNull();
         assertThat(fields.get("facts[0]")).isNotNull();
         assertThat(fields.get("tags[0].value")).isNotNull();
+        assertThat(fields.get("tax.hsn").asString()).isEqualTo("An HSN code has 4, 6 or 8 digits.");
         assertThat(admin.refused(POST, "/products", new ProductText(0, 999_999, "Zqx lost", "", List.of(), 2, 7, label(),
-                List.of()), "department")).isEqualTo("Please choose a department.");
+                UNTAXED, List.of()), "department")).isEqualTo("Please choose a department.");
         assertThat(admin.send(GET, "/products/999999", null)).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void theTaxOfAProductIsWhatItsInvoicesWillSay() {
+        var form = made("Zqx clay cup", "ZQX-CUP-Y");
+        long id = form.get("id").asLong();
+        assertThat(form.get("text").get("tax").get("hsn").asString()).isEmpty();
+        var none = form.get("text").get("tax").path("gstRate");
+        assertThat(none.isMissingNode() || none.isNull()).isTrue();
+
+        var taxed = admin.put("/products/" + id, taxed(text("Zqx clay cup", form.get("text").get("version").asInt()),
+                "691200", "5"));
+        assertThat(taxed.get("text").get("tax").get("hsn").asString()).isEqualTo("691200");
+        assertThat(money(taxed.get("text").get("tax").get("gstRate"))).isEqualByComparingTo("5");
+        assertThat(log.read(null, "product", id, null)).filteredOn(e -> e.sentence().startsWith("Changed the product"))
+                .singleElement().satisfies(e -> assertThat(e.changes()).containsExactly(
+                        new ActivityLog.Change("HSN code", "", "691200"), new ActivityLog.Change("GST rate", "", "5%")));
+
+        var now = text("Zqx clay cup", taxed.get("text").get("version").asInt());
+        assertThat(admin.refused(PUT, "/products/" + id, taxed(now, "6912", "12"), "tax.gstRate"))
+                .isEqualTo("Please choose one of the GST rates of the list.");
+        assertThat(admin.refused(PUT, "/products/" + id, taxed(now, "69120", "5"), "tax.hsn"))
+                .isEqualTo("An HSN code has 4, 6 or 8 digits.");
+        var quarter = admin.put("/products/" + id, taxed(now, "7102", "0.25"));
+        assertThat(money(quarter.get("text").get("tax").get("gstRate"))).isEqualByComparingTo("0.25");
+    }
+
+    @Test
+    void withAGstinAProductNeedsItsGstRateBeforeItGoesOnSale() {
+        settings.change(Map.of("seller.gstin", "29ABCDE1234F1ZW"));
+        var form = made("Zqx clay pot", "ZQX-POT-Y");
+        long id = form.get("id").asLong();
+        assertThat(strings(form.get("missing"))).containsExactly("a photo", "the GST rate");
+        admin.upload("/products/" + id + "/photos", Admin.photo(Color.YELLOW), Map.of("colour", "yellow"));
+        assertThat(admin.refused(PUT, "/products/" + id + "/state", new StateText("live"), "state"))
+                .isEqualTo("Before it can go on sale, it needs the GST rate.");
+
+        int version = admin.get("/products/" + id).get("text").get("version").asInt();
+        assertThat(admin.put("/products/" + id, taxed(text("Zqx clay pot", version), "", "18")).get("missing")).isEmpty();
+        assertThat(admin.put("/products/" + id + "/state", new StateText("live")).get("state").asString())
+                .isEqualTo("live");
     }
 
     @Test

@@ -8,8 +8,8 @@ import org.jspecify.annotations.Nullable;
 
 /** A product as people know it. What it costs and how many are left belongs to its variants, in other modules. */
 public record Product(long id, String slug, State state, int version, Category category, String name, String summary,
-        List<String> facts, int dispatchDays, int returnDays, Label label, List<Variant> variants, List<Photo> photos,
-        List<Video> videos, List<Tag> tags) {
+        List<String> facts, int dispatchDays, int returnDays, Label label, Tax tax, List<Variant> variants,
+        List<Photo> photos, List<Video> videos, List<Tag> tags) {
 
     public enum State { DRAFT, LIVE, STOPPED }
 
@@ -28,6 +28,12 @@ public record Product(long id, String slug, State state, int version, Category c
     public record Label(String countryOfOrigin, String commonName, String netQuantity, String makerRole, String makerName,
             String makerAddress, @Nullable BigDecimal unitAmount, String unitName, String careName, String careAddress,
             String carePhone, String careEmail) {}
+
+    /**
+     * What its invoices say about its tax, from the owner's accountant: the HSN code of the goods, empty or of 4, 6 or 8
+     * digits, and the GST rate in percent, none until it is given. Prices include the tax.
+     */
+    public record Tax(String hsn, @Nullable BigDecimal gstRate) {}
 
     public List<Variant> activeVariants() {
         return variants.stream().filter(Variant::active).toList();

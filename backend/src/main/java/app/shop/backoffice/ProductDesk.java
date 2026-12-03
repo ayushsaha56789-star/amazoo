@@ -21,6 +21,7 @@ import app.shop.backoffice.Forms.ProductList;
 import app.shop.backoffice.Forms.ProductRow;
 import app.shop.backoffice.Forms.ProductText;
 import app.shop.backoffice.Forms.TagText;
+import app.shop.backoffice.Forms.TaxText;
 import app.shop.backoffice.Forms.VariantRow;
 import app.shop.backoffice.Forms.VariantText;
 import app.shop.backoffice.Forms.VideoRow;
@@ -31,6 +32,7 @@ import app.shop.catalogue.Product;
 import app.shop.catalogue.Product.Label;
 import app.shop.catalogue.Product.State;
 import app.shop.catalogue.Product.Tag;
+import app.shop.catalogue.Product.Tax;
 import app.shop.catalogue.Product.Variant;
 import app.shop.media.MediaStore;
 import app.shop.media.Photo;
@@ -52,6 +54,10 @@ class ProductDesk {
 
     static final int PAGE = 50;
     private static final String GONE = "This product does not exist any more.";
+
+    /** The GST rates there are for goods, in percent. */
+    static final List<BigDecimal> GST_RATES = Stream.of("0", "0.25", "1.5", "3", "5", "18", "40").map(BigDecimal::new)
+            .toList();
 
     private final Catalogue catalogue;
     private final CatalogueEditor editor;
@@ -84,6 +90,7 @@ class ProductDesk {
         int pages = Math.max(1, (products.size() + PAGE - 1) / PAGE);
         int at = Math.clamp(page, 1, pages);
         var shown = products.subList((at - 1) * PAGE, Math.min(products.size(), at * PAGE));
+        boolean registered = registered();
         var photos = media.photos(shown.stream().flatMap(p -> p.photos().stream().limit(1)).map(Product.Photo::media).toList());
         var rows = shown.stream().map(p -> {
             var first = p.photos().stream().findFirst()
@@ -92,7 +99,7 @@ class ProductDesk {
             var from = active.stream().map(v -> price.get(v.id())).filter(Objects::nonNull).min(BigDecimal::compareTo);
             int stocked = active.stream().mapToInt(v -> left.getOrDefault(v.id(), 0)).sum();
             return new ProductRow(p.id(), p.name(), p.category().name(), code(p.state()), first.orElse(null), active.size(),
-                    from.orElse(null), stocked, fewLeft(p, left), missing(p, price));
+                    from.orElse(null), stocked, fewLeft(p, left), missing(p, price, registered));
         }).toList();
         return new ProductList(rows, products.size(), at, pages);
     }
@@ -116,7 +123,7 @@ class ProductDesk {
                             image(photos.get(v.poster()), v.caption()));
                 }).toList();
         return new ProductForm(p.id(), p.slug(), code(p.state()), text(p), variantRows, photoRows, videoRows,
-                missing(p, price), media.canFilm());
+                missing(p, price, registered()), media.canFilm());
     }
 
     /**
@@ -134,7 +141,7 @@ class ProductDesk {
         var label = new LabelText("", "", "", l == null ? "maker" : l.makerRole(), l == null ? "" : l.makerName(),
                 l == null ? "" : l.makerAddress(), null, "", l == null ? "" : l.careName(),
                 l == null ? "" : l.careAddress(), l == null ? "" : l.carePhone(), l == null ? "" : l.careEmail());
-        return new ProductText(0, department, "", "", List.of(), 2, 7, label, List.of());
+        return new ProductText(0, department, "", "", List.of(), 2, 7, label, new TaxText("", null), List.of());
     }
 
     @Transactional
@@ -204,7 +211,7 @@ class ProductDesk {
             return form(id);
         }
         if (to == State.LIVE) {
-            var missing = missing(p, prices.now(p.activeVariants().stream().map(Variant::id).toList()));
+            var missing = missing(p, prices.now(p.activeVariants().stream().map(Variant::id).toList()), registered());
             if (!missing.isEmpty()) {
                 throw new Refused("state", "Before it can go on sale, it needs " + Phrases.list(missing) + ".");
             }
@@ -315,8 +322,11 @@ class ProductDesk {
         return form(id);
     }
 
-    /** What a product still needs before it can go on sale, in a few words each. Empty when it is ready. */
-    static List<String> missing(Product p, Map<Long, BigDecimal> price) {
+    /**
+     * What a product still needs before it can go on sale, in a few words each. Empty when it is ready. A shop with a
+     * GSTIN ("registered") needs the GST rate too: no tax invoice may lack it.
+     */
+    static List<String> missing(Product p, Map<Long, BigDecimal> price, boolean registered) {
         var out = new ArrayList<String>();
         var active = p.activeVariants();
         var l = p.label();
@@ -354,7 +364,15 @@ class ProductDesk {
         if (l.careName().isBlank() || l.careAddress().isBlank() || l.carePhone().isBlank() || l.careEmail().isBlank()) {
             out.add("the customer care name, address, phone and email");
         }
+        if (registered && p.tax().gstRate() == null) {
+            out.add("the GST rate");
+        }
         return out;
+    }
+
+    /** Whether the shop has a GSTIN, so that its invoices are tax invoices. */
+    private boolean registered() {
+        return !settings.seller().gstin().isBlank();
     }
 
     private boolean fewLeft(Product p, Map<Long, Integer> left) {
@@ -384,8 +402,13 @@ class ProductDesk {
                 l.makerName().strip(), l.makerAddress().strip(), l.unitAmount(), l.unitName().strip(), l.careName().strip(),
                 l.careAddress().strip(), l.carePhone().strip(), l.careEmail().strip().toLowerCase(Locale.ROOT));
         var tags = t.tags().stream().map(g -> new Tag(g.kind(), g.value().strip().toLowerCase(Locale.ROOT))).distinct().toList();
+        var rate = t.tax().gstRate();
+        if (rate != null && GST_RATES.stream().noneMatch(r -> r.compareTo(rate) == 0)) {
+            throw new Refused("tax.gstRate", "Please choose one of the GST rates of the list.");
+        }
+        var tax = new Tax(t.tax().hsn().strip(), rate);
         return new CatalogueEditor.Text(t.department(), t.name().strip(), t.summary().strip(),
-                t.facts().stream().map(String::strip).toList(), t.dispatchDays(), t.returnDays(), label, tags);
+                t.facts().stream().map(String::strip).toList(), t.dispatchDays(), t.returnDays(), label, tax, tags);
     }
 
     private static ProductText text(Product p) {
@@ -394,6 +417,7 @@ class ProductDesk {
                 p.returnDays(), new LabelText(l.countryOfOrigin(), l.commonName(), l.netQuantity(), l.makerRole(),
                         l.makerName(), l.makerAddress(), l.unitAmount(), l.unitName(), l.careName(), l.careAddress(),
                         l.carePhone(), l.careEmail()),
+                new TaxText(p.tax().hsn(), p.tax().gstRate()),
                 p.tags().stream().map(t -> new TagText(t.kind(), t.value())).toList());
     }
 
@@ -419,8 +443,15 @@ class ProductDesk {
         differ(out, "Customer care address", Phrases.brief(a.careAddress()), Phrases.brief(b.careAddress()));
         differ(out, "Customer care phone", a.carePhone(), b.carePhone());
         differ(out, "Customer care email", a.careEmail(), b.careEmail());
+        differ(out, "HSN code", p.tax().hsn(), t.tax().hsn());
+        differ(out, "GST rate", rate(p.tax()), rate(t.tax()));
         differ(out, "Tags", tags(p.tags()), tags(t.tags()));
         return out;
+    }
+
+    /** "18%", or empty while there is none. */
+    private static String rate(Tax tax) {
+        return tax.gstRate() == null ? "" : tax.gstRate().stripTrailingZeros().toPlainString() + "%";
     }
 
     private static String unit(Label l) {

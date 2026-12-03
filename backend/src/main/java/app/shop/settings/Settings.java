@@ -74,8 +74,8 @@ public class Settings {
     }
 
     /**
-     * Changes settings that exist. This server reads them again at once, and again when the change is saved, so that no
-     * request keeps the old values for long.
+     * Changes settings that exist. This server reads them again at once, and again when the change is saved or undone,
+     * so that no request keeps the old values, or values that were never saved, for long.
      */
     @Transactional
     public void change(Map<String, String> changed) {
@@ -89,7 +89,7 @@ public class Settings {
         snapshot = null;
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
-            public void afterCommit() {
+            public void afterCompletion(int status) {
                 snapshot = null;
             }
         });

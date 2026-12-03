@@ -109,7 +109,8 @@ class SampleShop implements ApplicationRunner {
     private void create(Sample s, long department, Label l) throws IOException {
         var label = new Label(l.countryOfOrigin(), s.commonName, s.netQuantity, l.makerRole(), l.makerName(), l.makerAddress(),
                 l.unitAmount(), l.unitName(), l.careName(), l.careAddress(), l.carePhone(), l.careEmail());
-        long id = editor.create(new CatalogueEditor.Text(department, s.name, s.summary, s.facts, s.dispatchDays, 7, label, s.tags));
+        long id = editor.create(new CatalogueEditor.Text(department, s.name, s.summary, s.facts, s.dispatchDays, 7, label,
+                new Product.Tax("", null), s.tags));
         addColours(catalogue.product(id).orElseThrow(), s);
         editor.state(id, State.LIVE);
     }

@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 import app.shop.catalogue.Product.Label;
 import app.shop.catalogue.Product.State;
 import app.shop.catalogue.Product.Tag;
+import app.shop.catalogue.Product.Tax;
 import app.shop.platform.NotFound;
 import app.shop.platform.Refused;
 
@@ -31,7 +32,7 @@ public class CatalogueEditor {
 
     /** What the owner writes about a product. */
     public record Text(long category, String name, String summary, List<String> facts, int dispatchDays, int returnDays,
-            Label label, List<Tag> tags) {}
+            Label label, Tax tax, List<Tag> tags) {}
 
     /** One colour in one size, as the owner writes it. */
     public record Choice(String sku, String colour, String colourHex, String size, @Nullable BigDecimal mrp) {}
@@ -311,7 +312,7 @@ public class CatalogueEditor {
                   dispatch_days = :dispatch, return_days = :returns, country_of_origin = :origin, common_name = :common,
                   net_quantity = :quantity, maker_role = :role, maker_name = :maker, maker_address = :address,
                   unit_amount = :unit, unit_name = :unitName, care_name = :care, care_address = :careAddress,
-                  care_phone = :phone, care_email = :email, changed_at = now()
+                  care_phone = :phone, care_email = :email, hsn = :hsn, gst_rate = :rate, changed_at = now()
                 where id = :id
                 """)
                 .param("id", id).param("category", t.category()).param("name", t.name().strip())
@@ -321,7 +322,8 @@ public class CatalogueEditor {
                 .param("role", l.makerRole()).param("maker", l.makerName()).param("address", l.makerAddress())
                 .param("unit", l.unitAmount(), java.sql.Types.NUMERIC).param("unitName", l.unitName())
                 .param("care", l.careName()).param("careAddress", l.careAddress()).param("phone", l.carePhone())
-                .param("email", l.careEmail()).update();
+                .param("email", l.careEmail()).param("hsn", t.tax().hsn())
+                .param("rate", t.tax().gstRate(), java.sql.Types.NUMERIC).update();
         if (found == 0) {
             throw new NotFound("This product does not exist.");
         }

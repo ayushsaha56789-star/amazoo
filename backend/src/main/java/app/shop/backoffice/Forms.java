@@ -54,6 +54,14 @@ final class Forms {
             @NotNull @Email(message = "This email address does not look right.")
             @Size(max = 120, message = "At most 120 letters.") String careEmail) {}
 
+    /**
+     * The tax of a product as its invoices say it, from the owner's accountant: its HSN code and its GST rate in percent.
+     * Both may stay empty until then; with a GSTIN, its orders cannot be packed without the rate.
+     */
+    record TaxText(
+            @NotNull @Pattern(regexp = "|[0-9]{4}|[0-9]{6}|[0-9]{8}", message = "An HSN code has 4, 6 or 8 digits.") String hsn,
+            @Nullable BigDecimal gstRate) {}
+
     /** The version is the one the person was looking at, so nobody overwrites somebody else unseen. 0 for a new one. */
     record ProductText(
             int version,
@@ -65,6 +73,7 @@ final class Forms {
             @Min(value = 1, message = "Dispatch takes 1 to 30 days.") @Max(value = 30, message = "Dispatch takes 1 to 30 days.") int dispatchDays,
             @Min(value = 0, message = "Returns are open for 0 to 60 days.") @Max(value = 60, message = "Returns are open for 0 to 60 days.") int returnDays,
             @NotNull @Valid LabelText label,
+            @NotNull @Valid TaxText tax,
             @NotNull @Size(max = 40, message = "At most 40 tags.") List<@NotNull @Valid TagText> tags) {}
 
     /** One size or colour with what it costs and how many are left. Price and stock are changed one at a time. */
@@ -145,4 +154,18 @@ final class Forms {
     record MissedSearch(String words, String leftOut, int times, Instant last) {}
 
     record DoneText(@NotBlank String words) {}
+
+    /**
+     * Who sells, as the invoices name them: as the GST certificate says, with the owner's accountant. "withoutRate" counts
+     * the products on sale without a GST rate: with a GSTIN, their orders cannot be packed until they have one.
+     */
+    record ShopDetails(String shopName, String legalName, String address, String gstin, String returnAddress,
+            String invoicePrefix, int withoutRate) {}
+
+    record ShopDetailsText(
+            @NotNull @Size(max = 120, message = "At most 120 letters.") String legalName,
+            @NotNull @Size(max = 300, message = "At most 300 letters.") String address,
+            @NotNull @Size(max = 30, message = "A GSTIN has 15 letters and digits.") String gstin,
+            @NotNull @Size(max = 300, message = "At most 300 letters.") String returnAddress,
+            @NotNull @Size(max = 10, message = "Please write 1 to 4 capital letters or digits, such as AZ.") String invoicePrefix) {}
 }

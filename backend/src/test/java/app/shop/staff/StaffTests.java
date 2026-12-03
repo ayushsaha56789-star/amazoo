@@ -537,7 +537,7 @@ class StaffTests {
     /** The rules of StaffSecurity, written out once more. */
     private static Set<Role> allowed(RequestMethod method, String path) {
         var owner = Set.of(Role.OWNER);
-        if (path.matches("/api/admin/(staff|log)(/.*)?")) {
+        if (path.matches("/api/admin/(staff|log|shop-details)(/.*)?")) {
             return owner;
         }
         if (method == RequestMethod.GET && path.matches("/api/admin/orders/[^/]+/invoice")) {

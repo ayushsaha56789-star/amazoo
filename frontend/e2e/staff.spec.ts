@@ -131,6 +131,7 @@ const signedIn = {
   'the overview': '/',
   'the staff': '/staff',
   'the log': '/log',
+  'the shop details': '/shop',
   'your account': '/account',
 };
 

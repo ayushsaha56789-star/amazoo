@@ -1807,12 +1807,15 @@
             "minItems" : 0,
             "type" : "array"
           },
+          "tax" : {
+            "$ref" : "#/components/schemas/TaxText"
+          },
           "version" : {
             "format" : "int32",
             "type" : "integer"
           }
         },
-        "required" : [ "facts", "label", "name", "summary", "tags" ],
+        "required" : [ "facts", "label", "name", "summary", "tags", "tax" ],
         "type" : "object"
       },
       "ReceivedForm" : {
@@ -2198,6 +2201,65 @@
         "required" : [ "area", "city", "house", "name", "pin", "state" ],
         "type" : "object"
       },
+      "ShopDetails" : {
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "gstin" : {
+            "type" : "string"
+          },
+          "invoicePrefix" : {
+            "type" : "string"
+          },
+          "legalName" : {
+            "type" : "string"
+          },
+          "returnAddress" : {
+            "type" : "string"
+          },
+          "shopName" : {
+            "type" : "string"
+          },
+          "withoutRate" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "address", "gstin", "invoicePrefix", "legalName", "returnAddress", "shopName", "withoutRate" ],
+        "type" : "object"
+      },
+      "ShopDetailsText" : {
+        "properties" : {
+          "address" : {
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "gstin" : {
+            "maxLength" : 30,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "invoicePrefix" : {
+            "maxLength" : 10,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "legalName" : {
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "returnAddress" : {
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "address", "gstin", "invoicePrefix", "legalName", "returnAddress" ],
+        "type" : "object"
+      },
       "ShopInfo" : {
         "properties" : {
           "cashLimit" : {
@@ -2385,6 +2447,19 @@
           }
         },
         "required" : [ "kind", "value" ],
+        "type" : "object"
+      },
+      "TaxText" : {
+        "properties" : {
+          "gstRate" : {
+            "type" : "number"
+          },
+          "hsn" : {
+            "pattern" : "|[0-9]{4}|[0-9]{6}|[0-9]{8}",
+            "type" : "string"
+          }
+        },
+        "required" : [ "hsn" ],
         "type" : "object"
       },
       "TestInbox" : {
@@ -3497,7 +3572,7 @@
         "tags" : [ "product-controller" ]
       },
       "put" : {
-        "operationId" : "change_3",
+        "operationId" : "change_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4013,7 +4088,7 @@
     },
     "/api/admin/returns/{number}/details" : {
       "post" : {
-        "operationId" : "details",
+        "operationId" : "details_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "number",
@@ -4221,6 +4296,50 @@
           }
         },
         "tags" : [ "word-controller" ]
+      }
+    },
+    "/api/admin/shop-details" : {
+      "get" : {
+        "operationId" : "details",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ShopDetails"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "shop-details-controller" ]
+      },
+      "put" : {
+        "operationId" : "change_3",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ShopDetailsText"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ShopDetails"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "shop-details-controller" ]
       }
     },
     "/api/admin/staff" : {

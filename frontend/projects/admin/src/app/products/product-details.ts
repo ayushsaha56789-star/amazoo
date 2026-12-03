@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, output } from '@angular/core';
-import type { DepartmentRow, LabelText, ProductForm, ProductText, TagText } from 'ui';
+import type { DepartmentRow, LabelText, ProductForm, ProductText, TagText, TaxText } from 'ui';
 
 import { Area, Choice } from '../catalogue/fields';
 import { mistake, moved } from '../catalogue/words';
@@ -22,6 +22,11 @@ const ROLES = [
 ];
 
 const DAYS = 'Please write a whole number of days, such as 2.';
+
+/** The GST rates of today, in percent (GST 2.0, from 22 September 2025). The server takes no other. */
+const GST_RATES = ['0', '0.25', '1.5', '3', '5', '18', '40'];
+
+const HSN = 'An HSN code has 4, 6 or 8 digits.';
 
 /** The words of a product: its name, description, facts, tags, delivery and returns, and what its label must say. */
 @Component({
@@ -205,6 +210,31 @@ const DAYS = 'Please write a whole number of days, such as 2.';
           </div>
         </fieldset>
 
+        <fieldset class="form">
+          <legend>Tax on the invoice</legend>
+          <p class="hint">What the invoices of this product say. Your accountant gives you both.</p>
+          <div class="two">
+            <admin-choice
+              label="GST rate"
+              name="tax.gstRate"
+              hint="The price shoppers see already has the GST in it."
+              [options]="rateChoices()"
+              [value]="'' + (tax().gstRate ?? '')"
+              [error]="form.at('tax.gstRate')"
+            />
+            <admin-field
+              label="HSN code"
+              name="tax.hsn"
+              inputmode="numeric"
+              hint="4, 6 or 8 digits, such as 6601 for umbrellas. It may stay empty."
+              [value]="tax().hsn"
+              [maxlength]="11"
+              [plain]="true"
+              [error]="form.at('tax.hsn')"
+            />
+          </div>
+        </fieldset>
+
         @if (form.general(); as said) {
           <p class="err" role="alert">{{ said }}</p>
         }
@@ -243,6 +273,16 @@ export class ProductDetails {
   protected readonly roles = ROLES;
   protected readonly isNew = computed(() => !this.product());
   protected readonly label = computed<LabelText>(() => this.text().label);
+  protected readonly tax = computed<TaxText>(() => this.text().tax);
+  /** A rate that is not offered any more stays in the list, so that it is not lost unseen; the server asks for a new one. */
+  protected readonly rateChoices = computed(() => {
+    const now = this.tax().gstRate;
+    const rates = now == null || GST_RATES.includes(String(now)) ? GST_RATES : [...GST_RATES, String(now)];
+    return [
+      { value: '', label: 'No rate yet' },
+      ...rates.map((r) => ({ value: r, label: GST_RATES.includes(r) ? `${r}%` : `${r}% (not a rate any more)` })),
+    ];
+  });
   /** "Choose a department" only while none is chosen, so that none is chosen by mistake. */
   protected readonly departmentChoices = computed(() => [
     ...(this.text().department ? [] : [{ value: '', label: 'Choose a department' }]),
@@ -283,6 +323,9 @@ export class ProductDetails {
     if (units && !/^\d{1,7}(\.\d{1,3})?$/.test(units)) {
       throw mistake('label.unitAmount', 'Please write a number, such as 3, or leave it empty.');
     }
+    const hsn = v.text('tax.hsn').replace(/\s+/g, '');
+    if (!/^(\d{4}|\d{6}|\d{8})?$/.test(hsn)) throw mistake('tax.hsn', HSN);
+    const rate = v.text('tax.gstRate');
     const tags: TagText[] = [];
     for (const { kind } of TAG_KINDS) {
       for (const value of v.text(`tags.${kind}`).split(',')) {
@@ -321,6 +364,7 @@ export class ProductDetails {
         carePhone: l('carePhone'),
         careEmail: l('careEmail'),
       },
+      tax: { hsn, gstRate: rate ? Number(rate) : undefined },
     };
   }
 

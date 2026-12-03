@@ -16,6 +16,7 @@ import app.shop.catalogue.Product.Label;
 import app.shop.catalogue.Product.Photo;
 import app.shop.catalogue.Product.State;
 import app.shop.catalogue.Product.Tag;
+import app.shop.catalogue.Product.Tax;
 import app.shop.catalogue.Product.Variant;
 import app.shop.catalogue.Product.Video;
 
@@ -148,6 +149,12 @@ public class Catalogue {
         return counts;
     }
 
+    /** How many products on sale have no GST rate yet. With a GSTIN, their orders cannot be packed until they have. */
+    public int onSaleWithoutGstRate() {
+        return jdbc.sql("select count(*) from product where state = 'live' and gst_rate is null").query(Integer.class)
+                .single();
+    }
+
     /** The product somebody changed last, if there is one. */
     public Optional<Product> lastChanged() {
         return whole(jdbc.sql(PRODUCT + "order by p.changed_at desc, p.id desc limit 1").query(Catalogue::row).list())
@@ -183,7 +190,7 @@ public class Catalogue {
                     add(tags, rs, new Tag(rs.getString("kind"), rs.getString("value")));
                 });
         return bare.stream().map(p -> new Product(p.id(), p.slug(), p.state(), p.version(), p.category(), p.name(),
-                p.summary(), p.facts(), p.dispatchDays(), p.returnDays(), p.label(),
+                p.summary(), p.facts(), p.dispatchDays(), p.returnDays(), p.label(), p.tax(),
                 variants.getOrDefault(p.id(), List.of()), photos.getOrDefault(p.id(), List.of()),
                 videos.getOrDefault(p.id(), List.of()), tags.getOrDefault(p.id(), List.of()))).toList();
     }
@@ -201,6 +208,7 @@ public class Catalogue {
                 State.valueOf(rs.getString("state").toUpperCase(Locale.ROOT)), rs.getInt("version"),
                 new Category(rs.getLong("category_id"), rs.getString("category_slug"), rs.getString("category_name")),
                 rs.getString("name"), rs.getString("summary"), List.of((String[]) rs.getArray("facts").getArray()),
-                rs.getInt("dispatch_days"), rs.getInt("return_days"), label, List.of(), List.of(), List.of(), List.of());
+                rs.getInt("dispatch_days"), rs.getInt("return_days"), label,
+                new Tax(rs.getString("hsn"), rs.getBigDecimal("gst_rate")), List.of(), List.of(), List.of(), List.of());
     }
 }

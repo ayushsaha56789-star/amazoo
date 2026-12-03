@@ -236,7 +236,7 @@ export interface paths {
             cookie?: never;
         };
         get: operations["form"];
-        put: operations["change_3"];
+        put: operations["change_4"];
         post?: never;
         delete?: never;
         options?: never;
@@ -397,7 +397,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["details"];
+        post: operations["details_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -494,6 +494,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["done"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/shop-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["details"];
+        put: operations["change_3"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1909,6 +1925,7 @@ export interface components {
             returnDays?: number;
             summary: string;
             tags: components["schemas"]["TagText"][];
+            tax: components["schemas"]["TaxText"];
             /** Format: int32 */
             version?: number;
         };
@@ -2047,6 +2064,23 @@ export interface components {
             pin: string;
             state: string;
         };
+        ShopDetails: {
+            address: string;
+            gstin: string;
+            invoicePrefix: string;
+            legalName: string;
+            returnAddress: string;
+            shopName: string;
+            /** Format: int32 */
+            withoutRate: number;
+        };
+        ShopDetailsText: {
+            address: string;
+            gstin: string;
+            invoicePrefix: string;
+            legalName: string;
+            returnAddress: string;
+        };
         ShopInfo: {
             cashLimit: string;
             deliveryCharge: string;
@@ -2110,6 +2144,10 @@ export interface components {
         TagText: {
             kind: string;
             value: string;
+        };
+        TaxText: {
+            gstRate?: number;
+            hsn: string;
         };
         TestInbox: {
             texts: components["schemas"]["InboxText"][];
@@ -2353,6 +2391,8 @@ export type ReturnStep = components['schemas']['ReturnStep'];
 export type RoleInfo = components['schemas']['RoleInfo'];
 export type Sequence = components['schemas']['Sequence'];
 export type ShipTo = components['schemas']['ShipTo'];
+export type ShopDetails = components['schemas']['ShopDetails'];
+export type ShopDetailsText = components['schemas']['ShopDetailsText'];
 export type ShopInfo = components['schemas']['ShopInfo'];
 export type Shopper = components['schemas']['Shopper'];
 export type SignOut = components['schemas']['SignOut'];
@@ -2363,6 +2403,7 @@ export type StockList = components['schemas']['StockList'];
 export type StockRow = components['schemas']['StockRow'];
 export type StockText = components['schemas']['StockText'];
 export type TagText = components['schemas']['TagText'];
+export type TaxText = components['schemas']['TaxText'];
 export type TestInbox = components['schemas']['TestInbox'];
 export type Token = components['schemas']['Token'];
 export type TrackStep = components['schemas']['TrackStep'];
@@ -2832,7 +2873,7 @@ export interface operations {
             };
         };
     };
-    change_3: {
+    change_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -3191,7 +3232,7 @@ export interface operations {
             };
         };
     };
-    details: {
+    details_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -3356,6 +3397,50 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    details: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ShopDetails"];
+                };
+            };
+        };
+    };
+    change_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShopDetailsText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ShopDetails"];
+                };
             };
         };
     };

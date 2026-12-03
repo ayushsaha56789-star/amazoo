@@ -51,7 +51,8 @@ class StaffSecurity {
                                 "/api/staff/phone/confirm", "/api/staff/first", "/api/staff/invitation",
                                 "/api/staff/invitation/accept", "/api/staff/sample", "/api/staff/sign-out").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/staff/password", "/api/staff/spares").authenticated()
-                        .requestMatchers("/api/admin/staff/**", "/api/admin/log/**").hasRole("OWNER")
+                        .requestMatchers("/api/admin/staff/**", "/api/admin/log/**", "/api/admin/shop-details",
+                                "/api/admin/shop-details/**").hasRole("OWNER")
                         // the invoice is a paper for the accounts too
                         .requestMatchers(HttpMethod.GET, "/api/admin/orders/*/invoice").hasAnyRole("PACKING", "MONEY")
                         .requestMatchers("/api/admin/orders", "/api/admin/orders/**").hasRole("PACKING")
