@@ -1,0 +1,336 @@
+package app.shop.storefront;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import app.shop.cart.Carts;
+import app.shop.customer.Codes;
+import app.shop.customer.Phone;
+import app.shop.customer.Sessions.Session;
+import app.shop.delivery.Area;
+import app.shop.delivery.Delivery;
+import app.shop.delivery.States;
+import app.shop.orders.Orders;
+import app.shop.platform.NotFound;
+import app.shop.platform.Refused;
+import app.shop.settings.Settings;
+import app.shop.stock.Holds;
+import app.shop.storefront.Views.Arrival;
+import app.shop.storefront.Views.CartPage;
+import app.shop.storefront.Views.Money;
+import app.shop.storefront.Views.Picture;
+import app.shop.storefront.Views.Stand;
+
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The checkout: one page with the address, the day it arrives, cash on delivery and one button. "Place order" holds
+ * the things for 15 minutes; a guest confirms the order with the code texted to their phone, and a signed-in shopper,
+ * whose number was confirmed when they signed in, does not need one.
+ */
+@Service
+class Checkout {
+
+    private static final int SHORT_TEXT = 100;
+    private static final int LONG_TEXT = 200;
+
+    /** The browser that asks: whose cart it has, if any yet, and the account when it is signed in. */
+    record Who(@Nullable UUID owner, @Nullable Session session) {}
+
+    /** Where an order goes. "area" is the street, area or landmark, and may be empty. */
+    record AddressForm(String name, String house, String area, String city, String state, String pin) {}
+
+    /**
+     * The checkout page. "cart" is priced for the PIN code, with the day it arrives. "phone" is the account's number,
+     * for a signed-in shopper, who needs no code. "address" is where their latest order went, to start from. "city"
+     * and "state" are guessed from the PIN code that was asked for.
+     */
+    record CheckoutPage(CartPage cart, @Nullable String phone, @Nullable AddressForm address, @Nullable String city,
+            @Nullable String state, List<String> states) {}
+
+    /**
+     * "Place order". "key" is new for every checkout and the same when the order is sent again, so that it is placed
+     * once. "version" is of the cart and "total" what the page showed: when either changed, the shopper looks again.
+     */
+    record PlaceOrder(@Nullable UUID key, @Nullable Integer version, @Nullable String total, @Nullable String phone,
+            @Nullable String name, @Nullable String house, @Nullable String area, @Nullable String city,
+            @Nullable String state, @Nullable String pin) {}
+
+    /**
+     * An order that was placed. While it is WAITING, a code is on its way to "phone", another can be asked for after
+     * "again" seconds, and the things are held until "until".
+     */
+    record Placed(String number, Orders.Status status, String phone, int again, Instant until, Money total,
+            Arrival arrival) {}
+
+    record OrderLine(String slug, String name, String colour, String size, @Nullable Picture picture, int quantity,
+            String each, String sum) {}
+
+    /** One order, as its shopper sees it. */
+    record OrderPage(String number, Orders.Status status, Instant placedAt, @Nullable Instant until, String phone,
+            AddressForm address, List<OrderLine> lines, Money total, Arrival arrival, String payment) {}
+
+    private final Storefront storefront;
+    private final Carts carts;
+    private final Orders orders;
+    private final Delivery delivery;
+    private final Codes codes;
+    private final Settings settings;
+
+    Checkout(Storefront storefront, Carts carts, Orders orders, Delivery delivery, Codes codes, Settings settings) {
+        this.storefront = storefront;
+        this.carts = carts;
+        this.orders = orders;
+        this.delivery = delivery;
+        this.codes = codes;
+        this.settings = settings;
+    }
+
+    /**
+     * The checkout page. With a PIN code, it is checked first, and the page says when the things arrive there; without
+     * one, the PIN code of the latest order counts, or else the shop's own.
+     */
+    CheckoutPage page(Who who, @Nullable String pin) {
+        var session = who.session();
+        var last = session == null ? Optional.<Orders.Address>empty() : orders.lastAddress(session.customer());
+        @Nullable Area asked = pin == null || pin.isBlank() ? null : served(pin.strip());
+        var cart = who.owner() == null ? new Carts.Cart(0, List.of()) : carts.of(who.owner());
+        var priced = storefront.priced(cart, asked != null ? asked.pin() : last.map(Orders.Address::pin).orElse(null),
+                holding(who));
+        return new CheckoutPage(priced.page(), session == null ? null : session.phone().shown(),
+                last.map(Checkout::form).orElse(null), asked == null ? null : asked.place(),
+                asked == null ? null : States.guess(asked.pin()).orElse(null), States.ALL);
+    }
+
+    /**
+     * Places the order of the cart, once for one key. Its things are held for 15 minutes; a guest gets a code by text,
+     * and a signed-in shopper's order is confirmed at once. "address" is where the request came from.
+     */
+    @Transactional
+    Placed place(UUID owner, @Nullable Session session, PlaceOrder form, String address) {
+        var key = form.key();
+        if (key == null) {
+            throw new Refused("key", "An order has a key of its own.");
+        }
+        orders.lock(owner);
+        var known = orders.withKey(owner, key);
+        if (known.isPresent()) {
+            // the same order again, such as after a double tap: the text went with the first one
+            var order = known.get();
+            return placed(order, order.open() ? codes.untilNextForOrder(new Phone(order.phone())) : Duration.ZERO);
+        }
+
+        var phone = form.phone() == null || form.phone().isBlank()
+                ? Optional.ofNullable(session).map(Session::phone).orElseThrow(() -> new Refused("phone",
+                        "Type a 10-digit mobile number, such as 98765 43210."))
+                : Phone.of(form.phone());
+        var to = address(form);
+        var area = served(to.pin());
+
+        var cart = carts.of(owner);
+        if (form.version() == null || form.version() != cart.version()) {
+            throw new Refused("cart", "Your cart changed in the meantime. Please look at it again.");
+        }
+        // an order placed before and not confirmed is this one's draft: what it holds can go into this one
+        orders.drop(owner);
+        var priced = storefront.priced(cart, area.pin(), Map.of());
+        var total = priced.page().total();
+        if (priced.lines().isEmpty() || !same(form.total(), total.door())) {
+            // the page showed it in stock: another shopper bought it in the meantime
+            var gone = priced.page().lines().stream()
+                    .filter(l -> l.stand() == Stand.SOLD_OUT || l.stand() == Stand.FEW).findFirst();
+            if (gone.isPresent()) {
+                var l = gone.get();
+                throw new Refused("cart", quicker(named(l.name(), l.colour(), l.size()), l.most()));
+            }
+        }
+        if (priced.lines().isEmpty()) {
+            throw new Refused("cart", "Nothing in your cart can be ordered right now. Please look at it again.");
+        }
+        if (total.overCashLimit()) {
+            throw new Refused("total", "Cash orders go up to " + rupees(settings.cashLimit())
+                    + ". Take something out, or save it for later.");
+        }
+        if (!same(form.total(), total.door())) {
+            throw new Refused("total", "The total is " + rupees(new BigDecimal(total.door()))
+                    + " now. Please look at it again before you place the order.");
+        }
+        var arrives = priced.arrivesOn();
+        if (arrives == null) {
+            throw new IllegalStateException("A cart with things to order has a day they arrive");
+        }
+
+        boolean confirmed = session != null && session.phone().equals(phone);
+        Orders.Order order;
+        try {
+            order = orders.place(new Orders.NewOrder(key, owner, session == null ? null : session.customer(),
+                    phone.number(), to, priced.lines(), priced.items(), priced.delivery(), arrives));
+        } catch (Holds.Short s) {
+            var named = priced.lines().stream().filter(l -> l.variant() == s.variant()).findFirst()
+                    .map(l -> named(l.name(), l.colour(), l.size())).orElse("one of your things");
+            throw new Refused("cart", quicker(named, s.left()));
+        }
+        if (confirmed) {
+            return placed(confirm(order, owner), Duration.ZERO);
+        }
+        return placed(order, codes.sendForOrder(phone, address).again());
+    }
+
+    /** A new code for an order that waits; while another may not be sent yet, the last one is to be used. */
+    Placed code(Who who, String number, String address) {
+        var order = mine(who, number);
+        if (order.status() != Orders.Status.CONFIRMED && !order.open()) {
+            throw new Refused("code", Orders.LATE);
+        }
+        return placed(order, again(order, address));
+    }
+
+    /** The order of this browser with this number. */
+    Orders.Order mine(Who who, String number) {
+        var session = who.session();
+        return Orders.number(number).flatMap(orders::withNumber)
+                .filter(o -> o.owner().equals(who.owner())
+                        || session != null && Long.valueOf(session.customer()).equals(o.customer()))
+                .orElseThrow(() -> new NotFound("There is no order " + number + " here."));
+    }
+
+    /** Confirms an order whose code was right: its things are sold, and they leave the cart they came from. */
+    @Transactional
+    Orders.Order confirm(Orders.Order order, @Nullable UUID cart) {
+        var done = orders.confirm(order.number());
+        var bought = new HashMap<Long, Integer>();
+        done.lines().forEach(l -> bought.merge(l.variant(), l.quantity(), Integer::sum));
+        carts.bought(cart == null ? order.owner() : cart,
+                UUID.nameUUIDFromBytes(("order:" + order.number()).getBytes(StandardCharsets.US_ASCII)), bought);
+        return done;
+    }
+
+    Placed placed(Orders.Order order, Duration again) {
+        long seconds = (again.toMillis() + 999) / 1000;
+        return new Placed(order.shown(), order.status(), new Phone(order.phone()).shown(),
+                (int) Math.min(seconds, Integer.MAX_VALUE), order.until(),
+                new Money(text(order.items()), text(order.delivery()), text(order.total())),
+                storefront.arrival(order.arrivesOn()));
+    }
+
+    OrderPage page(Orders.Order order) {
+        var pictures = storefront.pictures(order.lines().stream().map(Orders.Line::variant).toList());
+        var lines = order.lines().stream()
+                .map(l -> new OrderLine(l.slug(), l.name(), l.colour(), l.size(), pictures.get(l.variant()),
+                        l.quantity(), text(l.price()), text(l.price().multiply(BigDecimal.valueOf(l.quantity())))))
+                .toList();
+        return new OrderPage(order.shown(), order.status(), order.placedAt(),
+                order.status() == Orders.Status.WAITING ? order.until() : null, new Phone(order.phone()).shown(),
+                form(order.address()), lines, new Money(text(order.items()), text(order.delivery()), text(order.total())),
+                storefront.arrival(order.arrivesOn()), "Cash on delivery");
+    }
+
+    /** What the waiting orders of this browser hold: its shopper may still buy those. */
+    private Map<Long, Integer> holding(Who who) {
+        return who.owner() == null ? Map.of() : orders.holding(who.owner());
+    }
+
+    /** How long until another code can be sent for a waiting order; a new one is sent when that time is over. */
+    private Duration again(Orders.Order order, String address) {
+        return order.open() ? codes.sendForOrder(new Phone(order.phone()), address).again() : Duration.ZERO;
+    }
+
+    private Area served(String pin) {
+        try {
+            return delivery.area(pin);
+        } catch (NotFound e) {
+            throw new Refused("pin", e.getMessage());
+        }
+    }
+
+    /** The address as typed, tidied: spaces at the ends and runs of spaces go, as do invisible characters. */
+    private static Orders.Address address(PlaceOrder form) {
+        var name = text(form.name(), "name", SHORT_TEXT, "Please write the name of the person who takes the parcel.");
+        var house = text(form.house(), "house", LONG_TEXT, "Please write the house or flat, and the building.");
+        var area = form.area() == null ? "" : tidy(form.area());
+        if (area.length() > LONG_TEXT) {
+            throw new Refused("area", "Please keep this under " + LONG_TEXT + " letters.");
+        }
+        var city = text(form.city(), "city", SHORT_TEXT, "Please write the town or city.");
+        var state = States.named(form.state() == null ? "" : form.state())
+                .orElseThrow(() -> new Refused("state", "Please choose the state."));
+        var pin = form.pin() == null ? "" : form.pin().strip();
+        return new Orders.Address(name, house, area, city, state, pin);
+    }
+
+    private static String text(@Nullable String typed, String field, int most, String missing) {
+        var text = typed == null ? "" : tidy(typed);
+        if (text.isEmpty()) {
+            throw new Refused(field, missing);
+        }
+        if (text.length() > most) {
+            throw new Refused(field, "Please keep this under " + most + " letters.");
+        }
+        return text;
+    }
+
+    private static String tidy(String typed) {
+        return typed.replaceAll("[\\p{Cc}\\p{Cf}]", " ").strip().replaceAll("\\s+", " ");
+    }
+
+    private static boolean same(@Nullable String shown, String total) {
+        try {
+            return shown != null && new BigDecimal(shown.strip()).compareTo(new BigDecimal(total)) == 0;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    /** What to say when another shopper bought the last ones in the meantime; "left" are still there. */
+    private static String quicker(String named, int left) {
+        return left == 0
+                ? "Someone was quicker: " + named + " has just sold out. Please look at your cart again."
+                : "Someone was quicker: only " + left + " of " + named + (left == 1 ? " is" : " are")
+                        + " left now. Please look at your cart again.";
+    }
+
+    /** "Cotton kurta, Yellow, size XL". */
+    private static String named(String name, String colour, String size) {
+        return name + (colour.isEmpty() ? "" : ", " + colour) + (size.isEmpty() ? "" : ", size " + size);
+    }
+
+    private static AddressForm form(Orders.Address a) {
+        return new AddressForm(a.name(), a.house(), a.area(), a.city(), a.state(), a.pin());
+    }
+
+    private static String text(BigDecimal amount) {
+        return amount.setScale(2, RoundingMode.UNNECESSARY).toPlainString();
+    }
+
+    /** ₹5,000 and ₹1,00,000: Indian grouping, and paise only when there are some. */
+    static String rupees(BigDecimal amount) {
+        var exact = amount.setScale(2, RoundingMode.HALF_UP);
+        var whole = exact.toBigInteger().toString();
+        int paise = exact.remainder(BigDecimal.ONE).movePointRight(2).intValue();
+        var grouped = new StringBuilder();
+        if (whole.length() <= 3) {
+            grouped.append(whole);
+        } else {
+            var head = whole.substring(0, whole.length() - 3);
+            for (int i = 0; i < head.length(); i++) {
+                if (i > 0 && (head.length() - i) % 2 == 0) {
+                    grouped.append(',');
+                }
+                grouped.append(head.charAt(i));
+            }
+            grouped.append(',').append(whole.substring(whole.length() - 3));
+        }
+        return "₹" + grouped + (paise == 0 ? "" : String.format(Locale.ROOT, ".%02d", paise));
+    }
+}

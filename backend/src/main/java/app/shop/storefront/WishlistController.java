@@ -90,7 +90,7 @@ class WishlistController {
         long id = catalogue.withSlug(slug).orElseThrow(() -> new Refused("product", "This is not sold any more.")).id();
         var quantity = move.quantity();
         var list = wishes.toCart(owner, id, colour, sizeOf(move.size()), quantity == null ? 1 : quantity, key);
-        return new Lists(storefront.cart(carts.of(owner), pin), storefront.wishlist(list));
+        return new Lists(storefront.cart(owner, carts.of(owner), pin), storefront.wishlist(list));
     }
 
     private static String sizeOf(@Nullable String size) {

@@ -15,6 +15,30 @@
         "required" : [ "password", "token" ],
         "type" : "object"
       },
+      "AddressForm" : {
+        "properties" : {
+          "area" : {
+            "type" : "string"
+          },
+          "city" : {
+            "type" : "string"
+          },
+          "house" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "pin" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "area", "city", "house", "name", "pin", "state" ],
+        "type" : "object"
+      },
       "AlertChange" : {
         "properties" : {
           "wanted" : {
@@ -279,6 +303,33 @@
           }
         },
         "required" : [ "next", "now" ],
+        "type" : "object"
+      },
+      "CheckoutPage" : {
+        "properties" : {
+          "address" : {
+            "$ref" : "#/components/schemas/AddressForm"
+          },
+          "cart" : {
+            "$ref" : "#/components/schemas/CartPage"
+          },
+          "city" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "states" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "cart", "states" ],
         "type" : "object"
       },
       "Chip" : {
@@ -932,6 +983,87 @@
         "required" : [ "count", "hex", "key", "label", "on" ],
         "type" : "object"
       },
+      "OrderCode" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "OrderLine" : {
+        "properties" : {
+          "colour" : {
+            "type" : "string"
+          },
+          "each" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "picture" : {
+            "$ref" : "#/components/schemas/Picture"
+          },
+          "quantity" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "sum" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "colour", "each", "name", "quantity", "size", "slug", "sum" ],
+        "type" : "object"
+      },
+      "OrderPage" : {
+        "properties" : {
+          "address" : {
+            "$ref" : "#/components/schemas/AddressForm"
+          },
+          "arrival" : {
+            "$ref" : "#/components/schemas/Arrival"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/OrderLine"
+            },
+            "type" : "array"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "payment" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "placedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "WAITING", "CONFIRMED", "LAPSED" ],
+            "type" : "string"
+          },
+          "total" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "until" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "address", "arrival", "lines", "number", "payment", "phone", "placedAt", "status", "total" ],
+        "type" : "object"
+      },
       "Password" : {
         "properties" : {
           "email" : {
@@ -1034,6 +1166,73 @@
           }
         },
         "required" : [ "name", "pin" ],
+        "type" : "object"
+      },
+      "PlaceOrder" : {
+        "properties" : {
+          "area" : {
+            "type" : "string"
+          },
+          "city" : {
+            "type" : "string"
+          },
+          "house" : {
+            "type" : "string"
+          },
+          "key" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "pin" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "Placed" : {
+        "properties" : {
+          "again" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "arrival" : {
+            "$ref" : "#/components/schemas/Arrival"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "WAITING", "CONFIRMED", "LAPSED" ],
+            "type" : "string"
+          },
+          "total" : {
+            "$ref" : "#/components/schemas/Money"
+          },
+          "until" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "again", "arrival", "number", "phone", "status", "total", "until" ],
         "type" : "object"
       },
       "PricePoint" : {
@@ -3429,6 +3628,32 @@
         "tags" : [ "cart-controller" ]
       }
     },
+    "/api/shop/checkout" : {
+      "get" : {
+        "operationId" : "checkout",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "pin",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CheckoutPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "order-controller" ]
+      }
+    },
     "/api/shop/me" : {
       "get" : {
         "operationId" : "me_1",
@@ -3468,9 +3693,125 @@
         "tags" : [ "storefront-controller" ]
       }
     },
+    "/api/shop/orders" : {
+      "post" : {
+        "operationId" : "place",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PlaceOrder"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Placed"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "order-controller" ]
+      }
+    },
+    "/api/shop/orders/{number}" : {
+      "get" : {
+        "operationId" : "order_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "order-controller" ]
+      }
+    },
+    "/api/shop/orders/{number}/code" : {
+      "post" : {
+        "operationId" : "code_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Placed"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "order-controller" ]
+      }
+    },
+    "/api/shop/orders/{number}/confirm" : {
+      "post" : {
+        "operationId" : "confirm_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OrderCode"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Placed"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "order-controller" ]
+      }
+    },
     "/api/shop/places/{pin}" : {
       "get" : {
-        "operationId" : "place",
+        "operationId" : "place_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "pin",

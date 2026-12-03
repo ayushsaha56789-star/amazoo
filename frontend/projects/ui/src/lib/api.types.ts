@@ -500,6 +500,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shop/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["checkout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop/me": {
         parameters: {
             query?: never;
@@ -532,6 +548,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shop/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["place"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/orders/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["order_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/orders/{number}/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["code_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/orders/{number}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirm_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop/places/{pin}": {
         parameters: {
             query?: never;
@@ -539,7 +619,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["place"];
+        get: operations["place_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -908,6 +988,14 @@ export interface components {
             password: string;
             token: string;
         };
+        AddressForm: {
+            area: string;
+            city: string;
+            house: string;
+            name: string;
+            pin: string;
+            state: string;
+        };
         AlertChange: {
             wanted?: boolean;
             words?: string;
@@ -1003,6 +1091,14 @@ export interface components {
         ChangePassword: {
             next: string;
             now: string;
+        };
+        CheckoutPage: {
+            address?: components["schemas"]["AddressForm"];
+            cart: components["schemas"]["CartPage"];
+            city?: string;
+            phone?: string;
+            state?: string;
+            states: string[];
         };
         Chip: {
             key: string;
@@ -1221,6 +1317,35 @@ export interface components {
             label: string;
             on: boolean;
         };
+        OrderCode: {
+            code?: string;
+        };
+        OrderLine: {
+            colour: string;
+            each: string;
+            name: string;
+            picture?: components["schemas"]["Picture"];
+            /** Format: int32 */
+            quantity: number;
+            size: string;
+            slug: string;
+            sum: string;
+        };
+        OrderPage: {
+            address: components["schemas"]["AddressForm"];
+            arrival: components["schemas"]["Arrival"];
+            lines: components["schemas"]["OrderLine"][];
+            number: string;
+            payment: string;
+            phone: string;
+            /** Format: date-time */
+            placedAt: string;
+            /** @enum {string} */
+            status: "WAITING" | "CONFIRMED" | "LAPSED";
+            total: components["schemas"]["Money"];
+            /** Format: date-time */
+            until?: string;
+        };
         Password: {
             email: string;
             password: string;
@@ -1254,6 +1379,32 @@ export interface components {
         Place: {
             name: string;
             pin: string;
+        };
+        Placed: {
+            /** Format: int32 */
+            again: number;
+            arrival: components["schemas"]["Arrival"];
+            number: string;
+            phone: string;
+            /** @enum {string} */
+            status: "WAITING" | "CONFIRMED" | "LAPSED";
+            total: components["schemas"]["Money"];
+            /** Format: date-time */
+            until: string;
+        };
+        PlaceOrder: {
+            area?: string;
+            city?: string;
+            house?: string;
+            /** Format: uuid */
+            key?: string;
+            name?: string;
+            phone?: string;
+            pin?: string;
+            state?: string;
+            total?: string;
+            /** Format: int32 */
+            version?: number;
         };
         PricePoint: {
             amount: string;
@@ -1551,6 +1702,7 @@ export interface components {
     pathItems: never;
 }
 export type Accept = components['schemas']['Accept'];
+export type AddressForm = components['schemas']['AddressForm'];
 export type AlertChange = components['schemas']['AlertChange'];
 export type AlertOffer = components['schemas']['AlertOffer'];
 export type AlertRow = components['schemas']['AlertRow'];
@@ -1563,6 +1715,7 @@ export type CartPage = components['schemas']['CartPage'];
 export type CartTotal = components['schemas']['CartTotal'];
 export type Change = components['schemas']['Change'];
 export type ChangePassword = components['schemas']['ChangePassword'];
+export type CheckoutPage = components['schemas']['CheckoutPage'];
 export type Chip = components['schemas']['Chip'];
 export type Choice = components['schemas']['Choice'];
 export type Clip = components['schemas']['Clip'];
@@ -1596,12 +1749,17 @@ export type NewLink = components['schemas']['NewLink'];
 export type NewPhone = components['schemas']['NewPhone'];
 export type OnlyPassword = components['schemas']['OnlyPassword'];
 export type Option = components['schemas']['Option'];
+export type OrderCode = components['schemas']['OrderCode'];
+export type OrderLine = components['schemas']['OrderLine'];
+export type OrderPage = components['schemas']['OrderPage'];
 export type Password = components['schemas']['Password'];
 export type Phone = components['schemas']['Phone'];
 export type PhotoRow = components['schemas']['PhotoRow'];
 export type PhotoText = components['schemas']['PhotoText'];
 export type Picture = components['schemas']['Picture'];
 export type Place = components['schemas']['Place'];
+export type Placed = components['schemas']['Placed'];
+export type PlaceOrder = components['schemas']['PlaceOrder'];
 export type PricePoint = components['schemas']['PricePoint'];
 export type PriceText = components['schemas']['PriceText'];
 export type ProductForm = components['schemas']['ProductForm'];
@@ -2704,6 +2862,28 @@ export interface operations {
             };
         };
     };
+    checkout: {
+        parameters: {
+            query?: {
+                pin?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CheckoutPage"];
+                };
+            };
+        };
+    };
     me_1: {
         parameters: {
             query?: never;
@@ -2747,6 +2927,100 @@ export interface operations {
         };
     };
     place: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceOrder"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Placed"];
+                };
+            };
+        };
+    };
+    order_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrderPage"];
+                };
+            };
+        };
+    };
+    code_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Placed"];
+                };
+            };
+        };
+    };
+    confirm_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderCode"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Placed"];
+                };
+            };
+        };
+    };
+    place_1: {
         parameters: {
             query?: never;
             header?: never;

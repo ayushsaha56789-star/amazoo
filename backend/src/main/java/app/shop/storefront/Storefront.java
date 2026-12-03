@@ -27,6 +27,7 @@ import app.shop.delivery.Delivery;
 import app.shop.media.MediaStore;
 import app.shop.media.Photo;
 import app.shop.media.Video;
+import app.shop.orders.Orders;
 import app.shop.platform.NotFound;
 import app.shop.price.Prices;
 import app.shop.search.Ask;
@@ -79,9 +80,17 @@ class Storefront {
     private final Search search;
     private final Carts carts;
     private final Wishes wishes;
+    private final Orders orders;
+
+    /**
+     * A cart with its prices, and the things of it that an order would take now: "lines", which cost "items" and
+     * "delivery" together. "arrivesOn" is the day the last of them arrives, and is not said while nothing can be sent.
+     */
+    record Priced(CartPage page, List<Orders.Line> lines, BigDecimal items, BigDecimal delivery,
+            @Nullable LocalDate arrivesOn) {}
 
     Storefront(Catalogue catalogue, Prices prices, Stock stock, Delivery delivery, MediaStore media, Settings settings,
-            Search search, Carts carts, Wishes wishes) {
+            Search search, Carts carts, Wishes wishes, Orders orders) {
         this.catalogue = catalogue;
         this.prices = prices;
         this.stock = stock;
@@ -91,6 +100,7 @@ class Storefront {
         this.search = search;
         this.carts = carts;
         this.wishes = wishes;
+        this.orders = orders;
     }
 
     ShopInfo shop(@Nullable String pin) {
@@ -154,20 +164,28 @@ class Storefront {
 
     /** The cart of a guest. Somebody who has not put anything in yet has none. */
     CartPage cart(@Nullable UUID owner, @Nullable String pin) {
-        return cart(owner == null ? new Carts.Cart(0, List.of()) : carts.of(owner), pin);
+        return owner == null ? priced(new Carts.Cart(0, List.of()), pin, Map.of()).page()
+                : cart(owner, carts.of(owner), pin);
+    }
+
+    /** The cart of a browser. What its own orders hold while they wait for their code is still there for it to buy. */
+    CartPage cart(UUID owner, Carts.Cart cart, @Nullable String pin) {
+        return priced(cart, pin, orders.holding(owner)).page();
     }
 
     /**
      * A cart with today's prices and stock. A thing that is sold out or not sold any more stays in it, so its owner
-     * sees what happened, but it is not counted; of a thing with fewer left, only those are counted.
+     * sees what happened, but it is not counted; of a thing with fewer left, only those are counted. "own" is what the
+     * shopper's waiting orders hold, by variant: for them, that is left as well.
      */
-    CartPage cart(Carts.Cart cart, @Nullable String pin) {
+    Priced priced(Carts.Cart cart, @Nullable String pin, Map<Long, Integer> own) {
         var products = catalogue.products(List.copyOf(catalogue.productsOf(cart.lines().stream().map(Carts.Line::variant).toList())));
         var facts = facts(products);
         var kinds = new HashMap<Long, Product>();
         products.forEach(p -> p.variants().forEach(v -> kinds.put(v.id(), p)));
         int most = settings.mostOfOne();
         var lines = new ArrayList<CartLine>();
+        var ordered = new ArrayList<Orders.Line>();
         var items = BigDecimal.ZERO;
         int count = 0;
         int dispatchDays = -1;
@@ -178,7 +196,7 @@ class Storefront {
             }
             var v = p.variants().stream().filter(x -> x.id() == line.variant()).findFirst().orElseThrow();
             var price = p.state() == Product.State.LIVE && v.active() ? facts.prices().get(v.id()) : null;
-            int left = price == null ? 0 : facts.left(v);
+            int left = price == null ? 0 : facts.left(v) + own.getOrDefault(v.id(), 0);
             var stand = price == null ? Stand.STOPPED
                     : left == 0 ? Stand.SOLD_OUT : left < line.quantity() ? Stand.FEW : Stand.OK;
             int counted = Math.min(line.quantity(), left);
@@ -188,6 +206,7 @@ class Storefront {
             count += line.quantity();
             if (counted > 0) {
                 dispatchDays = Math.max(dispatchDays, p.dispatchDays());
+                ordered.add(new Orders.Line(v.id(), p.slug(), p.name(), v.colour(), v.size(), v.sku(), counted, each));
             }
             lines.add(new CartLine(v.id(), p.slug(), p.name(), v.colour(), v.size(),
                     facts.pictures(p, v.colour()).stream().findFirst().orElse(null), line.quantity(), Math.min(most, left),
@@ -200,8 +219,30 @@ class Storefront {
                 door.delivery().signum() > 0 ? text(free.subtract(items)) : null, text(settings.cashLimit()),
                 door.door().compareTo(settings.cashLimit()) > 0);
         var area = delivery.areaOrHome(pin);
-        return new CartPage(cart.version(), count, lines, total, dispatchDays < 0 ? null : arrival(area, dispatchDays),
+        var arrives = dispatchDays < 0 ? null : delivery.arrives(area, dispatchDays);
+        var page = new CartPage(cart.version(), count, lines, total, arrives == null ? null : arrival(arrives),
                 place(area));
+        return new Priced(page, ordered, door.items(), door.delivery(), arrives);
+    }
+
+    /** The first photo of each thing in its colour, such as for the things of an order. */
+    Map<Long, Picture> pictures(Collection<Long> variants) {
+        var products = catalogue.products(List.copyOf(catalogue.productsOf(List.copyOf(variants))));
+        var facts = facts(products);
+        var pictures = new HashMap<Long, Picture>();
+        for (var p : products) {
+            for (var v : p.variants()) {
+                if (variants.contains(v.id())) {
+                    facts.pictures(p, v.colour()).stream().findFirst().ifPresent(x -> pictures.put(v.id(), x));
+                }
+            }
+        }
+        return pictures;
+    }
+
+    /** A day, with its name and as it is written out. */
+    Arrival arrival(LocalDate date) {
+        return new Arrival(date, DAY.format(date), LABEL.format(date));
     }
 
     /** The wishlist of a guest. Somebody who has not saved anything yet has none. */
@@ -318,8 +359,7 @@ class Storefront {
     }
 
     private Arrival arrival(Area area, int dispatchDays) {
-        LocalDate date = delivery.arrives(area, dispatchDays);
-        return new Arrival(date, DAY.format(date), LABEL.format(date));
+        return arrival(delivery.arrives(area, dispatchDays));
     }
 
     private static Place place(Area area) {

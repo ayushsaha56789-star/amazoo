@@ -3,6 +3,8 @@ package app.shop.cart;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 
 import app.shop.catalogue.Catalogue;
@@ -121,6 +123,36 @@ public class Carts {
         jdbc.sql("update cart set version = version + 1, changed_at = now() where owner = :o").param("o", to).update();
         jdbc.sql("delete from cart where owner = :o").param("o", from).update();
         return lines;
+    }
+
+    /**
+     * Things that were bought leave the cart: as many as were bought, and the rest of a thing stays. The key makes sure
+     * that one order takes its things out once, even when it is confirmed again.
+     */
+    @Transactional
+    public Cart bought(UUID owner, UUID key, Map<Long, Integer> quantities) {
+        var cart = jdbc.sql("select version from cart where owner = :o for update").param("o", owner)
+                .query(Integer.class).optional();
+        if (cart.isEmpty() || quantities.isEmpty()) {
+            return of(owner);
+        }
+        boolean fresh = jdbc.sql("insert into cart_change (owner, key) values (:o, :k) on conflict do nothing")
+                .param("o", owner).param("k", key).update() == 1;
+        if (fresh) {
+            for (var bought : new TreeMap<>(quantities).entrySet()) {
+                jdbc.sql("""
+                        update cart_line set quantity = greatest(quantity - :n, 0), changed_at = now()
+                        where owner = :o and variant_id = :v
+                        """)
+                        .param("n", bought.getValue()).param("o", owner).param("v", bought.getKey()).update();
+            }
+            // bought, not taken out: Undo does not bring it back
+            jdbc.sql("delete from cart_line where owner = :o and quantity = 0 and variant_id in (:v)")
+                    .param("o", owner).param("v", List.copyOf(quantities.keySet())).update();
+            jdbc.sql("update cart set version = version + 1, changed_at = now() where owner = :o").param("o", owner)
+                    .update();
+        }
+        return of(owner);
     }
 
     private void change(UUID owner, long variant, int quantity) {

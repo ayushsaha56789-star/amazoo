@@ -1,0 +1,105 @@
+package app.shop.storefront;
+
+import java.time.Duration;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+import app.shop.customer.Codes;
+import app.shop.customer.Phone;
+import app.shop.orders.Orders;
+import app.shop.platform.Refused;
+import app.shop.storefront.Checkout.CheckoutPage;
+import app.shop.storefront.Checkout.OrderPage;
+import app.shop.storefront.Checkout.PlaceOrder;
+import app.shop.storefront.Checkout.Placed;
+import app.shop.storefront.Checkout.Who;
+
+import org.jspecify.annotations.Nullable;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * The checkout and the orders of the browser that asks. An order is placed with one button, and a guest confirms it
+ * with the code texted to their phone.
+ */
+@RestController
+@RequestMapping("/api/shop")
+class OrderController {
+
+    /** The code from the text, as typed. */
+    record OrderCode(@Nullable String code) {}
+
+    private final Checkout checkout;
+    private final Shoppers shoppers;
+    private final Codes codes;
+
+    OrderController(Checkout checkout, Shoppers shoppers, Codes codes) {
+        this.checkout = checkout;
+        this.shoppers = shoppers;
+        this.codes = codes;
+    }
+
+    /** "pin" is checked first: a PIN code we do not deliver to is said at once, before the rest is typed. */
+    @GetMapping("/checkout")
+    CheckoutPage checkout(HttpServletRequest request, @RequestParam(required = false) @Nullable String pin) {
+        return checkout.page(who(request), pin);
+    }
+
+    @PostMapping("/orders")
+    Placed place(@RequestBody PlaceOrder form, HttpServletRequest request, HttpServletResponse response) {
+        var session = shoppers.session(request).orElse(null);
+        return checkout.place(shoppers.owner(request, response), session, form, request.getRemoteAddr());
+    }
+
+    /**
+     * Another code for an order that waits for one. The request is JSON ({}), like every other change, so that no
+     * other website can send texts in somebody's name.
+     */
+    @PostMapping(path = "/orders/{number}/code", consumes = MediaType.APPLICATION_JSON_VALUE)
+    Placed code(@PathVariable String number, HttpServletRequest request) {
+        return checkout.code(who(request), number, request.getRemoteAddr());
+    }
+
+    /**
+     * The code from the text confirms the order. A wrong code counts as a try even though the answer is no; a second
+     * press after a right one finds the order confirmed.
+     */
+    @PostMapping("/orders/{number}/confirm")
+    Placed confirm(@PathVariable String number, @RequestBody OrderCode typed, HttpServletRequest request) {
+        var who = who(request);
+        var order = checkout.mine(who, number);
+        if (order.status() != Orders.Status.CONFIRMED) {
+            if (!order.open()) {
+                throw new Refused("code", Orders.LATE);
+            }
+            try {
+                codes.useForOrder(new Phone(order.phone()), typed.code());
+            } catch (Refused wrong) {
+                var now = checkout.mine(who, number);
+                if (now.status() != Orders.Status.CONFIRMED) {
+                    throw wrong;
+                }
+                return checkout.placed(now, Duration.ZERO);
+            }
+            order = checkout.confirm(order, who.owner());
+        }
+        return checkout.placed(order, Duration.ZERO);
+    }
+
+    @GetMapping("/orders/{number}")
+    OrderPage order(@PathVariable String number, HttpServletRequest request) {
+        return checkout.page(checkout.mine(who(request), number));
+    }
+
+    private Who who(HttpServletRequest request) {
+        var session = shoppers.session(request);
+        return new Who(shoppers.known(request).orElse(null), session.orElse(null));
+    }
+}

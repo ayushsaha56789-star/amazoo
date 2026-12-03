@@ -21,8 +21,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The six-digit codes that sign a shopper in. A code works for ten minutes and for five tries, and signing in with one
- * ends all the others of that phone.
+ * The six-digit codes that sign a shopper in or confirm an order. A code works for ten minutes and for five tries, and
+ * using one ends all the others of that phone for the same thing. A sign-in code does not confirm an order, nor the
+ * other way round.
  *
  * <p>Nobody can use the shop to flood a phone with texts, or to guess a code: each new code of a phone waits longer
  * than the one before, from half a minute to an hour, and after eight a phone gets no more that day. One network gets
@@ -45,6 +46,20 @@ public class Codes {
     /** A code is on its way. Another can be asked for after "again". */
     public record Sent(Phone phone, Duration again) {}
 
+    /** What a code is for. Each counts its own waits. */
+    private enum Purpose {
+        SIGN_IN("sign-in", " sign-in code."),
+        ORDER("order", " code to confirm your order.");
+
+        private final String kept;
+        private final String words;
+
+        Purpose(String kept, String words) {
+            this.kept = kept;
+            this.words = words;
+        }
+    }
+
     /** The codes of one phone that were not used: how many, the first and the latest, and the time now. */
     private record Unused(int codes, @Nullable Instant first, @Nullable Instant latest, Instant now) {}
 
@@ -62,26 +77,57 @@ public class Codes {
         this.settings = settings;
     }
 
-    /** Texts a new code to the phone. "address" is where the request came from. */
+    /** Texts a new sign-in code to the phone. "address" is where the request came from. */
     @Transactional
     public Sent send(Phone phone, String address) {
+        return send(phone, address, Purpose.SIGN_IN, false);
+    }
+
+    /**
+     * Texts a code that confirms an order. While another may not be sent yet, none is, and the last one is to be used:
+     * an order that is sent twice, or placed again at once, gets one text.
+     */
+    @Transactional
+    public Sent sendForOrder(Phone phone, String address) {
+        return send(phone, address, Purpose.ORDER, true);
+    }
+
+    /**
+     * Checks a sign-in code that was typed in. A right one is used up, together with every other sign-in code of the
+     * phone; a wrong one counts as a try of each code that still works, and the tries stay counted although the answer
+     * is no.
+     */
+    @Transactional(noRollbackFor = Refused.class)
+    public void use(Phone phone, @Nullable String code) {
+        use(phone, code, Purpose.SIGN_IN);
+    }
+
+    /** Checks a code that confirms an order, as {@link #use(Phone, String)} checks a sign-in code. */
+    @Transactional(noRollbackFor = Refused.class)
+    public void useForOrder(Phone phone, @Nullable String code) {
+        use(phone, code, Purpose.ORDER);
+    }
+
+    /** How long until another code to confirm an order can be sent to the phone. Nothing is sent. */
+    @Transactional(readOnly = true)
+    public Duration untilNextForOrder(Phone phone) {
+        var unused = unused(phone, Purpose.ORDER);
+        var wait = Duration.between(unused.now(), allowed(unused));
+        return wait.isNegative() ? Duration.ZERO : wait;
+    }
+
+    /** "quiet": while the wait is not over, nothing is sent and the wait is said, instead of a no. */
+    private Sent send(Phone phone, String address, Purpose purpose, boolean quiet) {
         lock(phone);
         jdbc.sql("delete from phone_code where sent_at < now() - interval '1 day'").update();
-        var unused = jdbc.sql("""
-                select count(*) as codes, min(sent_at) as first, max(sent_at) as latest, now() as now
-                from phone_code
-                where phone = :phone and used_at is null
-                """)
-                .param("phone", phone.number())
-                .query((rs, n) -> new Unused(rs.getInt("codes"), instant(rs, "first"), instant(rs, "latest"),
-                        rs.getTimestamp("now").toInstant()))
-                .single();
+        var unused = unused(phone, purpose);
         var now = unused.now();
-        if (unused.codes() > 0) {
-            var allowed = next(unused.codes(), whenever(unused.first(), now), whenever(unused.latest(), now));
-            if (now.isBefore(allowed)) {
-                throw new Refused("phone", "You can ask for a new code in " + words(Duration.between(now, allowed)) + ".");
+        var allowed = allowed(unused);
+        if (now.isBefore(allowed)) {
+            if (quiet) {
+                return new Sent(phone, Duration.between(now, allowed));
             }
+            throw new Refused("phone", "You can ask for a new code in " + words(Duration.between(now, allowed)) + ".");
         }
 
         var asker = asker(address);
@@ -104,16 +150,17 @@ public class Codes {
 
         var code = Tokens.code();
         jdbc.sql("""
-                insert into phone_code (phone, hash, asker, sent_at, until)
-                values (:phone, :hash, :asker, now(), now() + make_interval(mins => :minutes))
+                insert into phone_code (phone, purpose, hash, asker, sent_at, until)
+                values (:phone, :purpose, :hash, :asker, now(), now() + make_interval(mins => :minutes))
                 """)
                 .param("phone", phone.number())
+                .param("purpose", purpose.kept)
                 .param("hash", hash(phone, code))
                 .param("asker", asker)
                 .param("minutes", (int) GOOD_FOR.toMinutes())
                 .update();
         var shop = settings.shopName();
-        outbox.text(phone.number(), "sign-in", code + " is your " + shop + " sign-in code. It works for "
+        outbox.text(phone.number(), purpose.kept, code + " is your " + shop + purpose.words + " It works for "
                 + GOOD_FOR.toMinutes() + " minutes. Nobody from " + shop + " will ever ask you for it.");
 
         int codes = unused.codes() + 1;
@@ -121,12 +168,7 @@ public class Codes {
         return new Sent(phone, Duration.between(now, again));
     }
 
-    /**
-     * Checks a code that was typed in. A right one is used up, together with every other code of the phone; a wrong
-     * one counts as a try of each code that still works, and the tries stay counted although the answer is no.
-     */
-    @Transactional(noRollbackFor = Refused.class)
-    public void use(Phone phone, @Nullable String code) {
+    private void use(Phone phone, @Nullable String code, Purpose purpose) {
         var typed = digits(code);
         if (typed.length() != 6) {
             throw new Refused("code", "The code has 6 digits.");
@@ -134,9 +176,10 @@ public class Codes {
         lock(phone);
         var live = jdbc.sql("""
                 select id, hash, tries from phone_code
-                where phone = :phone and used_at is null and until > now() and tries < :tries
+                where phone = :phone and purpose = :purpose and used_at is null and until > now() and tries < :tries
                 """)
                 .param("phone", phone.number())
+                .param("purpose", purpose.kept)
                 .param("tries", TRIES)
                 .query((rs, n) -> new Live(rs.getLong("id"), rs.getString("hash"), rs.getInt("tries")))
                 .list();
@@ -150,8 +193,9 @@ public class Codes {
             right |= MessageDigest.isEqual(given, c.hash().getBytes(StandardCharsets.US_ASCII));
         }
         if (right) {
-            jdbc.sql("update phone_code set used_at = now() where phone = :phone and used_at is null")
+            jdbc.sql("update phone_code set used_at = now() where phone = :phone and purpose = :purpose and used_at is null")
                     .param("phone", phone.number())
+                    .param("purpose", purpose.kept)
                     .update();
             return;
         }
@@ -173,6 +217,27 @@ public class Codes {
     }
 
     /** When a phone that has this many unused codes may have another. */
+    /** The codes of one kind sent to a phone that were not used yet. */
+    private Unused unused(Phone phone, Purpose purpose) {
+        return jdbc.sql("""
+                select count(*) as codes, min(sent_at) as first, max(sent_at) as latest, now() as now
+                from phone_code
+                where phone = :phone and purpose = :purpose and used_at is null and sent_at > now() - interval '1 day'
+                """)
+                .param("phone", phone.number())
+                .param("purpose", purpose.kept)
+                .query((rs, n) -> new Unused(rs.getInt("codes"), instant(rs, "first"), instant(rs, "latest"),
+                        rs.getTimestamp("now").toInstant()))
+                .single();
+    }
+
+    /** When another code may be sent: at once while none waits unused. */
+    private static Instant allowed(Unused unused) {
+        var now = unused.now();
+        return unused.codes() == 0 ? now
+                : next(unused.codes(), whenever(unused.first(), now), whenever(unused.latest(), now));
+    }
+
     private static Instant next(int codes, Instant first, Instant latest) {
         return codes >= MOST_A_DAY ? first.plus(Duration.ofDays(1)) : latest.plus(WAITS.get(codes - 1));
     }

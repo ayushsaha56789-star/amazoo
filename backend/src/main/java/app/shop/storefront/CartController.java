@@ -61,7 +61,8 @@ class CartController {
         if (quantity == null || key == null) {
             throw new Refused("quantity", "A change says how many, and has a key of its own.");
         }
-        return storefront.cart(carts.set(shoppers.owner(request, response), variant, quantity, key), pin);
+        var owner = shoppers.owner(request, response);
+        return storefront.cart(owner, carts.set(owner, variant, quantity, key), pin);
     }
 
     /** "Save for later": "quantity" of a thing leave the cart, 1 if it is not said, and it is saved with its size. */
@@ -76,6 +77,6 @@ class CartController {
         var owner = shoppers.owner(request, response);
         var quantity = change.quantity();
         var list = wishes.fromCart(owner, variant, quantity == null ? 1 : quantity, key);
-        return new Lists(storefront.cart(carts.of(owner), pin), storefront.wishlist(list));
+        return new Lists(storefront.cart(owner, carts.of(owner), pin), storefront.wishlist(list));
     }
 }
