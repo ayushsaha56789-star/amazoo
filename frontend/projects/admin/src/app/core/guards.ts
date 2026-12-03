@@ -24,9 +24,9 @@ export const signedOut: CanActivateFn = async (route) => {
   return me?.stage === 'IN' ? router.parseUrl(backTo(route.queryParamMap.get('back'))) : true;
 };
 
-/** A place for one kind of work, such as the orders for who packs them. */
+/** A place for one kind of work, such as the orders for who packs them; or for any of a few kinds. */
 export const working =
-  (work: Role): CanActivateFn =>
+  (work: Role | readonly Role[]): CanActivateFn =>
   () =>
     inject(Staff).may(work) || inject(Router).createUrlTree(['/']);
 

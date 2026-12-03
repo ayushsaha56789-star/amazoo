@@ -3,6 +3,7 @@ package app.shop.stock;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.TreeMap;
 
 import app.shop.platform.Refused;
 
@@ -36,6 +37,23 @@ public class Stock {
                     });
         }
         return found;
+    }
+
+    /** Things that came back and were checked, such as with a return, can be bought again. */
+    @Transactional
+    public void putBack(Map<Long, Integer> things) {
+        // always in the same order, so that two returns never wait for each other
+        for (var thing : new TreeMap<>(things).entrySet()) {
+            if (thing.getValue() <= 0) {
+                throw new IllegalArgumentException("Nothing to put back of " + thing.getKey());
+            }
+            jdbc.sql("""
+                    insert into stock (variant_id, quantity) values (:v, :n)
+                    on conflict (variant_id) do update set quantity = stock.quantity + excluded.quantity, changed_at = now()
+                    """)
+                    .param("v", thing.getKey()).param("n", thing.getValue()).update();
+        }
+        things.keySet().forEach(v -> events.publishEvent(new StockChanged(v)));
     }
 
     @Transactional

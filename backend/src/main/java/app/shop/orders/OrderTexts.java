@@ -2,22 +2,27 @@ package app.shop.orders;
 
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.Objects;
 
 import app.shop.messages.Outbox;
 import app.shop.orders.Orders.By;
 import app.shop.orders.Orders.Order;
 import app.shop.orders.Orders.Shipment;
+import app.shop.orders.Returns.Return;
 import app.shop.platform.Rupees;
 import app.shop.settings.Settings;
 
 import org.springframework.stereotype.Component;
 
-/** The texts a shopper gets as an order goes on: placed, on its way, out for delivery, delivered or cancelled. */
+/**
+ * The texts a shopper gets as an order goes on: placed, on its way, out for delivery, delivered or cancelled; and as a
+ * return goes on. Where the money of a return goes is only ever said masked.
+ */
 @Component
 class OrderTexts {
 
     private static final String PURPOSE = "order";
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH);
+    static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH);
 
     private final Outbox outbox;
     private final Settings settings;
@@ -52,12 +57,52 @@ class OrderTexts {
             send(o, "order " + o.shown() + " is cancelled, as you asked. There is nothing to pay.");
             return;
         }
-        var why = reason.strip();
-        if (!why.isEmpty() && !why.matches(".*[.!?]$")) {
-            why += ".";
-        }
+        var why = sentence(reason);
         send(o, "we are sorry, we had to cancel order " + o.shown() + ". " + (why.isEmpty() ? "" : why + " ")
                 + "There is nothing to pay.");
+    }
+
+    void returnAsked(Order o, Return r) {
+        send(o, "we have your return of order " + o.shown() + ": " + things(r) + ". We text you when a courier comes "
+                + "to collect it. When it is back with us and checked, we send " + Rupees.of(r.back()) + " to your "
+                + r.sentTo() + ".");
+    }
+
+    void returnWithdrawn(Order o) {
+        send(o, "your return of order " + o.shown() + " is stopped, as you asked. You keep the things.");
+    }
+
+    void pickup(Order o, Return r) {
+        var p = Objects.requireNonNull(r.pickup());
+        var follow = p.link() == null ? "" : " Follow it here: " + p.link();
+        send(o, p.courier() + " comes to collect your return of order " + o.shown() + ", parcel number " + p.tracking()
+                + ". Please have the things ready in their box." + follow);
+    }
+
+    void returnReceived(Order o, Return r) {
+        send(o, "your return of order " + o.shown() + " is back with us and fine. We send " + Rupees.of(r.back())
+                + " to your " + r.sentTo() + " soon, and text you when it is sent.");
+    }
+
+    void returnRefused(Order o, String reason) {
+        send(o, "we are sorry, we cannot take back the things of order " + o.shown() + ". " + sentence(reason));
+    }
+
+    void refunded(Order o, Return r) {
+        var sent = Objects.requireNonNull(r.refund());
+        send(o, "we sent " + Rupees.of(r.back()) + " to your " + r.sentTo() + " for your return of order " + o.shown()
+                + ". The bank's reference is " + sent.reference() + ".");
+    }
+
+    private static String things(Return r) {
+        int n = r.things();
+        return n == 1 ? "1 thing" : n + " things";
+    }
+
+    /** Words a person wrote, ending as a sentence ends. */
+    private static String sentence(String words) {
+        var s = words.strip();
+        return s.isEmpty() || s.matches("(?s).*[.!?]$") ? s : s + ".";
     }
 
     private void send(Order o, String words) {

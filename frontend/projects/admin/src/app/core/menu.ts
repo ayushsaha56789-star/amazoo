@@ -12,8 +12,9 @@ export interface Place {
   /** Only owners see it. Without it everybody signed in sees the place, and each page shows only the changes the
    * person may make: ask inject(Staff).may('PRODUCTS') and the like. */
   owners?: boolean;
-  /** Only who has this work sees it (owners have every work), such as the orders, with shoppers' addresses on them. */
-  work?: Role;
+  /** Only who has this work sees it (owners have every work), such as the orders, with shoppers' addresses on them.
+   * A list: who has any one of these kinds of work. */
+  work?: Role | readonly Role[];
   /** The page, or the routes of a place with several pages (the first with path ''), loaded when first opened. */
   load: () => Promise<Type<unknown> | Routes>;
 }
@@ -21,6 +22,12 @@ export interface Place {
 /** The places of the admin website, in the order of the menu. The routes are made from this list too. */
 export const MENU: readonly Place[] = [
   { path: 'orders', label: 'Orders', work: 'PACKING', load: () => import('../orders/routes').then((m) => m.ORDERS) },
+  {
+    path: 'returns',
+    label: 'Returns',
+    work: ['PACKING', 'MONEY'],
+    load: () => import('../returns/routes').then((m) => m.RETURNS),
+  },
   { path: 'products', label: 'Products', load: () => import('../products/routes').then((m) => m.PRODUCTS) },
   { path: 'stock', label: 'Stock and prices', load: () => import('../stock/stock-page').then((m) => m.StockPage) },
   {

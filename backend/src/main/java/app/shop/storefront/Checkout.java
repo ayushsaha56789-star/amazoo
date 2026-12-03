@@ -5,9 +5,11 @@ import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -21,6 +23,7 @@ import app.shop.delivery.Area;
 import app.shop.delivery.Delivery;
 import app.shop.delivery.States;
 import app.shop.orders.Orders;
+import app.shop.orders.Returns;
 import app.shop.platform.NotFound;
 import app.shop.platform.Refused;
 import app.shop.platform.Rupees;
@@ -88,13 +91,45 @@ class Checkout {
     /** Who cancelled the order, why (when the shop did), and when. */
     record CancelNote(Orders.By by, @Nullable String reason, @Nullable Instant at) {}
 
+    /** One thing of an order by its place in the list of things (the first is 0), and how many of it. */
+    record ReturnPick(int position, int quantity) {}
+
+    /** One step of a return on its way: done, and when, or still to come. */
+    record ReturnStep(Returns.State step, boolean done, @Nullable Instant at) {}
+
+    /**
+     * A return, as its shopper sees it: what comes back, why, the money and where it goes (masked), the courier who
+     * collects it, the steps from asked to the money sent, and why it was refused when it was. canWithdraw says the
+     * shopper may still stop it.
+     */
+    record ReturnNote(Returns.State step, List<ReturnPick> things, Returns.@Nullable Reason reason, String words,
+            String money, String sentTo, @Nullable Parcel pickup, List<ReturnStep> track,
+            @Nullable String refusedBecause, @Nullable String reference, boolean canWithdraw) {}
+
+    /**
+     * What a shopper sends back, why if they like, and where the money goes: a UPI ID, or a bank account typed twice,
+     * the IFSC of its branch and the name on it.
+     */
+    record ReturnAsk(@Nullable List<ReturnPick> things, Returns.@Nullable Reason reason, @Nullable String words,
+            Returns.@Nullable RefundTo refundTo, @Nullable String upi, @Nullable String account,
+            @Nullable String accountAgain, @Nullable String ifsc, @Nullable String holder) {
+
+        /** Never the UPI ID or the account, so that no log can hold them by mistake. */
+        @Override
+        public String toString() {
+            return "ReturnAsk" + things + " to " + refundTo;
+        }
+    }
+
     /**
      * One order, as its shopper sees it. "track" is the way of a confirmed order, from confirmed to delivered; it is
-     * empty for one that was never confirmed. "canCancel" says the shopper may still cancel it.
+     * empty for one that was never confirmed. "canCancel" says the shopper may still cancel it. A delivered order can
+     * be sent back until "returnBy", when "canReturn" says so; "returning" is its return.
      */
     record OrderPage(String number, Orders.Status status, Instant placedAt, @Nullable Instant until, String phone,
             AddressForm address, List<OrderLine> lines, Money total, Arrival arrival, String payment,
-            List<TrackStep> track, @Nullable Parcel parcel, @Nullable CancelNote cancelled, boolean canCancel) {}
+            List<TrackStep> track, @Nullable Parcel parcel, @Nullable CancelNote cancelled, boolean canCancel,
+            @Nullable LocalDate returnBy, boolean canReturn, @Nullable ReturnNote returning) {}
 
     private static final List<Orders.Status> WAY = List.of(Orders.Status.CONFIRMED, Orders.Status.PACKED,
             Orders.Status.SHIPPED, Orders.Status.OUT, Orders.Status.DELIVERED);
@@ -106,9 +141,10 @@ class Checkout {
     private final Codes codes;
     private final Customers customers;
     private final Settings settings;
+    private final Returns returns;
 
     Checkout(Storefront storefront, Carts carts, Orders orders, Delivery delivery, Codes codes, Customers customers,
-            Settings settings) {
+            Settings settings, Returns returns) {
         this.storefront = storefront;
         this.carts = carts;
         this.orders = orders;
@@ -116,6 +152,7 @@ class Checkout {
         this.codes = codes;
         this.customers = customers;
         this.settings = settings;
+        this.returns = returns;
     }
 
     /**
@@ -256,7 +293,8 @@ class Checkout {
         }
         var pictures = storefront.pictures(list.stream().flatMap(o -> o.lines().stream()).map(Orders.Line::variant)
                 .collect(Collectors.toSet()));
-        return list.stream().map(o -> page(o, pictures)).toList();
+        var backs = returns.counting(list.stream().map(Orders.Order::id).toList());
+        return list.stream().map(o -> page(o, pictures, backs.get(o.id()))).toList();
     }
 
     Placed placed(Orders.Order order, Duration again) {
@@ -268,10 +306,11 @@ class Checkout {
     }
 
     OrderPage page(Orders.Order order) {
-        return page(order, storefront.pictures(order.lines().stream().map(Orders.Line::variant).toList()));
+        return page(order, storefront.pictures(order.lines().stream().map(Orders.Line::variant).toList()),
+                returns.counting(List.of(order.id())).get(order.id()));
     }
 
-    private OrderPage page(Orders.Order order, Map<Long, Picture> pictures) {
+    private OrderPage page(Orders.Order order, Map<Long, Picture> pictures, Returns.@Nullable Return back) {
         var lines = order.lines().stream()
                 .map(l -> new OrderLine(l.slug(), l.name(), l.colour(), l.size(), pictures.get(l.variant()),
                         l.quantity(), text(l.price()), text(l.price().multiply(BigDecimal.valueOf(l.quantity())))))
@@ -280,13 +319,40 @@ class Checkout {
                 order.status() == Orders.Status.WAITING ? order.until() : null, new Phone(order.phone()).shown(),
                 form(order.address()), lines, new Money(text(order.items()), text(order.delivery()), text(order.total())),
                 storefront.arrival(order.arrivesOn()), "Cash on delivery", track(order), parcel(order),
-                note(order), order.status().cancellable());
+                note(order), order.status().cancellable(), returns.lastDay(order),
+                back == null && returns.inTime(order), back == null ? null : note(back));
     }
 
     /** The shopper cancels their order, while it is still in the shop. */
     OrderPage cancel(Who who, String number) {
         var order = mine(who, number);
         return page(orders.cancel(order.number(), Orders.By.SHOPPER, "").order());
+    }
+
+    /** The shopper sends things of their delivered order back, within 7 days. Sent twice, it is one return. */
+    OrderPage giveBack(Who who, String number, ReturnAsk ask) {
+        var order = mine(who, number);
+        var things = ask.things() == null ? List.<ReturnPick>of() : ask.things();
+        if (things.size() > 100 || things.stream().anyMatch(Objects::isNull)) {
+            throw new Refused("things", "Please choose again what you send back.");
+        }
+        var words = ask.words() == null ? "" : tidy(ask.words());
+        if (words.length() > 300) {
+            throw new Refused("words", "Please keep this under 300 letters.");
+        }
+        var to = ask.refundTo();
+        if (to == null) {
+            throw new Refused("refundTo", "Please choose where the money goes.");
+        }
+        var payee = Returns.Payee.typed(to, ask.upi(), ask.account(), ask.accountAgain(), ask.ifsc(), ask.holder());
+        var items = things.stream().map(t -> new Returns.Item(t.position(), t.quantity())).toList();
+        return page(returns.ask(order.number(), new Returns.Ask(items, ask.reason(), words, payee)).order());
+    }
+
+    /** The shopper stops their return, while no courier was asked to collect it yet. */
+    OrderPage keep(Who who, String number) {
+        var order = mine(who, number);
+        return page(returns.withdraw(order.number()).order());
     }
 
     private static List<TrackStep> track(Orders.Order order) {
@@ -302,6 +368,20 @@ class Checkout {
     private static @Nullable Parcel parcel(Orders.Order order) {
         var s = order.shipment();
         return s == null ? null : new Parcel(s.courier(), s.tracking(), s.link(), s.handedAt());
+    }
+
+    private static ReturnNote note(Returns.Return r) {
+        var p = r.pickup();
+        var f = r.refund();
+        var track = List.of(new ReturnStep(Returns.State.ASKED, true, r.askedAt()),
+                new ReturnStep(Returns.State.COLLECTING, p != null, p == null ? null : p.at()),
+                new ReturnStep(Returns.State.RECEIVED, r.receivedAt() != null, r.receivedAt()),
+                new ReturnStep(Returns.State.REFUNDED, f != null, f == null ? null : f.at()));
+        return new ReturnNote(r.state(), r.items().stream().map(i -> new ReturnPick(i.position(), i.quantity())).toList(),
+                r.reason(), r.words(), text(r.back()), r.sentTo(),
+                p == null ? null : new Parcel(p.courier(), p.tracking(), p.link(), p.at()), track,
+                r.refusedBecause().isEmpty() ? null : r.refusedBecause(), f == null ? null : f.reference(),
+                r.state() == Returns.State.ASKED);
     }
 
     private static @Nullable CancelNote note(Orders.Order order) {

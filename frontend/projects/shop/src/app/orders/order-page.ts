@@ -6,6 +6,7 @@ import { Icon, isZero, type OrderLine, type OrderPage, Photo, Rupees, type Shopp
 import { Account } from '../core/account';
 import { Refused } from '../core/api';
 import { Orders } from '../core/orders';
+import { SendBack } from './send-back';
 import { arrives, counted, placedOn } from './when';
 
 /**
@@ -15,7 +16,7 @@ import { arrives, counted, placedOn } from './when';
  */
 @Component({
   selector: 'shop-order',
-  imports: [RouterLink, Icon, Photo, Rupees],
+  imports: [RouterLink, Icon, Photo, Rupees, SendBack],
   template: `
     <div class="in page">
       <a class="lk back" routerLink="/orders"><ui-icon name="back" />Your orders</a>
@@ -119,6 +120,10 @@ import { arrives, counted, placedOn } from './when';
                 <p class="err" role="status">{{ w }}</p>
               }
             </section>
+
+            @if (o.returnBy || o.returning) {
+              <shop-send-back [order]="o" (changed)="took($event)" />
+            }
 
             <section class="panel" aria-labelledby="things" animate.enter="rise">
               <h2 class="h" id="things">What you ordered</h2>
@@ -488,6 +493,13 @@ export class OrderScreen {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** The order after a step of its return; a load still on its way is older, and is not shown. */
+  protected took(page: OrderPage): void {
+    ++this.asked;
+    this.missing.set(false);
+    this.order.set(page);
   }
 
   /** The colour and size the product page opens with. */

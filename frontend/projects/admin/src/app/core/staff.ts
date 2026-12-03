@@ -11,6 +11,7 @@ export const ROLE_NAMES: Readonly<Record<Role, string>> = {
   PRODUCTS: 'Products and stock',
   PRICES: 'Prices',
   PACKING: 'Packing',
+  MONEY: 'Money',
 };
 
 /** Who uses the admin website, and how far they have come in signing in. */
@@ -29,10 +30,10 @@ export class Staff {
     return me;
   }
 
-  /** Owners may do everything. */
-  may(role: Role): boolean {
+  /** Owners may do everything. A list of kinds of work: any one of them is enough. */
+  may(role: Role | readonly Role[]): boolean {
     const roles = this.me()?.roles ?? [];
-    return roles.includes('OWNER') || roles.includes(role);
+    return roles.includes('OWNER') || (typeof role === 'string' ? [role] : role).some((r) => roles.includes(r));
   }
 
   /** The server answered a step of signing in with who this is now. */

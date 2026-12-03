@@ -14,6 +14,7 @@ import app.shop.storefront.Checkout.CheckoutPage;
 import app.shop.storefront.Checkout.OrderPage;
 import app.shop.storefront.Checkout.PlaceOrder;
 import app.shop.storefront.Checkout.Placed;
+import app.shop.storefront.Checkout.ReturnAsk;
 import app.shop.storefront.Checkout.Who;
 
 import org.jspecify.annotations.Nullable;
@@ -115,6 +116,21 @@ class OrderController {
     @PostMapping(path = "/orders/{number}/cancel", consumes = MediaType.APPLICATION_JSON_VALUE)
     OrderPage cancel(@PathVariable String number, HttpServletRequest request) {
         return checkout.cancel(who(request), number);
+    }
+
+    /**
+     * The shopper sends things of a delivered order back, within 7 days: what, why if they like, and where the money
+     * goes. Sent twice, it is one return.
+     */
+    @PostMapping(path = "/orders/{number}/return", consumes = MediaType.APPLICATION_JSON_VALUE)
+    OrderPage giveBack(@PathVariable String number, @RequestBody ReturnAsk ask, HttpServletRequest request) {
+        return checkout.giveBack(who(request), number, ask);
+    }
+
+    /** The shopper stops their return, while no courier was asked to collect it. JSON ({}), as with cancelling. */
+    @PostMapping(path = "/orders/{number}/return/withdraw", consumes = MediaType.APPLICATION_JSON_VALUE)
+    OrderPage withdraw(@PathVariable String number, HttpServletRequest request) {
+        return checkout.keep(who(request), number);
     }
 
     private Who who(HttpServletRequest request) {

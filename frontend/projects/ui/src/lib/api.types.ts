@@ -59,7 +59,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_3"];
+        get: operations["list_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -318,6 +318,118 @@ export interface paths {
         get: operations["fresh"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/returns/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["one"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/returns/{number}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["details"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/returns/{number}/pickup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["pickup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/returns/{number}/received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["received"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/returns/{number}/refunded": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["refunded"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/returns/{number}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["refuse"];
         delete?: never;
         options?: never;
         head?: never;
@@ -734,6 +846,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["confirm_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/orders/{number}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["giveBack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/orders/{number}/return/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdraw"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1417,7 +1561,7 @@ export interface components {
         Invite: {
             email: string;
             name: string;
-            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING")[];
+            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY")[];
         };
         LabelLine: {
             name: string;
@@ -1465,7 +1609,7 @@ export interface components {
             email?: string;
             first: boolean;
             name?: string;
-            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING")[];
+            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY")[];
             sample: boolean;
             /** Format: int32 */
             spares: number;
@@ -1482,7 +1626,7 @@ export interface components {
             link: boolean;
             name: string;
             phone: boolean;
-            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING")[];
+            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY")[];
             waiting: boolean;
         };
         Missed: {
@@ -1500,6 +1644,9 @@ export interface components {
             delivery: string;
             door: string;
             items: string;
+        };
+        MoneySent: {
+            reference: string;
         };
         Move: {
             colour?: string;
@@ -1545,6 +1692,7 @@ export interface components {
             arrival: components["schemas"]["Arrival"];
             canCancel: boolean;
             cancelled?: components["schemas"]["CancelNote"];
+            canReturn: boolean;
             lines: components["schemas"]["OrderLine"][];
             number: string;
             parcel?: components["schemas"]["Parcel"];
@@ -1552,6 +1700,9 @@ export interface components {
             phone: string;
             /** Format: date-time */
             placedAt: string;
+            /** Format: date */
+            returnBy?: string;
+            returning?: components["schemas"]["ReturnNote"];
             /** @enum {string} */
             status: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "CANCELLED" | "LAPSED";
             total: components["schemas"]["Money"];
@@ -1569,6 +1720,16 @@ export interface components {
         Password: {
             email: string;
             password: string;
+        };
+        PayeeDetails: {
+            account?: string;
+            back: string;
+            holder?: string;
+            ifsc?: string;
+            sentTo: string;
+            /** @enum {string} */
+            to: "UPI" | "BANK";
+            upi?: string;
         };
         Phone: {
             address: string;
@@ -1701,6 +1862,9 @@ export interface components {
             /** Format: int32 */
             version?: number;
         };
+        ReceivedForm: {
+            deliveryBack: boolean;
+        };
         Reel: {
             card: components["schemas"]["Card"];
             clip: components["schemas"]["Clip"];
@@ -1709,15 +1873,118 @@ export interface components {
             more: boolean;
             reels: components["schemas"]["Reel"][];
         };
+        RefuseText: {
+            reason: string;
+        };
         Repair: {
             typed: string;
             used: string;
+        };
+        ReturnAsk: {
+            account?: string;
+            accountAgain?: string;
+            holder?: string;
+            ifsc?: string;
+            /** @enum {string} */
+            reason?: "DAMAGED" | "WRONG" | "DIFFERENT" | "FIT" | "MIND" | "OTHER";
+            /** @enum {string} */
+            refundTo?: "UPI" | "BANK";
+            things?: components["schemas"]["ReturnPick"][];
+            upi?: string;
+            words?: string;
+        };
+        ReturnCase: {
+            address: components["schemas"]["ShipTo"];
+            amount: string;
+            /** Format: date-time */
+            askedAt: string;
+            back: string;
+            /** Format: date-time */
+            closedAt?: string;
+            delivery: string;
+            deliveryCharged?: string;
+            number: string;
+            phone: string;
+            pickup?: components["schemas"]["Handed"];
+            /** @enum {string} */
+            reason?: "DAMAGED" | "WRONG" | "DIFFERENT" | "FIT" | "MIND" | "OTHER";
+            /** Format: date-time */
+            receivedAt?: string;
+            reference?: string;
+            /** Format: date-time */
+            refundedAt?: string;
+            refundedBy?: string;
+            /** @enum {string} */
+            refundTo: "UPI" | "BANK";
+            refusedBecause?: string;
+            sentTo: string;
+            /** @enum {string} */
+            step: "ASKED" | "COLLECTING" | "RECEIVED" | "REFUNDED" | "REFUSED" | "WITHDRAWN";
+            things: components["schemas"]["DispatchLine"][];
+            words: string;
+        };
+        ReturnCount: {
+            /** Format: int32 */
+            count: number;
+            /** @enum {string} */
+            step: "ASKED" | "COLLECTING" | "RECEIVED" | "REFUNDED" | "REFUSED" | "WITHDRAWN";
+        };
+        ReturnList: {
+            counts: components["schemas"]["ReturnCount"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pages: number;
+            rows: components["schemas"]["ReturnRow"][];
+            /** Format: int32 */
+            total: number;
+        };
+        ReturnNote: {
+            canWithdraw: boolean;
+            money: string;
+            pickup?: components["schemas"]["Parcel"];
+            /** @enum {string} */
+            reason?: "DAMAGED" | "WRONG" | "DIFFERENT" | "FIT" | "MIND" | "OTHER";
+            reference?: string;
+            refusedBecause?: string;
+            sentTo: string;
+            /** @enum {string} */
+            step: "ASKED" | "COLLECTING" | "RECEIVED" | "REFUNDED" | "REFUSED" | "WITHDRAWN";
+            things: components["schemas"]["ReturnPick"][];
+            track: components["schemas"]["ReturnStep"][];
+            words: string;
+        };
+        ReturnPick: {
+            /** Format: int32 */
+            position: number;
+            /** Format: int32 */
+            quantity: number;
+        };
+        ReturnRow: {
+            /** Format: date-time */
+            askedAt: string;
+            city: string;
+            money: string;
+            name: string;
+            number: string;
+            phone: string;
+            /** @enum {string} */
+            step: "ASKED" | "COLLECTING" | "RECEIVED" | "REFUNDED" | "REFUSED" | "WITHDRAWN";
+            /** Format: int32 */
+            things: number;
+        };
+        ReturnStep: {
+            /** Format: date-time */
+            at?: string;
+            done: boolean;
+            /** @enum {string} */
+            step: "ASKED" | "COLLECTING" | "RECEIVED" | "REFUNDED" | "REFUSED" | "WITHDRAWN";
         };
         RoleInfo: {
             about: string;
             name: string;
             /** @enum {string} */
-            role: "OWNER" | "PRODUCTS" | "PRICES" | "PACKING";
+            role: "OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY";
         };
         Sequence: {
             ids: number[];
@@ -1933,7 +2200,7 @@ export interface components {
         };
         Work: {
             name: string;
-            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING")[];
+            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY")[];
         };
     };
     responses: never;
@@ -1994,6 +2261,7 @@ export type Member = components['schemas']['Member'];
 export type Missed = components['schemas']['Missed'];
 export type MissedSearch = components['schemas']['MissedSearch'];
 export type Money = components['schemas']['Money'];
+export type MoneySent = components['schemas']['MoneySent'];
 export type Move = components['schemas']['Move'];
 export type NewLink = components['schemas']['NewLink'];
 export type NewPhone = components['schemas']['NewPhone'];
@@ -2004,6 +2272,7 @@ export type OrderLine = components['schemas']['OrderLine'];
 export type OrderPage = components['schemas']['OrderPage'];
 export type Parcel = components['schemas']['Parcel'];
 export type Password = components['schemas']['Password'];
+export type PayeeDetails = components['schemas']['PayeeDetails'];
 export type Phone = components['schemas']['Phone'];
 export type PhotoRow = components['schemas']['PhotoRow'];
 export type PhotoText = components['schemas']['PhotoText'];
@@ -2018,9 +2287,19 @@ export type ProductList = components['schemas']['ProductList'];
 export type ProductPage = components['schemas']['ProductPage'];
 export type ProductRow = components['schemas']['ProductRow'];
 export type ProductText = components['schemas']['ProductText'];
+export type ReceivedForm = components['schemas']['ReceivedForm'];
 export type Reel = components['schemas']['Reel'];
 export type Reels = components['schemas']['Reels'];
+export type RefuseText = components['schemas']['RefuseText'];
 export type Repair = components['schemas']['Repair'];
+export type ReturnAsk = components['schemas']['ReturnAsk'];
+export type ReturnCase = components['schemas']['ReturnCase'];
+export type ReturnCount = components['schemas']['ReturnCount'];
+export type ReturnList = components['schemas']['ReturnList'];
+export type ReturnNote = components['schemas']['ReturnNote'];
+export type ReturnPick = components['schemas']['ReturnPick'];
+export type ReturnRow = components['schemas']['ReturnRow'];
+export type ReturnStep = components['schemas']['ReturnStep'];
 export type RoleInfo = components['schemas']['RoleInfo'];
 export type Sequence = components['schemas']['Sequence'];
 export type ShipTo = components['schemas']['ShipTo'];
@@ -2197,7 +2476,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    list_4: {
         parameters: {
             query?: {
                 page?: number;
@@ -2768,6 +3047,178 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ProductText"];
+                };
+            };
+        };
+    };
+    list_3: {
+        parameters: {
+            query?: {
+                page?: number;
+                q?: string;
+                step?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReturnList"];
+                };
+            };
+        };
+    };
+    one: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReturnCase"];
+                };
+            };
+        };
+    };
+    details: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PayeeDetails"];
+                };
+            };
+        };
+    };
+    pickup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandOver"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReturnCase"];
+                };
+            };
+        };
+    };
+    received: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceivedForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReturnCase"];
+                };
+            };
+        };
+    };
+    refunded: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoneySent"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReturnCase"];
+                };
+            };
+        };
+    };
+    refuse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefuseText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReturnCase"];
                 };
             };
         };
@@ -3476,6 +3927,54 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Placed"];
+                };
+            };
+        };
+    };
+    giveBack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnAsk"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrderPage"];
+                };
+            };
+        };
+    };
+    withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrderPage"];
                 };
             };
         };

@@ -53,6 +53,11 @@ class StaffSecurity {
                         .requestMatchers(HttpMethod.POST, "/api/staff/password", "/api/staff/spares").authenticated()
                         .requestMatchers("/api/admin/staff/**", "/api/admin/log/**").hasRole("OWNER")
                         .requestMatchers("/api/admin/orders", "/api/admin/orders/**").hasRole("PACKING")
+                        // returns: who packs takes them back, who looks after the money sends it and sees where it goes
+                        .requestMatchers(HttpMethod.POST, "/api/admin/returns/*/details", "/api/admin/returns/*/refunded")
+                        .hasRole("MONEY")
+                        .requestMatchers(HttpMethod.POST, "/api/admin/returns/**").hasRole("PACKING")
+                        .requestMatchers("/api/admin/returns", "/api/admin/returns/**").hasAnyRole("PACKING", "MONEY")
                         .requestMatchers(HttpMethod.GET, "/api/admin/**").authenticated()
                         .requestMatchers("/api/admin/prices/**", "/api/admin/products/*/state").hasRole("PRICES")
                         .requestMatchers("/api/admin/products/**", "/api/admin/departments/**", "/api/admin/stock/**",

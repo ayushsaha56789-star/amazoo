@@ -1,5 +1,5 @@
 import { inject, Service } from '@angular/core';
-import type { CheckoutPage, OrderPage, Placed, PlaceOrder } from 'ui';
+import type { CheckoutPage, OrderPage, Placed, PlaceOrder, ReturnAsk } from 'ui';
 
 import { API_BASE, Refused } from './api';
 
@@ -46,6 +46,16 @@ export class Orders {
   /** Cancels an order that is still in the shop; asked twice, it stays cancelled. */
   cancel(number: string): Promise<OrderPage> {
     return this.ask(`/api/shop/orders/${number}/cancel`, {});
+  }
+
+  /** Sends things of a delivered order back, and says where the money goes. Sent twice, it is one return. */
+  giveBack(number: string, ask: ReturnAsk): Promise<OrderPage> {
+    return this.ask(`/api/shop/orders/${number}/return`, ask);
+  }
+
+  /** Stops a return while no courier was asked to collect it yet; asked twice, it stays stopped. */
+  keep(number: string): Promise<OrderPage> {
+    return this.ask(`/api/shop/orders/${number}/return/withdraw`, {});
   }
 
   order(number: string): Promise<OrderPage> {

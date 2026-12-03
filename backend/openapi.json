@@ -885,7 +885,7 @@
           },
           "roles" : {
             "items" : {
-              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING" ],
+              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY" ],
               "type" : "string"
             },
             "type" : "array",
@@ -1046,7 +1046,7 @@
           },
           "roles" : {
             "items" : {
-              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING" ],
+              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY" ],
               "type" : "string"
             },
             "type" : "array"
@@ -1093,7 +1093,7 @@
           },
           "roles" : {
             "items" : {
-              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING" ],
+              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY" ],
               "type" : "string"
             },
             "type" : "array"
@@ -1146,6 +1146,17 @@
           }
         },
         "required" : [ "delivery", "door", "items" ],
+        "type" : "object"
+      },
+      "MoneySent" : {
+        "properties" : {
+          "reference" : {
+            "maxLength" : 60,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "reference" ],
         "type" : "object"
       },
       "Move" : {
@@ -1266,6 +1277,9 @@
           "canCancel" : {
             "type" : "boolean"
           },
+          "canReturn" : {
+            "type" : "boolean"
+          },
           "cancelled" : {
             "$ref" : "#/components/schemas/CancelNote"
           },
@@ -1291,6 +1305,13 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "returnBy" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "returning" : {
+            "$ref" : "#/components/schemas/ReturnNote"
+          },
           "status" : {
             "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "CANCELLED", "LAPSED" ],
             "type" : "string"
@@ -1309,7 +1330,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "address", "arrival", "canCancel", "lines", "number", "payment", "phone", "placedAt", "status", "total", "track" ],
+        "required" : [ "address", "arrival", "canCancel", "canReturn", "lines", "number", "payment", "phone", "placedAt", "status", "total", "track" ],
         "type" : "object"
       },
       "Parcel" : {
@@ -1343,6 +1364,34 @@
           }
         },
         "required" : [ "email", "password" ],
+        "type" : "object"
+      },
+      "PayeeDetails" : {
+        "properties" : {
+          "account" : {
+            "type" : "string"
+          },
+          "back" : {
+            "type" : "string"
+          },
+          "holder" : {
+            "type" : "string"
+          },
+          "ifsc" : {
+            "type" : "string"
+          },
+          "sentTo" : {
+            "type" : "string"
+          },
+          "to" : {
+            "enum" : [ "UPI", "BANK" ],
+            "type" : "string"
+          },
+          "upi" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "back", "sentTo", "to" ],
         "type" : "object"
       },
       "Phone" : {
@@ -1760,6 +1809,15 @@
         "required" : [ "facts", "label", "name", "summary", "tags" ],
         "type" : "object"
       },
+      "ReceivedForm" : {
+        "properties" : {
+          "deliveryBack" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "deliveryBack" ],
+        "type" : "object"
+      },
       "Reel" : {
         "properties" : {
           "card" : {
@@ -1787,6 +1845,17 @@
         "required" : [ "more", "reels" ],
         "type" : "object"
       },
+      "RefuseText" : {
+        "properties" : {
+          "reason" : {
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "reason" ],
+        "type" : "object"
+      },
       "Repair" : {
         "properties" : {
           "typed" : {
@@ -1799,6 +1868,277 @@
         "required" : [ "typed", "used" ],
         "type" : "object"
       },
+      "ReturnAsk" : {
+        "properties" : {
+          "account" : {
+            "type" : "string"
+          },
+          "accountAgain" : {
+            "type" : "string"
+          },
+          "holder" : {
+            "type" : "string"
+          },
+          "ifsc" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "enum" : [ "DAMAGED", "WRONG", "DIFFERENT", "FIT", "MIND", "OTHER" ],
+            "type" : "string"
+          },
+          "refundTo" : {
+            "enum" : [ "UPI", "BANK" ],
+            "type" : "string"
+          },
+          "things" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReturnPick"
+            },
+            "type" : "array"
+          },
+          "upi" : {
+            "type" : "string"
+          },
+          "words" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ReturnCase" : {
+        "properties" : {
+          "address" : {
+            "$ref" : "#/components/schemas/ShipTo"
+          },
+          "amount" : {
+            "type" : "string"
+          },
+          "askedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "back" : {
+            "type" : "string"
+          },
+          "closedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "delivery" : {
+            "type" : "string"
+          },
+          "deliveryCharged" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "pickup" : {
+            "$ref" : "#/components/schemas/Handed"
+          },
+          "reason" : {
+            "enum" : [ "DAMAGED", "WRONG", "DIFFERENT", "FIT", "MIND", "OTHER" ],
+            "type" : "string"
+          },
+          "receivedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "reference" : {
+            "type" : "string"
+          },
+          "refundTo" : {
+            "enum" : [ "UPI", "BANK" ],
+            "type" : "string"
+          },
+          "refundedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "refundedBy" : {
+            "type" : "string"
+          },
+          "refusedBecause" : {
+            "type" : "string"
+          },
+          "sentTo" : {
+            "type" : "string"
+          },
+          "step" : {
+            "enum" : [ "ASKED", "COLLECTING", "RECEIVED", "REFUNDED", "REFUSED", "WITHDRAWN" ],
+            "type" : "string"
+          },
+          "things" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DispatchLine"
+            },
+            "type" : "array"
+          },
+          "words" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "address", "amount", "askedAt", "back", "delivery", "number", "phone", "refundTo", "sentTo", "step", "things", "words" ],
+        "type" : "object"
+      },
+      "ReturnCount" : {
+        "properties" : {
+          "count" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "step" : {
+            "enum" : [ "ASKED", "COLLECTING", "RECEIVED", "REFUNDED", "REFUSED", "WITHDRAWN" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "count", "step" ],
+        "type" : "object"
+      },
+      "ReturnList" : {
+        "properties" : {
+          "counts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReturnCount"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pages" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "rows" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReturnRow"
+            },
+            "type" : "array"
+          },
+          "total" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "counts", "page", "pages", "rows", "total" ],
+        "type" : "object"
+      },
+      "ReturnNote" : {
+        "properties" : {
+          "canWithdraw" : {
+            "type" : "boolean"
+          },
+          "money" : {
+            "type" : "string"
+          },
+          "pickup" : {
+            "$ref" : "#/components/schemas/Parcel"
+          },
+          "reason" : {
+            "enum" : [ "DAMAGED", "WRONG", "DIFFERENT", "FIT", "MIND", "OTHER" ],
+            "type" : "string"
+          },
+          "reference" : {
+            "type" : "string"
+          },
+          "refusedBecause" : {
+            "type" : "string"
+          },
+          "sentTo" : {
+            "type" : "string"
+          },
+          "step" : {
+            "enum" : [ "ASKED", "COLLECTING", "RECEIVED", "REFUNDED", "REFUSED", "WITHDRAWN" ],
+            "type" : "string"
+          },
+          "things" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReturnPick"
+            },
+            "type" : "array"
+          },
+          "track" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReturnStep"
+            },
+            "type" : "array"
+          },
+          "words" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "canWithdraw", "money", "sentTo", "step", "things", "track", "words" ],
+        "type" : "object"
+      },
+      "ReturnPick" : {
+        "properties" : {
+          "position" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "quantity" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "position", "quantity" ],
+        "type" : "object"
+      },
+      "ReturnRow" : {
+        "properties" : {
+          "askedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "city" : {
+            "type" : "string"
+          },
+          "money" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "step" : {
+            "enum" : [ "ASKED", "COLLECTING", "RECEIVED", "REFUNDED", "REFUSED", "WITHDRAWN" ],
+            "type" : "string"
+          },
+          "things" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "askedAt", "city", "money", "name", "number", "phone", "step", "things" ],
+        "type" : "object"
+      },
+      "ReturnStep" : {
+        "properties" : {
+          "at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "done" : {
+            "type" : "boolean"
+          },
+          "step" : {
+            "enum" : [ "ASKED", "COLLECTING", "RECEIVED", "REFUNDED", "REFUSED", "WITHDRAWN" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "done", "step" ],
+        "type" : "object"
+      },
       "RoleInfo" : {
         "properties" : {
           "about" : {
@@ -1808,7 +2148,7 @@
             "type" : "string"
           },
           "role" : {
-            "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING" ],
+            "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY" ],
             "type" : "string"
           }
         },
@@ -2493,7 +2833,7 @@
           },
           "roles" : {
             "items" : {
-              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING" ],
+              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY" ],
               "type" : "string"
             },
             "type" : "array",
@@ -2713,7 +3053,7 @@
     },
     "/api/admin/orders" : {
       "get" : {
-        "operationId" : "list_3",
+        "operationId" : "list_4",
         "parameters" : [ {
           "in" : "query",
           "name" : "step",
@@ -3540,6 +3880,245 @@
           }
         },
         "tags" : [ "product-controller" ]
+      }
+    },
+    "/api/admin/returns" : {
+      "get" : {
+        "operationId" : "list_3",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "step",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "default" : "",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "default" : 1,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReturnList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "returns-controller" ]
+      }
+    },
+    "/api/admin/returns/{number}" : {
+      "get" : {
+        "operationId" : "one",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReturnCase"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "returns-controller" ]
+      }
+    },
+    "/api/admin/returns/{number}/details" : {
+      "post" : {
+        "operationId" : "details",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PayeeDetails"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "returns-controller" ]
+      }
+    },
+    "/api/admin/returns/{number}/pickup" : {
+      "post" : {
+        "operationId" : "pickup",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/HandOver"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReturnCase"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "returns-controller" ]
+      }
+    },
+    "/api/admin/returns/{number}/received" : {
+      "post" : {
+        "operationId" : "received",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReceivedForm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReturnCase"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "returns-controller" ]
+      }
+    },
+    "/api/admin/returns/{number}/refunded" : {
+      "post" : {
+        "operationId" : "refunded",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MoneySent"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReturnCase"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "returns-controller" ]
+      }
+    },
+    "/api/admin/returns/{number}/refuse" : {
+      "post" : {
+        "operationId" : "refuse",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefuseText"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReturnCase"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "returns-controller" ]
       }
     },
     "/api/admin/searches" : {
@@ -4386,6 +4965,68 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/Placed"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "order-controller" ]
+      }
+    },
+    "/api/shop/orders/{number}/return" : {
+      "post" : {
+        "operationId" : "giveBack",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReturnAsk"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "order-controller" ]
+      }
+    },
+    "/api/shop/orders/{number}/return/withdraw" : {
+      "post" : {
+        "operationId" : "withdraw",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrderPage"
                 }
               }
             },

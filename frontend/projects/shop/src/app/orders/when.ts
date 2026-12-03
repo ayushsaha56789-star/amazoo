@@ -23,6 +23,14 @@ export function today(now = new Date()): string {
   return `${parts['year']}-${parts['month']}-${parts['day']}`;
 }
 
+/** "Thursday, 10 December", for a day as the server writes it: 2026-12-10. */
+export function onDay(date: string): string {
+  const [year, month, day] = date.split('-').map(Number);
+  return new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(year, month - 1, day)),
+  );
+}
+
 /** "Arrives" while the day is still to come, and "Due" after it: nothing says yet whether it came. */
 export function arrives(date: string, now = new Date()): 'Arrives' | 'Due' {
   return date >= today(now) ? 'Arrives' : 'Due';
