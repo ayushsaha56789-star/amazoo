@@ -21,6 +21,7 @@ import { Account } from '../core/account';
 import { Refused } from '../core/api';
 import { Pages } from '../core/pages';
 import { Shop } from '../core/shop';
+import { inWords, pick, sixDigits, ten } from '../core/typed';
 
 /** A code works for 10 minutes; one asked for a moment ago is still good when the number comes again. */
 const GOOD_FOR = 9 * 60_000;
@@ -428,44 +429,6 @@ export class AccountScreen {
   private after(run: () => void): void {
     afterNextRender({ write: run }, { injector: this.injector });
   }
-}
-
-/** Goes to a box with what is in it chosen, so that typing replaces it. */
-function pick(box?: ElementRef<HTMLInputElement>): void {
-  box?.nativeElement.focus();
-  box?.nativeElement.select();
-}
-
-const DIGIT = /\p{Nd}/u;
-
-/** The digits of what was typed, as 0 to 9, from any script, as the server reads them: ९८७ is 987. */
-function digits(typed: string): string {
-  return [...typed]
-    .filter((c) => DIGIT.test(c))
-    .map((c) => {
-      // the digits of every script come in rows of ten, 0 first
-      const at = c.codePointAt(0)!;
-      let zero = at;
-      while (DIGIT.test(String.fromCodePoint(zero - 1))) zero--;
-      return (at - zero) % 10;
-    })
-    .join('');
-}
-
-/** The ten digits of a mobile number, whether +91 or 0 was typed before them or not. */
-const ten = (typed: string): string => digits(typed).slice(-10);
-
-/** Six digits and nothing else but spaces and dashes, or nothing. */
-function sixDigits(typed: string): string {
-  const all = digits(typed);
-  return all.length === 6 && /^[\s\p{Nd}-]*$/u.test(typed) ? all : '';
-}
-
-function inWords(seconds: number): string {
-  if (seconds < 60) return seconds === 1 ? '1 second' : `${seconds} seconds`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-  const hours = Math.ceil(seconds / 3600);
-  return hours === 1 ? '1 hour' : `${hours} hours`;
 }
 
 function welcomed(kept: number): string {

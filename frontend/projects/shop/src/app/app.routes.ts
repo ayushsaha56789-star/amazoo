@@ -117,6 +117,11 @@ export const routes: Routes = [
   { path: 'orders', loadComponent: soon, title: titled('Orders'), data: { page: 'orders' } },
   { path: 'cart', loadComponent: () => import('./cart/page').then((m) => m.CartScreen), title: titled('Cart') },
   {
+    path: 'checkout',
+    loadComponent: () => import('./checkout/page').then((m) => m.CheckoutScreen),
+    title: titled('Checkout'),
+  },
+  {
     path: 'account',
     loadComponent: () => import('./account/page').then((m) => m.AccountScreen),
     title: accountTitle,

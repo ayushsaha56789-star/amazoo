@@ -1,0 +1,67 @@
+import { inject, Service } from '@angular/core';
+import type { CheckoutPage, OrderPage, Placed, PlaceOrder } from 'ui';
+
+import { API_BASE, Refused } from './api';
+
+const PATIENCE = 15_000;
+
+/** The server said no to some of what was typed: a sentence for each box it is about, such as {pin: "…"}. */
+export class Wrong extends Refused {
+  constructor(
+    status: number,
+    message: string,
+    readonly fields: Readonly<Record<string, string>>,
+  ) {
+    super(status, message);
+  }
+}
+
+/**
+ * Placing an order, and the code that confirms it. Nothing is kept: the stock, the prices and the holds may have
+ * changed since the last answer, so every question goes to the server. Only the browser asks.
+ */
+@Service()
+export class Orders {
+  private readonly base = inject(API_BASE);
+
+  /** The cart priced for a PIN code, with what the account knows; for no PIN code, the one of the shop. */
+  checkout(pin: string): Promise<CheckoutPage> {
+    return this.ask(`/api/shop/checkout${pin ? `?${new URLSearchParams({ pin })}` : ''}`);
+  }
+
+  /** The one button. The same key places the same order once, however often it is sent. */
+  place(form: PlaceOrder): Promise<Placed> {
+    return this.ask('/api/shop/orders', form);
+  }
+
+  /** Texts another code, once the wait is over; the answer says how long until the next one. */
+  code(number: string): Promise<Placed> {
+    return this.ask(`/api/shop/orders/${number}/code`, {});
+  }
+
+  confirm(number: string, code: string): Promise<Placed> {
+    return this.ask(`/api/shop/orders/${number}/confirm`, { code });
+  }
+
+  order(number: string): Promise<OrderPage> {
+    return this.ask(`/api/shop/orders/${number}`);
+  }
+
+  private async ask<T>(path: string, body?: unknown): Promise<T> {
+    let response: Response;
+    try {
+      response = await fetch(this.base + path, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { accept: 'application/json', ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(PATIENCE),
+      });
+    } catch {
+      throw new Refused(0, 'We cannot reach the shop. Check your connection and try again.');
+    }
+    if (response.ok) return response.json();
+    const problem: { detail?: string; fields?: Record<string, string> } = await response.json().catch(() => ({}));
+    throw new Wrong(response.status, problem.detail ?? 'That did not work. Please try again.', problem.fields ?? {});
+  }
+}

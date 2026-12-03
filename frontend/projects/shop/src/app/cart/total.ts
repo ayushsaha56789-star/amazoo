@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
-import { Icon, isZero, Messages, Rupees } from 'ui';
+import { Router } from '@angular/router';
+import { Icon, isZero, Rupees } from 'ui';
 
 import { Cart } from '../core/cart';
 import { paise } from './money';
@@ -133,7 +134,7 @@ import { paise } from './money';
 })
 export class Total {
   protected readonly cart = inject(Cart);
-  private readonly messages = inject(Messages);
+  private readonly router = inject(Router);
   protected readonly isZero = isZero;
 
   /** How many things the amount is for: a thing that sold out stays in the cart, but is not paid for. */
@@ -151,7 +152,9 @@ export class Total {
     return free ? Math.min(1, Math.max(0, 1 - paise(t.toFree) / free)) : 1;
   });
 
+  /** From the drawer or the cart page to the checkout. */
   protected checkout(): void {
-    this.messages.say('The checkout comes in phase 3 of the build.');
+    this.cart.open.set(false);
+    void this.router.navigateByUrl('/checkout');
   }
 }

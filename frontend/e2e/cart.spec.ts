@@ -84,8 +84,11 @@ test('the cart says what it comes to, and how far it is to free delivery', async
   await expect(cart).toContainText(/To pay in cash\s*₹747/);
   await expect(cart.getByText('₹249 each')).toBeVisible();
 
+  // the checkout says the same
   await cart.getByRole('button', { name: 'Go to checkout' }).click();
-  await expect(cart.getByText('The checkout comes in phase 3 of the build.')).toBeVisible();
+  await expect(heading(page)).toHaveText('Checkout');
+  await expect(cart).toBeHidden();
+  await expect(page.getByRole('complementary', { name: 'Your order' })).toContainText(/To pay in cash\s*₹747/);
 });
 
 test('the cart is kept, and another tab shows it too', async ({ page, context }) => {

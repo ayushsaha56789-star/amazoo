@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -97,6 +99,7 @@ class OrderTests {
             assertThat(page.has("phone")).isFalse();
             assertThat(page.has("address")).isFalse();
 
+            var asked = Instant.now();
             // spaces and invisible characters go
             var placed = read(browser.place(with(form(cart, phone), "name", "  Asha​  Rao ")));
             assertThat(placed.get("status").asString()).isEqualTo("WAITING");
@@ -108,6 +111,9 @@ class OrderTests {
             assertThat(orderTexts(phone)).hasSize(1);
             // held for 15 minutes: nobody else can buy these two meanwhile
             assertThat(left(mug)).isEqualTo(before - 2);
+            var held = Duration.ofMinutes(15);
+            assertThat(Instant.parse(placed.get("until").asString()))
+                    .isBetween(asked.plus(held).minusSeconds(5), Instant.now().plus(held).plusSeconds(5));
 
             var number = placed.get("number").asString();
             refusedAt(browser.confirm(number, wrong(orderCode(phone))), "code", NOT_RIGHT + " 4 tries left.");
