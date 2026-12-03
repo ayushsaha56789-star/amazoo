@@ -9,14 +9,14 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | 0 | Design and foundation | 13 of 14 | 92 % | 3 | in work |
 | 1 | Browse and search | 16 of 17 | 94 % | 2 | in work |
 | 2 | Cart, wishlist, account | 11 of 11 | 100 % | 1 | built, waits for you |
-| 3 | Checkout with cash on delivery | 0 of 9 | 0 % | 2 | not started |
+| 3 | Checkout with cash on delivery | 6 of 9 | 66 % | 2 | in work |
 | 4 | After the order | 0 of 10 | 0 % | 2 | not started |
 | 5 | Get ready | 0 of 8 | 0 % | 4 | not started |
 | 6 | Launch small, cash on delivery only | 0 of 3 | 0 % | 2 | not started |
 | 7 | Online payment | 0 of 4 | 0 % | 1 | not started |
 | 8 | Grow | 0 of 8 | 0 % | 1 | not started |
 | 9 | Other sellers | 0 of 5 | 0 % | 1 | not started |
-|  | **Whole project** | 40 of 89 | **44 %** | 19 |  |
+|  | **Whole project** | 46 of 89 | **51 %** | 19 |  |
 <!-- table:end -->
 
 ## Phase 0: Design and foundation
@@ -81,12 +81,12 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 
 ## Phase 3: Checkout with cash on delivery
 
-- [ ] One checkout page: address, PIN code check, delivery day, one button
-- [ ] Order as a guest with a phone code
-- [ ] Cash on delivery, with the largest cash order enforced
-- [ ] Stock is held for 15 minutes while the code is typed
-- [ ] Tapping the button twice makes one order
-- [ ] Two people buying the last one: one gets it, the other is told at once
+- [x] One checkout page: address, PIN code check, delivery day, one button
+- [x] Order as a guest with a phone code
+- [x] Cash on delivery, with the largest cash order enforced
+- [x] Stock is held for 15 minutes while the code is typed
+- [x] Tapping the button twice makes one order
+- [x] Two people buying the last one: one gets it, the other is told at once
 - [ ] The same total in the cart, at checkout and on the invoice
 - [ ] The drawn tick when the order is placed
 - [ ] All tests pass, and the phase is on GitHub
