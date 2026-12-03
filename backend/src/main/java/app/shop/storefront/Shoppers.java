@@ -14,6 +14,7 @@ import app.shop.customer.Customers;
 import app.shop.customer.Phone;
 import app.shop.customer.Sessions;
 import app.shop.customer.Sessions.Session;
+import app.shop.orders.Orders;
 import app.shop.wishlist.Wishes;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -24,7 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Who is shopping: a customer who signed in, known by a cookie of their browser, or else a guest. Signing in puts what
- * the guest had into the account; signing out leaves the browser as a new guest, with nothing.
+ * the guest had into the account, and the orders the number confirmed as a guest; signing out leaves the browser as a
+ * new guest, with nothing.
  */
 @Component("signedInOrGuest") // "shoppers" is the security filter chain of the shop
 class Shoppers {
@@ -39,17 +41,19 @@ class Shoppers {
     private final Customers customers;
     private final Carts carts;
     private final Wishes wishes;
+    private final Orders orders;
     private final Guests guests;
     private final String name;
     private final boolean secure;
 
     /** "secure": the cookie only goes over https. A laptop has none, so there the cookie has a plainer name. */
-    Shoppers(Sessions sessions, Customers customers, Carts carts, Wishes wishes, Guests guests,
+    Shoppers(Sessions sessions, Customers customers, Carts carts, Wishes wishes, Orders orders, Guests guests,
             @Value("${shop.guest.secure:true}") boolean secure) {
         this.sessions = sessions;
         this.customers = customers;
         this.carts = carts;
         this.wishes = wishes;
+        this.orders = orders;
         this.guests = guests;
         this.secure = secure;
         this.name = secure ? "__Host-shopper" : "shopper";
@@ -86,6 +90,8 @@ class Shoppers {
             kept = wishes.join(guest.get(), customer.owner());
             kept += carts.join(guest.get(), customer.owner());
         }
+        // what the number ordered as a guest, from any browser, is in the account from now on
+        orders.join(phone.number(), customer.id());
         return new SignedIn(phone, sessions.start(customer.id()), kept);
     }
 

@@ -1,6 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { Icon, type IconName, MessageBar } from 'ui';
 import { filter, map } from 'rxjs';
 
@@ -23,10 +23,15 @@ const PLACES: { to: string; name: string; icon: IconName }[] = [
   { to: '/cart', name: 'Cart', icon: 'cart' },
 ];
 
+/** "/orders/123-456-789" is within "/orders", and "/orders?x" too, but "/ordersx" is not. */
+function within(url: string, place: string): boolean {
+  return url === place || (url.startsWith(place) && '/?#'.includes(url[place.length]));
+}
+
 /** The frame around every page: five places at the top, on the phone at the bottom, and signing in at the top. */
 @Component({
   selector: 'shop-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, MessageBar, Drawer, Sizes, AlertSheet],
+  imports: [RouterOutlet, RouterLink, Icon, MessageBar, Drawer, Sizes, AlertSheet],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -47,6 +52,14 @@ export class App {
   protected readonly name = computed(() => this.shop.info()?.name ?? 'Shop');
   /** The goods belong to the shop, so the first place stays marked there. */
   protected readonly inShop = computed(() => /^\/($|[?#]|c\/|p\/|search)/.test(this.url()));
+  /**
+   * The place in the menu that the page belongs to: one order belongs to the orders. Marked from the address, as
+   * RouterLinkActive takes away an aria-current it did not set itself when the address changes within a place.
+   */
+  protected readonly place = computed(() =>
+    this.inShop() ? '/' : (PLACES.find((p) => p.to !== '/' && within(this.url(), p.to))?.to ?? null),
+  );
+  protected readonly onAccount = computed(() => within(this.url(), '/account'));
 
   /** The videos fill the screen. */
   protected readonly full = computed(() => this.url().startsWith('/videos'));

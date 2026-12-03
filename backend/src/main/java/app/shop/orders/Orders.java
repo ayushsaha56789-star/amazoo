@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -38,6 +39,9 @@ public class Orders {
 
     /** How many waiting orders lapse in one go. The rest lapse a minute later. */
     private static final int LAPSE_AT_ONCE = 100;
+
+    /** How many orders a shopper's list shows: the newest. */
+    public static final int LISTED = 50;
 
     public enum Status {
         /** Placed, its things held, waiting for the code from the text. */
@@ -75,6 +79,11 @@ public class Orders {
         public String shown() {
             return Orders.shown(number);
         }
+
+        private Order with(List<Line> things) {
+            return new Order(id, number, owner, customer, phone, address, things, items, delivery, total, arrivesOn,
+                    status, open, until, placedAt, confirmedAt);
+        }
     }
 
     private record Head(long id, Status status, UUID hold, boolean open) {}
@@ -110,9 +119,7 @@ public class Orders {
                 order by i.position
                 """)
                 .param("n", number)
-                .query((rs, n) -> new Line(rs.getLong("variant_id"), rs.getString("slug"), rs.getString("name"),
-                        rs.getString("colour"), rs.getString("size"), rs.getString("sku"), rs.getInt("quantity"),
-                        rs.getBigDecimal("price")))
+                .query((rs, n) -> line(rs))
                 .list();
         return jdbc.sql("""
                 select *, status = 'waiting' and until > now() as open from orders where number = :n
@@ -120,6 +127,53 @@ public class Orders {
                 .param("n", number)
                 .query((rs, n) -> order(rs, lines))
                 .optional();
+    }
+
+    /**
+     * The orders of an account, newest first, from every browser it signed in on and those its number confirmed as a
+     * guest. Only confirmed ones: one that waits for its code is not an order yet.
+     */
+    public List<Order> ofCustomer(long customer) {
+        return withLines(jdbc.sql("""
+                select *, false as open from orders
+                where customer_id = :c and confirmed_at is not null
+                order by placed_at desc, id desc
+                limit :most
+                """)
+                .param("c", customer)
+                .param("most", LISTED)
+                .query((rs, n) -> order(rs, List.of()))
+                .list());
+    }
+
+    /** The confirmed orders placed from one cart, such as a guest's, newest first. */
+    public List<Order> ofCart(UUID owner) {
+        return withLines(jdbc.sql("""
+                select *, false as open from orders
+                where owner = :o and confirmed_at is not null
+                order by placed_at desc, id desc
+                limit :most
+                """)
+                .param("o", owner)
+                .param("most", LISTED)
+                .query((rs, n) -> order(rs, List.of()))
+                .list());
+    }
+
+    /**
+     * The orders a phone confirmed as a guest join the account of that phone, so that they are there wherever it
+     * signs in. An order placed while signed in stays with its account, even when it went to another number, such as
+     * a gift. Says how many joined.
+     */
+    @Transactional
+    public int join(String phone, long customer) {
+        return jdbc.sql("""
+                update orders set customer_id = :c
+                where phone = :p and customer_id is null and confirmed_at is not null
+                """)
+                .param("c", customer)
+                .param("p", phone)
+                .update();
     }
 
     /** Where the latest order of an account went, to start the next one from. */
@@ -306,6 +360,29 @@ public class Orders {
                 return number;
             }
         }
+    }
+
+    /** The things of these orders, in one go. */
+    private List<Order> withLines(List<Order> heads) {
+        if (heads.isEmpty()) {
+            return heads;
+        }
+        var lines = new HashMap<Long, List<Line>>();
+        jdbc.sql("""
+                select order_id, variant_id, slug, name, colour, size, sku, quantity, price from order_item
+                where order_id in (:ids)
+                order by order_id, position
+                """)
+                .param("ids", heads.stream().map(Order::id).toList())
+                .query(rs -> {
+                    lines.computeIfAbsent(rs.getLong("order_id"), id -> new ArrayList<>()).add(line(rs));
+                });
+        return heads.stream().map(o -> o.with(List.copyOf(lines.getOrDefault(o.id(), List.of())))).toList();
+    }
+
+    private static Line line(ResultSet rs) throws SQLException {
+        return new Line(rs.getLong("variant_id"), rs.getString("slug"), rs.getString("name"), rs.getString("colour"),
+                rs.getString("size"), rs.getString("sku"), rs.getInt("quantity"), rs.getBigDecimal("price"));
     }
 
     private static Head head(ResultSet rs) throws SQLException {

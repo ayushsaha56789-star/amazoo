@@ -19,9 +19,7 @@
         } @else if (p.to === '/wishlist') {
           <a
             routerLink="/wishlist"
-            routerLinkActive
-            #here="routerLinkActive"
-            [attr.aria-current]="here.isActive ? 'page' : null"
+            [attr.aria-current]="place() === '/wishlist' ? 'page' : null"
             [attr.aria-label]="wishlistName()"
           >
             <ui-icon name="heart" />Wishlist
@@ -32,19 +30,13 @@
             }
           </a>
         } @else {
-          <a
-            [routerLink]="p.to"
-            routerLinkActive
-            #here="routerLinkActive"
-            [routerLinkActiveOptions]="{ exact: p.to === '/' }"
-            [attr.aria-current]="here.isActive || (p.to === '/' && inShop()) ? 'page' : null"
-          >
+          <a [routerLink]="p.to" [attr.aria-current]="place() === p.to ? 'page' : null">
             <ui-icon [name]="p.icon" />{{ p.name }}
           </a>
         }
       }
     </nav>
-    <a class="me" routerLink="/account" routerLinkActive #mine="routerLinkActive" [attr.aria-current]="mine.isActive ? 'page' : null">
+    <a class="me" routerLink="/account" [attr.aria-current]="onAccount() ? 'page' : null">
       <ui-icon name="person" />{{ account.signedIn() ? 'Account' : 'Sign in' }}
     </a>
   </div>

@@ -87,7 +87,9 @@ const titled =
 const accountTitle: ResolveFn<string> = () =>
   `${inject(Account).signedIn() ? 'Your account' : 'Sign in'} - ${inject(Shop).info()?.name ?? 'Shop'}`;
 
-const soon = () => import('./pages/soon').then((m) => m.Soon);
+/** "Order 123-456-789 - Amazoo": the number is in the address. */
+const orderTitle: ResolveFn<string> = (route) =>
+  `Order ${route.params['number']} - ${inject(Shop).info()?.name ?? 'Shop'}`;
 
 export const routes: Routes = [
   {
@@ -114,7 +116,16 @@ export const routes: Routes = [
     loadComponent: () => import('./wishlist/page').then((m) => m.WishlistScreen),
     title: titled('Wishlist'),
   },
-  { path: 'orders', loadComponent: soon, title: titled('Orders'), data: { page: 'orders' } },
+  {
+    path: 'orders',
+    loadComponent: () => import('./orders/list-page').then((m) => m.OrdersScreen),
+    title: titled('Your orders'),
+  },
+  {
+    path: 'orders/:number',
+    loadComponent: () => import('./orders/order-page').then((m) => m.OrderScreen),
+    title: orderTitle,
+  },
   { path: 'cart', loadComponent: () => import('./cart/page').then((m) => m.CartScreen), title: titled('Cart') },
   {
     path: 'checkout',

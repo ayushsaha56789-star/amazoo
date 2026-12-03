@@ -47,6 +47,11 @@ export class Orders {
     return this.ask(`/api/shop/orders/${number}`);
   }
 
+  /** The orders of this browser's account, or else of its guest: newest first. */
+  mine(): Promise<OrderPage[]> {
+    return this.ask('/api/shop/orders');
+  }
+
   private async ask<T>(path: string, body?: unknown): Promise<T> {
     let response: Response;
     try {

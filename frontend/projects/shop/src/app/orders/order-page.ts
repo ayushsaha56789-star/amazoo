@@ -1,0 +1,384 @@
+import { isPlatformBrowser } from '@angular/common';
+import { Component, computed, effect, inject, input, PLATFORM_ID, signal, untracked } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Icon, isZero, type OrderLine, type OrderPage, Photo, Rupees, type Shopper } from 'ui';
+
+import { Account } from '../core/account';
+import { Refused } from '../core/api';
+import { Orders } from '../core/orders';
+import { arrives, counted, placedOn } from './when';
+
+/**
+ * One order, as a bill: what was ordered, each at the price it was ordered at, where it goes, and what is paid in cash
+ * at the door. The amount is the one the cart and the checkout said. Only the browser asks: the page from the server
+ * waits for it.
+ */
+@Component({
+  selector: 'shop-order',
+  imports: [RouterLink, Icon, Photo, Rupees],
+  template: `
+    <div class="in page">
+      <a class="lk back" routerLink="/orders"><ui-icon name="back" />Your orders</a>
+      <h1 class="d" tabindex="-1">Order <span class="number">{{ number() }}</span></h1>
+      @let o = order();
+      @if (!o) {
+        @if (missing()) {
+          <div class="panel lone" animate.enter="rise">
+            <p class="h">We cannot find this order.</p>
+            @if (account.signedIn()) {
+              <p class="m">It is not one of the orders of this account.</p>
+            } @else {
+              <p class="m">
+                It may have been placed on another phone or computer.
+                <a class="lk" routerLink="/account">Sign in</a> with the number it was placed with to see it.
+              </p>
+            }
+            <a class="btn p" routerLink="/orders">See your orders</a>
+          </div>
+        } @else if (failed(); as f) {
+          <div class="panel lone" animate.enter="rise">
+            <p class="err" role="status">{{ f }}</p>
+            <button class="btn" type="button" (click)="load()">Try again</button>
+          </div>
+        } @else {
+          <p class="m wait">One moment…</p>
+        }
+      } @else {
+        @let t = o.total;
+        @let a = o.address;
+        <div class="grid">
+          <div class="main">
+            <section class="panel state" aria-labelledby="state" animate.enter="rise">
+              @switch (o.status) {
+                @case ('CONFIRMED') {
+                  <h2 class="h when" id="state">
+                    <ui-icon name="van" />
+                    <span>{{ arrives(o.arrival.date) }} {{ o.arrival.label }}</span>
+                  </h2>
+                  <p class="m">Placed {{ placedOn(o.placedAt) }}. Pay {{ t.door | rupees }} in cash when the parcel comes.</p>
+                }
+                @case ('WAITING') {
+                  <h2 class="h" id="state">Not placed yet</h2>
+                  <p>It waits for the code we texted to <b>{{ o.phone }}</b>. Type the code at the checkout to place it.</p>
+                  <a class="btn" routerLink="/checkout">Back to the checkout</a>
+                }
+                @default {
+                  <h2 class="h" id="state">Not placed</h2>
+                  <p>The code was not typed within 15 minutes, so this order was not placed. Nothing is paid.</p>
+                  <a class="btn" routerLink="/cart">Go to your cart</a>
+                }
+              }
+            </section>
+
+            <section class="panel" aria-labelledby="things" animate.enter="rise">
+              <h2 class="h" id="things">What you ordered</h2>
+              <ul class="lines">
+                @for (l of o.lines; track $index) {
+                  <li>
+                    <a class="pic" tabindex="-1" aria-hidden="true" [routerLink]="['/p', l.slug]" [queryParams]="kind(l)">
+                      @if (l.picture; as p) {
+                        <ui-photo [picture]="p" sizes="64px" [quiet]="true" />
+                      }
+                    </a>
+                    <a class="what" [routerLink]="['/p', l.slug]" [queryParams]="kind(l)">
+                      <span class="t">{{ l.name }}<span class="unseen">,</span></span>
+                      <span class="m small">{{ l.colour }}@if (l.size) {<!---->, size {{ l.size }}}</span>
+                    </a>
+                    <span class="end">
+                      <b class="money">{{ l.sum | rupees }}</b>
+                      <span class="m small money">{{ l.quantity }} × {{ l.each | rupees }}</span>
+                    </span>
+                  </li>
+                }
+              </ul>
+            </section>
+
+            <section class="panel" aria-labelledby="where" animate.enter="rise">
+              <h2 class="h" id="where">Where it goes</h2>
+              <address>
+                {{ a.name }}<br />
+                {{ a.house }}<br />
+                @if (a.area.trim()) {
+                  {{ a.area }}<br />
+                }
+                {{ a.city }}, {{ a.state }} {{ a.pin }}
+              </address>
+              <p class="m small">Mobile number {{ o.phone }}</p>
+            </section>
+          </div>
+
+          <aside class="panel sum" aria-labelledby="pay" animate.enter="rise">
+            <h2 class="h" id="pay">Payment</h2>
+            <dl>
+              <div>
+                <dt>Items ({{ count() }})</dt>
+                <dd>{{ t.items | rupees }}</dd>
+              </div>
+              <div>
+                <dt>Delivery</dt>
+                <dd>{{ isZero(t.delivery) ? 'Free' : (t.delivery | rupees) }}</dd>
+              </div>
+              <div class="door">
+                <dt>To pay in cash</dt>
+                <dd>{{ t.door | rupees }}</dd>
+              </div>
+            </dl>
+            <p class="cash">
+              <span class="mark" aria-hidden="true"><ui-icon name="tick" /></span>
+              <span>{{ o.payment }}</span>
+            </p>
+          </aside>
+        </div>
+      }
+    </div>
+  `,
+  styles: `
+    .page {
+      display: grid;
+      gap: 16px;
+      align-content: start;
+      padding-block: clamp(16px, 4vw, 40px) clamp(24px, 5vw, 56px);
+    }
+    p {
+      margin: 0;
+    }
+    .back {
+      justify-self: start;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .back ui-icon {
+      width: 18px;
+      height: 18px;
+    }
+    .number,
+    .money,
+    dd {
+      font-variant-numeric: tabular-nums;
+    }
+    .number {
+      letter-spacing: 0.02em;
+    }
+    .lone {
+      display: grid;
+      gap: 12px;
+      justify-items: start;
+      width: min(100%, 480px);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 24px;
+      align-items: start;
+    }
+    .main {
+      display: grid;
+      gap: 16px;
+    }
+    .main .panel,
+    .sum {
+      display: grid;
+      gap: 12px;
+      align-content: start;
+      justify-items: start;
+    }
+    .main .h,
+    .sum .h {
+      margin: 0;
+    }
+    .when {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .when ui-icon {
+      width: 24px;
+      height: 24px;
+      flex: none;
+    }
+    .lines {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      width: 100%;
+    }
+    .lines li {
+      display: grid;
+      grid-template-columns: 64px minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: start;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .lines li:first-child {
+      padding-top: 0;
+    }
+    .lines li:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+    .pic {
+      display: block;
+      width: 64px;
+      aspect-ratio: 1;
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: var(--s3);
+    }
+    .what {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-height: var(--tap);
+      text-decoration: none;
+      overflow-wrap: anywhere;
+    }
+    .t {
+      font-weight: 500;
+    }
+    .end {
+      display: grid;
+      justify-items: end;
+      gap: 2px;
+      white-space: nowrap;
+    }
+    address {
+      font-style: normal;
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      background: var(--s1);
+      overflow-wrap: anywhere;
+      justify-self: stretch;
+    }
+    .sum {
+      position: sticky;
+      top: calc(var(--head) + 16px);
+    }
+    dl {
+      display: grid;
+      gap: 4px;
+      margin: 0;
+      width: 100%;
+    }
+    dl div {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    dd {
+      margin: 0;
+    }
+    .door {
+      font-weight: 700;
+      font-size: 18px;
+      line-height: 28px;
+      padding-top: 8px;
+      margin-top: 4px;
+      border-top: 1px solid var(--line);
+    }
+    .cash {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+    }
+    .mark {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--acc);
+      color: var(--on);
+      display: grid;
+      place-items: center;
+    }
+    .mark ui-icon {
+      width: 16px;
+      height: 16px;
+    }
+    .small {
+      font-size: 14px;
+      line-height: 20px;
+    }
+    .rise {
+      animation: rise var(--t-move) var(--ease);
+    }
+    .wait {
+      animation: wait 0.6s 0.3s ease-in-out infinite alternate both;
+    }
+    @media (max-width: 860px) {
+      .grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+      }
+      .sum {
+        position: static;
+      }
+    }
+  `,
+})
+export class OrderScreen {
+  /** From the address: /orders/4H7K2M9P. */
+  readonly number = input.required<string>();
+
+  protected readonly account = inject(Account);
+  private readonly orders = inject(Orders);
+
+  /** Null until the server has said. */
+  protected readonly order = signal<OrderPage | null>(null);
+  protected readonly missing = signal(false);
+  protected readonly failed = signal('');
+  protected readonly count = computed(() => counted(this.order()?.lines ?? []));
+
+  protected readonly isZero = isZero;
+  protected readonly placedOn = placedOn;
+  protected readonly arrives = arrives;
+
+  /** Each load is its own: an answer to an older question does not overwrite a newer one. */
+  private asked = 0;
+
+  constructor() {
+    if (!isPlatformBrowser(inject(PLATFORM_ID))) return;
+    // another order in the address is another page
+    effect(() => {
+      this.number();
+      untracked(() => {
+        this.order.set(null);
+        this.missing.set(false);
+        void this.load();
+      });
+    });
+    // signed in or out in another tab, or the tab seen again: the order is asked for afresh, as the account sees it
+    let before: Shopper | null = null;
+    effect(() => {
+      const me = this.account.me();
+      if (before && me && me !== before) untracked(() => void this.load());
+      before = me;
+    });
+  }
+
+  protected async load(): Promise<void> {
+    const mine = ++this.asked;
+    this.failed.set('');
+    try {
+      const order = await this.orders.order(this.number());
+      if (mine !== this.asked) return;
+      this.missing.set(false);
+      this.order.set(order);
+    } catch (e) {
+      if (mine !== this.asked) return;
+      if (e instanceof Refused && e.status === 404) {
+        // not this browser's, or not this account's any more
+        this.order.set(null);
+        this.missing.set(true);
+      } else if (!this.order()) {
+        this.failed.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+      }
+    }
+  }
+
+  /** The colour and size the product page opens with. */
+  protected kind(l: OrderLine): Record<string, string> {
+    return l.size ? { colour: l.colour, size: l.size } : { colour: l.colour };
+  }
+}

@@ -1,6 +1,7 @@
 package app.shop.storefront;
 
 import java.time.Duration;
+import java.util.List;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -91,6 +92,15 @@ class OrderController {
             order = checkout.confirm(order, who.owner());
         }
         return checkout.placed(order, Duration.ZERO);
+    }
+
+    /**
+     * The orders of the browser that asks, newest first: those of its account, from every browser, or else those its
+     * guest placed. Only confirmed ones, at most 50.
+     */
+    @GetMapping("/orders")
+    List<OrderPage> orders(HttpServletRequest request) {
+        return checkout.orders(who(request));
     }
 
     @GetMapping("/orders/{number}")

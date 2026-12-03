@@ -3694,6 +3694,25 @@
       }
     },
     "/api/shop/orders" : {
+      "get" : {
+        "operationId" : "orders",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/OrderPage"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "order-controller" ]
+      },
       "post" : {
         "operationId" : "place",
         "requestBody" : {

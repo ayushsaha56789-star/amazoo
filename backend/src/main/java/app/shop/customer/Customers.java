@@ -1,5 +1,6 @@
 package app.shop.customer;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -21,6 +22,14 @@ public class Customers {
 
     Customers(JdbcClient jdbc) {
         this.jdbc = jdbc;
+    }
+
+    /** The account of a phone, when it has one. */
+    public Optional<Customer> find(Phone phone) {
+        return jdbc.sql("select id, owner from customer where phone = :phone")
+                .param("phone", phone.number())
+                .query((rs, n) -> new Customer(rs.getLong("id"), phone, rs.getObject("owner", UUID.class)))
+                .optional();
     }
 
     /** The account of a phone whose code was right; a new one the first time. */

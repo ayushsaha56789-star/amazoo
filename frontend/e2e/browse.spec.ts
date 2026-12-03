@@ -52,12 +52,10 @@ test('a product opened by its address has a way to the shop', async ({ page }) =
   await expect(heading(page)).toHaveText('What do you need today?');
 });
 
-test('the places that are not built yet say so', async ({ page }) => {
+test('the menu leads to the orders', async ({ page }) => {
   await open(page, '/');
-  for (const name of ['Orders']) {
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).click();
-    await expect(heading(page)).toHaveText(name);
-  }
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Orders' }).click();
+  await expect(heading(page)).toHaveText('Your orders');
 });
 
 test('the keyboard can skip the header', async ({ page }) => {

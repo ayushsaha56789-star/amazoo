@@ -93,7 +93,9 @@ type Said = Partial<Record<Box | 'code', string>>;
         @let o = placed()!;
         @let a = sent();
         <section class="panel done" aria-labelledby="done" animate.enter="rise">
-          <span class="seal" aria-hidden="true"><ui-icon name="tick" /></span>
+          <span class="seal" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path pathLength="1" d="M4 12.5l5.5 5.5L20 7" /></svg>
+          </span>
           <h2 class="h" id="done">Your order is placed.</h2>
           <p>Order number <b class="number">{{ o.number }}</b></p>
           <p>It arrives on <b>{{ o.arrival.label }}</b> at</p>
@@ -106,7 +108,21 @@ type Said = Partial<Record<Box | 'code', string>>;
             {{ a.city }}, {{ a.state }} {{ sixDigits(a.pin) }}
           </address>
           <p>Pay <b>{{ o.total.door | rupees }}</b> in cash when the parcel comes.</p>
-          <a class="btn p" routerLink="/">Keep shopping</a>
+          @if (!account.signedIn()) {
+            <div class="offer">
+              <p>
+                <b>See this order on any phone or computer.</b> Sign in with {{ o.phone }}. There is no password: we
+                text you a code.
+              </p>
+              <a class="btn" routerLink="/account" [state]="{ phone: a.phone, then: '/orders/' + o.number }">
+                Sign in with this number
+              </a>
+            </div>
+          }
+          <div class="next">
+            <a class="btn p" routerLink="/">Keep shopping</a>
+            <a class="btn" [routerLink]="['/orders', o.number]">See your order</a>
+          </div>
         </section>
       } @else if (!p.cart.lines.length) {
         <div class="panel lone" animate.enter="rise">
@@ -637,9 +653,41 @@ type Said = Partial<Record<Box | 'code', string>>;
       place-items: center;
       animation: pop var(--t-move) var(--ease) both;
     }
-    .seal ui-icon {
+    .seal svg {
       width: 28px;
       height: 28px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    /* the tick is drawn once the seal is there: a dash as long as the line, moved off it, and then onto it */
+    .seal path {
+      stroke-dasharray: 1 2;
+      animation: draw 300ms var(--ease) var(--t-move) both;
+    }
+    @keyframes draw {
+      from {
+        stroke-dashoffset: 1.05;
+      }
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+    .offer {
+      display: grid;
+      gap: 12px;
+      justify-items: start;
+      padding: 16px;
+      border-radius: var(--radius);
+      background: var(--s1);
+      justify-self: stretch;
+    }
+    .next {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
     }
     .number {
       font-variant-numeric: tabular-nums;

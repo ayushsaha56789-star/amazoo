@@ -11,9 +11,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import app.shop.cart.Carts;
 import app.shop.customer.Codes;
+import app.shop.customer.Customers;
 import app.shop.customer.Phone;
 import app.shop.customer.Sessions.Session;
 import app.shop.delivery.Area;
@@ -86,14 +88,17 @@ class Checkout {
     private final Orders orders;
     private final Delivery delivery;
     private final Codes codes;
+    private final Customers customers;
     private final Settings settings;
 
-    Checkout(Storefront storefront, Carts carts, Orders orders, Delivery delivery, Codes codes, Settings settings) {
+    Checkout(Storefront storefront, Carts carts, Orders orders, Delivery delivery, Codes codes, Customers customers,
+            Settings settings) {
         this.storefront = storefront;
         this.carts = carts;
         this.orders = orders;
         this.delivery = delivery;
         this.codes = codes;
+        this.customers = customers;
         this.settings = settings;
     }
 
@@ -205,7 +210,10 @@ class Checkout {
                 .orElseThrow(() -> new NotFound("There is no order " + number + " here."));
     }
 
-    /** Confirms an order whose code was right: its things are sold, and they leave the cart they came from. */
+    /**
+     * Confirms an order whose code was right: its things are sold, and they leave the cart they came from. When its
+     * number has an account, a guest's order is in that account at once, wherever it is signed in.
+     */
     @Transactional
     Orders.Order confirm(Orders.Order order, @Nullable UUID cart) {
         var done = orders.confirm(order.number());
@@ -213,7 +221,26 @@ class Checkout {
         done.lines().forEach(l -> bought.merge(l.variant(), l.quantity(), Integer::sum));
         carts.bought(cart == null ? order.owner() : cart,
                 UUID.nameUUIDFromBytes(("order:" + order.number()).getBytes(StandardCharsets.US_ASCII)), bought);
+        if (done.customer() == null) {
+            customers.find(new Phone(done.phone())).ifPresent(c -> orders.join(done.phone(), c.id()));
+        }
         return done;
+    }
+
+    /**
+     * The orders in a shopper's list, newest first: those of the account when signed in, or else those this browser
+     * placed as a guest. Each is just as its own page shows it.
+     */
+    List<OrderPage> orders(Who who) {
+        var session = who.session();
+        var list = session != null ? orders.ofCustomer(session.customer())
+                : who.owner() != null ? orders.ofCart(who.owner()) : List.<Orders.Order>of();
+        if (list.isEmpty()) {
+            return List.of();
+        }
+        var pictures = storefront.pictures(list.stream().flatMap(o -> o.lines().stream()).map(Orders.Line::variant)
+                .collect(Collectors.toSet()));
+        return list.stream().map(o -> page(o, pictures)).toList();
     }
 
     Placed placed(Orders.Order order, Duration again) {
@@ -225,7 +252,10 @@ class Checkout {
     }
 
     OrderPage page(Orders.Order order) {
-        var pictures = storefront.pictures(order.lines().stream().map(Orders.Line::variant).toList());
+        return page(order, storefront.pictures(order.lines().stream().map(Orders.Line::variant).toList()));
+    }
+
+    private OrderPage page(Orders.Order order, Map<Long, Picture> pictures) {
         var lines = order.lines().stream()
                 .map(l -> new OrderLine(l.slug(), l.name(), l.colour(), l.size(), pictures.get(l.variant()),
                         l.quantity(), text(l.price()), text(l.price().multiply(BigDecimal.valueOf(l.quantity())))))

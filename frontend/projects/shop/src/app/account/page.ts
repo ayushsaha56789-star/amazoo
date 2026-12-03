@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Icon, type InboxText, Messages } from 'ui';
 
 import { AlertList } from '../alerts/list';
@@ -252,6 +252,7 @@ export class AccountScreen {
   private readonly messages = inject(Messages);
   private readonly pages = inject(Pages);
   private readonly location = inject(Location);
+  private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
@@ -284,11 +285,24 @@ export class AccountScreen {
   /** The code that was tried last, so that the same one is not sent again by itself. */
   private tried = '';
 
+  /** The order whose "Thank you" sent the person here: it is shown once they are signed in, kept in the account. */
+  private then = '';
+
   constructor() {
     const title = inject(Title);
     const shop = inject(Shop);
     effect(() => title.setTitle(`${this.title()} - ${shop.info()?.name ?? 'Shop'}`));
     inject(DestroyRef).onDestroy(() => clearInterval(this.timer));
+    // the "Thank you" after an order sends the number of the order along, so that only "Send code" is left to press,
+    // and the order to go on to
+    if (this.browser) {
+      const state = (this.router.currentNavigation()?.extras.state ?? this.location.getState()) as {
+        phone?: unknown;
+        then?: unknown;
+      } | null;
+      if (typeof state?.phone === 'string') this.phone.set(ten(state.phone));
+      if (typeof state?.then === 'string' && state.then.startsWith('/orders/')) this.then = state.then;
+    }
   }
 
   /** Texts a code to the number; "again" when the person asks for a new one. */
@@ -343,8 +357,10 @@ export class AccountScreen {
       const welcome = await this.account.signIn(this.phone(), this.code());
       this.messages.say(welcomed(welcome.kept));
       this.start();
-      // back to where the shopping was; a page opened by itself shows the account
-      if (this.pages.hasPast()) this.location.back();
+      // on to the order whose "Thank you" sent the person here (going back would show its checkout, empty now); else back
+      // to where the shopping was; a page opened by itself shows the account
+      if (this.then) void this.router.navigateByUrl(this.then);
+      else if (this.pages.hasPast()) this.location.back();
       else this.after(() => this.heading().nativeElement.focus());
     } catch (e) {
       this.refuse(e, this.codeBox());
