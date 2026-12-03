@@ -9,6 +9,7 @@ import {
 } from '@angular/router';
 import type { ProductPage, Reel } from 'ui';
 
+import { Account } from './core/account';
 import { Refused } from './core/api';
 import { type Feed, type Goods, Shop } from './core/shop';
 import { Home } from './home/home';
@@ -82,6 +83,10 @@ const titled =
   () =>
     `${title} - ${inject(Shop).info()?.name ?? 'Shop'}`;
 
+/** The page itself keeps it right when the person signs in or out on it. */
+const accountTitle: ResolveFn<string> = () =>
+  `${inject(Account).signedIn() ? 'Your account' : 'Sign in'} - ${inject(Shop).info()?.name ?? 'Shop'}`;
+
 const soon = () => import('./pages/soon').then((m) => m.Soon);
 
 export const routes: Routes = [
@@ -111,6 +116,11 @@ export const routes: Routes = [
   },
   { path: 'orders', loadComponent: soon, title: titled('Orders'), data: { page: 'orders' } },
   { path: 'cart', loadComponent: () => import('./cart/page').then((m) => m.CartScreen), title: titled('Cart') },
+  {
+    path: 'account',
+    loadComponent: () => import('./account/page').then((m) => m.AccountScreen),
+    title: accountTitle,
+  },
   {
     path: 'trouble',
     loadComponent: () => import('./pages/trouble').then((m) => m.Trouble),

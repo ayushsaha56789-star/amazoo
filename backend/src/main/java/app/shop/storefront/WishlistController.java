@@ -22,7 +22,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The wishlist of the browser that asks. A thing in it is a product, by its web name, in one colour. */
+/**
+ * The wishlist of the browser that asks: of its account when it is signed in, else of its guest. A thing in it is a
+ * product, by its web name, in one colour.
+ */
 @RestController
 @RequestMapping("/api/shop/wishlist")
 class WishlistController {
@@ -31,7 +34,7 @@ class WishlistController {
     private final Carts carts;
     private final Catalogue catalogue;
     private final Storefront storefront;
-    private final Guests guests;
+    private final Shoppers shoppers;
 
     /**
      * Whether a product in one colour is saved, with its size if one is chosen. "key" is new for every change and the
@@ -42,17 +45,17 @@ class WishlistController {
     /** "quantity" of a saved thing go into the cart, 1 if it is not said; a thing that comes in sizes needs its size. */
     record Move(@Nullable String colour, @Nullable String size, @Nullable Integer quantity, @Nullable UUID key) {}
 
-    WishlistController(Wishes wishes, Carts carts, Catalogue catalogue, Storefront storefront, Guests guests) {
+    WishlistController(Wishes wishes, Carts carts, Catalogue catalogue, Storefront storefront, Shoppers shoppers) {
         this.wishes = wishes;
         this.carts = carts;
         this.catalogue = catalogue;
         this.storefront = storefront;
-        this.guests = guests;
+        this.shoppers = shoppers;
     }
 
     @GetMapping
     WishlistPage wishlist(HttpServletRequest request) {
-        return storefront.wishlist(guests.known(request).orElse(null));
+        return storefront.wishlist(shoppers.known(request).orElse(null));
     }
 
     @PutMapping("/{slug}")
@@ -64,7 +67,7 @@ class WishlistController {
         if (colour == null || saved == null || key == null) {
             throw new Refused("saved", "A change says which colour, whether it is saved, and has a key of its own.");
         }
-        var owner = guests.owner(request, response);
+        var owner = shoppers.owner(request, response);
         var product = catalogue.withSlug(slug);
         if (product.isEmpty() && !saved) {
             // what is gone from the shop is gone from every wishlist already
@@ -83,7 +86,7 @@ class WishlistController {
         if (colour == null || key == null) {
             throw new Refused("colour", "A move says which colour, and has a key of its own.");
         }
-        var owner = guests.owner(request, response);
+        var owner = shoppers.owner(request, response);
         long id = catalogue.withSlug(slug).orElseThrow(() -> new Refused("product", "This is not sold any more.")).id();
         var quantity = move.quantity();
         var list = wishes.toCart(owner, id, colour, sizeOf(move.size()), quantity == null ? 1 : quantity, key);

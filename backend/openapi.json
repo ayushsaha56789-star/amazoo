@@ -311,6 +311,38 @@
         "required" : [ "code" ],
         "type" : "object"
       },
+      "CodeAsk" : {
+        "properties" : {
+          "phone" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CodeSent" : {
+        "properties" : {
+          "again" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "phone" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "again", "phone" ],
+        "type" : "object"
+      },
+      "CodeTry" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "Colour" : {
         "properties" : {
           "hex" : {
@@ -456,6 +488,19 @@
           }
         },
         "required" : [ "alt", "height", "id", "tone", "width", "widths" ],
+        "type" : "object"
+      },
+      "InboxText" : {
+        "properties" : {
+          "at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "body" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "body" ],
         "type" : "object"
       },
       "Invitation" : {
@@ -1286,6 +1331,29 @@
         "required" : [ "cashLimit", "deliveryCharge", "departments", "examples", "freeFrom", "mostOfOne", "name", "place" ],
         "type" : "object"
       },
+      "Shopper" : {
+        "properties" : {
+          "notice" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "testInbox" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "notice", "testInbox" ],
+        "type" : "object"
+      },
+      "SignOut" : {
+        "properties" : {
+          "everywhere" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
       "Spares" : {
         "properties" : {
           "codes" : {
@@ -1399,6 +1467,18 @@
           }
         },
         "required" : [ "kind", "value" ],
+        "type" : "object"
+      },
+      "TestInbox" : {
+        "properties" : {
+          "texts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/InboxText"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "texts" ],
         "type" : "object"
       },
       "Token" : {
@@ -1635,6 +1715,19 @@
           }
         },
         "required" : [ "cards", "chips", "filters", "leftOut", "more", "near", "repairs", "total" ],
+        "type" : "object"
+      },
+      "Welcome" : {
+        "properties" : {
+          "kept" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "phone" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "kept", "phone" ],
         "type" : "object"
       },
       "WishChange" : {
@@ -3188,6 +3281,24 @@
         "tags" : [ "cart-controller" ]
       }
     },
+    "/api/shop/me" : {
+      "get" : {
+        "operationId" : "me_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Shopper"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "sign-in-controller" ]
+      }
+    },
     "/api/shop/missed" : {
       "post" : {
         "operationId" : "missed",
@@ -3354,6 +3465,116 @@
           }
         },
         "tags" : [ "storefront-controller" ]
+      }
+    },
+    "/api/shop/sign-in" : {
+      "post" : {
+        "operationId" : "signIn_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CodeTry"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Welcome"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "sign-in-controller" ]
+      }
+    },
+    "/api/shop/sign-in/code" : {
+      "post" : {
+        "operationId" : "code_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CodeAsk"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CodeSent"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "sign-in-controller" ]
+      }
+    },
+    "/api/shop/sign-out" : {
+      "post" : {
+        "operationId" : "signOut_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SignOut"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Shopper"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "sign-in-controller" ]
+      }
+    },
+    "/api/shop/test-inbox" : {
+      "get" : {
+        "operationId" : "testInbox",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "phone",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TestInbox"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "sign-in-controller" ]
       }
     },
     "/api/shop/videos" : {

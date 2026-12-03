@@ -71,6 +71,12 @@ export class Lists {
   private timer?: ReturnType<typeof setTimeout>;
   private asked = 0;
   private readonly answered: Record<ListName, number> = { cart: 0, wishlist: 0 };
+  /** While true, no change leaves: the browser is signing in or out. */
+  private held = false;
+  /** Questions up to this one were asked before the browser last signed in or out: about other lists. */
+  private since = 0;
+  /** Signed in or out: the next answer about the list is taken whatever its version, as versions count per list. */
+  private readonly other: Record<ListName, boolean> = { cart: false, wishlist: false };
   /** The lists this page shows: they are asked for again when the person comes back to it. */
   private readonly used = new Set<ListName>();
   private readonly tabs = this.browser && 'BroadcastChannel' in globalThis ? new BroadcastChannel('lists') : null;
@@ -103,6 +109,35 @@ export class Lists {
   }
 
   /**
+   * Holds the changes back while the browser signs in or out, so that none arrives in the middle: what is made
+   * meanwhile goes afterwards, to the lists the browser has then. Waits for the change on its way, a few seconds at most.
+   */
+  async hold(): Promise<void> {
+    this.held = true;
+    const until = Date.now() + PATIENCE;
+    while (this.flying && Date.now() < until) await new Promise((done) => setTimeout(done, 50));
+  }
+
+  /** Lets the changes go again. */
+  release(): void {
+    this.held = false;
+    this.send(true);
+  }
+
+  /**
+   * The browser signed in or out, so its cart and wishlist are other lists now: both are asked for again, and what the
+   * server says next is taken, whatever its version. Then the changes held back go.
+   */
+  restart(): void {
+    if (!this.browser) return;
+    this.since = this.asked;
+    this.other.cart = this.other.wishlist = true;
+    this.load('cart');
+    this.load('wishlist');
+    this.release();
+  }
+
+  /**
    * Adds a change, which shows at once. One that sets a thing takes the place of the last change of that thing while
    * that one has not left yet, so of quick presses only the last is sent.
    */
@@ -123,7 +158,7 @@ export class Lists {
       clearTimeout(this.timer);
       this.timer = undefined;
     }
-    if (this.flying || this.timer) return;
+    if (this.flying || this.timer || this.held) return;
     const change = this.changes()[0];
     if (!change) return;
     this.flying = change;
@@ -199,11 +234,17 @@ export class Lists {
 
   /**
    * Takes what the server said, unless something newer is known already: a later version of the list, or of the same
-   * version an answer to a later question, for example with a new PIN code. Other tabs send no ticket.
+   * version an answer to a later question, for example with a new PIN code. Other tabs send no ticket. An answer to a
+   * question asked before the browser signed in or out is about other lists, and is not taken.
    */
   private take<L extends ListName>(list: L, page: Pages[L], ticket = 0): boolean {
+    if (ticket && ticket <= this.since) return false;
     const now = this.pages[list]();
-    if (now && (page.version < now.version || (page.version === now.version && ticket < this.answered[list]))) return false;
+    const older =
+      !!now && (page.version < now.version || (page.version === now.version && ticket < this.answered[list]));
+    if (older && !this.other[list]) return false;
+    // only an answer of its own ends it, so that what another tab said meanwhile is not kept for the newest
+    if (ticket) this.other[list] = false;
     this.answered[list] = Math.max(this.answered[list], ticket);
     this.pages[list].set(page);
     return true;

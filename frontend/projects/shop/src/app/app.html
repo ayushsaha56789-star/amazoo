@@ -44,6 +44,9 @@
         }
       }
     </nav>
+    <a class="me" routerLink="/account" routerLinkActive #mine="routerLinkActive" [attr.aria-current]="mine.isActive ? 'page' : null">
+      <ui-icon name="person" />{{ account.signedIn() ? 'Account' : 'Sign in' }}
+    </a>
   </div>
   @if (busy()) {
     <i class="run" aria-hidden="true"></i>

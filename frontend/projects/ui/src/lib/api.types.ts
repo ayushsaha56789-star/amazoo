@@ -468,6 +468,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shop/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop/missed": {
         parameters: {
             query?: never;
@@ -524,6 +540,70 @@ export interface paths {
             cookie?: never;
         };
         get: operations["product"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["signIn_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/sign-in/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["code_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/sign-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["signOut_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/test-inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["testInbox"];
         put?: never;
         post?: never;
         delete?: never;
@@ -902,6 +982,18 @@ export interface components {
         Code: {
             code: string;
         };
+        CodeAsk: {
+            phone?: string;
+        };
+        CodeSent: {
+            /** Format: int32 */
+            again: number;
+            phone: string;
+        };
+        CodeTry: {
+            code?: string;
+            phone?: string;
+        };
         Colour: {
             hex: string;
             name: string;
@@ -949,6 +1041,11 @@ export interface components {
             /** Format: int32 */
             width: number;
             widths: number[];
+        };
+        InboxText: {
+            /** Format: date-time */
+            at: string;
+            body: string;
         };
         Invitation: {
             email: string;
@@ -1209,6 +1306,14 @@ export interface components {
             name: string;
             place: components["schemas"]["Place"];
         };
+        Shopper: {
+            notice: string;
+            phone?: string;
+            testInbox: boolean;
+        };
+        SignOut: {
+            everywhere?: boolean;
+        };
         Spares: {
             codes: string[];
         };
@@ -1247,6 +1352,9 @@ export interface components {
         TagText: {
             kind: string;
             value: string;
+        };
+        TestInbox: {
+            texts: components["schemas"]["InboxText"][];
         };
         Token: {
             token: string;
@@ -1313,6 +1421,11 @@ export interface components {
             repairs: components["schemas"]["Repair"][];
             /** Format: int32 */
             total: number;
+        };
+        Welcome: {
+            /** Format: int32 */
+            kept: number;
+            phone: string;
         };
         WishChange: {
             colour?: string;
@@ -1394,6 +1507,9 @@ export type Chip = components['schemas']['Chip'];
 export type Choice = components['schemas']['Choice'];
 export type Clip = components['schemas']['Clip'];
 export type Code = components['schemas']['Code'];
+export type CodeAsk = components['schemas']['CodeAsk'];
+export type CodeSent = components['schemas']['CodeSent'];
+export type CodeTry = components['schemas']['CodeTry'];
 export type Colour = components['schemas']['Colour'];
 export type Department = components['schemas']['Department'];
 export type DepartmentRow = components['schemas']['DepartmentRow'];
@@ -1402,6 +1518,7 @@ export type DoneText = components['schemas']['DoneText'];
 export type Filter = components['schemas']['Filter'];
 export type First = components['schemas']['First'];
 export type Image = components['schemas']['Image'];
+export type InboxText = components['schemas']['InboxText'];
 export type Invitation = components['schemas']['Invitation'];
 export type Invite = components['schemas']['Invite'];
 export type LabelLine = components['schemas']['LabelLine'];
@@ -1438,12 +1555,15 @@ export type Repair = components['schemas']['Repair'];
 export type RoleInfo = components['schemas']['RoleInfo'];
 export type Sequence = components['schemas']['Sequence'];
 export type ShopInfo = components['schemas']['ShopInfo'];
+export type Shopper = components['schemas']['Shopper'];
+export type SignOut = components['schemas']['SignOut'];
 export type Spares = components['schemas']['Spares'];
 export type StateText = components['schemas']['StateText'];
 export type StockList = components['schemas']['StockList'];
 export type StockRow = components['schemas']['StockRow'];
 export type StockText = components['schemas']['StockText'];
 export type TagText = components['schemas']['TagText'];
+export type TestInbox = components['schemas']['TestInbox'];
 export type Token = components['schemas']['Token'];
 export type Understood = components['schemas']['Understood'];
 export type VariantRow = components['schemas']['VariantRow'];
@@ -1453,6 +1573,7 @@ export type VideoRow = components['schemas']['VideoRow'];
 export type VideoText = components['schemas']['VideoText'];
 export type View = components['schemas']['View'];
 export type Wall = components['schemas']['Wall'];
+export type Welcome = components['schemas']['Welcome'];
 export type WishChange = components['schemas']['WishChange'];
 export type WishlistPage = components['schemas']['WishlistPage'];
 export type WishRow = components['schemas']['WishRow'];
@@ -2455,6 +2576,26 @@ export interface operations {
             };
         };
     };
+    me_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Shopper"];
+                };
+            };
+        };
+    };
     missed: {
         parameters: {
             query?: never;
@@ -2548,6 +2689,100 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ProductPage"];
+                };
+            };
+        };
+    };
+    signIn_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeTry"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Welcome"];
+                };
+            };
+        };
+    };
+    code_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CodeAsk"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CodeSent"];
+                };
+            };
+        };
+    };
+    signOut_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignOut"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Shopper"];
+                };
+            };
+        };
+    };
+    testInbox: {
+        parameters: {
+            query?: {
+                phone?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TestInbox"];
                 };
             };
         };

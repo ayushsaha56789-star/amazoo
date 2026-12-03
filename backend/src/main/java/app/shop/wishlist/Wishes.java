@@ -117,6 +117,49 @@ public class Wishes {
         return of(owner);
     }
 
+    /**
+     * A guest signed in: the things the guest saved join the wishlist of the account, and the guest's wishlist is gone.
+     * A thing saved in both is there once: the one with a size, or else the one saved first. Nothing is left out for
+     * the limit. Says how many things the guest had saved.
+     */
+    @Transactional
+    public int join(UUID from, UUID to) {
+        if (from.equals(to)) {
+            return 0;
+        }
+        jdbc.sql("insert into wishlist (owner) values (:o) on conflict do nothing").param("o", to).update();
+        // both wishlists wait for the changes before; always in the same order, so two joins never wait for each other
+        jdbc.sql("select owner from wishlist where owner in (:a, :b) order by owner for update")
+                .param("a", from).param("b", to).query(UUID.class).list();
+        int wishes = count(from);
+        // where both have the thing, the account's gives way when it was taken out, when only the guest's has a size,
+        // or when the guest saved it first
+        jdbc.sql("""
+                delete from wish a using wish g
+                where a.owner = :t and g.owner = :f and g.removed_at is null
+                  and a.product_id = g.product_id and a.colour = g.colour
+                  and (a.removed_at is not null
+                       or (a.size = '' and g.size <> '')
+                       or ((a.size = '') = (g.size = '') and g.saved_at < a.saved_at))
+                """)
+                .param("t", to).param("f", from).update();
+        jdbc.sql("""
+                insert into wish (owner, product_id, colour, size, price, saved_at)
+                select :t, product_id, colour, size, price, saved_at from wish where owner = :f and removed_at is null
+                on conflict do nothing
+                """)
+                .param("t", to).param("f", from).update();
+        // a change the browser sends again after signing in still counts once
+        jdbc.sql("""
+                insert into wishlist_change (owner, key, at) select :t, key, at from wishlist_change where owner = :f
+                on conflict do nothing
+                """)
+                .param("t", to).param("f", from).update();
+        end(to);
+        jdbc.sql("delete from wishlist where owner = :o").param("o", from).update();
+        return wishes;
+    }
+
     /** Starts a change of one wishlist, after the change before it. False when this very change was made already. */
     private boolean begin(UUID owner, UUID key) {
         jdbc.sql("insert into wishlist (owner) values (:o) on conflict do nothing").param("o", owner).update();

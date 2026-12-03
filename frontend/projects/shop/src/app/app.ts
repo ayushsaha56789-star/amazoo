@@ -6,6 +6,7 @@ import { filter, map } from 'rxjs';
 
 import { Drawer } from './cart/drawer';
 import { Sizes } from './cart/sizes';
+import { Account } from './core/account';
 import { Cart } from './core/cart';
 import { Pages } from './core/pages';
 import { takes } from './core/press';
@@ -20,7 +21,7 @@ const PLACES: { to: string; name: string; icon: IconName }[] = [
   { to: '/cart', name: 'Cart', icon: 'cart' },
 ];
 
-/** The frame around every page: five places at the top, on the phone at the bottom. */
+/** The frame around every page: five places at the top, on the phone at the bottom, and signing in at the top. */
 @Component({
   selector: 'shop-root',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, MessageBar, Drawer, Sizes],
@@ -54,6 +55,8 @@ export class App {
     const n = this.cart.count();
     return n ? `Cart, ${n} ${n === 1 ? 'thing' : 'things'}` : null;
   });
+
+  protected readonly account = inject(Account);
 
   protected readonly wishlist = inject(Wishlist);
   protected readonly wishlistName = computed(() => {

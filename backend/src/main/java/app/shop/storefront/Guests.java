@@ -40,10 +40,19 @@ class Guests {
     /** The guest who is asking, or a new one; either way the cookie is sent again. */
     UUID owner(HttpServletRequest request, HttpServletResponse response) {
         var owner = known(request).orElseGet(UUID::randomUUID);
-        var cookie = ResponseCookie.from(name, owner.toString()).path("/").maxAge(KEPT).httpOnly(true).secure(secure)
+        send(response, owner.toString(), KEPT);
+        return owner;
+    }
+
+    /** The browser forgets its guest: after signing in, when what the guest had is in the account, and when signing out. */
+    void forget(HttpServletResponse response) {
+        send(response, "", Duration.ZERO);
+    }
+
+    private void send(HttpServletResponse response, String value, Duration kept) {
+        var cookie = ResponseCookie.from(name, value).path("/").maxAge(kept).httpOnly(true).secure(secure)
                 .sameSite("Lax").build();
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
-        return owner;
     }
 
     private static Optional<UUID> uuid(String text) {

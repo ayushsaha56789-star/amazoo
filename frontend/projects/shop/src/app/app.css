@@ -70,7 +70,8 @@ nav {
   display: flex;
   gap: 4px;
 }
-nav a {
+nav a,
+.me {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -80,9 +81,14 @@ nav a {
   text-decoration: none;
   font-weight: 500;
 }
-nav a[aria-current] {
+nav a[aria-current],
+.me[aria-current] {
   background: var(--s3);
   font-weight: 600;
+}
+/* signing in stays at the top, on the phone too */
+.me {
+  white-space: nowrap;
 }
 /* how many things are in the cart; it jumps a little when the number changes */
 .bump {
@@ -96,7 +102,8 @@ footer {
 }
 
 @media (hover: hover) {
-  nav a:hover {
+  nav a:hover,
+  .me:hover {
     background: var(--s3);
   }
 }
@@ -106,10 +113,12 @@ footer {
   }
 }
 @media (max-width: 1000px) {
-  nav ui-icon {
+  nav ui-icon,
+  .me ui-icon {
     display: none;
   }
-  nav a {
+  nav a,
+  .me {
     padding: 0 8px;
   }
 }
@@ -144,9 +153,23 @@ footer {
     top: 2px;
     left: calc(50% + 4px);
   }
+  /* like the places at the bottom: the drawing above the word */
+  .me {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    min-height: 48px;
+    padding: 2px 8px;
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .me ui-icon {
+    display: inline-grid;
+  }
 }
 @media (max-width: 350px) {
-  nav a {
+  nav a,
+  .me {
     letter-spacing: -0.02em;
   }
 }

@@ -86,6 +86,43 @@ public class Carts {
         return of(owner);
     }
 
+    /**
+     * A guest signed in: the things in the guest's cart join the cart of the account, and the guest's cart is gone.
+     * Nothing is lost and nothing counts twice: a thing in both carts is there once, as many as the larger of the two,
+     * with the price and the place of the one put in first. Nothing is taken away for a limit either. Says how many
+     * things the guest had.
+     */
+    @Transactional
+    public int join(UUID from, UUID to) {
+        if (from.equals(to)) {
+            return 0;
+        }
+        jdbc.sql("insert into cart (owner) values (:o) on conflict do nothing").param("o", to).update();
+        // both carts wait for the changes before; always in the same order, so two joins never wait for each other
+        jdbc.sql("select owner from cart where owner in (:a, :b) order by owner for update")
+                .param("a", from).param("b", to).query(UUID.class).list();
+        int lines = lines(from);
+        jdbc.sql("""
+                insert into cart_line as l (owner, variant_id, quantity, price, added_at)
+                select :t, variant_id, quantity, price, added_at from cart_line where owner = :f and quantity > 0
+                on conflict (owner, variant_id) do update set
+                  quantity   = greatest(l.quantity, excluded.quantity),
+                  price      = case when l.quantity = 0 or excluded.added_at < l.added_at then excluded.price else l.price end,
+                  added_at   = case when l.quantity = 0 or excluded.added_at < l.added_at then excluded.added_at else l.added_at end,
+                  changed_at = now()
+                """)
+                .param("t", to).param("f", from).update();
+        // a change the browser sends again after signing in still counts once
+        jdbc.sql("""
+                insert into cart_change (owner, key, at) select :t, key, at from cart_change where owner = :f
+                on conflict do nothing
+                """)
+                .param("t", to).param("f", from).update();
+        jdbc.sql("update cart set version = version + 1, changed_at = now() where owner = :o").param("o", to).update();
+        jdbc.sql("delete from cart where owner = :o").param("o", from).update();
+        return lines;
+    }
+
     private void change(UUID owner, long variant, int quantity) {
         int most = settings.mostOfOne();
         if (quantity < 0 || quantity > most) {

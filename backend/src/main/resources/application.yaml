@@ -85,8 +85,11 @@ shop:
   media:
     folder: ../.local/media
   guest:
-    # the cookie that knows the cart of a guest; a laptop has no https
+    # the cookies that know the cart of a guest and a signed-in shopper; a laptop has no https
     secure: false
+  texts:
+    # nothing is really texted before phase 5: the sign-in page shows the texts of a number in a test inbox
+    test-inbox: true
   local:
     folder: ../.local
     database-port: 5433
@@ -105,3 +108,7 @@ spring:
 shop:
   local:
     samples: true
+  texts:
+    # Before phase 5 nothing is really texted, so the codes are shown in a test inbox: whoever can open this website
+    # can sign in with any number. Only for a website that is private; off once texts really go out.
+    test-inbox: true

@@ -1,0 +1,282 @@
+package app.shop.customer;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+import app.shop.messages.Outbox;
+import app.shop.platform.Refused;
+import app.shop.settings.Settings;
+
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The six-digit codes that sign a shopper in. A code works for ten minutes and for five tries, and signing in with one
+ * ends all the others of that phone.
+ *
+ * <p>Nobody can use the shop to flood a phone with texts, or to guess a code: each new code of a phone waits longer
+ * than the one before, from half a minute to an hour, and after eight a phone gets no more that day. One network gets
+ * fifty codes an hour and the whole shop five hundred, which also caps what the texts can cost.
+ */
+@Service
+public class Codes {
+
+    static final Duration GOOD_FOR = Duration.ofMinutes(10);
+    static final int TRIES = 5;
+    /** The wait after the first, the second, ... code of a phone that was not used. */
+    static final List<Duration> WAITS = List.of(Duration.ofSeconds(30), Duration.ofMinutes(1), Duration.ofMinutes(2),
+            Duration.ofMinutes(5), Duration.ofMinutes(10), Duration.ofMinutes(30), Duration.ofHours(1));
+    static final int MOST_A_DAY = 8;
+    static final int FROM_ONE_PLACE = 50;
+    static final int IN_ALL = 500;
+
+    private static final Pattern GROUP = Pattern.compile("[0-9a-f]{1,4}");
+
+    /** A code is on its way. Another can be asked for after "again". */
+    public record Sent(Phone phone, Duration again) {}
+
+    /** The codes of one phone that were not used: how many, the first and the latest, and the time now. */
+    private record Unused(int codes, @Nullable Instant first, @Nullable Instant latest, Instant now) {}
+
+    private record Live(long id, String hash, int tries) {}
+
+    private final JdbcClient jdbc;
+    private final Outbox outbox;
+    private final Settings settings;
+    /** Mixed into an address before it is hashed, so that the hashes kept cannot be turned back into addresses. */
+    private final String pepper = Tokens.token();
+
+    Codes(JdbcClient jdbc, Outbox outbox, Settings settings) {
+        this.jdbc = jdbc;
+        this.outbox = outbox;
+        this.settings = settings;
+    }
+
+    /** Texts a new code to the phone. "address" is where the request came from. */
+    @Transactional
+    public Sent send(Phone phone, String address) {
+        lock(phone);
+        jdbc.sql("delete from phone_code where sent_at < now() - interval '1 day'").update();
+        var unused = jdbc.sql("""
+                select count(*) as codes, min(sent_at) as first, max(sent_at) as latest, now() as now
+                from phone_code
+                where phone = :phone and used_at is null
+                """)
+                .param("phone", phone.number())
+                .query((rs, n) -> new Unused(rs.getInt("codes"), instant(rs, "first"), instant(rs, "latest"),
+                        rs.getTimestamp("now").toInstant()))
+                .single();
+        var now = unused.now();
+        if (unused.codes() > 0) {
+            var allowed = next(unused.codes(), whenever(unused.first(), now), whenever(unused.latest(), now));
+            if (now.isBefore(allowed)) {
+                throw new Refused("phone", "You can ask for a new code in " + words(Duration.between(now, allowed)) + ".");
+            }
+        }
+
+        var asker = asker(address);
+        var lastHour = jdbc.sql("""
+                select count(*) filter (where asker = :asker) as here, count(*) as everywhere
+                from phone_code
+                where sent_at > now() - interval '1 hour'
+                """)
+                .param("asker", asker)
+                .query((rs, n) -> new int[] {rs.getInt("here"), rs.getInt("everywhere")})
+                .single();
+        // The laptop and the tests ask from the laptop itself. A real shop sees the addresses of its shoppers, as long
+        // as the server in front of it passes them on; see the hosting part of the plan.
+        if (lastHour[0] >= FROM_ONE_PLACE && !loopback(address)) {
+            throw new Refused("phone", "Many codes were asked for from your network. Please try again in an hour.");
+        }
+        if (lastHour[1] >= IN_ALL) {
+            throw new Refused("phone", "Codes cannot be sent right now. Please try again in a few minutes.");
+        }
+
+        var code = Tokens.code();
+        jdbc.sql("""
+                insert into phone_code (phone, hash, asker, sent_at, until)
+                values (:phone, :hash, :asker, now(), now() + make_interval(mins => :minutes))
+                """)
+                .param("phone", phone.number())
+                .param("hash", hash(phone, code))
+                .param("asker", asker)
+                .param("minutes", (int) GOOD_FOR.toMinutes())
+                .update();
+        var shop = settings.shopName();
+        outbox.text(phone.number(), "sign-in", code + " is your " + shop + " sign-in code. It works for "
+                + GOOD_FOR.toMinutes() + " minutes. Nobody from " + shop + " will ever ask you for it.");
+
+        int codes = unused.codes() + 1;
+        var again = next(codes, whenever(unused.first(), now), now);
+        return new Sent(phone, Duration.between(now, again));
+    }
+
+    /**
+     * Checks a code that was typed in. A right one is used up, together with every other code of the phone; a wrong
+     * one counts as a try of each code that still works, and the tries stay counted although the answer is no.
+     */
+    @Transactional(noRollbackFor = Refused.class)
+    public void use(Phone phone, @Nullable String code) {
+        var typed = digits(code);
+        if (typed.length() != 6) {
+            throw new Refused("code", "The code has 6 digits.");
+        }
+        lock(phone);
+        var live = jdbc.sql("""
+                select id, hash, tries from phone_code
+                where phone = :phone and used_at is null and until > now() and tries < :tries
+                """)
+                .param("phone", phone.number())
+                .param("tries", TRIES)
+                .query((rs, n) -> new Live(rs.getLong("id"), rs.getString("hash"), rs.getInt("tries")))
+                .list();
+        if (live.isEmpty()) {
+            throw new Refused("code", "This code does not work any more. Please ask for a new one.");
+        }
+        var given = hash(phone, typed).getBytes(StandardCharsets.US_ASCII);
+        boolean right = false;
+        for (var c : live) {
+            // every code is compared, and in a time that does not depend on how much of it was right
+            right |= MessageDigest.isEqual(given, c.hash().getBytes(StandardCharsets.US_ASCII));
+        }
+        if (right) {
+            jdbc.sql("update phone_code set used_at = now() where phone = :phone and used_at is null")
+                    .param("phone", phone.number())
+                    .update();
+            return;
+        }
+        jdbc.sql("update phone_code set tries = tries + 1 where id in (:ids)")
+                .param("ids", live.stream().map(Live::id).toList())
+                .update();
+        int left = TRIES - 1 - live.stream().mapToInt(Live::tries).min().orElseThrow();
+        throw new Refused("code", left > 0
+                ? "That code is not right. " + left + (left == 1 ? " try" : " tries") + " left."
+                : "That code is not right. Please ask for a new code.");
+    }
+
+    /** One phone at a time, so that two requests at once cannot both get past a limit or a try. */
+    private void lock(Phone phone) {
+        jdbc.sql("select pg_advisory_xact_lock(hashtextextended(:key, 0))")
+                .param("key", "phone_code:" + phone.number())
+                .query((rs, n) -> n)
+                .single();
+    }
+
+    /** When a phone that has this many unused codes may have another. */
+    private static Instant next(int codes, Instant first, Instant latest) {
+        return codes >= MOST_A_DAY ? first.plus(Duration.ofDays(1)) : latest.plus(WAITS.get(codes - 1));
+    }
+
+    private static String hash(Phone phone, String code) {
+        return Tokens.hash(phone.number() + ":" + code);
+    }
+
+    /** Where a code was asked from, as a hash that cannot be read back. */
+    String asker(String address) {
+        return Tokens.hash(pepper + ":" + network(address));
+    }
+
+    /**
+     * The network of an address. With IPv4 that is the address; with IPv6 a home or an office has many addresses that
+     * share their first half, so it is that half. Read by hand, as a lookup could ask the internet about the address.
+     */
+    static String network(String address) {
+        var a = address.strip().toLowerCase(Locale.ROOT);
+        if (a.startsWith("[") && a.endsWith("]")) {
+            a = a.substring(1, a.length() - 1);
+        }
+        int zone = a.indexOf('%');
+        if (zone >= 0) {
+            a = a.substring(0, zone);
+        }
+        if (a.indexOf(':') < 0) {
+            return a;
+        }
+        var end = a.substring(a.lastIndexOf(':') + 1);
+        if (end.contains(".")) {
+            return end; // an IPv4 address written as IPv6, such as ::ffff:203.0.113.7
+        }
+        var halves = a.split("::", -1);
+        if (halves.length > 2) {
+            return a;
+        }
+        var groups = new ArrayList<String>(groups(halves[0]));
+        var rest = halves.length == 2 ? groups(halves[1]) : List.<String>of();
+        int missing = 8 - groups.size() - rest.size();
+        if (halves.length == 2 ? missing < 1 : missing != 0) {
+            return a;
+        }
+        for (int i = 0; i < missing; i++) {
+            groups.add("0");
+        }
+        groups.addAll(rest);
+        var half = new ArrayList<String>();
+        for (var g : groups.subList(0, 4)) {
+            if (!GROUP.matcher(g).matches()) {
+                return a;
+            }
+            half.add(Integer.toHexString(Integer.parseInt(g, 16)));
+        }
+        return String.join(":", half) + "::/64";
+    }
+
+    private static List<String> groups(String part) {
+        return part.isEmpty() ? List.of() : List.of(part.split(":", -1));
+    }
+
+    static boolean loopback(String address) {
+        var a = address.strip().toLowerCase(Locale.ROOT);
+        return a.startsWith("127.") || a.equals("::1") || a.equals("[::1]") || a.equals("0:0:0:0:0:0:0:1")
+                || a.startsWith("::ffff:127.");
+    }
+
+    /** The digits of a code as typed, in any script, with spaces or dashes between them; "" for anything else. */
+    static String digits(@Nullable String code) {
+        var digits = new StringBuilder();
+        for (int at = 0; code != null && at < code.length(); at = code.offsetByCodePoints(at, 1)) {
+            int c = code.codePointAt(at);
+            if (Character.isDigit(c)) {
+                digits.append(Character.digit(c, 10));
+            } else if (!Character.isWhitespace(c) && c != '-') {
+                return "";
+            }
+        }
+        return digits.toString();
+    }
+
+    /** A wait in words, rounded up: "30 seconds", "1 minute", "5 hours". */
+    static String words(Duration wait) {
+        long seconds = Math.max(1, (wait.toMillis() + 999) / 1000);
+        if (seconds < 60) {
+            return count(seconds, "second");
+        }
+        long minutes = (seconds + 59) / 60;
+        if (minutes < 60) {
+            return count(minutes, "minute");
+        }
+        return count((minutes + 59) / 60, "hour");
+    }
+
+    private static String count(long n, String unit) {
+        return n + " " + unit + (n == 1 ? "" : "s");
+    }
+
+    private static @Nullable Instant instant(ResultSet rs, String column) throws SQLException {
+        var t = rs.getTimestamp(column);
+        return t == null ? null : t.toInstant();
+    }
+
+    private static Instant whenever(@Nullable Instant at, Instant otherwise) {
+        return at == null ? otherwise : at;
+    }
+}
