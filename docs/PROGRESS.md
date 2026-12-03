@@ -7,16 +7,16 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | Phase | What | Built | Share | Waits for you | State |
 | --- | --- | --- | --- | --- | --- |
 | 0 | Design and foundation | 13 of 14 | 92 % | 3 | in work |
-| 1 | Browse and search | 16 of 17 | 94 % | 2 | in work |
+| 1 | Browse and search | 17 of 17 | 100 % | 2 | built, waits for you |
 | 2 | Cart, wishlist, account | 11 of 11 | 100 % | 1 | built, waits for you |
-| 3 | Checkout with cash on delivery | 9 of 9 | 100 % | 2 | built, waits for you |
+| 3 | Checkout with cash on delivery | 9 of 9 | 100 % | 0 | finished |
 | 4 | After the order | 0 of 10 | 0 % | 2 | not started |
 | 5 | Get ready | 0 of 8 | 0 % | 4 | not started |
 | 6 | Launch small, cash on delivery only | 0 of 3 | 0 % | 2 | not started |
 | 7 | Online payment | 0 of 4 | 0 % | 1 | not started |
 | 8 | Grow | 0 of 8 | 0 % | 1 | not started |
 | 9 | Other sellers | 0 of 5 | 0 % | 1 | not started |
-|  | **Whole project** | 49 of 89 | **55 %** | 19 |  |
+|  | **Whole project** | 50 of 89 | **56 %** | 17 |  |
 <!-- table:end -->
 
 ## Phase 0: Design and foundation
@@ -48,7 +48,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 - [x] The text of every page can be read before any script has loaded
 - [x] Server: search in normal words, with spelling help
 - [x] Shop: search page with chips that can be removed
-- [ ] Spoken search, where the browser can
+- [x] Spoken search, where the browser can
 - [x] Filters, with country of origin
 - [x] Short product videos, muted, with captions
 - [x] The photo grows into the product page
@@ -90,8 +90,8 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 - [x] The same total in the cart, at checkout and on the invoice
 - [x] The drawn tick when the order is placed
 - [x] All tests pass, and the phase is on GitHub
-- [ ] **(you)** A courier with cash on delivery, and the PIN codes you serve
-- [ ] **(you)** The return policy and the largest cash order
+- [x] **(you)** A courier with cash on delivery, and the PIN codes you serve
+- [x] **(you)** The return policy and the largest cash order
 
 ## Phase 4: After the order
 
