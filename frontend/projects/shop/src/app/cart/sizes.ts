@@ -1,6 +1,7 @@
 import { afterRenderEffect, Component, computed, inject, linkedSignal, resource, viewChild } from '@angular/core';
 import { type Choice, Messages, Rupees, Sheet } from 'ui';
 
+import { Alerts, named } from '../core/alerts';
 import { Cart, type Choosing } from '../core/cart';
 import { Shop } from '../core/shop';
 import { Wishlist } from '../core/wishlist';
@@ -91,6 +92,7 @@ export class Sizes {
   private readonly wishlist = inject(Wishlist);
   private readonly shop = inject(Shop);
   private readonly messages = inject(Messages);
+  private readonly alerts = inject(Alerts);
   private readonly sheet = viewChild.required(Sheet);
 
   /** The product asked about, kept while the sheet slides away so it does not empty itself on the way out. */
@@ -114,15 +116,24 @@ export class Sizes {
   }
 
   protected pick(c: Choice): void {
+    const card = this.shown();
     if (c.soldOut) {
-      this.messages.say(`Size ${c.size} is sold out.`);
+      const tell = card ? { label: 'Tell me when it is back', run: () => this.tell(card, c) } : undefined;
+      this.messages.say(`Size ${c.size} is sold out.`, tell);
       return;
     }
-    const moving = this.shown()?.moving;
+    const moving = card?.moving;
     // the sheet goes first, so that the message that follows shows on the page, once
     this.sheet().close();
     this.cart.choosing.set(null);
     if (moving) this.wishlist.move(moving, c.id, c.size);
     else this.cart.add(c.id);
+  }
+
+  /** "Tell me when it is back" for a size that is sold out: this sheet makes way for the one that asks. */
+  private tell(card: Choosing, c: Choice): void {
+    this.sheet().close();
+    this.cart.choosing.set(null);
+    this.alerts.open({ variant: c.id, name: named(card.name, card.colour, c.size) });
   }
 }

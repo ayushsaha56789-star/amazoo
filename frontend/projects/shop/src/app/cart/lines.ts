@@ -2,6 +2,8 @@ import { afterNextRender, Component, computed, ElementRef, inject, Injector, sig
 import { RouterLink } from '@angular/router';
 import { type CartLine, Photo, rupees, Rupees } from 'ui';
 
+import { TellMe } from '../alerts/tell-me';
+import { named } from '../core/alerts';
 import { canHave, Cart } from '../core/cart';
 import { Wishlist } from '../core/wishlist';
 import { Counter } from './counter';
@@ -30,7 +32,7 @@ interface Gone {
  */
 @Component({
   selector: 'shop-cart-lines',
-  imports: [RouterLink, Photo, Rupees, Counter],
+  imports: [RouterLink, Photo, Rupees, Counter, TellMe],
   template: `
     @if (!cart.page()) {
       <p class="m wait">One moment…</p>
@@ -67,6 +69,9 @@ interface Gone {
                 }
                 @if (note(l); as n) {
                   <span class="warn">{{ n }}</span>
+                }
+                @if (l.stand === 'SOLD_OUT') {
+                  <shop-tell-me class="later" [variant]="l.variant" [name]="named(l.name, l.colour, l.size)" />
                 }
                 @if (news(l); as n) {
                   <span class="news">{{ n }}</span>
@@ -234,6 +239,8 @@ export class Lines {
   protected kindParams(l: CartLine): Record<string, string> {
     return l.size ? { colour: l.colour, size: l.size } : { colour: l.colour };
   }
+
+  protected readonly named = named;
 
   /** Sold out or not sold any more: it stays, so it is not forgotten, but nothing of it is counted. */
   protected counted(l: CartLine): boolean {

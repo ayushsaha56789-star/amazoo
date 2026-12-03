@@ -13,6 +13,8 @@ import { RouterLink } from '@angular/router';
 import { Icon, Photo, rupees, Rupees, type WishRow } from 'ui';
 
 import { paise, text } from '../cart/money';
+import { TellMe } from '../alerts/tell-me';
+import { named } from '../core/alerts';
 import { Cart } from '../core/cart';
 import { rowId, Wishlist } from '../core/wishlist';
 
@@ -44,7 +46,7 @@ interface Shown {
  */
 @Component({
   selector: 'shop-wishlist',
-  imports: [RouterLink, Icon, Photo, Rupees],
+  imports: [RouterLink, Icon, Photo, Rupees, TellMe],
   template: `
     <div class="in">
       <div class="top">
@@ -91,6 +93,9 @@ interface Shown {
                   }
                   @if (note(row); as n) {
                     <span class="note">{{ n }}</span>
+                  }
+                  @if (row.stand === 'SOLD_OUT' && row.variant) {
+                    <shop-tell-me class="tell" [variant]="row.variant" [name]="named(row.name, row.colour, row.size)" />
                   }
                   @if (r.action === 'cart') {
                     <span class="note">In your cart.</span>
@@ -173,6 +178,9 @@ interface Shown {
       min-width: 0;
       font-size: 14px;
       line-height: 20px;
+    }
+    .tell {
+      align-self: start;
     }
     .nm {
       display: flex;
@@ -294,6 +302,8 @@ export class WishlistScreen {
       setTimeout(() => this.focusNext(was.at));
     });
   }
+
+  protected readonly named = named;
 
   protected kind(row: WishRow): Record<string, string> {
     return row.size ? { colour: row.colour, size: row.size } : { colour: row.colour };

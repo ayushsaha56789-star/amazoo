@@ -4,9 +4,11 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { Icon, type IconName, MessageBar } from 'ui';
 import { filter, map } from 'rxjs';
 
+import { AlertSheet } from './alerts/sheet';
 import { Drawer } from './cart/drawer';
 import { Sizes } from './cart/sizes';
 import { Account } from './core/account';
+import { Alerts } from './core/alerts';
 import { Cart } from './core/cart';
 import { Pages } from './core/pages';
 import { takes } from './core/press';
@@ -24,7 +26,7 @@ const PLACES: { to: string; name: string; icon: IconName }[] = [
 /** The frame around every page: five places at the top, on the phone at the bottom, and signing in at the top. */
 @Component({
   selector: 'shop-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, MessageBar, Drawer, Sizes],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, MessageBar, Drawer, Sizes, AlertSheet],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -57,6 +59,7 @@ export class App {
   });
 
   protected readonly account = inject(Account);
+  protected readonly alerts = inject(Alerts);
 
   protected readonly wishlist = inject(Wishlist);
   protected readonly wishlistName = computed(() => {

@@ -15,7 +15,9 @@ import { Meta } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { type Colour, Icon, isZero, Messages, type ProductPage, Rupees } from 'ui';
 
+import { TellMe } from '../alerts/tell-me';
 import { Counter } from '../cart/counter';
+import { named } from '../core/alerts';
 import { API_BASE } from '../core/api';
 import { Pages } from '../core/pages';
 import { takes } from '../core/press';
@@ -30,7 +32,7 @@ const TODAY = makeStateKey<string>('today');
 
 @Component({
   selector: 'shop-product',
-  imports: [RouterLink, Icon, Rupees, Missing, Chart, Gallery, PinBox, Counter, Heart],
+  imports: [RouterLink, Icon, Rupees, Missing, Chart, Gallery, PinBox, Counter, Heart, TellMe],
   templateUrl: './product.html',
   styleUrl: './product.css',
 })
@@ -59,7 +61,7 @@ export class Product {
     source: this.product,
     computation: (p) => {
       const ofColour = p?.choices.filter((c) => c.colour === this.chosen()?.name);
-      return ofColour?.find((c) => c.size === this.size() && !c.soldOut)?.size ?? '';
+      return ofColour?.find((c) => c.size === this.size())?.size ?? '';
     },
   });
   /** The photo of another colour covers the old one. A page that opens shows its photo at once. */
@@ -87,6 +89,12 @@ export class Product {
   });
   /** Nothing of the chosen colour can be had. */
   protected readonly soldOut = computed(() => this.ofColour().every((c) => c.soldOut));
+  /** The chosen kind is sold out, and where there are sizes a size is chosen: "Tell me when it is back" asks about it. */
+  protected readonly missing = computed(() => {
+    const c = this.shown();
+    return !c?.soldOut || (this.page()?.sizes.length && !this.picked()) ? null : c;
+  });
+  protected readonly named = named;
 
   private readonly sizeGroup = viewChild<ElementRef<HTMLElement>>('sizeGroup');
 
@@ -100,7 +108,8 @@ export class Product {
   protected choose(colour: Colour): void {
     this.turned.set(true);
     this.chosen.set(colour);
-    this.pick(this.gone()[this.picked()] ? '' : this.picked());
+    // the chosen size stays where the colour comes in it, also when it is sold out there
+    this.pick(this.ofColour().some((c) => c.size === this.picked()) ? this.picked() : '');
   }
 
   /** The address keeps what is chosen, so a reload or a shared link shows the same. */
@@ -119,7 +128,7 @@ export class Product {
     this.messages.say('Choose a size first.');
     const group = this.sizeGroup()?.nativeElement;
     if (!group) return;
-    group.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    group.querySelector<HTMLButtonElement>('button:not(.no)')?.focus();
     if (group.ownerDocument.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     group.animate(
       [{ transform: 'none' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }],

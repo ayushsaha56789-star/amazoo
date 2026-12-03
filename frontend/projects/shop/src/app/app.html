@@ -67,4 +67,8 @@
   <shop-cart-drawer />
 }
 <shop-sizes />
+<!-- "Tell me when it is back" comes the first time it is asked for -->
+@defer (when alerts.asking(); prefetch on idle) {
+  <shop-alert-sheet />
+}
 <ui-message-bar />

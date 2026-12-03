@@ -16,6 +16,7 @@ import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { Icon, type InboxText, Messages } from 'ui';
 
+import { AlertList } from '../alerts/list';
 import { Account } from '../core/account';
 import { Refused } from '../core/api';
 import { Pages } from '../core/pages';
@@ -30,7 +31,7 @@ const GOOD_FOR = 9 * 60_000;
  */
 @Component({
   selector: 'shop-account',
-  imports: [RouterLink, Icon],
+  imports: [RouterLink, Icon, AlertList],
   template: `
     <div class="in page">
       <h1 #heading class="d" tabindex="-1">{{ title() }}</h1>
@@ -49,6 +50,7 @@ const GOOD_FOR = 9 * 60_000;
           <a class="chip" routerLink="/orders"><ui-icon name="box" />Your orders</a>
           <a class="chip" routerLink="/wishlist"><ui-icon name="heart" />Your wishlist</a>
         </div>
+        <shop-alert-list />
         <section class="out" animate.enter="rise">
           <button class="btn" type="button" [disabled]="busy()" (click)="signOut(false)">Sign out</button>
           <div>

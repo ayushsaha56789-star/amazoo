@@ -110,11 +110,16 @@ test('a colour changes the photo', async ({ page }) => {
   await expect(page.getByText('Colour: Blue')).toBeVisible();
 });
 
-test('a size that is sold out cannot be chosen', async ({ page }) => {
+test('a size that is sold out can be chosen, to be told when it is back', async ({ page }) => {
   await open(page, '/p/cotton-kurta');
-  await expect(page.getByRole('button', { name: 'XL, sold out' })).toBeDisabled();
+  const tellMe = page.getByRole('button', { name: 'Tell me when it is back' });
+  await page.getByRole('button', { name: 'XL, sold out' }).click();
+  await expect(page.getByRole('button', { name: 'XL, sold out' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Size XL is sold out.')).toBeVisible();
+  await expect(tellMe).toBeVisible();
   await page.getByRole('button', { name: 'M', exact: true }).click();
   await expect(page.getByRole('button', { name: 'M', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(tellMe).toHaveCount(0);
 });
 
 test('the parts of the price are shown', async ({ page }) => {

@@ -15,6 +15,74 @@
         "required" : [ "password", "token" ],
         "type" : "object"
       },
+      "AlertChange" : {
+        "properties" : {
+          "wanted" : {
+            "type" : "boolean"
+          },
+          "words" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "AlertOffer" : {
+        "properties" : {
+          "variant" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "waiting" : {
+            "type" : "boolean"
+          },
+          "words" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "variant", "waiting", "words" ],
+        "type" : "object"
+      },
+      "AlertRow" : {
+        "properties" : {
+          "asked" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "colour" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "onSale" : {
+            "type" : "boolean"
+          },
+          "size" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "variant" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "asked", "colour", "name", "onSale", "size", "slug", "variant" ],
+        "type" : "object"
+      },
+      "AlertsPage" : {
+        "properties" : {
+          "rows" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AlertRow"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "rows" ],
+        "type" : "object"
+      },
       "Arrival" : {
         "properties" : {
           "date" : {
@@ -2289,7 +2357,7 @@
         "tags" : [ "product-controller" ]
       },
       "put" : {
-        "operationId" : "change_2",
+        "operationId" : "change_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2822,7 +2890,7 @@
     },
     "/api/admin/staff/{id}" : {
       "put" : {
-        "operationId" : "change_1",
+        "operationId" : "change_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3106,7 +3174,7 @@
         "tags" : [ "word-controller" ]
       },
       "put" : {
-        "operationId" : "change",
+        "operationId" : "change_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3165,6 +3233,86 @@
           }
         },
         "tags" : [ "storefront-controller" ]
+      }
+    },
+    "/api/shop/alerts" : {
+      "get" : {
+        "operationId" : "alerts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AlertsPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "alert-controller" ]
+      }
+    },
+    "/api/shop/alerts/{variant}" : {
+      "get" : {
+        "operationId" : "offer",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "variant",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AlertOffer"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "alert-controller" ]
+      },
+      "put" : {
+        "operationId" : "change",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "variant",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AlertChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AlertsPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "alert-controller" ]
       }
     },
     "/api/shop/cart" : {

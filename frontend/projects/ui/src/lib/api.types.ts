@@ -92,7 +92,7 @@ export interface paths {
             cookie?: never;
         };
         get: operations["form"];
-        put: operations["change_2"];
+        put: operations["change_3"];
         post?: never;
         delete?: never;
         options?: never;
@@ -268,7 +268,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["change_1"];
+        put: operations["change_2"];
         post?: never;
         delete?: never;
         options?: never;
@@ -380,7 +380,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["change"];
+        put: operations["change_1"];
         post?: never;
         delete: operations["remove"];
         options?: never;
@@ -413,6 +413,38 @@ export interface paths {
         };
         get: operations["shop"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["alerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/alerts/{variant}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["offer"];
+        put: operations["change"];
         post?: never;
         delete?: never;
         options?: never;
@@ -875,6 +907,30 @@ export interface components {
         Accept: {
             password: string;
             token: string;
+        };
+        AlertChange: {
+            wanted?: boolean;
+            words?: string;
+        };
+        AlertOffer: {
+            /** Format: int64 */
+            variant: number;
+            waiting: boolean;
+            words: string;
+        };
+        AlertRow: {
+            /** Format: date-time */
+            asked: string;
+            colour: string;
+            name: string;
+            onSale: boolean;
+            size: string;
+            slug: string;
+            /** Format: int64 */
+            variant: number;
+        };
+        AlertsPage: {
+            rows: components["schemas"]["AlertRow"][];
         };
         Arrival: {
             /** Format: date */
@@ -1495,6 +1551,10 @@ export interface components {
     pathItems: never;
 }
 export type Accept = components['schemas']['Accept'];
+export type AlertChange = components['schemas']['AlertChange'];
+export type AlertOffer = components['schemas']['AlertOffer'];
+export type AlertRow = components['schemas']['AlertRow'];
+export type AlertsPage = components['schemas']['AlertsPage'];
 export type Arrival = components['schemas']['Arrival'];
 export type Card = components['schemas']['Card'];
 export type CartChange = components['schemas']['CartChange'];
@@ -1823,7 +1883,7 @@ export interface operations {
             };
         };
     };
-    change_2: {
+    change_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -2222,7 +2282,7 @@ export interface operations {
             };
         };
     };
-    change_1: {
+    change_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -2406,7 +2466,7 @@ export interface operations {
             };
         };
     };
-    change: {
+    change_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -2494,6 +2554,74 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ShopInfo"];
+                };
+            };
+        };
+    };
+    alerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AlertsPage"];
+                };
+            };
+        };
+    };
+    offer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                variant: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AlertOffer"];
+                };
+            };
+        };
+    };
+    change: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                variant: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AlertsPage"];
                 };
             };
         };

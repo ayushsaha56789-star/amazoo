@@ -55,7 +55,7 @@
               @for (s of p.sizes; track s) {
                 <button
                   type="button"
-                  [disabled]="gone()[s]"
+                  [class.no]="gone()[s]"
                   [attr.aria-pressed]="s === picked()"
                   [attr.aria-label]="gone()[s] ? s + ', sold out' : null"
                   (click)="pick(s)"
@@ -67,8 +67,11 @@
           </div>
         }
         <div class="act">
-          @if (soldOut()) {
-            <p class="out">Sold out.</p>
+          @if (missing(); as m) {
+            <p class="out gone">{{ m.size ? 'Size ' + m.size + ' is sold out.' : 'Sold out.' }}</p>
+            <shop-tell-me class="buy" [main]="true" [variant]="m.id" [name]="named(p.name, m.colour, m.size)" />
+          } @else if (soldOut()) {
+            <p class="out">Sold out in this colour. Choose your size to be told when it is back.</p>
           } @else {
             <shop-counter
               class="buy"

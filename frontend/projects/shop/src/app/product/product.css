@@ -70,6 +70,9 @@
 .act shop-heart {
   flex: 1 1 160px;
 }
+.out.gone {
+  flex-basis: 100%;
+}
 .out {
   margin: 0;
   font-weight: 600;
@@ -122,11 +125,16 @@
   color: var(--on);
   font-weight: 600;
 }
-.sz button:disabled {
+/* a size that is sold out can still be chosen, to be told when it is back */
+.sz button.no {
+  border-style: dashed;
   color: var(--mut);
   background: none;
   text-decoration: line-through;
-  cursor: not-allowed;
+}
+.sz button.no[aria-pressed='true'] {
+  border: 2px dashed var(--acc);
+  color: inherit;
 }
 .text {
   display: grid;
@@ -169,7 +177,7 @@
     background: #e8e8e8;
   }
   .sw button:hover,
-  .sz button:hover:not(:disabled, [aria-pressed='true']) {
+  .sz button:hover:not([aria-pressed='true']) {
     background: var(--s3);
   }
 }
