@@ -20,6 +20,25 @@ public final class States {
             "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand",
             "West Bengal");
 
+    /**
+     * The GST code of each, as the first two digits of a GSTIN and on a tax invoice. Andhra Pradesh has had 37 since
+     * Telangana became a state; Dadra and Nagar Haveli and Daman and Diu has 26 since the two became one.
+     */
+    private static final Map<String, String> GST_CODES = Map.ofEntries(Map.entry("Jammu and Kashmir", "01"),
+            Map.entry("Himachal Pradesh", "02"), Map.entry("Punjab", "03"), Map.entry("Chandigarh", "04"),
+            Map.entry("Uttarakhand", "05"), Map.entry("Haryana", "06"), Map.entry("Delhi", "07"),
+            Map.entry("Rajasthan", "08"), Map.entry("Uttar Pradesh", "09"), Map.entry("Bihar", "10"),
+            Map.entry("Sikkim", "11"), Map.entry("Arunachal Pradesh", "12"), Map.entry("Nagaland", "13"),
+            Map.entry("Manipur", "14"), Map.entry("Mizoram", "15"), Map.entry("Tripura", "16"),
+            Map.entry("Meghalaya", "17"), Map.entry("Assam", "18"), Map.entry("West Bengal", "19"),
+            Map.entry("Jharkhand", "20"), Map.entry("Odisha", "21"), Map.entry("Chhattisgarh", "22"),
+            Map.entry("Madhya Pradesh", "23"), Map.entry("Gujarat", "24"),
+            Map.entry("Dadra and Nagar Haveli and Daman and Diu", "26"), Map.entry("Maharashtra", "27"),
+            Map.entry("Karnataka", "29"), Map.entry("Goa", "30"), Map.entry("Lakshadweep", "31"),
+            Map.entry("Kerala", "32"), Map.entry("Tamil Nadu", "33"), Map.entry("Puducherry", "34"),
+            Map.entry("Andaman and Nicobar Islands", "35"), Map.entry("Telangana", "36"),
+            Map.entry("Andhra Pradesh", "37"), Map.entry("Ladakh", "38"));
+
     /** The start of a PIN code and its state; "" where it cannot be told. The longest start that fits wins. */
     private static final Map<String, String> BY_START = new HashMap<>();
 
@@ -91,6 +110,16 @@ public final class States {
     public static Optional<String> named(String typed) {
         var wanted = typed.strip().replaceAll("\\s+", " ");
         return ALL.stream().filter(s -> s.equalsIgnoreCase(wanted)).findFirst();
+    }
+
+    /** The GST code of a state of the list: "29" for Karnataka. */
+    public static Optional<String> gstCode(String state) {
+        return Optional.ofNullable(GST_CODES.get(state));
+    }
+
+    /** The state of a GST code: "Karnataka" for "29". */
+    public static Optional<String> ofGstCode(String code) {
+        return GST_CODES.entrySet().stream().filter(e -> e.getValue().equals(code)).map(Map.Entry::getKey).findFirst();
     }
 
     private static void range(int from, int to, String state) {

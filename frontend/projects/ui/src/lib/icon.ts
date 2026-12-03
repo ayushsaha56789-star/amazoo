@@ -21,6 +21,7 @@ const ICONS = {
   filter: 'M4 7h16M7 12h10M10 17h4',
   start: 'M8 5l11 7-11 7z',
   pause: 'M8.5 5v14M15.5 5v14',
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
 } as const;
 
 export type IconName = keyof typeof ICONS;

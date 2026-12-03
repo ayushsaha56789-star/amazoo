@@ -540,6 +540,9 @@ class StaffTests {
         if (path.matches("/api/admin/(staff|log)(/.*)?")) {
             return owner;
         }
+        if (method == RequestMethod.GET && path.matches("/api/admin/orders/[^/]+/invoice")) {
+            return Set.of(Role.OWNER, Role.PACKING, Role.MONEY);
+        }
         if (path.matches("/api/admin/orders(/.*)?")) {
             return Set.of(Role.OWNER, Role.PACKING);
         }

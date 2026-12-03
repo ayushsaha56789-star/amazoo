@@ -161,12 +161,14 @@ public class Orders {
     private final JdbcClient jdbc;
     private final Holds holds;
     private final OrderTexts texts;
+    private final Invoices invoices;
     private final SecureRandom random = new SecureRandom();
 
-    Orders(JdbcClient jdbc, Holds holds, OrderTexts texts) {
+    Orders(JdbcClient jdbc, Holds holds, OrderTexts texts, Invoices invoices) {
         this.jdbc = jdbc;
         this.holds = holds;
         this.texts = texts;
+        this.invoices = invoices;
     }
 
     /** One order at a time for one cart: a second tap waits for the first, and then finds its order by the key. */
@@ -366,7 +368,10 @@ public class Orders {
         return order;
     }
 
-    /** The things are in their box, waiting for the courier. The shopper gets no text: nothing changes for them. */
+    /**
+     * The things are in their box, waiting for the courier, and the order has its invoice: it goes in the box. The
+     * shopper gets no text: nothing changes for them.
+     */
     @Transactional
     public Moved pack(long number) {
         var head = locked(number);
@@ -374,6 +379,7 @@ public class Orders {
             return unmoved(number);
         }
         allowed(head, Status.PACKED, Status.CONFIRMED);
+        invoices.issue(head.id());
         move(head, Status.PACKED);
         return new Moved(withNumber(number).orElseThrow(), true);
     }
@@ -455,7 +461,8 @@ public class Orders {
 
     /**
      * Cancelled before it left the shop: what it sold can be bought again, and nothing is to be paid. The shop always
-     * says why, and its shopper reads it; the shopper's own reason may be empty. "reason" comes tidied.
+     * says why, and its shopper reads it; the shopper's own reason may be empty. "reason" comes tidied. An invoice
+     * made at packing stays, marked cancelled.
      */
     @Transactional
     public Moved cancel(long number, By by, String reason) {
@@ -471,6 +478,9 @@ public class Orders {
         }
         allowed(head, Status.CANCELLED, Status.CONFIRMED, Status.PACKED);
         holds.cancel(head.hold());
+        if (head.status() == Status.PACKED) {
+            invoices.cancel(head.id());
+        }
         jdbc.sql("update orders set status = 'cancelled', cancelled_by = :by, cancel_reason = :reason where id = :id")
                 .param("by", by.kept()).param("reason", reason).param("id", head.id()).update();
         jdbc.sql("update payment set status = 'void', changed_at = now() where order_id = :id")

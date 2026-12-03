@@ -11,6 +11,9 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** What the owner can change without a programmer. Read often and changed rarely, so kept for a few seconds. */
 @Service
@@ -52,6 +55,44 @@ public class Settings {
 
     public BigDecimal cashLimit() {
         return amount("order.cash-limit");
+    }
+
+    /**
+     * Who sells, as the invoices name them, from the owner and their accountant. Each may be empty until then: the
+     * invoice then names the shop, without tax.
+     */
+    public record Seller(String legalName, String address, String gstin, String returnAddress) {}
+
+    public Seller seller() {
+        return new Seller(text("seller.legal-name"), text("seller.address"), text("seller.gstin"),
+                text("seller.return-address"));
+    }
+
+    /** The start of every invoice number: AZ. */
+    public String invoicePrefix() {
+        return text("invoice.prefix");
+    }
+
+    /**
+     * Changes settings that exist. This server reads them again at once, and again when the change is saved, so that no
+     * request keeps the old values for long.
+     */
+    @Transactional
+    public void change(Map<String, String> changed) {
+        changed.forEach((key, value) -> {
+            int rows = jdbc.sql("update shop_setting set value = :value, changed_at = now() where key = :key")
+                    .param("key", key).param("value", value).update();
+            if (rows != 1) {
+                throw new IllegalArgumentException("There is no setting " + key);
+            }
+        });
+        snapshot = null;
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                snapshot = null;
+            }
+        });
     }
 
     /** Sentences the home page offers to try. */

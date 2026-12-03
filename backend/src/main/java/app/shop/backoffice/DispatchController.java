@@ -10,9 +10,11 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import app.shop.orders.Orders;
+import app.shop.papers.Papers;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -47,10 +49,14 @@ class DispatchController {
     /** The parcel as it was handed to the courier. */
     record Handed(String courier, String tracking, @Nullable String link, Instant at) {}
 
-    /** One order, with all that is needed to pack it and to send it. */
+    /**
+     * One order, with all that is needed to pack it and to send it. "invoice" is the number of its invoice, made when
+     * it was packed; with it come its invoice and the label of its parcel, to print.
+     */
     record DispatchOrder(String number, Orders.Status status, String phone, ShipTo address, List<DispatchLine> lines,
             String items, String delivery, String total, LocalDate arrivesOn, List<DispatchStep> steps,
-            @Nullable Handed parcel, @Nullable String cancelledBy, @Nullable String cancelReason) {}
+            @Nullable Handed parcel, @Nullable String cancelledBy, @Nullable String cancelReason,
+            @Nullable String invoice) {}
 
     /** The courier and the number of the parcel; "link" follows it on the courier's website. */
     record HandOver(
@@ -78,6 +84,20 @@ class DispatchController {
     @GetMapping("/{number}")
     DispatchOrder order(@PathVariable String number) {
         return desk.order(number);
+    }
+
+    /** The invoice of a packed order, as a PDF: printed, it goes in the box. Who keeps the money may read it too. */
+    @GetMapping(path = "/{number}/invoice", produces = MediaType.APPLICATION_PDF_VALUE)
+    ResponseEntity<byte[]> invoice(@PathVariable String number) {
+        var paper = desk.invoice(number);
+        return Papers.download(paper.name(), paper.pdf());
+    }
+
+    /** The label of the parcel of a packed order, 4 by 6 inches, as a PDF for the label printer. */
+    @GetMapping(path = "/{number}/label", produces = MediaType.APPLICATION_PDF_VALUE)
+    ResponseEntity<byte[]> label(@PathVariable String number) {
+        var paper = desk.label(number);
+        return Papers.download(paper.name(), paper.pdf());
     }
 
     @PostMapping(path = "/{number}/packed", consumes = MediaType.APPLICATION_JSON_VALUE)

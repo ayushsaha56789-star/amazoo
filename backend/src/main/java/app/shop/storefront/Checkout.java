@@ -22,6 +22,7 @@ import app.shop.customer.Sessions.Session;
 import app.shop.delivery.Area;
 import app.shop.delivery.Delivery;
 import app.shop.delivery.States;
+import app.shop.orders.Invoices;
 import app.shop.orders.Orders;
 import app.shop.orders.Returns;
 import app.shop.platform.NotFound;
@@ -124,12 +125,14 @@ class Checkout {
     /**
      * One order, as its shopper sees it. "track" is the way of a confirmed order, from confirmed to delivered; it is
      * empty for one that was never confirmed. "canCancel" says the shopper may still cancel it. A delivered order can
-     * be sent back until "returnBy", when "canReturn" says so; "returning" is its return.
+     * be sent back until "returnBy", when "canReturn" says so; "returning" is its return. "invoice" is the number of
+     * its invoice, made when it was packed, to download.
      */
     record OrderPage(String number, Orders.Status status, Instant placedAt, @Nullable Instant until, String phone,
             AddressForm address, List<OrderLine> lines, Money total, Arrival arrival, String payment,
             List<TrackStep> track, @Nullable Parcel parcel, @Nullable CancelNote cancelled, boolean canCancel,
-            @Nullable LocalDate returnBy, boolean canReturn, @Nullable ReturnNote returning) {}
+            @Nullable LocalDate returnBy, boolean canReturn, @Nullable ReturnNote returning,
+            @Nullable String invoice) {}
 
     private static final List<Orders.Status> WAY = List.of(Orders.Status.CONFIRMED, Orders.Status.PACKED,
             Orders.Status.SHIPPED, Orders.Status.OUT, Orders.Status.DELIVERED);
@@ -142,9 +145,10 @@ class Checkout {
     private final Customers customers;
     private final Settings settings;
     private final Returns returns;
+    private final Invoices invoices;
 
     Checkout(Storefront storefront, Carts carts, Orders orders, Delivery delivery, Codes codes, Customers customers,
-            Settings settings, Returns returns) {
+            Settings settings, Returns returns, Invoices invoices) {
         this.storefront = storefront;
         this.carts = carts;
         this.orders = orders;
@@ -153,6 +157,7 @@ class Checkout {
         this.customers = customers;
         this.settings = settings;
         this.returns = returns;
+        this.invoices = invoices;
     }
 
     /**
@@ -293,8 +298,10 @@ class Checkout {
         }
         var pictures = storefront.pictures(list.stream().flatMap(o -> o.lines().stream()).map(Orders.Line::variant)
                 .collect(Collectors.toSet()));
-        var backs = returns.counting(list.stream().map(Orders.Order::id).toList());
-        return list.stream().map(o -> page(o, pictures, backs.get(o.id()))).toList();
+        var ids = list.stream().map(Orders.Order::id).toList();
+        var backs = returns.counting(ids);
+        var papers = invoices.of(ids);
+        return list.stream().map(o -> page(o, pictures, backs.get(o.id()), papers.get(o.id()))).toList();
     }
 
     Placed placed(Orders.Order order, Duration again) {
@@ -307,10 +314,17 @@ class Checkout {
 
     OrderPage page(Orders.Order order) {
         return page(order, storefront.pictures(order.lines().stream().map(Orders.Line::variant).toList()),
-                returns.counting(List.of(order.id())).get(order.id()));
+                returns.counting(List.of(order.id())).get(order.id()), invoices.of(order.id()).orElse(null));
     }
 
-    private OrderPage page(Orders.Order order, Map<Long, Picture> pictures, Returns.@Nullable Return back) {
+    /** The invoice of the shopper's order, once it was packed. */
+    Invoices.Bill bill(Who who, String number) {
+        return invoices.bill(mine(who, number)).orElseThrow(() -> new NotFound(
+                "This order has no invoice yet. It gets one when it is packed, and then it is here to download."));
+    }
+
+    private OrderPage page(Orders.Order order, Map<Long, Picture> pictures, Returns.@Nullable Return back,
+            Invoices.@Nullable Invoice invoice) {
         var lines = order.lines().stream()
                 .map(l -> new OrderLine(l.slug(), l.name(), l.colour(), l.size(), pictures.get(l.variant()),
                         l.quantity(), text(l.price()), text(l.price().multiply(BigDecimal.valueOf(l.quantity())))))
@@ -320,7 +334,8 @@ class Checkout {
                 form(order.address()), lines, new Money(text(order.items()), text(order.delivery()), text(order.total())),
                 storefront.arrival(order.arrivesOn()), "Cash on delivery", track(order), parcel(order),
                 note(order), order.status().cancellable(), returns.lastDay(order),
-                back == null && returns.inTime(order), back == null ? null : note(back));
+                back == null && returns.inTime(order), back == null ? null : note(back),
+                invoice == null ? null : invoice.number());
     }
 
     /** The shopper cancels their order, while it is still in the shop. */

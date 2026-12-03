@@ -21,6 +21,7 @@
     <spring-modulith.version>2.2.0</spring-modulith.version>
     <springdoc.version>3.2.1</springdoc.version>
     <webp-imageio.version>0.11.0</webp-imageio.version>
+    <pdfbox.version>3.0.8</pdfbox.version>
     <!-- PostgreSQL 18 as a Maven package: the laptop and the tests need no installed database and no Docker -->
     <embedded-postgres.version>2.2.3</embedded-postgres.version>
     <embedded-postgres-binaries.version>18.7.0</embedded-postgres-binaries.version>
@@ -92,6 +93,12 @@
       <groupId>com.github.usefulness</groupId>
       <artifactId>webp-imageio</artifactId>
       <version>${webp-imageio.version}</version>
+    </dependency>
+    <dependency>
+      <!-- writes the invoices and the labels of the parcels as PDF -->
+      <groupId>org.apache.pdfbox</groupId>
+      <artifactId>pdfbox</artifactId>
+      <version>${pdfbox.version}</version>
     </dependency>
 
     <!-- only for the laptop and the tests, left out of the server's jar below -->

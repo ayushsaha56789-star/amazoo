@@ -182,6 +182,11 @@ import { arrives, counted, placedOn } from './when';
               <span class="mark" aria-hidden="true"><ui-icon name="tick" /></span>
               <span>{{ o.payment }}</span>
             </p>
+            @if (o.invoice) {
+              <a class="lk file" [href]="invoiceFile(o.number)" download>
+                <ui-icon name="download" />Download the invoice (PDF)
+              </a>
+            }
           </aside>
         </div>
       }
@@ -351,6 +356,16 @@ import { arrives, counted, placedOn } from './when';
       width: 16px;
       height: 16px;
     }
+    .file {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .file ui-icon {
+      width: 18px;
+      height: 18px;
+      flex: none;
+    }
     .small {
       font-size: 14px;
       line-height: 20px;
@@ -500,6 +515,11 @@ export class OrderScreen {
     ++this.asked;
     this.missing.set(false);
     this.order.set(page);
+  }
+
+  /** The invoice of the order as a PDF: the server sends it as a file to save, made when the order was packed. */
+  protected invoiceFile(number: string): string {
+    return `/api/shop/orders/${encodeURIComponent(number)}/invoice`;
   }
 
   /** The colour and size the product page opens with. */

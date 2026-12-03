@@ -46,6 +46,28 @@ type Next = 'packed' | 'shipped' | 'out' | 'delivered';
           <p class="m">Mobile number {{ o.phone }}</p>
         </section>
 
+        @if (o.invoice) {
+          <section class="panel" aria-labelledby="papers">
+            <h2 class="h" id="papers">Papers to print</h2>
+            <p class="files">
+              <a class="btn" [href]="paper(o.number, 'invoice')" download>Download the invoice (PDF)</a>
+              @if (o.status === 'PACKED' || o.status === 'SHIPPED' || o.status === 'OUT') {
+                <a class="btn" [href]="paper(o.number, 'label')" download>Download the label (PDF)</a>
+              }
+            </p>
+            <p class="m small">
+              Invoice {{ o.invoice }}.
+              @if (o.status === 'CANCELLED') {
+                It stays, marked cancelled: the order was cancelled after packing.
+              } @else {
+                The invoice goes in the box, the label on it: 4 by 6 inches, for a label printer.
+              }
+            </p>
+          </section>
+        } @else if (o.status === 'CONFIRMED') {
+          <p class="m">Marking it as packed makes its invoice and the label of its parcel, to print.</p>
+        }
+
         @if (o.parcel; as p) {
           <p>
             With {{ p.courier }}, parcel number <b>{{ p.tracking }}</b>
@@ -137,6 +159,14 @@ type Next = 'packed' | 'shipped' | 'out' | 'delivered';
     .cancel {
       margin-top: 24px;
     }
+    .files {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .small {
+      font-size: 14px;
+    }
   `,
 })
 export class DispatchPage {
@@ -160,6 +190,11 @@ export class DispatchPage {
   private readonly moved = signal<DispatchOrder | undefined>(undefined);
   protected readonly shown = computed(() => this.moved() ?? (this.order.hasValue() ? this.order.value() : undefined));
   protected readonly trouble = computed(() => why(this.order.error()));
+
+  /** The invoice or the label of the order as a PDF, which the server sends as a file to save and print. */
+  protected paper(number: string, which: 'invoice' | 'label'): string {
+    return `/api/admin/orders/${encodeURIComponent(number)}/${which}`;
+  }
 
   protected move(step: Exclude<Next, 'shipped'>): Promise<void> {
     return this.send(`/${step}`, {});

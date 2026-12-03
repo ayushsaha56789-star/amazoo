@@ -632,6 +632,9 @@
           "delivery" : {
             "type" : "string"
           },
+          "invoice" : {
+            "type" : "string"
+          },
           "items" : {
             "type" : "string"
           },
@@ -1282,6 +1285,9 @@
           },
           "cancelled" : {
             "$ref" : "#/components/schemas/CancelNote"
+          },
+          "invoice" : {
+            "type" : "string"
           },
           "lines" : {
             "items" : {
@@ -3182,6 +3188,60 @@
         "tags" : [ "dispatch-controller" ]
       }
     },
+    "/api/admin/orders/{number}/invoice" : {
+      "get" : {
+        "operationId" : "invoice_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/pdf" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dispatch-controller" ]
+      }
+    },
+    "/api/admin/orders/{number}/label" : {
+      "get" : {
+        "operationId" : "label",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/pdf" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dispatch-controller" ]
+      }
+    },
     "/api/admin/orders/{number}/out" : {
       "post" : {
         "operationId" : "out",
@@ -4965,6 +5025,33 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/Placed"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "order-controller" ]
+      }
+    },
+    "/api/shop/orders/{number}/invoice" : {
+      "get" : {
+        "operationId" : "invoice",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/pdf" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
                 }
               }
             },

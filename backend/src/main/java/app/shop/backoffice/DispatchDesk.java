@@ -12,10 +12,12 @@ import app.shop.backoffice.DispatchController.HandOver;
 import app.shop.backoffice.DispatchController.Handed;
 import app.shop.backoffice.DispatchController.ShipTo;
 import app.shop.backoffice.DispatchController.StepCount;
+import app.shop.orders.Invoices;
 import app.shop.orders.Orders;
 import app.shop.orders.Orders.Moved;
 import app.shop.orders.Orders.Order;
 import app.shop.orders.Orders.Status;
+import app.shop.papers.Papers;
 import app.shop.platform.NotFound;
 import app.shop.platform.Refused;
 import app.shop.staff.ActivityLog;
@@ -31,11 +33,18 @@ class DispatchDesk {
     static final int PAGE = 50;
     private static final String MISSING = "There is no order with this number.";
 
+    /** A paper to print: the name of its file, and the PDF. */
+    record Paper(String name, byte[] pdf) {}
+
     private final Orders orders;
+    private final Invoices invoices;
+    private final Papers papers;
     private final ActivityLog log;
 
-    DispatchDesk(Orders orders, ActivityLog log) {
+    DispatchDesk(Orders orders, Invoices invoices, Papers papers, ActivityLog log) {
         this.orders = orders;
+        this.invoices = invoices;
+        this.papers = papers;
         this.log = log;
     }
 
@@ -51,6 +60,27 @@ class DispatchDesk {
 
     DispatchOrder order(String number) {
         return view(find(number));
+    }
+
+    /** The invoice of an order, made when it was packed: printed, it goes in the box. */
+    Paper invoice(String number) {
+        var bill = invoices.bill(find(number))
+                .orElseThrow(() -> new NotFound("This order has no invoice yet. It gets one when it is packed."));
+        return new Paper("invoice-" + bill.invoice().fileName() + ".pdf", papers.invoice(bill));
+    }
+
+    /** The label of the parcel of a packed order, until it is delivered; none for one that was cancelled. */
+    Paper label(String number) {
+        var order = find(number);
+        if (order.status() == Status.CANCELLED) {
+            throw new Refused("step", "This order was cancelled, so its parcel is not sent.");
+        }
+        if (order.status() == Status.DELIVERED) {
+            throw new Refused("step", "This order was delivered already.");
+        }
+        var invoice = invoices.of(order.id()).orElseThrow(() -> new Refused("step",
+                "Please mark it as packed first: that makes its invoice and its label."));
+        return new Paper("label-" + order.shown() + ".pdf", papers.label(order, invoice));
     }
 
     @Transactional
@@ -126,7 +156,7 @@ class DispatchDesk {
                 o.address().pin(), o.phone(), things, Phrases.rupees(o.total()), o.arrivesOn());
     }
 
-    private static DispatchOrder view(Order o) {
+    private DispatchOrder view(Order o) {
         var a = o.address();
         var lines = o.lines().stream().map(l -> new DispatchLine(l.sku(), l.name(), l.colour(), l.size(), l.quantity(),
                 Phrases.rupees(l.price()), Phrases.rupees(l.price().multiply(BigDecimal.valueOf(l.quantity()))))).toList();
@@ -138,7 +168,8 @@ class DispatchDesk {
                 Phrases.rupees(o.delivery()), Phrases.rupees(o.total()), o.arrivesOn(), steps,
                 s == null ? null : new Handed(s.courier(), s.tracking(), s.link(), s.handedAt()),
                 c == null ? null : c.by() == Orders.By.SHOP ? "The shop" : "The shopper",
-                c == null || c.reason().isEmpty() ? null : c.reason());
+                c == null || c.reason().isEmpty() ? null : c.reason(),
+                invoices.of(o.id()).map(Invoices.Invoice::number).orElse(null));
     }
 
     private static String tidy(String text) {

@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import app.shop.customer.Codes;
 import app.shop.customer.Phone;
 import app.shop.orders.Orders;
+import app.shop.papers.Papers;
 import app.shop.platform.Refused;
 import app.shop.storefront.Checkout.CheckoutPage;
 import app.shop.storefront.Checkout.OrderPage;
@@ -19,6 +20,7 @@ import app.shop.storefront.Checkout.Who;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -41,11 +43,13 @@ class OrderController {
     private final Checkout checkout;
     private final Shoppers shoppers;
     private final Codes codes;
+    private final Papers papers;
 
-    OrderController(Checkout checkout, Shoppers shoppers, Codes codes) {
+    OrderController(Checkout checkout, Shoppers shoppers, Codes codes, Papers papers) {
         this.checkout = checkout;
         this.shoppers = shoppers;
         this.codes = codes;
+        this.papers = papers;
     }
 
     /** "pin" is checked first: a PIN code we do not deliver to is said at once, before the rest is typed. */
@@ -107,6 +111,13 @@ class OrderController {
     @GetMapping("/orders/{number}")
     OrderPage order(@PathVariable String number, HttpServletRequest request) {
         return checkout.page(checkout.mine(who(request), number));
+    }
+
+    /** The invoice of the shopper's order as a PDF, once the order was packed. */
+    @GetMapping(path = "/orders/{number}/invoice", produces = MediaType.APPLICATION_PDF_VALUE)
+    ResponseEntity<byte[]> invoice(@PathVariable String number, HttpServletRequest request) {
+        var bill = checkout.bill(who(request), number);
+        return Papers.download("invoice-" + bill.invoice().fileName() + ".pdf", papers.invoice(bill));
     }
 
     /**
