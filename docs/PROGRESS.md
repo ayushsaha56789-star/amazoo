@@ -8,7 +8,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | --- | --- | --- | --- | --- | --- |
 | 0 | Design and foundation | 13 of 14 | 92 % | 3 | in work |
 | 1 | Browse and search | 16 of 17 | 94 % | 2 | in work |
-| 2 | Cart, wishlist, account | 7 of 11 | 63 % | 3 | in work |
+| 2 | Cart, wishlist, account | 9 of 11 | 81 % | 3 | in work |
 | 3 | Checkout with cash on delivery | 0 of 9 | 0 % | 2 | not started |
 | 4 | After the order | 0 of 10 | 0 % | 2 | not started |
 | 5 | Get ready | 0 of 8 | 0 % | 4 | not started |
@@ -16,7 +16,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | 7 | Online payment | 0 of 4 | 0 % | 1 | not started |
 | 8 | Grow | 0 of 8 | 0 % | 1 | not started |
 | 9 | Other sellers | 0 of 5 | 0 % | 1 | not started |
-|  | **Whole project** | 36 of 89 | **40 %** | 21 |  |
+|  | **Whole project** | 38 of 89 | **42 %** | 21 |  |
 <!-- table:end -->
 
 ## Phase 0: Design and foundation
@@ -72,8 +72,8 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 - [x] Save for later
 - [x] The row that turns into Undo
 - [ ] "Tell me when it is back"
-- [ ] Sign-in with a phone code (test inbox until phase 5)
-- [ ] A guest's cart and wishlist join the account
+- [x] Sign-in with a phone code (test inbox until phase 5)
+- [x] A guest's cart and wishlist join the account
 - [ ] All tests pass, and the phase is on GitHub
 - [ ] **(you)** Delivery charge, and from which amount it is free
 - [ ] **(you)** The most of one thing a person may buy
