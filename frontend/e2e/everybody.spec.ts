@@ -23,7 +23,7 @@ const pages = {
   'the videos': '/videos',
   'the cart': '/cart',
   'the wishlist': '/wishlist',
-  'a place that is not built yet': '/orders',
+  'your orders': '/orders',
   'a page that is not here': '/p/no-such-product',
   'the admin website': `${ADMIN}/`,
 };
