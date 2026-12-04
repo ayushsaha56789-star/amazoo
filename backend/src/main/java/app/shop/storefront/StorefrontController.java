@@ -1,10 +1,13 @@
 package app.shop.storefront;
 
+import java.time.Clock;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
+import jakarta.servlet.http.HttpServletRequest;
+
+import app.shop.customer.Networks;
 import app.shop.search.Ask;
 import app.shop.search.Search;
 import app.shop.storefront.Views.Help;
@@ -32,14 +35,21 @@ class StorefrontController {
 
     private static final int LAST_PAGE = 200;
 
+    /** How many searches that found nothing are looked at in an hour: from one network, around it, and from all. */
+    static final int MISSED_FROM_ONE_PLACE = 20;
+    static final int MISSED_FROM_AROUND = 100;
+    static final int MISSED_IN_ALL = 3_000;
+
     private final Storefront storefront;
     private final Search search;
+    private final PerNetwork missedSearches;
 
     record Missed(@Nullable String q) {}
 
-    StorefrontController(Storefront storefront, Search search) {
+    StorefrontController(Storefront storefront, Search search, Networks networks, Clock clock) {
         this.storefront = storefront;
         this.search = search;
+        this.missedSearches = new PerNetwork(networks, clock, MISSED_FROM_ONE_PLACE, MISSED_FROM_AROUND, MISSED_IN_ALL);
     }
 
     @GetMapping
@@ -66,11 +76,16 @@ class StorefrontController {
         return storefront.wall(new Ask(q, department, with, Set.copyOf(without), exact, order(sort), from, Storefront.WALL), pin);
     }
 
-    /** A search that did not find what it asked for. Only the words are kept, and nothing about the person. */
+    /**
+     * A search that did not find what it asked for. Only the words are kept, and nothing about the person; more than
+     * a person searches for in an hour are let go without a word.
+     */
     @PostMapping("/missed")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void missed(@RequestBody Missed missed) {
-        Optional.ofNullable(missed.q()).ifPresent(search::missed);
+    void missed(@RequestBody Missed missed, HttpServletRequest request) {
+        if (missed.q() != null && !missedSearches.tooMany(request.getRemoteAddr())) {
+            search.missed(missed.q());
+        }
     }
 
     @GetMapping("/products/{slug}")

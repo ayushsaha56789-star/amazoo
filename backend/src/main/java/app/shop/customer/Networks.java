@@ -68,19 +68,30 @@ public class Networks {
         var a = plain(address);
         var v4 = v4(a);
         if (v4 != null) {
-            var numbers = v4.split("\\.", -1);
-            if (numbers.length != 4) {
-                return v4;
-            }
-            for (var n : numbers) {
-                if (!NUMBER.matcher(n).matches() || Integer.parseInt(n) > 255) {
-                    return v4;
-                }
-            }
-            return numbers[0] + "." + numbers[1] + "." + numbers[2] + ".0/24";
+            var n = numbers(v4);
+            return n == null ? v4 : n[0] + "." + n[1] + "." + n[2] + ".0/24";
         }
         var groups = groups(a);
         return groups == null ? a : String.join(":", groups.subList(0, 3)) + "::/48";
+    }
+
+    /**
+     * Whether a request came from inside the shop's own server: from the server itself or the laptop (127.0.0.0/8,
+     * ::1), or from a private network of its parts (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, fc00::/7), such as the
+     * server that makes the pages. A browser never has such an address here: the server in front of the shop says the
+     * address of each. Read by hand, as a lookup could ask the internet about the address.
+     */
+    public static boolean inside(String address) {
+        var a = plain(address);
+        var v4 = v4(a);
+        if (v4 != null) {
+            var n = numbers(v4);
+            return n != null && (n[0] == 127 || n[0] == 10 || n[0] == 172 && (n[1] & 0xf0) == 16
+                    || n[0] == 192 && n[1] == 168);
+        }
+        var groups = groups(a);
+        return groups != null && ((Integer.parseInt(groups.getFirst(), 16) & 0xfe00) == 0xfc00
+                || String.join(":", groups).equals("0:0:0:0:0:0:0:1"));
     }
 
     static boolean loopback(String address) {
@@ -106,6 +117,22 @@ public class Networks {
         }
         var end = a.substring(a.lastIndexOf(':') + 1);
         return end.contains(".") ? end : null;
+    }
+
+    /** The four numbers of an IPv4 address, written as people write them; null when it is none. */
+    private static int @Nullable [] numbers(String v4) {
+        var parts = v4.split("\\.", -1);
+        if (parts.length != 4) {
+            return null;
+        }
+        var numbers = new int[4];
+        for (int i = 0; i < 4; i++) {
+            if (!NUMBER.matcher(parts[i]).matches() || Integer.parseInt(parts[i]) > 255) {
+                return null;
+            }
+            numbers[i] = Integer.parseInt(parts[i]);
+        }
+        return numbers;
     }
 
     /** The eight groups of an IPv6 address, without the zeros in front; null when it is no IPv6 address. */

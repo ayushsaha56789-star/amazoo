@@ -1,5 +1,6 @@
 package app.shop.storefront;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Optional;
@@ -11,10 +12,12 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import app.shop.cart.Carts;
 import app.shop.customer.Customers;
+import app.shop.customer.Networks;
 import app.shop.customer.Phone;
 import app.shop.customer.Sessions;
 import app.shop.customer.Sessions.Session;
 import app.shop.orders.Orders;
+import app.shop.platform.Refused;
 import app.shop.wishlist.Wishes;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -34,6 +37,16 @@ class Shoppers {
     /** The browser keeps the cookie as long as browsers allow; the server decides how long it works. */
     private static final Duration KEPT = Duration.ofDays(400);
 
+    /**
+     * How many new guests may come in an hour: from one network, from the networks around it, and from all. A guest is
+     * a cart or a wishlist the shop keeps for a month, so nobody may make them without end.
+     */
+    static final int NEW_FROM_ONE_PLACE = 60;
+    static final int NEW_FROM_AROUND = 300;
+    static final int NEW_IN_ALL = 10_000;
+    static final String MANY_NEW = "Many new carts were started from your network in the last hour. Please sign in"
+            + " first, or try again later.";
+
     /** Signed in: the cookie gets "token". "kept" says how many things the guest had, which are in the account now. */
     record SignedIn(Phone phone, String token, int kept) {}
 
@@ -43,18 +56,20 @@ class Shoppers {
     private final Wishes wishes;
     private final Orders orders;
     private final Guests guests;
+    private final PerNetwork newGuests;
     private final String name;
     private final boolean secure;
 
     /** "secure": the cookie only goes over https. A laptop has none, so there the cookie has a plainer name. */
     Shoppers(Sessions sessions, Customers customers, Carts carts, Wishes wishes, Orders orders, Guests guests,
-            @Value("${shop.guest.secure:true}") boolean secure) {
+            Networks networks, Clock clock, @Value("${shop.guest.secure:true}") boolean secure) {
         this.sessions = sessions;
         this.customers = customers;
         this.carts = carts;
         this.wishes = wishes;
         this.orders = orders;
         this.guests = guests;
+        this.newGuests = new PerNetwork(networks, clock, NEW_FROM_ONE_PLACE, NEW_FROM_AROUND, NEW_IN_ALL);
         this.secure = secure;
         this.name = secure ? "__Host-shopper" : "shopper";
     }
@@ -69,10 +84,21 @@ class Shoppers {
         return session.isPresent() ? session.map(Session::owner) : guests.known(request);
     }
 
-    /** Whose cart and wishlist a change is for: the customer's, or else the guest's, who may be new. */
+    /**
+     * Whose cart and wishlist a change is for: the customer's, or else the guest's, who may be new. A browser can make
+     * up the number of a guest, so a guest is new until the shop keeps a cart or a wishlist for it.
+     */
     UUID owner(HttpServletRequest request, HttpServletResponse response) {
         var session = session(request);
-        return session.isPresent() ? session.get().owner() : guests.owner(request, response);
+        if (session.isPresent()) {
+            return session.get().owner();
+        }
+        var guest = guests.known(request);
+        if ((guest.isEmpty() || !carts.has(guest.get()) && !wishes.has(guest.get()))
+                && newGuests.tooMany(request.getRemoteAddr())) {
+            throw new Refused("guest", MANY_NEW);
+        }
+        return guests.owner(request, response);
     }
 
     /**

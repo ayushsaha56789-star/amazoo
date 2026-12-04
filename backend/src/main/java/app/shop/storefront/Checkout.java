@@ -55,7 +55,7 @@ class Checkout {
     static final int WAITING_FROM_ONE_PLACE = 3;
     static final int WAITING_FROM_AROUND = 10;
     static final String MANY_WAITING = "Several orders from your network wait for their code. Please type the code of"
-            + " one of them, or try again in 15 minutes.";
+            + " one of them, sign in first, or try again in 15 minutes.";
     private static final int LONG_TEXT = 200;
 
     /** The browser that asks: whose cart it has, if any yet, and the account when it is signed in. */

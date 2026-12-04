@@ -14,6 +14,7 @@ import app.shop.messages.Outbox;
 import app.shop.messages.SmsText;
 import app.shop.platform.Refused;
 import app.shop.settings.Settings;
+import app.shop.staff.ServerSecrets;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -26,12 +27,13 @@ import org.springframework.transaction.annotation.Transactional;
  * not confirm an order, nor the other way round; a code for an email address goes to that address and confirms only it.
  *
  * <p>Nobody can use the shop to flood a phone or a mailbox, or to guess a code: each new code of a phone waits longer
- * than the one before, from half a minute to an hour, and a phone gets eight of each kind a day, used or not. An email
- * address gets three a day, whichever accounts asked. One network gets fifty codes an hour, and the networks around it
- * together a hundred and fifty. The whole shop sends at most five hundred an hour, which also caps what the texts can
- * cost; once four hundred went in an hour, the rest are kept for shoppers who did not ask yet: a code only goes to a
- * network that asked for none that hour, and a sign-in code only to a number that has an account. The owners hear of it
- * (see {@link #busy()}).
+ * than the one before, from half a minute to an hour, and a phone gets eight of each kind a day, used or not. A mailbox
+ * gets three a day, whichever accounts asked and however its address is written (see {@link #mailbox}). One network
+ * gets fifty codes an hour, and the networks around it together a hundred and fifty. The whole shop sends at most five
+ * hundred an hour, which also caps what the texts can cost; once four hundred went in an hour, the rest are kept for
+ * shoppers who did not ask yet: a code only goes to a network that asked for none that hour, and a sign-in code only to
+ * a number that has an account. A no then counts against its network as a code would, so that nobody can find out,
+ * number after number, which numbers have an account. The owners hear of it (see {@link #busy()}).
  *
  * <p>The laptop that runs the shop asks from itself as often as its tests need, and none of these limits counts what
  * it asks for (shop.laptop.unlimited). A live shop knows no such exception.
@@ -89,16 +91,22 @@ public class Codes {
     private final Outbox outbox;
     private final Settings settings;
     private final Networks networks;
+    /** The secret of the hashes of the mailboxes that codes went to. */
+    private final String mailboxes;
 
-    Codes(JdbcClient jdbc, Outbox outbox, Settings settings, Networks networks) {
+    Codes(JdbcClient jdbc, Outbox outbox, Settings settings, Networks networks, ServerSecrets secrets) {
         this.jdbc = jdbc;
         this.outbox = outbox;
         this.settings = settings;
         this.networks = networks;
+        this.mailboxes = secrets.secret("emails");
     }
 
-    /** Texts a new sign-in code to the phone. "address" is where the request came from. */
-    @Transactional
+    /**
+     * Texts a new sign-in code to the phone. "address" is where the request came from. A no while the shop is busy
+     * stays counted against it (see {@link #busy()}).
+     */
+    @Transactional(noRollbackFor = Refused.class)
     public Sent send(Phone phone, String address) {
         return send(phone, address, Purpose.SIGN_IN, false, null);
     }
@@ -155,7 +163,7 @@ public class Codes {
     /**
      * How many codes went in the last hour, when it is so many ({@link #BUSY}) that the rest are kept for shoppers who
      * did not ask yet. Many people may have come at once; more likely someone asks for codes to run up the costs or to
-     * keep shoppers out.
+     * keep shoppers out. The nos of such an hour are not counted here: they cost nothing.
      */
     @Transactional(readOnly = true)
     public OptionalInt busy() {
@@ -205,11 +213,13 @@ public class Codes {
         }
 
         var from = networks.of(address);
+        // the nos of a busy hour count against a network as its codes do, but cost nothing: they are not codes that went
         var hour = jdbc.sql("""
                 select count(*) filter (where asker = :asker) as here, count(*) filter (where wide = :wide) as around,
-                       count(*) filter (where not laptop) as everywhere
-                from phone_code
-                where sent_at > now() - interval '1 hour'
+                       count(*) filter (where code and not laptop) as everywhere
+                from (select asker, wide, laptop, true as code from phone_code where sent_at > now() - interval '1 hour'
+                      union all
+                      select asker, wide, false, false from code_refusal where at > now() - interval '1 hour') asked
                 """)
                 .param("asker", from.asker())
                 .param("wide", from.wide())
@@ -221,9 +231,20 @@ public class Codes {
         if (!from.laptop() && (hour.here() >= FROM_ONE_PLACE || hour.around() >= FROM_AROUND)) {
             throw new Refused(box, FROM_YOUR_NETWORK);
         }
-        if (!from.laptop() && (hour.everywhere() >= IN_ALL
-                || hour.everywhere() >= BUSY && (hour.here() > 0 || purpose == Purpose.SIGN_IN && !known(phone)))) {
-            throw new Refused(box, NOT_NOW);
+        if (!from.laptop() && hour.everywhere() >= BUSY) {
+            boolean refused = hour.everywhere() >= IN_ALL || hour.here() > 0;
+            if (!refused && purpose == Purpose.SIGN_IN && !known(phone)) {
+                // The no counts against the network as a code would: a network gets one answer in the hour, so that
+                // nobody can find out, number after number, which numbers have an account.
+                jdbc.sql("insert into code_refusal (asker, wide) values (:asker, :wide)")
+                        .param("asker", from.asker())
+                        .param("wide", from.wide())
+                        .update();
+                refused = true;
+            }
+            if (refused) {
+                throw new Refused(box, NOT_NOW);
+            }
         }
 
         var code = Tokens.code();
@@ -253,6 +274,16 @@ public class Codes {
 
         var after = new Recent(recent.codes() + 1, whenever(recent.first(), now), recent.unused() + 1, now, now);
         return new Sent(phone, Duration.between(now, allowed(after)));
+    }
+
+    /**
+     * Forgets the codes after a day, as the privacy page says, and the nos of a busy hour after the hour. Asking for a
+     * code forgets old codes too; this is for the hours when nobody asks.
+     */
+    @Transactional
+    public void tidy() {
+        jdbc.sql("delete from phone_code where sent_at < now() - interval '1 day'").update();
+        jdbc.sql("delete from code_refusal where at < now() - interval '1 hour'").update();
     }
 
     private void use(Phone phone, @Nullable String code, Purpose purpose, @Nullable String email) {
@@ -343,9 +374,35 @@ public class Codes {
         return Tokens.hash(phone.number() + ":" + (email == null ? "" : email + ":") + code);
     }
 
-    /** Where a code for an email address went, as a hash, so that the codes of an address can be counted. */
-    private static String sentTo(String email) {
-        return Tokens.hash("email:" + email);
+    /**
+     * Where a code for an email address went, so that the codes of a mailbox can be counted: a hash made with a secret
+     * of the server, which cannot be turned back into the address.
+     */
+    private String sentTo(String email) {
+        return Tokens.hash(mailboxes + ":" + mailbox(email));
+    }
+
+    /**
+     * The mailbox an address reaches, to count its codes: most providers bring what is sent to "name+anything" to the
+     * mailbox of "name", and Gmail does not see dots, so {@code a.sha+shop@gmail.com} counts as {@code asha@gmail.com}.
+     * The address is in small letters already (see {@link Customers#email}).
+     */
+    static String mailbox(String email) {
+        int at = email.lastIndexOf('@');
+        if (at < 1) {
+            return email;
+        }
+        var name = email.substring(0, at);
+        var domain = email.substring(at + 1);
+        int plus = name.indexOf('+');
+        if (plus > 0) {
+            name = name.substring(0, plus);
+        }
+        if (domain.equals("gmail.com") || domain.equals("googlemail.com")) {
+            name = name.replace(".", "");
+            domain = "gmail.com";
+        }
+        return name + "@" + domain;
     }
 
     /** The digits of a code as typed, in any script, with spaces or dashes between them; "" for anything else. */

@@ -48,6 +48,29 @@ public class Carts {
         this.settings = settings;
     }
 
+    /** Whether the owner has a cart, empty or not. */
+    public boolean has(UUID owner) {
+        return jdbc.sql("select exists (select 1 from cart where owner = :o)")
+                .param("o", owner)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /**
+     * Forgets the carts of guests that nobody changed for 30 days, as the privacy page says, and the keys of changes
+     * after a day. The cart of an account stays: its owner is the owner of the customer (see the customer module).
+     */
+    @Transactional
+    public int tidy() {
+        jdbc.sql("delete from cart_change where at < now() - interval '1 day'").update();
+        return jdbc.sql("""
+                delete from cart c
+                where changed_at < now() - interval '30 days'
+                  and not exists (select 1 from customer where owner = c.owner)
+                """)
+                .update();
+    }
+
     public Cart of(UUID owner) {
         int version = jdbc.sql("select version from cart where owner = :o").param("o", owner).query(Integer.class)
                 .optional().orElse(0);

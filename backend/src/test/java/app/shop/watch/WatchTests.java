@@ -222,6 +222,13 @@ class WatchTests {
             // photos and films take as long as the line of the shopper is slow
             timing.doFilter(new MockHttpServletRequest("GET", "/media/chai-mug.jpg"), new MockHttpServletResponse(),
                     (req, res) -> pause());
+            // and so does a form, which the server reads while it answers
+            var form = new MockHttpServletRequest("POST", "/api/shop/missed");
+            form.setContentType("application/x-www-form-urlencoded");
+            timing.doFilter(form, new MockHttpServletResponse(), (req, res) -> {
+                req.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/api/shop/missed");
+                pause();
+            });
             watch.look();
             var slow = only();
             assertThat(slow.kind()).isEqualTo(Kind.SLOW);

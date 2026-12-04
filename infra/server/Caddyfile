@@ -32,7 +32,13 @@
 			import forwarded
 		}
 	}
-	handle /api/* {
+	# the rest of the server is for the staff, on their own website (a matcher of its own, so that the order in which
+	# Caddy sorts these blocks makes no difference)
+	@staff {
+		path /api/*
+		not path /api/shop /api/shop/*
+	}
+	handle @staff {
 		respond 404
 	}
 	handle {
@@ -48,6 +54,11 @@
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		Referrer-Policy no-referrer
+	}
+	# the staff send photos and films of products (spring.servlet.multipart); the server keeps smaller limits for the
+	# rest (BodyLimit)
+	request_body {
+		max_size 121MiB
 	}
 	@server path /api/* /media/*
 	handle @server {

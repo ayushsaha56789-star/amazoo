@@ -70,6 +70,9 @@ import { call } from './words';
           <li>
             <strong>Where you asked from</strong>: when you ask for a code or place an order, a scrambled form of your
             internet address that cannot be turned back into it, to stop anyone who asks for codes again and again.
+            When you start a cart before you sign in, search for something we do not have, or your browser tells us
+            that a page went wrong, we count the same scrambled form for a while, only in the memory of our computers,
+            so that nobody can do that without end.
           </li>
           <li>
             <strong>What you say to search</strong>: your browser turns your voice into words, and to do that it may send
@@ -95,6 +98,9 @@ import { call } from './words';
           <li>The texts and emails we sent you: 7 days.</li>
           <li>The codes we text you: 1 day.</li>
           <li>Where you asked for a code from: 1 day. Where an order came from: only while it waits for its code.</li>
+          <li>Where you started a cart, or searched for something we do not have: 1 hour.</li>
+          <li>Where your browser told us that a page went wrong: 1 day.</li>
+          <li>Your cart and wishlist before you sign in: 30 days after you last changed them.</li>
           <li>The record of what happens on our computers: 1 year.</li>
         </ul>
         <p>When you delete your account, we delete what is kept for it, except what the law asks us to keep.</p>

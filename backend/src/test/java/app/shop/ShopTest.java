@@ -11,12 +11,12 @@ import org.springframework.test.context.ActiveProfiles;
 
 /**
  * The whole shop with a real PostgreSQL of its own and the sample products, in throw-away folders. The watch over the
- * server looks only when a test asks it to.
+ * server looks, and the shop tidies, only when a test asks it to.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(properties = {"shop.local.database-port=0", "shop.local.folder=target/local",
-        "shop.media.folder=target/media", "shop.watch.cron=-"})
+        "shop.media.folder=target/media", "shop.watch.cron=-", "shop.tidy.cron=-"})
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
 public @interface ShopTest {}

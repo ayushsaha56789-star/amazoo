@@ -49,6 +49,7 @@ class CodeLimitsTests {
     @BeforeEach
     void noCodesYet() {
         jdbc.sql("delete from phone_code").update();
+        jdbc.sql("delete from code_refusal").update();
     }
 
     @Test
@@ -86,7 +87,24 @@ class CodeLimitsTests {
         assertThatThrownBy(() -> codes.sendForEmail(phone(3), email, LAPTOP)).isInstanceOf(Refused.class)
                 .hasMessage("This address got 3 codes today. You can ask for another in 24 hours, or use another"
                         + " address.");
+        // the same mailbox, written another way
+        assertThatThrownBy(() -> codes.sendForEmail(phone(3), "three+shop@example.com", LAPTOP))
+                .isInstanceOf(Refused.class).hasMessageStartingWith("This address got 3 codes today.");
         codes.sendForEmail(phone(3), "another@example.com", LAPTOP);
+
+        // where they went is kept only as a hash made with a secret of the server
+        var kept = jdbc.sql("select distinct sent_to from phone_code where sent_to is not null").query(String.class)
+                .list();
+        assertThat(kept).hasSize(2).doesNotContain(Tokens.hash("email:" + email), Tokens.hash(email));
+    }
+
+    @Test
+    void aMailboxIsCountedHoweverItsAddressIsWritten() {
+        assertThat(Codes.mailbox("a.sha+shop@gmail.com")).isEqualTo("asha@gmail.com");
+        assertThat(Codes.mailbox("a.sha@googlemail.com")).isEqualTo("asha@gmail.com");
+        assertThat(Codes.mailbox("a.sha+shop+more@example.com")).isEqualTo("a.sha@example.com");
+        assertThat(Codes.mailbox("+shop@example.com")).isEqualTo("+shop@example.com");
+        assertThat(Codes.mailbox("asha@example.com")).isEqualTo("asha@example.com");
     }
 
     @Test
@@ -101,7 +119,7 @@ class CodeLimitsTests {
     @Test
     void aLiveShopHoldsUpItsOwnAddressLikeAnyOther() {
         // a live shop only sees its own address when someone made it up
-        var live = new Codes(jdbc, outbox, settings, new Networks(secrets, false));
+        var live = new Codes(jdbc, outbox, settings, new Networks(secrets, false), secrets);
         for (int i = 0; i < Codes.FROM_ONE_PLACE; i++) {
             live.send(phone(i), LAPTOP);
         }
@@ -145,13 +163,16 @@ class CodeLimitsTests {
         // a sign-in code only goes to a number that has an account
         assertThatThrownBy(() -> codes.send(phone(2), "203.0.113.9")).isInstanceOf(Refused.class)
                 .hasMessage(Codes.NOT_NOW);
-        codes.send(customer, "203.0.113.9");
-        // and any code only to a network that asked for none in the hour
-        assertThatThrownBy(() -> codes.sendForOrder(phone(3), "203.0.113.9")).isInstanceOf(Refused.class)
+        // and the no counts as a code would: a network gets one answer, so it cannot try number after number
+        assertThatThrownBy(() -> codes.send(customer, "203.0.113.9")).isInstanceOf(Refused.class)
+                .hasMessage(Codes.NOT_NOW);
+        codes.send(customer, "203.0.113.12");
+        // and any code only goes to a network that asked for none in the hour
+        assertThatThrownBy(() -> codes.sendForOrder(phone(3), "203.0.113.12")).isInstanceOf(Refused.class)
                 .hasMessage(Codes.NOT_NOW);
         // a code that confirms an order goes to any number
         codes.sendForOrder(phone(3), "203.0.113.10");
-        // the laptop asks as often as it needs, and is not counted
+        // the laptop asks as often as it needs, and is not counted; nor is a no, which costs nothing
         codes.send(phone(4), LAPTOP);
         assertThat(codes.busy()).hasValue(Codes.BUSY + 2);
 
@@ -162,6 +183,35 @@ class CodeLimitsTests {
         assertThatThrownBy(() -> codes.send(another, "203.0.113.11")).isInstanceOf(Refused.class)
                 .hasMessage(Codes.NOT_NOW);
         codes.send(phone(6), LAPTOP);
+    }
+
+    @Test
+    void aNoWhileBusyCountsAgainstTheNetworksAroundItToo() {
+        flood(Codes.BUSY);
+        // a hundred and fifty homes next to each other each try one number that has no account
+        for (int home = 1; home <= Codes.FROM_AROUND; home++) {
+            int h = home;
+            assertThatThrownBy(() -> codes.send(phone(h), "2001:db8:5:" + Integer.toHexString(h) + "::1"))
+                    .isInstanceOf(Refused.class).hasMessage(Codes.NOT_NOW);
+        }
+        assertThatThrownBy(() -> codes.send(phone(200), "2001:db8:5:ffff::1")).isInstanceOf(Refused.class)
+                .hasMessage(Codes.FROM_YOUR_NETWORK);
+        assertThat(codes.busy()).hasValue(Codes.BUSY);
+    }
+
+    @Test
+    void codesAreForgottenAfterADayAndTheNosOfABusyHourAfterTheHour() {
+        codes.send(phone(1), LAPTOP);
+        jdbc.sql("insert into code_refusal (asker, wide) values ('here', 'around')").update();
+        jdbc.sql("insert into code_refusal (asker, wide, at) values ('old', 'old', now() - interval '61 minutes')")
+                .update();
+        flood(1);
+        jdbc.sql("update phone_code set sent_at = now() - interval '25 hours' where phone = '+910000000000'").update();
+
+        codes.tidy();
+        assertThat(jdbc.sql("select phone from phone_code").query(String.class).list())
+                .containsExactly(phone(1).number());
+        assertThat(jdbc.sql("select asker from code_refusal").query(String.class).list()).containsExactly("here");
     }
 
     @Test

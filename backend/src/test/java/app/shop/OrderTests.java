@@ -60,7 +60,7 @@ class OrderTests {
     private static final String LOOK_AGAIN = "Please look at your cart again.";
     private static final String NOT_RIGHT = "That code is not right.";
     private static final String MANY_WAITING = "Several orders from your network wait for their code. Please type the"
-            + " code of one of them, or try again in 15 minutes.";
+            + " code of one of them, sign in first, or try again in 15 minutes.";
     private static final Map<String, String> ADDRESS = Map.of("name", "Asha Rao", "house", "Flat 12, Lake View",
             "area", "Near the post office, MG Road", "city", "Bengaluru", "state", "Karnataka", "pin", "560001");
 

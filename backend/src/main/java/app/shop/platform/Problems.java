@@ -1,11 +1,14 @@
 package app.shop.platform;
 
+import java.sql.SQLException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -27,6 +30,11 @@ class Problems extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(Problems.class);
 
+    static final String UNKEEPABLE = "Please leave out the unusual characters.";
+
+    /** What PostgreSQL says of a text it cannot keep: "character not in repertoire", "untranslatable character". */
+    private static final Set<String> NOT_TEXT = Set.of("22021", "22P05");
+
     @ExceptionHandler
     ProblemDetail notFound(NotFound e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, message(e));
@@ -43,6 +51,20 @@ class Problems extends ResponseEntityExceptionHandler {
     @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
     void forTheSecurityFilters(RuntimeException e) {
         throw e;
+    }
+
+    /**
+     * A text the database cannot keep, such as one with a nul character in it. Nobody types one, and the texts sent as
+     * JSON lose them first ({@link PlainText}), so whoever sent it made it up: refused in a sentence, and no failure
+     * of ours. Not written in the log either, as the database's words quote what was sent.
+     */
+    @ExceptionHandler
+    @Nullable ProblemDetail database(DataAccessException e) {
+        if (unkeepable(e)) {
+            log.debug("Refused a text the database cannot keep");
+            return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, UNKEEPABLE);
+        }
+        return anythingElse(e);
     }
 
     @ExceptionHandler
@@ -75,6 +97,22 @@ class Problems extends ResponseEntityExceptionHandler {
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         var problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE, "This file is too large.");
         return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(problem);
+    }
+
+    /** Whether the database refused a text it cannot keep, as any of the causes or any statement of a batch says. */
+    private static boolean unkeepable(Throwable e) {
+        var causes = 0;
+        for (Throwable cause = e; cause != null && causes < 10; cause = cause.getCause(), causes++) {
+            var statements = 0;
+            for (var sql = cause instanceof SQLException x ? x : null; sql != null && statements < 10;
+                    sql = sql.getNextException(), statements++) {
+                var state = sql.getSQLState();
+                if (state != null && NOT_TEXT.contains(state)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static String message(RuntimeException e) {

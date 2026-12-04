@@ -59,4 +59,31 @@ class NetworksTests {
     void theNetworksAroundOneAreCountedTogether(String address, String wide) {
         assertThat(Networks.wide(address)).isEqualTo(wide);
     }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "127.0.0.1 | true",
+        "10.1.2.3 | true",
+        "172.16.0.5 | true",
+        "172.31.255.1 | true",
+        "192.168.1.1 | true",
+        "::ffff:172.18.0.4 | true",
+        "::1 | true",
+        "[::1] | true",
+        "fd12:3456::1 | true",
+        "FC00::1 | true",
+        "203.0.113.7 | false",
+        "172.15.0.1 | false",
+        "172.32.0.1 | false",
+        "192.169.0.1 | false",
+        "100.64.0.1 | false",
+        "010.1.2.3 | false",
+        "10.0.0 | false",
+        "10.0.0.256 | false",
+        "2001:db8::1 | false",
+        "fe00::1 | false",
+        "localhost | false"})
+    void onlyTheServerAndItsOwnPrivateNetworksAreInside(String address, boolean inside) {
+        assertThat(Networks.inside(address)).isEqualTo(inside);
+    }
 }

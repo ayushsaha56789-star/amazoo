@@ -30,7 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The failures the pages of the shop tell of: what is kept of them, what the owners hear, and how much anyone may send.
  * The owner of these tests is a new account of their own; every test is undone after it. Each test sends from
- * addresses of its own, as the server counts what each address sends in a minute.
+ * addresses of its own, as the server counts what each network sends in a minute, and hears it once a day.
  */
 @ShopTest
 @Transactional
@@ -161,7 +161,8 @@ class PageErrorsTests {
         assertThat(told("192.0.2.1", body("TypeError: Cannot read properties of undefined (reading 'phone') for"
                 + " +919800000001, ravi@example.com", "/p/:slug", MAIN + "\nat Ve.place (https://amazoo.example/"
                 + "main-QSB2SOWM.js?ravi@example.com:1:2)\n" + CHUNK, false))).hasStatus(HttpStatus.NO_CONTENT);
-        assertThat(told("192.0.2.1", body("Error: NG0203: inject() must be called from an injection context. Find"
+        // the server that makes the pages tells from inside the shop's own server
+        assertThat(told("172.18.0.5", body("Error: NG0203: inject() must be called from an injection context. Find"
                 + " more at https://angular.dev/errors/NG0203", "https://amazoo.example/orders/AZ-2026-00042",
                 "/chunk-34NZG23U.mjs:3:120", true))).hasStatus(HttpStatus.NO_CONTENT);
         watch.look();
@@ -178,10 +179,10 @@ class PageErrorsTests {
             assertThat(p.sample()).isEqualTo("Error: NG…: inject() must be called from an injection context. Find"
                     + " more at …\n    at /chunk-34NZG23U.mjs:3:120");
         });
-        // the same again is counted, in the same row
-        assertThat(told("192.0.2.1", body("Error: NG0203: inject() must be called from an injection context.",
+        // the same again is counted, in the same row: the server is heard each time
+        assertThat(told("172.18.0.5", body("Error: NG0203: inject() must be called from an injection context.",
                 "/orders/:number", "/chunk-34NZG23U.mjs:3:120", true))).hasStatus(HttpStatus.NO_CONTENT);
-        assertThat(told("192.0.2.1", body("Error: NG0203: inject() must be called from an injection context.",
+        assertThat(told("172.18.0.5", body("Error: NG0203: inject() must be called from an injection context.",
                 "/orders/:number", "/chunk-34NZG23U.mjs:3:120", true))).hasStatus(HttpStatus.NO_CONTENT);
         watch.look();
         assertThat(pages()).hasSize(3).filteredOn(p -> p.place().startsWith("Page /orders/:number")).singleElement()
@@ -189,13 +190,19 @@ class PageErrorsTests {
     }
 
     @Test
-    void theOwnersHearOfAFailureInAPageOnceItHappenedThreeTimesWithoutItsWords() {
+    void theOwnersHearOfAFailureInAPageOnceThreeNetworksToldOfItWithoutItsWords() {
         var failure = body("TypeError: Cannot read properties of undefined (reading 'total')", "/cart",
                 MAIN + "\n" + CHUNK, false);
         for (var i = 1; i <= 3; i++) {
-            assertThat(told("192.0.2.2", failure)).hasStatus(HttpStatus.NO_CONTENT);
+            // a network is heard once a day: one person alone does not make the owners hear of a failure
+            assertThat(told("192.0.2.2" + i, failure)).hasStatus(HttpStatus.NO_CONTENT);
+            assertThat(told("192.0.2.2" + i, failure)).hasStatus(HttpStatus.NO_CONTENT);
             watch.look();
-            assertThat(pages()).singleElement().satisfies(p -> assertThat(p.what()).isEqualTo("TypeError in a page"));
+            var times = i;
+            assertThat(pages()).singleElement().satisfies(p -> {
+                assertThat(p.what()).isEqualTo("TypeError in a page");
+                assertThat(p.times()).isEqualTo(times);
+            });
             assertThat(mails()).hasSize(i < 3 ? 0 : 1);
         }
         assertThat(mails()).singleElement().satisfies(m -> {
@@ -221,7 +228,7 @@ class PageErrorsTests {
     }
 
     @Test
-    void oneAddressMayTellTenAMinuteAndAllAddressesSixty() {
+    void oneNetworkMayTellTenAMinuteAndAllNetworksSixty() {
         var limit = new PageErrors.Limit();
         for (var i = 0; i < PageErrors.FROM_ONE; i++) {
             assertThat(limit.tooMany("192.0.2.10", 7)).isFalse();
@@ -236,12 +243,12 @@ class PageErrorsTests {
         assertThat(limit.tooMany("198.51.100.200", 8)).isTrue();
         assertThat(limit.tooMany("192.0.2.10", 8)).isTrue();
 
-        // and so does the server: of 21 in a row from one address, some are turned away, even when a new minute
-        // starts among them
+        // and so does the server: of 21 in a row from the server that makes the pages, which is heard each time,
+        // some are turned away, even when a new minute starts among them
         var taken = 0;
         var refused = 0;
         for (var i = 0; i < 21; i++) {
-            var status = told("192.0.2.12", body("RangeError: Invalid time value", "/", MAIN, false)).getResponse()
+            var status = told("172.18.0.12", body("RangeError: Invalid time value", "/", MAIN, true)).getResponse()
                     .getStatus();
             assertThat(status).isIn(HttpStatus.NO_CONTENT.value(), HttpStatus.TOO_MANY_REQUESTS.value());
             if (status == HttpStatus.NO_CONTENT.value()) {
@@ -254,6 +261,62 @@ class PageErrorsTests {
         assertThat(taken).isBetween(PageErrors.FROM_ONE, 2 * PageErrors.FROM_ONE);
         watch.look();
         assertThat(pages()).singleElement().extracting(Problem::times).isEqualTo(taken);
+        // the addresses of one home are one network, however many it has
+        refused = 0;
+        for (var i = 1; i <= 21; i++) {
+            var status = told("2001:db8:12:34::" + i, body("RangeError: Invalid time value", "/", MAIN, false))
+                    .getResponse().getStatus();
+            if (status == HttpStatus.TOO_MANY_REQUESTS.value()) {
+                refused++;
+            }
+        }
+        assertThat(refused).isPositive();
+    }
+
+    @Test
+    void aBrowserIsHeardOnceADayAboutAFailureAndAboutAtMostThree() {
+        // a browser that says the server made the page is a browser all the same
+        assertThat(told("192.0.2.30", body("TypeError: x is not a function", "/cart", MAIN, true)))
+                .hasStatus(HttpStatus.NO_CONTENT);
+        // so the same failure again from its network is not heard again today
+        for (var name : List.of("x", "y", "z", "w")) {
+            assertThat(told("192.0.2.30", body("TypeError: " + name + " is not a function", "/cart", MAIN, false)))
+                    .hasStatus(HttpStatus.NO_CONTENT);
+        }
+        watch.look();
+        assertThat(pages()).hasSize(PageErrors.KINDS_A_DAY).allSatisfy(p -> {
+            assertThat(p.place()).isEqualTo("Page /cart, in a shopper's browser");
+            assertThat(p.times()).isEqualTo(1);
+        }).extracting(p -> p.sample().lines().findFirst().orElseThrow()).containsExactlyInAnyOrder(
+                "TypeError: x is not a function", "TypeError: y is not a function", "TypeError: z is not a function");
+        // the laptop that runs the shop is heard each time, as its tests tell of the same failure on every run
+        for (var i = 0; i < 2; i++) {
+            assertThat(told("127.0.0.1", body("TypeError: v is not a function", "/cart", MAIN, false)))
+                    .hasStatus(HttpStatus.NO_CONTENT);
+        }
+        watch.look();
+        assertThat(pages()).filteredOn(p -> p.sample().startsWith("TypeError: v")).singleElement()
+                .extracting(Problem::times).isEqualTo(2);
+    }
+
+    @Test
+    void aNetworkIsHeardAboutThreeFailuresADayEachOnceAndTenThousandNetworksAtMost() {
+        var told = new PageErrors.Told();
+        assertThat(told.first("a", "x", 7)).isTrue();
+        assertThat(told.first("a", "x", 7)).isFalse();
+        assertThat(told.first("b", "x", 7)).isTrue();
+        assertThat(told.first("a", "y", 7)).isTrue();
+        assertThat(told.first("a", "z", 7)).isTrue();
+        assertThat(told.first("a", "w", 7)).isFalse();
+        // a new day starts from nothing
+        assertThat(told.first("a", "w", 8)).isTrue();
+        for (var i = 1; i < PageErrors.NETWORKS_A_DAY; i++) {
+            assertThat(told.first("n" + i, "x", 8)).isTrue();
+        }
+        // more networks than are held are heard the next day; those held go on
+        assertThat(told.first("more", "x", 8)).isFalse();
+        assertThat(told.first("a", "x", 8)).isTrue();
+        assertThat(told.first("more", "x", 9)).isTrue();
     }
 
     @Test

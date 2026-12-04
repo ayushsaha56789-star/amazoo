@@ -160,18 +160,24 @@ Each code costs money, and codes could be used to annoy people, so the server li
 
 - **One phone number**: a new code after 30 seconds, then after longer waits; at most 8 codes of a kind a day, used or
   not. A sign-in code, a code for an order and a code for an email address are three kinds.
-- **One email address**: 3 codes a day, whichever accounts asked for them.
+- **One mailbox**: 3 codes a day, whichever accounts asked for them, and however its address is written: a `+word`
+  before the `@` and the dots of a Gmail address make no difference, so `a.sha+shop@gmail.com` counts as
+  `asha@gmail.com`.
 - **One network**, such as a home or an office: 50 codes an hour. **The networks next to it**, as an internet company
   hands them out: 150 an hour together.
 - **The whole shop**: from 400 codes in an hour, a code only goes to a network that asked for none in that hour, and a
-  sign-in code only to a number that already has an account. At 500, none go until the hour is over. From 400, the
-  owners get an email about it (see [when-something-breaks.md](when-something-breaks.md)).
+  sign-in code only to a number that already has an account. Saying no to a number without an account then counts
+  against its network as a code would, so that nobody can find out, number after number, which numbers have an
+  account. At 500, none go until the hour is over. From 400, the owners get an email about it (see
+  [when-something-breaks.md](when-something-breaks.md)).
 - **Orders that wait for their code**: one for each phone number (a new one takes the place of the one before, which
   gives back what it held in the stock), 3 from one network, and 10 from the networks next to it. Confirming an order
   makes room for the next one; an order that is not confirmed lapses after 15 minutes.
 
 Where a request came from is kept only as a scrambled code made with a secret of the server, never the address itself:
-for a day with a code, and with an order only while it waits for its code.
+for a day with a code, for an hour with a no of a busy hour, and with an order only while it waits for its code. The
+mailbox a code went to is kept the same way. The codes themselves are removed a day after they were sent: the server
+tidies once an hour.
 
 Good to know:
 

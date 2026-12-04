@@ -19,7 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class SearchLog {
 
     private static final Pattern PERSONAL = Pattern.compile("@|(?:\\d[\\s-]*){7,}");
-    private static final int MOST_LINES = 5000;
+    /** The longest the list gets. When it is full, a new search takes the place of the oldest that came only once. */
+    static final int MOST_LINES = 5000;
     /** More than this in one minute is not people, but a program. */
     private static final int MOST_A_MINUTE = 120;
 
@@ -58,10 +59,22 @@ public class SearchLog {
         boolean known = jdbc.sql("""
                 update search_log set times = times + 1, last_at = now(), left_out = :leftOut where words = :words
                 """).param("words", words).param("leftOut", String.join(" ", leftOut)).update() > 0;
-        if (!known && jdbc.sql("select count(*) from search_log").query(Integer.class).single() < MOST_LINES) {
+        if (!known && (jdbc.sql("select count(*) from search_log").query(Integer.class).single() < MOST_LINES
+                || forgetOne())) {
             jdbc.sql("insert into search_log (words, left_out) values (:words, :leftOut) on conflict do nothing")
                     .param("words", words).param("leftOut", String.join(" ", leftOut)).update();
         }
+    }
+
+    /**
+     * Makes room in a full list: the search that came only once, the longest ago, goes. Searches that came again stay
+     * until the owner deals with them, so that a flood of made-up words cannot push them out.
+     */
+    private boolean forgetOne() {
+        return jdbc.sql("""
+                delete from search_log
+                where words = (select words from search_log where times = 1 order by last_at limit 1)
+                """).update() > 0;
     }
 
     private boolean tooMany() {

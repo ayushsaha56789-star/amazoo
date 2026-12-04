@@ -49,6 +49,30 @@ public class Wishes {
         this.carts = carts;
     }
 
+    /** Whether the owner has a wishlist, empty or not. */
+    public boolean has(UUID owner) {
+        return jdbc.sql("select exists (select 1 from wishlist where owner = :o)")
+                .param("o", owner)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /**
+     * Forgets the wishlists of guests that nobody changed for 30 days, as the privacy page says, and the keys of
+     * changes after a day. The wishlist of an account stays: its owner is the owner of the customer (see the customer
+     * module).
+     */
+    @Transactional
+    public int tidy() {
+        jdbc.sql("delete from wishlist_change where at < now() - interval '1 day'").update();
+        return jdbc.sql("""
+                delete from wishlist w
+                where changed_at < now() - interval '30 days'
+                  and not exists (select 1 from customer where owner = w.owner)
+                """)
+                .update();
+    }
+
     public Wishlist of(UUID owner) {
         int version = jdbc.sql("select version from wishlist where owner = :o").param("o", owner)
                 .query(Integer.class).optional().orElse(0);

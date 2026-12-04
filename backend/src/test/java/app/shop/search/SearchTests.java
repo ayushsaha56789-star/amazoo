@@ -21,6 +21,8 @@ import app.shop.stock.Stock;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Transactional;
 
 @ShopTest
 class SearchTests {
@@ -42,6 +44,9 @@ class SearchTests {
 
     @Autowired
     Stock stock;
+
+    @Autowired
+    JdbcClient jdbc;
 
     Found find(String sentence, String... with) {
         return find(sentence, Order.MATCH, with);
@@ -268,5 +273,37 @@ class SearchTests {
         assertThat(log.missed(100)).hasSize(before);
         log.done("kurta from the xyzzy shop");
         assertThat(log.missed(100)).hasSize(before - 1);
+    }
+
+    @Test
+    @Transactional
+    void aFullListMakesRoomByForgettingTheOldestSearchThatCameOnlyOnce() {
+        int last = SearchLog.MOST_LINES - jdbc.sql("select count(*) from search_log").query(Integer.class).single();
+        // the list fills up with searches of long ago; the oldest of all came three times
+        jdbc.sql("""
+                insert into search_log (words, times, last_at)
+                select 'xyzzy filler ' || n, case when n = :last then 3 else 1 end,
+                       now() - interval '30 days' - n * interval '1 minute'
+                from generate_series(1, :last) n
+                """).param("last", last).update();
+
+        search.missed("xyzzy plugh");
+        assertThat(lines("xyzzy plugh")).isOne();
+        assertThat(lines("xyzzy filler " + (last - 1))).isZero();
+        assertThat(lines("xyzzy filler " + last)).isOne();
+        assertThat(jdbc.sql("select count(*) from search_log").query(Integer.class).single())
+                .isEqualTo(SearchLog.MOST_LINES);
+
+        // when every search came more than once, a new one waits until the owner has dealt with some
+        jdbc.sql("update search_log set times = 2").update();
+        search.missed("xyzzy frobozz");
+        assertThat(lines("xyzzy frobozz")).isZero();
+        assertThat(jdbc.sql("select count(*) from search_log").query(Integer.class).single())
+                .isEqualTo(SearchLog.MOST_LINES);
+    }
+
+    private int lines(String words) {
+        return jdbc.sql("select count(*) from search_log where words = :w").param("w", words).query(Integer.class)
+                .single();
     }
 }

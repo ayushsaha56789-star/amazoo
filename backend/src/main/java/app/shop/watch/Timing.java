@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Objects;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -18,11 +19,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Times every answer of the server, and notices those that took longer than they may (3 seconds): a shopper who waits
- * that long often leaves. Not the photos and films, nor what people send in, such as a film for a product: those
- * take as long as the line of the person is slow.
+ * that long often leaves. The clock starts once what the person sent has arrived (the platform module takes it in
+ * first), so a slow line does not count as a slow shop. Not the photos and films, nor the files and forms people send,
+ * such as a film for a product: the server reads those while it answers, as slowly as the line of the person is.
  */
 @Component
-@Order(Ordered.HIGHEST_PRECEDENCE)
+@Order(Ordered.HIGHEST_PRECEDENCE + 1)
 class Timing extends OncePerRequestFilter {
 
     private final Duration limit;
@@ -34,9 +36,9 @@ class Timing extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         var path = request.getRequestURI();
-        var type = request.getContentType();
-        return path.startsWith("/media/") || path.startsWith("/actuator/")
-                || type != null && type.toLowerCase(Locale.ROOT).startsWith("multipart/");
+        var type = Objects.requireNonNullElse(request.getContentType(), "").toLowerCase(Locale.ROOT);
+        return path.startsWith("/media/") || path.startsWith("/actuator/") || type.startsWith("multipart/")
+                || type.startsWith("application/x-www-form-urlencoded");
     }
 
     @Override

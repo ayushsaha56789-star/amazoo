@@ -3,9 +3,13 @@ package app.shop.watch;
 import java.io.IOException;
 import java.time.Clock;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 import jakarta.servlet.http.HttpServletRequest;
+
+import app.shop.customer.Networks;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -23,8 +27,12 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Where a page of the shop tells of a failure: in a shopper's browser, or while the server made the page. Anyone may
- * send this, so little is taken: at most 4 KB, at most 10 a minute from one address and 60 a minute from all, and of
- * that only what fits (see {@link Noticed#page}). The addresses are held for the minute only, to count, and never kept.
+ * send this, so little is taken: at most 4 KB, at most 10 a minute from one network and 60 a minute from all, and of
+ * that only what fits (see {@link Noticed#page}). A network is heard about a failure once a day, and about at most 3
+ * failures a day: the owners hear of a failure when it happened 3 times, so one person alone can neither make them
+ * hear of one nor fill the Problems page. Only the server that makes the pages may say that it made one: it asks from
+ * inside the shop's own server (see {@link Networks#inside}). The laptop that runs the shop is heard each time. Only
+ * hashes of the networks are held, for the minute and the day, in memory, and never kept.
  */
 @RestController
 @RequestMapping("/api/shop")
@@ -40,17 +48,24 @@ class PageErrors {
     /** The most a page may send, in bytes. */
     static final int LARGEST = 4096;
 
-    /** How many may come in a minute: from one address, and from all together. */
+    /** How many may come in a minute: from one network, and from all together. */
     static final int FROM_ONE = 10;
     static final int FROM_ALL = 60;
 
+    /** How many failures one network is heard about in a day, and how many networks are held in a day at most. */
+    static final int KINDS_A_DAY = 3;
+    static final int NETWORKS_A_DAY = 10_000;
+
     private final JsonMapper json;
     private final Clock clock;
+    private final Networks networks;
     private final Limit limit = new Limit();
+    private final Told told = new Told();
 
-    PageErrors(JsonMapper json, Clock clock) {
+    PageErrors(JsonMapper json, Clock clock, Networks networks) {
         this.json = json;
         this.clock = clock;
+        this.networks = networks;
     }
 
     /** A failure in a page, for the watch; nothing is said back. */
@@ -64,7 +79,9 @@ class PageErrors {
             return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).build();
         }
         var now = clock.instant();
-        if (limit.tooMany(request.getRemoteAddr(), now.getEpochSecond() / 60)) {
+        var address = request.getRemoteAddr();
+        var from = networks.of(address);
+        if (limit.tooMany(from.asker(), now.getEpochSecond() / 60)) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
         var body = request.getInputStream().readNBytes(LARGEST + 1);
@@ -80,13 +97,18 @@ class PageErrors {
         if (error == null) {
             return ResponseEntity.badRequest().build();
         }
-        Caught.add(Noticed.page(error.what(), error.where(), error.lines(), Boolean.TRUE.equals(error.made()), now));
+        // a browser may say that the server made the page; only the server that makes them is believed
+        var made = Boolean.TRUE.equals(error.made()) && Networks.inside(address);
+        var noticed = Noticed.page(error.what(), error.where(), error.lines(), made, now);
+        if (made || from.laptop() || told.first(from.asker(), noticed.key(), now.getEpochSecond() / 86_400)) {
+            Caught.add(noticed);
+        }
         return ResponseEntity.noContent().build();
     }
 
     /**
-     * Counts what came in one minute, from each address and from all; a new minute starts from nothing. Only the
-     * addresses of this minute are held, and at most 60 of them: an address is held only when what it sent is taken.
+     * Counts what came in one minute, from each network and from all; a new minute starts from nothing. Only hashes of
+     * the networks of this minute are held, and at most 60 of them: a network is held only when what it sent is taken.
      */
     static final class Limit {
 
@@ -94,18 +116,46 @@ class PageErrors {
         private int all;
         private final Map<String, Integer> from = new HashMap<>();
 
-        /** Whether one more from this address is too many in this minute (counted from 1970). */
-        synchronized boolean tooMany(String address, long minute) {
+        /** Whether one more from this network is too many in this minute (counted from 1970). */
+        synchronized boolean tooMany(String network, long minute) {
             if (minute != this.minute) {
                 this.minute = minute;
                 all = 0;
                 from.clear();
             }
-            if (all >= FROM_ALL || from.merge(address, 1, Integer::sum) > FROM_ONE) {
+            if (all >= FROM_ALL || from.merge(network, 1, Integer::sum) > FROM_ONE) {
                 return true;
             }
             all++;
             return false;
+        }
+    }
+
+    /**
+     * Which failures each network was heard about today: each once, and at most 3; a new day starts from nothing. Only
+     * hashes of the networks and of the failures are held, and at most 10,000 networks: when more tell of failures in
+     * a day, the others are heard again the next day.
+     */
+    static final class Told {
+
+        private long day = Long.MIN_VALUE;
+        private final Map<String, Set<String>> heard = new HashMap<>();
+
+        /** Whether the network is heard about this failure ("key") today, counted from 1970: the first time only. */
+        synchronized boolean first(String network, String key, long day) {
+            if (day != this.day) {
+                this.day = day;
+                heard.clear();
+            }
+            var failures = heard.get(network);
+            if (failures == null) {
+                if (heard.size() >= NETWORKS_A_DAY) {
+                    return false;
+                }
+                failures = new HashSet<>();
+                heard.put(network, failures);
+            }
+            return failures.size() < KINDS_A_DAY && failures.add(key);
         }
     }
 }
