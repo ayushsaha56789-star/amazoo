@@ -38,19 +38,22 @@ class Security {
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/shop/complaints", "/api/shop/complaints/*/messages")
                         .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/shop/email/code", "/api/shop/email", "/api/shop/email/remove")
+                        .permitAll()
                         .anyRequest().denyAll())
                 // A missed search belongs to no account. A change of the cart, the wishlist or the alerts, signing in
-                // or out, placing, confirming or cancelling an order, sending things back, and making a complaint or
-                // writing to it, is JSON, which a browser only sends to another website after asking that website
-                // first, and we never say yes; a form or plain text is turned away unread (415). The cookies of
-                // shoppers are SameSite=Lax besides. So no other website can do any of it in somebody's name, nor sign
-                // somebody in to an account of its own choosing.
+                // or out, placing, confirming or cancelling an order, sending things back, making a complaint or
+                // writing to it, and adding or removing an email address, is JSON, which a browser only sends to
+                // another website after asking that website first, and we never say yes; a form or plain text is
+                // turned away unread (415). The cookies of shoppers are SameSite=Lax besides. So no other website can
+                // do any of it in somebody's name, nor sign somebody in to an account of its own choosing.
                 .csrf(c -> c.ignoringRequestMatchers("/api/shop/missed", "/api/shop/cart/*", "/api/shop/wishlist/*",
                         "/api/shop/cart/*/to-wishlist", "/api/shop/wishlist/*/to-cart", "/api/shop/alerts/*",
                         "/api/shop/sign-in/code", "/api/shop/sign-in", "/api/shop/sign-out", "/api/shop/orders",
                         "/api/shop/orders/*/code", "/api/shop/orders/*/confirm", "/api/shop/orders/*/cancel",
                         "/api/shop/orders/*/return", "/api/shop/orders/*/return/withdraw", "/api/shop/complaints",
-                        "/api/shop/complaints/*/messages"))
+                        "/api/shop/complaints/*/messages", "/api/shop/email/code", "/api/shop/email",
+                        "/api/shop/email/remove"))
                 .headers(h -> h.contentSecurityPolicy(c -> c.policyDirectives("default-src 'none'; frame-ancestors 'none'")))
                 .requestCache(c -> c.disable())
                 .build();

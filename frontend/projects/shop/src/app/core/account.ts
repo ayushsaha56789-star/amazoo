@@ -10,7 +10,7 @@ import {
   signal,
   TransferState,
 } from '@angular/core';
-import type { CodeSent, Shopper, TestInbox, Welcome } from 'ui';
+import type { AccountEmail, CodeSent, EmailCodeSent, Shopper, TestInbox, TestMailbox, Welcome } from 'ui';
 
 import { API_BASE, Refused } from './api';
 import { Lists } from './lists';
@@ -23,7 +23,8 @@ const GUESS = makeStateKey<boolean>('signed-in');
 /**
  * Who is shopping: someone who signed in with a code sent to their phone, or a guest. Signing in keeps what the guest
  * had in the cart and wishlist; signing out leaves the browser as a new guest, with nothing. The other tabs of the
- * browser hear of it. Only the browser asks who it is: a page made on the server knows no phone number.
+ * browser hear of it. Only the browser asks who it is: a page made on the server knows no phone number. Someone signed in
+ * may add an email address, confirmed with a code emailed to it; what the shop texts them then goes there too.
  */
 @Service()
 export class Account {
@@ -93,9 +94,11 @@ export class Account {
       this.lists.release();
       throw e;
     }
-    this.me.set({ notice: '', testInbox: false, ...this.me(), phone: welcome.phone });
+    this.me.set({ notice: '', emailNotice: '', testInbox: false, ...this.me(), phone: welcome.phone, email: undefined });
     this.lists.restart();
     this.tabs?.postMessage('in');
+    // the account may have an email address already
+    void this.load();
     return welcome;
   }
 
@@ -115,6 +118,32 @@ export class Account {
   /** The texts of the last day to a number, newest first, where they are shown instead of sent: see testInbox. */
   inbox(phone: string): Promise<TestInbox> {
     return this.ask(`/api/shop/test-inbox?${new URLSearchParams({ phone })}`);
+  }
+
+  /** Emails a code to an address, to add it to the account. Another can be asked for after "again" seconds. */
+  emailCode(email: string): Promise<EmailCodeSent> {
+    return this.ask('/api/shop/email/code', { email });
+  }
+
+  /** Keeps the address with the account when the code is right, in place of one it had. */
+  async keepEmail(email: string, code: string): Promise<void> {
+    this.emailIs(await this.ask<AccountEmail>('/api/shop/email', { email, code }));
+  }
+
+  /** Takes the address off the account: nothing more is emailed to it. */
+  async removeEmail(email: string): Promise<void> {
+    this.emailIs(await this.ask<AccountEmail>('/api/shop/email/remove', { email }));
+  }
+
+  /** The emails of the last day to an address, newest first, where they are shown instead of sent: see testInbox. */
+  mailbox(email: string): Promise<TestMailbox> {
+    return this.ask(`/api/shop/test-mailbox?${new URLSearchParams({ email })}`);
+  }
+
+  private emailIs(now: AccountEmail): void {
+    const me = this.me();
+    if (me) this.me.set({ ...me, email: now.email });
+    this.tabs?.postMessage('email');
   }
 
   private know(me: Shopper): void {

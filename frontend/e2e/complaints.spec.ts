@@ -91,7 +91,7 @@ test('a shopper complains about an order without writing to anyone, and a person
     await line.getByRole('link', { name: complaint, exact: true }).click();
     await expect(staff.getByRole('heading', { level: 1 })).toHaveText(`Complaint ${complaint}`);
     await expect(staff.getByText('The parcel has not come yet.', { exact: false })).toBeVisible();
-    const told = staff.getByRole('region', { name: /^Texts to / });
+    const told = staff.getByRole('region', { name: /^Texts and emails to / });
     await expect(told).toContainText(`we have your complaint ${complaint}.`);
     const answer = staff.getByRole('textbox', { name: /^Your answer/ });
     await answer.fill('Sorry for the wait. The courier brings it tomorrow.');
@@ -143,6 +143,8 @@ test.describe('the admin website', () => {
     page,
     browser,
   }) => {
+    // two people sign in, and three pages are checked for everybody
+    test.slow();
     const buyer = await shopper(browser);
     try {
       const phone = newNumber();
@@ -170,7 +172,7 @@ test.describe('the admin website', () => {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Complaint ${complaint}`);
       await expect(page.getByText('Waiting for a first answer', { exact: true })).toBeVisible();
       // the text with the code went out; the code itself stays hidden
-      const texts = page.getByRole('region', { name: `Texts to ${shown(phone)} in the last week` });
+      const texts = page.getByRole('region', { name: `Texts and emails to ${shown(phone)} in the last week` });
       await expect(texts).toContainText('Sign-in code');
       await expect(texts).toContainText('••••••');
       await expect(texts).not.toContainText(/\d is your/);
@@ -190,13 +192,13 @@ test.describe('the admin website', () => {
       await page.getByRole('link', { name: 'All complaints' }).click();
       const number = page.getByRole('textbox', { name: 'Mobile number', exact: true });
       await number.fill('12345');
-      await page.getByRole('button', { name: 'Show the texts' }).click();
+      await page.getByRole('button', { name: 'Show what was sent' }).click();
       await expect(number).toBeFocused();
       await expect(number).toHaveAccessibleDescription('Type a 10-digit mobile number, such as 98765 43210.');
       await number.fill(phone);
-      await page.getByRole('button', { name: 'Show the texts' }).click();
+      await page.getByRole('button', { name: 'Show what was sent' }).click();
       await expect(page.getByText(`to ${shown(phone)} in the last week.`, { exact: false })).toBeVisible();
-      const sent = page.getByRole('list', { name: 'Texts' });
+      const sent = page.getByRole('list', { name: 'Texts and emails' });
       await expect(sent).toContainText(`we answered your complaint ${complaint}.`);
       await expect(sent).not.toContainText(/\d is your/);
       await fine(page);

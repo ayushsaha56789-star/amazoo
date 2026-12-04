@@ -24,8 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The complaints of shoppers and the answers of the shop. Each step that a shopper should know of is texted to them:
- * the complaint itself, with its number, every answer, and its close. The texts say where to read it, not what was
- * written: that stays on the website, where only the shopper signs in.
+ * the complaint itself, with its number, every answer, and its close. A text says where to read it, not what was
+ * written. The email that goes with it, when the account has a confirmed email address, carries a copy of what was
+ * written, so that the shopper keeps one at once.
  */
 @Service
 public class Complaints {
@@ -169,9 +170,9 @@ public class Complaints {
                 .single();
         add(id, null, body);
         var made = withId(id);
-        text(made, "we have your complaint " + made.shown() + ". A person answers you within 48 hours, and we resolve"
+        tell(made, "we have your complaint " + made.shown() + ". A person answers you within 48 hours, and we resolve"
                 + " it by " + DAY.format(made.resolveBy().atZone(INDIA)) + ". You find it, with what you wrote, in Help"
-                + " and contact.");
+                + " and contact.", "What you wrote:\n" + body);
         return made;
     }
 
@@ -273,8 +274,8 @@ public class Complaints {
                 .param("id", c.id())
                 .update();
         var answered = withId(c.id());
-        text(answered, "we answered your complaint " + answered.shown() + ". You find our answer in Help and contact,"
-                + " under Your complaints.");
+        tell(answered, "we answered your complaint " + answered.shown() + ". You find our answer in Help and contact,"
+                + " under Your complaints.", "Our answer:\n" + body);
         return answered;
     }
 
@@ -295,8 +296,8 @@ public class Complaints {
                 .param("id", c.id())
                 .update();
         var closed = withId(c.id());
-        text(closed, "your complaint " + closed.shown() + " is resolved. What we did is in Help and contact, under"
-                + " Your complaints. Thank you for telling us.");
+        tell(closed, "your complaint " + closed.shown() + " is resolved. What we did is in Help and contact, under"
+                + " Your complaints. Thank you for telling us.", "What we did:\n" + body);
         return new Moved(closed, true);
     }
 
@@ -378,8 +379,9 @@ public class Complaints {
         }
     }
 
-    private void text(Complaint c, String words) {
-        outbox.text(c.phone(), PURPOSE, settings.shopName() + ": " + words);
+    /** Texts the shopper "words", and emails them too, with "copy" after the words, when they have an email address. */
+    private void tell(Complaint c, String words, String copy) {
+        outbox.tell(c.phone(), PURPOSE, "Your complaint " + c.shown(), settings.shopName() + ": " + words, copy);
     }
 
     private static Complaint complaint(ResultSet rs, List<Message> messages) throws SQLException {

@@ -23,17 +23,19 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Signing in with a code sent to the phone, and signing out. Until the shop really sends texts (phase 5), the laptop
- * has a test inbox that shows them.
+ * has a test inbox that shows them. The email address of an account is in {@link EmailController}.
  */
 @RestController
 @RequestMapping("/api/shop")
 class SignInController {
 
     /**
-     * Who is shopping: the phone number of the account, or nothing for a guest. "notice" is what to say beside the box
-     * for the number; "testInbox" is true where the texts are shown instead of sent.
+     * Who is shopping: the phone number of the account, or nothing for a guest, and the email address the account
+     * confirmed, if any. "notice" is what to say beside the box for the number, "emailNotice" beside the box for an
+     * email address; "testInbox" is true where the texts and emails are shown instead of sent.
      */
-    record Shopper(@Nullable String phone, String notice, boolean testInbox) {}
+    record Shopper(@Nullable String phone, @Nullable String email, String notice, String emailNotice,
+            boolean testInbox) {}
 
     record CodeAsk(@Nullable String phone) {}
 
@@ -54,14 +56,16 @@ class SignInController {
     record TestInbox(List<InboxText> texts) {}
 
     private final Codes codes;
+    private final Customers customers;
     private final Shoppers shoppers;
     private final Guests guests;
     private final Outbox outbox;
     private final boolean testInbox;
 
-    SignInController(Codes codes, Shoppers shoppers, Guests guests, Outbox outbox,
+    SignInController(Codes codes, Customers customers, Shoppers shoppers, Guests guests, Outbox outbox,
             @Value("${shop.texts.test-inbox:false}") boolean testInbox) {
         this.codes = codes;
+        this.customers = customers;
         this.shoppers = shoppers;
         this.guests = guests;
         this.outbox = outbox;
@@ -70,7 +74,9 @@ class SignInController {
 
     @GetMapping("/me")
     Shopper me(HttpServletRequest request) {
-        return shopper(shoppers.session(request).map(s -> s.phone().shown()).orElse(null));
+        var session = shoppers.session(request);
+        return shopper(session.map(s -> s.phone().shown()).orElse(null),
+                session.flatMap(s -> customers.email(s.customer())).orElse(null));
     }
 
     @PostMapping("/sign-in/code")
@@ -96,7 +102,7 @@ class SignInController {
         shoppers.signOut(request, Boolean.TRUE.equals(out.everywhere()));
         shoppers.forget(response);
         guests.forget(response);
-        return shopper(null);
+        return shopper(null, null);
     }
 
     @GetMapping("/test-inbox")
@@ -108,7 +114,7 @@ class SignInController {
                 .map(t -> new InboxText(t.body(), t.at())).toList());
     }
 
-    private Shopper shopper(@Nullable String phone) {
-        return new Shopper(phone, Customers.NOTICE, testInbox);
+    private Shopper shopper(@Nullable String phone, @Nullable String email) {
+        return new Shopper(phone, email, Customers.NOTICE, Customers.EMAIL_NOTICE, testInbox);
     }
 }

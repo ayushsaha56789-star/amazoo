@@ -1012,6 +1012,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shop/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["keep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/email/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["code_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/email/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["remove_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop/help": {
         parameters: {
             query?: never;
@@ -1300,6 +1348,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shop/test-mailbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["testMailbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop/videos": {
         parameters: {
             query?: never;
@@ -1563,6 +1627,9 @@ export interface components {
         Accept: {
             password: string;
             token: string;
+        };
+        AccountEmail: {
+            email?: string;
         };
         AddressForm: {
             area: string;
@@ -2004,6 +2071,18 @@ export interface components {
         DoneText: {
             words: string;
         };
+        EmailAsk: {
+            email?: string;
+        };
+        EmailCodeSent: {
+            /** Format: int32 */
+            again: number;
+            email: string;
+        };
+        EmailTry: {
+            code?: string;
+            email?: string;
+        };
         Filter: {
             kind: string;
             label: string;
@@ -2049,6 +2128,12 @@ export interface components {
             /** Format: int32 */
             width: number;
             widths: number[];
+        };
+        InboxMail: {
+            /** Format: date-time */
+            at: string;
+            body: string;
+            subject: string;
         };
         InboxText: {
             /** Format: date-time */
@@ -2566,6 +2651,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             body: string;
+            email?: string;
             purpose: string;
         };
         SentTexts: {
@@ -2616,6 +2702,8 @@ export interface components {
             place: components["schemas"]["Place"];
         };
         Shopper: {
+            email?: string;
+            emailNotice: string;
             notice: string;
             phone?: string;
             testInbox: boolean;
@@ -2674,6 +2762,9 @@ export interface components {
         };
         TestInbox: {
             texts: components["schemas"]["InboxText"][];
+        };
+        TestMailbox: {
+            mails: components["schemas"]["InboxMail"][];
         };
         Token: {
             token: string;
@@ -2821,6 +2912,7 @@ export interface components {
     pathItems: never;
 }
 export type Accept = components['schemas']['Accept'];
+export type AccountEmail = components['schemas']['AccountEmail'];
 export type AddressForm = components['schemas']['AddressForm'];
 export type AlertChange = components['schemas']['AlertChange'];
 export type AlertOffer = components['schemas']['AlertOffer'];
@@ -2871,12 +2963,16 @@ export type DispatchOrder = components['schemas']['DispatchOrder'];
 export type DispatchRow = components['schemas']['DispatchRow'];
 export type DispatchStep = components['schemas']['DispatchStep'];
 export type DoneText = components['schemas']['DoneText'];
+export type EmailAsk = components['schemas']['EmailAsk'];
+export type EmailCodeSent = components['schemas']['EmailCodeSent'];
+export type EmailTry = components['schemas']['EmailTry'];
 export type Filter = components['schemas']['Filter'];
 export type First = components['schemas']['First'];
 export type Handed = components['schemas']['Handed'];
 export type HandOver = components['schemas']['HandOver'];
 export type Help = components['schemas']['Help'];
 export type Image = components['schemas']['Image'];
+export type InboxMail = components['schemas']['InboxMail'];
 export type InboxText = components['schemas']['InboxText'];
 export type Invitation = components['schemas']['Invitation'];
 export type Invite = components['schemas']['Invite'];
@@ -2958,6 +3054,7 @@ export type StockText = components['schemas']['StockText'];
 export type TagText = components['schemas']['TagText'];
 export type TaxText = components['schemas']['TaxText'];
 export type TestInbox = components['schemas']['TestInbox'];
+export type TestMailbox = components['schemas']['TestMailbox'];
 export type Token = components['schemas']['Token'];
 export type TrackStep = components['schemas']['TrackStep'];
 export type Understood = components['schemas']['Understood'];
@@ -4889,6 +4986,78 @@ export interface operations {
             };
         };
     };
+    keep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailTry"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AccountEmail"];
+                };
+            };
+        };
+    };
+    code_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailAsk"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["EmailCodeSent"];
+                };
+            };
+        };
+    };
+    remove_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailAsk"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AccountEmail"];
+                };
+            };
+        };
+    };
     help: {
         parameters: {
             query?: never;
@@ -5322,6 +5491,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TestInbox"];
+                };
+            };
+        };
+    };
+    testMailbox: {
+        parameters: {
+            query?: {
+                email?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TestMailbox"];
                 };
             };
         };

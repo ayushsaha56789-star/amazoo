@@ -17,8 +17,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * The texts a shopper gets as an order goes on: placed, on its way, out for delivery, delivered, not delivered or
- * cancelled; and as a return goes on. Where the money of a return goes is only ever said masked. What the staff wrote
- * about a parcel that was not delivered is never sent: only why, as the courier says.
+ * cancelled; and as a return goes on. Each goes by email too when the account has an email address. Where the money of
+ * a return goes is only ever said masked. What the staff wrote about a parcel that was not delivered is never sent:
+ * only why, as the courier says.
  */
 @Component
 class OrderTexts {
@@ -118,6 +119,6 @@ class OrderTexts {
     }
 
     private void send(Order o, String words) {
-        outbox.text(o.phone(), PURPOSE, settings.shopName() + ": " + words);
+        outbox.tell(o.phone(), PURPOSE, "Your order " + o.shown(), settings.shopName() + ": " + words, null);
     }
 }

@@ -48,8 +48,9 @@ const LONGEST = 2000;
         @let s = said();
         <form class="panel form" novalidate (submit)="$event.preventDefault(); send()" animate.enter="rise">
           <p>
-            Tell us what went wrong. We text you the number of your complaint at once, a person answers within 48 hours,
-            and we resolve it within one month.
+            Tell us what went wrong. We text you the number of your complaint at once{{
+              account.me()?.email ? ', and email you a copy of it' : ''
+            }}. A person answers within 48 hours, and we resolve it within one month.
           </p>
 
           <fieldset id="complaint-about" tabindex="-1" aria-describedby="complaint-about-said">
@@ -272,7 +273,8 @@ export class NewComplaintScreen {
         order: this.chosen(),
         words: this.words(),
       });
-      this.messages.say(`Thank you. We texted you the number of your complaint, ${made.number}.`);
+      const copy = this.account.me()?.email ? ', and emailed you a copy' : '';
+      this.messages.say(`Thank you. We texted you the number of your complaint, ${made.number}${copy}.`);
       void this.router.navigate(['/complaints', made.number], { replaceUrl: true });
     } catch (e) {
       const fields = e instanceof Wrong ? e.fields : {};

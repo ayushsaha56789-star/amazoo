@@ -13,7 +13,7 @@ import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { type AlertOffer, Icon, Messages, Sheet } from 'ui';
 
 import { Account } from '../core/account';
-import { Alerts, type Asking, why } from '../core/alerts';
+import { Alerts, type Asking, stopped, why } from '../core/alerts';
 import { Refused } from '../core/api';
 
 /** A guest who went to sign in comes back to the words when that was soon: a code works 10 minutes. */
@@ -24,7 +24,8 @@ const page = (url: string) => url.split(/[?#]/)[0];
 
 /**
  * "Tell me when it is back": the words a shopper agrees to before an alert waits, the very words the server keeps with
- * it. The text goes to the number of the account, so a guest signs in first and then comes back here, to the words.
+ * it. The text goes to the number of the account, so a guest signs in first and then comes back here, to the words; an
+ * account with an email address gets the same by email.
  */
 @Component({
   selector: 'shop-alert-sheet',
@@ -37,12 +38,18 @@ const page = (url: string) => url.split(/[?#]/)[0];
         @if (!me) {
           <p class="m wait">One moment…</p>
         } @else if (!me.phone) {
-          <p>We send one text to the phone you sign in with, as soon as it can be bought again. One text, nothing else.</p>
+          <p>
+            We send one text to the phone you sign in with, as soon as it can be bought again, and the same by email if
+            your account has an email address. Nothing else.
+          </p>
           <p class="m">To sign in, we text you a code. There is no password.</p>
         } @else if (offer(); as o) {
           @if (o.waiting) {
             <p class="said"><ui-icon name="tick" />We will tell you once.</p>
-            <p class="m">One text, as soon as it can be bought again. You can stop it here or in your account.</p>
+            <p class="m">
+              {{ me.email ? 'One text and one email' : 'One text' }}, as soon as it can be bought again. You can stop it
+              here or in your account.
+            </p>
           } @else {
             <p class="m">Please read what you agree to:</p>
             <blockquote class="words">{{ o.words }}</blockquote>
@@ -64,7 +71,9 @@ const page = (url: string) => url.split(/[?#]/)[0];
               <button class="btn" type="button" [disabled]="busy()" (click)="stop(o)">Stop</button>
               <button class="lk" type="button" (click)="close()">Keep it</button>
             } @else {
-              <button class="btn p" type="button" [disabled]="busy()" (click)="yes(o)">Yes, text me once</button>
+              <button class="btn p" type="button" [disabled]="busy()" (click)="yes(o)">
+                {{ me?.email ? 'Yes, tell me once' : 'Yes, text me once' }}
+              </button>
               <button class="lk" type="button" (click)="close()">No, thank you</button>
             }
           } @else if (trouble()) {
@@ -183,7 +192,8 @@ export class AlertSheet {
     try {
       await this.alerts.want(offer.variant, offer.words);
       this.close();
-      this.messages.say('We will text you once when it is back.', {
+      const by = this.account.me()?.email ? 'text and email' : 'text';
+      this.messages.say(`We will ${by} you once when it is back.`, {
         label: 'Undo',
         run: () => void this.alerts.stop(offer.variant).catch((e) => this.messages.say(why(e))),
       });
@@ -207,7 +217,7 @@ export class AlertSheet {
     try {
       await this.alerts.stop(offer.variant);
       this.close();
-      this.messages.say('Stopped. No text will come for it.');
+      this.messages.say(stopped(this.account.me()?.email));
     } catch (e) {
       this.error.set(why(e));
     } finally {

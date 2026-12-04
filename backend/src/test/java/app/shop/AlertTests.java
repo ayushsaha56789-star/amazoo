@@ -103,7 +103,7 @@ class AlertTests {
         read(second.want(six, second.words(six)));
 
         var back = "Good news from " + settings.shopName()
-                + ": Everyday shoes, Green, size 6, can be bought again. This is the one text you asked for.";
+                + ": Everyday shoes, Green, size 6, can be bought again. This is the one message you asked for.";
         try {
             stock.set(six, 3);
             assertThat(news(phone)).containsExactly(back);

@@ -15,6 +15,14 @@
         "required" : [ "password", "token" ],
         "type" : "object"
       },
+      "AccountEmail" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "AddressForm" : {
         "properties" : {
           "area" : {
@@ -1240,6 +1248,38 @@
         "required" : [ "words" ],
         "type" : "object"
       },
+      "EmailAsk" : {
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "EmailCodeSent" : {
+        "properties" : {
+          "again" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "email" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "again", "email" ],
+        "type" : "object"
+      },
+      "EmailTry" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "Filter" : {
         "properties" : {
           "kind" : {
@@ -1385,6 +1425,22 @@
           }
         },
         "required" : [ "alt", "height", "id", "tone", "width", "widths" ],
+        "type" : "object"
+      },
+      "InboxMail" : {
+        "properties" : {
+          "at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "subject" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "body", "subject" ],
         "type" : "object"
       },
       "InboxText" : {
@@ -2924,6 +2980,9 @@
           "body" : {
             "type" : "string"
           },
+          "email" : {
+            "type" : "string"
+          },
           "purpose" : {
             "type" : "string"
           }
@@ -3093,6 +3152,12 @@
       },
       "Shopper" : {
         "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "emailNotice" : {
+            "type" : "string"
+          },
           "notice" : {
             "type" : "string"
           },
@@ -3103,7 +3168,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "notice", "testInbox" ],
+        "required" : [ "emailNotice", "notice", "testInbox" ],
         "type" : "object"
       },
       "SignOut" : {
@@ -3266,6 +3331,18 @@
           }
         },
         "required" : [ "texts" ],
+        "type" : "object"
+      },
+      "TestMailbox" : {
+        "properties" : {
+          "mails" : {
+            "items" : {
+              "$ref" : "#/components/schemas/InboxMail"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "mails" ],
         "type" : "object"
       },
       "Token" : {
@@ -6272,6 +6349,90 @@
         "tags" : [ "complaint-controller" ]
       }
     },
+    "/api/shop/email" : {
+      "post" : {
+        "operationId" : "keep",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EmailTry"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountEmail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "email-controller" ]
+      }
+    },
+    "/api/shop/email/code" : {
+      "post" : {
+        "operationId" : "code_3",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EmailAsk"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EmailCodeSent"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "email-controller" ]
+      }
+    },
+    "/api/shop/email/remove" : {
+      "post" : {
+        "operationId" : "remove_2",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EmailAsk"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountEmail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "email-controller" ]
+      }
+    },
     "/api/shop/help" : {
       "get" : {
         "operationId" : "help",
@@ -6834,6 +6995,32 @@
           }
         },
         "tags" : [ "sign-in-controller" ]
+      }
+    },
+    "/api/shop/test-mailbox" : {
+      "get" : {
+        "operationId" : "testMailbox",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "email",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TestMailbox"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "email-controller" ]
       }
     },
     "/api/shop/videos" : {

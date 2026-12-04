@@ -1,5 +1,6 @@
-import type { ComplaintFile, ComplaintLine } from 'ui';
+import type { ComplaintFile, ComplaintLine, SentText } from 'ui';
 
+import { count } from '../catalogue/words';
 import { when } from '../core/time';
 
 /** What a complaint is about, as the shopper chose it. */
@@ -18,16 +19,28 @@ export const STATE_NAMES: Readonly<Record<ComplaintFile['state'], string>> = {
   CLOSED: 'Closed',
 };
 
-/** Why a text went to a phone, as the outbox writes it. */
+/** Why a text or an email went to a shopper, as the outbox writes it. */
 const TEXT_NAMES: Readonly<Record<string, string>> = {
   'sign-in': 'Sign-in code',
   order: 'Order',
   complaint: 'Complaint',
   'back-in-stock': 'Back in stock',
+  email: 'Email address code',
 };
 
 /** "Sign-in code", or the word of the outbox for one that is not named here. */
 export const textName = (purpose: string): string => TEXT_NAMES[purpose] ?? purpose;
+
+/** "Text", or "Email to name@example.com": how a message went. */
+export const sentBy = (sent: SentText): string => (sent.email ? `Email to ${sent.email}` : 'Text');
+
+/** "3 texts and 1 email", "1 text", or "Nothing": what went to a mobile number. */
+export function sentCount(sent: readonly SentText[]): string {
+  const emails = sent.filter((s) => s.email).length;
+  const texts = sent.length - emails;
+  const said = [texts ? count(texts, 'text') : '', emails ? count(emails, 'email') : ''].filter(Boolean);
+  return said.length ? said.join(' and ') : 'Nothing';
+}
 
 /** The next deadline of the shop, in words: "Answer by 4 Dec 2026, 3:45 pm". Nothing for a closed one. */
 export function deadline(c: Pick<ComplaintLine, 'state' | 'due'>): string {

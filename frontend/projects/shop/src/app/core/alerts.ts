@@ -24,10 +24,16 @@ export function why(e: unknown): string {
   return e instanceof Refused ? e.message : 'That did not work. Please try again.';
 }
 
+/** What is said once an alert is stopped, to an account with an email address or without. */
+export function stopped(email?: string): string {
+  return email ? 'Stopped. No text or email will come for it.' : 'Stopped. No text will come for it.';
+}
+
 /**
  * "Tell me when it is back": one text, once, to the phone of the account, when a thing that is sold out can be bought
- * again. Only someone who signed in has alerts, as the text goes to the number of the account; a guest signs in first
- * and then sees the words to agree to. Only the browser asks: a page made on the server shows no alerts.
+ * again, and one email with it when the account has an email address. Only someone who signed in has alerts, as the
+ * text goes to the number of the account; a guest signs in first and then sees the words to agree to. Only the browser
+ * asks: a page made on the server shows no alerts.
  */
 @Service()
 export class Alerts {

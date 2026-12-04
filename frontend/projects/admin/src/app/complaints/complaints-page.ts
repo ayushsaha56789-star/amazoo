@@ -7,12 +7,13 @@ import { count } from '../catalogue/words';
 import { Field, FormState } from '../core/forms';
 import { Server, why } from '../core/server';
 import { when } from '../core/time';
-import { ABOUT_NAMES, deadline, textName } from './words';
+import { ABOUT_NAMES, deadline, sentBy, sentCount, textName } from './words';
 
 /**
  * The complaints of shoppers: the open ones with the nearest deadline first, as the working day starts with them, or
  * the closed ones, the last closed first. A complaint that waits too long says "Late"; one the shopper wrote to again
- * after an answer says "New message". Below, the texts of the last week to a mobile number, for "I never got it".
+ * after an answer says "New message". Below, the texts of the last week to a mobile number, and the emails to the
+ * address of its account, for "I never got it".
  */
 @Component({
   selector: 'admin-complaints-page',
@@ -100,9 +101,10 @@ import { ABOUT_NAMES, deadline, textName } from './words';
       }
 
       <section class="panel texts" aria-labelledby="texts">
-        <h2 class="h" id="texts">Texts to a mobile number</h2>
+        <h2 class="h" id="texts">Texts and emails to a mobile number</h2>
         <p class="m">
-          What the shop texted to a number in the last week, to answer "I never got it". Codes stay hidden.
+          What the shop sent to a number in the last week, and by email to the address of its account, to answer "I
+          never got it". Codes stay hidden.
         </p>
         <form class="look" novalidate (submit)="look($event)">
           <admin-field
@@ -113,7 +115,7 @@ import { ABOUT_NAMES, deadline, textName } from './words';
             [maxlength]="20"
             [error]="looking.at('phone')"
           />
-          <button class="btn" [disabled]="looking.busy()">Show the texts</button>
+          <button class="btn" [disabled]="looking.busy()">Show what was sent</button>
         </form>
         @if (looking.general(); as g) {
           <p class="err" role="alert">{{ g }}</p>
@@ -121,10 +123,10 @@ import { ABOUT_NAMES, deadline, textName } from './words';
         @if (sent(); as s) {
           <p class="m" role="status">{{ sentSaid() }}</p>
           @if (s.texts.length) {
-            <ul class="sent" aria-label="Texts">
+            <ul class="sent" aria-label="Texts and emails">
               @for (t of s.texts; track $index) {
                 <li>
-                  <span class="m small">{{ name(t.purpose) }} · {{ when(t.at) }}</span>
+                  <span class="m small">{{ name(t.purpose) }} · {{ by(t) }} · {{ when(t.at) }}</span>
                   <span class="body">{{ t.body }}</span>
                 </li>
               }
@@ -267,6 +269,7 @@ export class ComplaintsPage {
   protected readonly when = when;
   protected readonly deadline = deadline;
   protected readonly name = textName;
+  protected readonly by = sentBy;
 
   protected readonly closed = computed(() => this.which() === 'closed');
   protected readonly list = resource({
@@ -291,13 +294,13 @@ export class ComplaintsPage {
     return `${count(l.total, this.closed() ? 'closed complaint' : 'open complaint')}.`;
   });
 
-  /** The texts of the last week to a number, once asked for. */
+  /** The texts and emails of the last week to a number, once asked for. */
   protected readonly looking = new FormState();
   protected readonly sent = signal<SentTexts | undefined>(undefined);
   protected readonly sentSaid = computed(() => {
     const s = this.sent();
     if (!s) return '';
-    return `${s.texts.length ? count(s.texts.length, 'text') : 'No texts'} to ${s.phone} in the last week.`;
+    return `${sentCount(s.texts)} to ${s.phone} in the last week.`;
   });
 
   protected find(event: Event): void {

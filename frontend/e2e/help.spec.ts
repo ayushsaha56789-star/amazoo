@@ -54,7 +54,8 @@ test('the help page answers first, then says how to reach a person and who sells
     await expect(page.getByRole('region', { name })).toBeVisible();
   }
   const complaints = page.getByRole('region', { name: 'Complaints' });
-  await expect(complaints).toContainText('a person answers within 48 hours, and we resolve it within one month.');
+  await expect(complaints).toContainText('A person answers within 48 hours, and we resolve it within one month.');
+  await expect(complaints).toContainText('and email you a copy if your account has an email address.');
   await expect(complaints.getByRole('link', { name: 'Make a complaint' })).toHaveAttribute('href', '/complaints/new');
   await expect(complaints.getByRole('link', { name: 'Your complaints' })).toHaveAttribute('href', '/complaints');
   await expect(page.getByRole('region', { name: 'About the shop' }).getByText('Sold by')).toBeVisible();
@@ -62,7 +63,7 @@ test('the help page answers first, then says how to reach a person and who sells
   // the page also comes whole from the server, before any script runs
   const made = await page.request.get('/help');
   expect(made.status()).toBe(200);
-  expect(await made.text()).toContain('a person answers within 48 hours');
+  expect(await made.text()).toContain('A person answers within 48 hours');
 });
 
 test.describe('customer care and the grievance officer', () => {

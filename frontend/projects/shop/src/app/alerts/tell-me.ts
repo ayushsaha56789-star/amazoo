@@ -1,7 +1,8 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { Icon, Messages } from 'ui';
 
-import { Alerts, why } from '../core/alerts';
+import { Account } from '../core/account';
+import { Alerts, stopped, why } from '../core/alerts';
 
 /**
  * "Tell me when it is back", for one kind of a product that is sold out: on the product page, in the cart and in the
@@ -54,6 +55,7 @@ export class TellMe {
   readonly main = input(false);
 
   private readonly alerts = inject(Alerts);
+  private readonly account = inject(Account);
   private readonly messages = inject(Messages);
 
   protected readonly waits = computed(() => this.alerts.waits(this.variant()));
@@ -68,7 +70,7 @@ export class TellMe {
     this.busy.set(true);
     try {
       await this.alerts.stop(this.variant());
-      this.messages.say('Stopped. No text will come for it.');
+      this.messages.say(stopped(this.account.me()?.email));
     } catch (e) {
       this.messages.say(why(e));
     } finally {

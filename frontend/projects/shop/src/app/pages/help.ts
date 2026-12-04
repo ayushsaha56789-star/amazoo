@@ -103,8 +103,9 @@ import { Shop } from '../core/shop';
       <section class="panel" aria-labelledby="grievance">
         <h2 class="h" id="grievance">Complaints</h2>
         <p>
-          When something went wrong and was not put right, please make a complaint. We text you its number at once, a
-          person answers within 48 hours, and we resolve it within one month. Our grievance officer sees to every one.
+          When something went wrong and was not put right, please make a complaint. We text you its number at once, and
+          email you a copy if your account has an email address. A person answers within 48 hours, and we resolve it
+          within one month. Our grievance officer sees to every one.
         </p>
         <div class="acts">
           <a class="btn p" routerLink="/complaints/new">Make a complaint</a>

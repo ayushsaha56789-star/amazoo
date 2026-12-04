@@ -21,7 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Complaints, for who answers shoppers: the open ones with the nearest deadline first, a first answer within 48 hours
  * and a resolution within a month. Every answer and the close are texted to the shopper, and written to the log. The
- * texts that went to a phone in the last week are there too, with their codes hidden, to answer "I never got it".
+ * texts and emails that went to a shopper in the last week are there too, with their codes hidden, to answer "I never
+ * got it".
  */
 @RestController
 @RequestMapping("/api/admin/complaints")
@@ -45,10 +46,10 @@ class AnswerController {
     record ComplaintOrder(String number, Orders.Status status, Instant placedAt, LocalDate arrivesOn, String total,
             @Nullable String courier, @Nullable String tracking, @Nullable String link) {}
 
-    /** A text that went to the phone; a code in it is hidden. */
-    record SentText(String purpose, String body, Instant at) {}
+    /** A text that went to the phone, or an email to the "email" address of its account; a code in it is hidden. */
+    record SentText(String purpose, @Nullable String email, String body, Instant at) {}
 
-    /** The texts of the last week to a phone, newest first. */
+    /** The texts and emails of the last week to the person with a phone, newest first. */
     record SentTexts(String phone, List<SentText> texts) {}
 
     /** One complaint, with everything that was written, its order, and the texts of the last week to its phone. */
@@ -73,7 +74,7 @@ class AnswerController {
         return desk.list(closed, q, page);
     }
 
-    /** The texts of the last week to a mobile number, as it may be typed. */
+    /** The texts and emails of the last week to the person with a mobile number, as it may be typed. */
     @GetMapping("/texts")
     SentTexts texts(@RequestParam(defaultValue = "") String phone) {
         return desk.texts(phone);

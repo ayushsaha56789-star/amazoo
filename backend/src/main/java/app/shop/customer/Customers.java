@@ -1,19 +1,38 @@
 package app.shop.customer;
 
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
+import app.shop.messages.Outbox;
+import app.shop.platform.Refused;
+
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The accounts of shoppers. The phone number is the account: the first sign-in makes it. */
+/**
+ * The accounts of shoppers. The phone number is the account: the first sign-in makes it. An account may add an email
+ * address, confirmed with a code sent to it; what the shop texts them then goes there too.
+ */
 @Service
-public class Customers {
+public class Customers implements Outbox.Addresses {
 
     /** What a shopper is told beside the box for the number. Kept word for word with each account. */
     public static final String NOTICE = "Your number is used to sign you in and to send you the texts you ask for."
             + " It is never shared, and never used for adverts.";
+
+    /** What a shopper is told beside the box for an email address. Kept word for word when they add one. */
+    public static final String EMAIL_NOTICE = "We email you what we text you: your orders, returns and complaints, and"
+            + " the alerts you ask for. Never adverts. Remove the address here to stop the emails.";
+
+    /** An email address with a name, an @, and a domain with a dot in it, without spaces. */
+    private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s.]+(\\.[^@\\s.]+)+");
+
+    /** The longest an email address can be. */
+    static final int LONGEST = 254;
 
     /** "owner" is whose cart and wishlist they are, as with a guest. It never leaves the server. */
     public record Customer(long id, Phone phone, UUID owner) {}
@@ -54,5 +73,60 @@ public class Customers {
                 .param("wording", NOTICE)
                 .update();
         return customer;
+    }
+
+    @Override
+    public Optional<String> emailOf(String phone) {
+        return jdbc.sql("select email from customer where phone = :phone and email is not null")
+                .param("phone", phone)
+                .query(String.class)
+                .optional();
+    }
+
+    /** The email address an account confirmed, if it has one. */
+    public Optional<String> email(long customer) {
+        return jdbc.sql("select email from customer where id = :customer and email is not null")
+                .param("customer", customer)
+                .query(String.class)
+                .optional();
+    }
+
+    /**
+     * Keeps an email address whose code was right with the account, in place of one it had, and what the shopper was
+     * told when they added it, word for word and with the date.
+     */
+    @Transactional
+    public void keepEmail(long customer, String email) {
+        jdbc.sql("update customer set email = :email, email_at = now() where id = :customer")
+                .param("email", email)
+                .param("customer", customer)
+                .update();
+        jdbc.sql("insert into consent (customer_id, purpose, wording) values (:customer, 'email', :wording)")
+                .param("customer", customer)
+                .param("wording", EMAIL_NOTICE)
+                .update();
+    }
+
+    /**
+     * Takes an email address off the account, when it is still the account's: nothing more is emailed to it. An older
+     * page cannot remove an address that came after it.
+     */
+    public void dropEmail(long customer, String email) {
+        jdbc.sql("update customer set email = null, email_at = null where id = :customer and email = :email")
+                .param("customer", customer)
+                .param("email", email)
+                .update();
+    }
+
+    /** An email address as typed, without spaces around it and in small letters. Refused when it cannot be one. */
+    public static String email(@Nullable String typed) {
+        var email = typed == null ? "" : typed.strip().toLowerCase(Locale.ROOT);
+        if (email.isEmpty()) {
+            throw new Refused("email", "Please type your email address.");
+        }
+        if (email.length() > LONGEST || !EMAIL.matcher(email).matches()) {
+            throw new Refused("email", "Type an email address, such as name@example.com.");
+        }
+        return email;
     }
 }

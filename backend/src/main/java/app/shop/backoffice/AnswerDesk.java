@@ -94,7 +94,9 @@ class AnswerDesk {
     }
 
     private List<SentText> sent(String phone) {
-        return outbox.lastWeekTo(phone).stream().map(t -> new SentText(t.purpose(), t.body(), t.at())).toList();
+        return outbox.lastWeekTo(phone).stream()
+                .map(t -> new SentText(t.purpose(), t.email(), t.body(), t.at()))
+                .toList();
     }
 
     private static int number(String typed) {

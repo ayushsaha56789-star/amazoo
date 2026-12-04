@@ -2,9 +2,11 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { type AlertRow, Messages } from 'ui';
 
-import { Alerts, why } from '../core/alerts';
+import { Account } from '../core/account';
+import { Alerts, stopped, why } from '../core/alerts';
 
-/** On the account page: the texts the shopper asked for that have not gone yet, each with "Stop". */
+/** On the account page: the texts the shopper asked for that have not gone yet, each with "Stop". An account with an
+ * email address gets an email with each text. */
 @Component({
   selector: 'shop-alert-list',
   imports: [RouterLink],
@@ -12,7 +14,9 @@ import { Alerts, why } from '../core/alerts';
     @if (alerts.rows().length) {
       <section class="panel" aria-labelledby="texts" animate.enter="rise">
         <h2 id="texts" class="h">Texts you asked for</h2>
-        <p class="m">One text for each, as soon as it can be bought again.</p>
+        <p class="m">
+          {{ account.me()?.email ? 'One text and one email' : 'One text' }} for each, as soon as it can be bought again.
+        </p>
         <ul>
           @for (row of alerts.rows(); track row.variant) {
             <li animate.leave="going">
@@ -91,6 +95,7 @@ import { Alerts, why } from '../core/alerts';
 })
 export class AlertList {
   protected readonly alerts = inject(Alerts);
+  protected readonly account = inject(Account);
   private readonly messages = inject(Messages);
 
   /** The alert being stopped, so that its "Stop" is not pressed twice. */
@@ -105,7 +110,7 @@ export class AlertList {
     this.stopping.set(row.variant);
     try {
       await this.alerts.stop(row.variant);
-      this.messages.say('Stopped. No text will come for it.');
+      this.messages.say(stopped(this.account.me()?.email));
     } catch (e) {
       this.messages.say(why(e));
     } finally {

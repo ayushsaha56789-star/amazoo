@@ -25,9 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * "Tell me when it is back": a shopper who signed in agrees to one text about one thing that is sold out, and the text
- * goes out once, as soon as the thing can be bought again. Every change of the stock of the thing tries, so a text that
- * could not go out with one change goes out with the next.
+ * "Tell me when it is back": a shopper who signed in agrees to one text about one thing that is sold out, and one email
+ * when their account has an email address, and the message goes out once, as soon as the thing can be bought again.
+ * Every change of the stock of the thing tries, so a message that could not go out with one change goes out with the
+ * next.
  */
 @Service
 public class Alerts {
@@ -35,7 +36,7 @@ public class Alerts {
     /** How many alerts of one account can wait at the same time. */
     public static final int MOST = 50;
 
-    /** Why the outbox has the text. */
+    /** Why the outbox has the message. */
     static final String PURPOSE = "back-in-stock";
 
     /**
@@ -101,7 +102,7 @@ public class Alerts {
 
     /**
      * What a shopper agrees to, word for word: one text to the number of the account, about one thing that is on sale
-     * and sold out.
+     * and sold out, and one email when the account has an email address. The address itself is not in the words.
      */
     public String offer(Phone phone, long variant) {
         var thing = named(variant).orElseThrow(() -> new Refused("variant", "This is not sold any more."));
@@ -109,8 +110,9 @@ public class Alerts {
             throw new Refused("variant", "Good news: this can be bought now.");
         }
         var number = phone.number();
-        return "We will send one text to the number ending " + number.substring(number.length() - 2) + " when " + thing
-                + " can be bought again. Nothing else will be sent.";
+        var email = outbox.emails(number) ? ", and one email to the address on your account," : "";
+        return "We will send one text to the number ending " + number.substring(number.length() - 2) + email + " when "
+                + thing + " can be bought again. Nothing else will be sent.";
     }
 
     /**
@@ -170,7 +172,7 @@ public class Alerts {
         send(event.variant());
     }
 
-    /** The texts of the alerts of a thing that can be bought again; each alert gets its one text. */
+    /** The messages of the alerts of a thing that can be bought again; each alert gets its one message. */
     private void send(long variant) {
         boolean waits = jdbc.sql("""
                 select exists (select 1 from alert_request where variant_id = :variant and sent_at is null
@@ -184,7 +186,7 @@ public class Alerts {
         if (thing.isEmpty()) {
             return;
         }
-        // a text that is on its way is marked first, so that no other change sends it again
+        // a message that is on its way is marked first, so that no other change sends it again
         var phones = jdbc.sql("""
                 update alert_request set sent_at = now()
                 where variant_id = :variant and sent_at is null and stopped_at is null
@@ -192,8 +194,9 @@ public class Alerts {
                 """)
                 .param("variant", variant).query(String.class).list();
         var body = "Good news from " + settings.shopName() + ": " + thing.get()
-                + " can be bought again. This is the one text you asked for.";
-        phones.forEach(phone -> outbox.text(phone, PURPOSE, body));
+                + " can be bought again. This is the one message you asked for.";
+        var subject = "Back in stock: " + thing.get().replaceFirst(",$", "");
+        phones.forEach(phone -> outbox.tell(phone, PURPOSE, subject, body, null));
     }
 
     private int left(long variant) {

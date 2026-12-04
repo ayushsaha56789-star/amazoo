@@ -21,9 +21,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The six-digit codes that sign a shopper in or confirm an order. A code works for ten minutes and for five tries, and
- * using one ends all the others of that phone for the same thing. A sign-in code does not confirm an order, nor the
- * other way round.
+ * The six-digit codes that sign a shopper in, confirm an order, or confirm an email address. A code works for ten
+ * minutes and for five tries, and using one ends all the others of that phone for the same thing. A sign-in code does
+ * not confirm an order, nor the other way round; a code for an email address goes to that address and confirms only it.
  *
  * <p>Nobody can use the shop to flood a phone with texts, or to guess a code: each new code of a phone waits longer
  * than the one before, from half a minute to an hour, and after eight a phone gets no more that day. One network gets
@@ -49,7 +49,8 @@ public class Codes {
     /** What a code is for. Each counts its own waits. */
     private enum Purpose {
         SIGN_IN("sign-in", " sign-in code."),
-        ORDER("order", " code to confirm your order.");
+        ORDER("order", " code to confirm your order."),
+        EMAIL("email", " code to confirm your email address.");
 
         private final String kept;
         private final String words;
@@ -80,7 +81,7 @@ public class Codes {
     /** Texts a new sign-in code to the phone. "address" is where the request came from. */
     @Transactional
     public Sent send(Phone phone, String address) {
-        return send(phone, address, Purpose.SIGN_IN, false);
+        return send(phone, address, Purpose.SIGN_IN, false, null);
     }
 
     /**
@@ -89,7 +90,16 @@ public class Codes {
      */
     @Transactional
     public Sent sendForOrder(Phone phone, String address) {
-        return send(phone, address, Purpose.ORDER, true);
+        return send(phone, address, Purpose.ORDER, true, null);
+    }
+
+    /**
+     * Emails a code to an address the account of the phone wants to add, as {@link #send(Phone, String)} texts one. The
+     * waits are those of the phone, so nobody can use the shop to flood a mailbox either.
+     */
+    @Transactional
+    public Sent sendForEmail(Phone phone, String email, String address) {
+        return send(phone, address, Purpose.EMAIL, false, email);
     }
 
     /**
@@ -99,13 +109,19 @@ public class Codes {
      */
     @Transactional(noRollbackFor = Refused.class)
     public void use(Phone phone, @Nullable String code) {
-        use(phone, code, Purpose.SIGN_IN);
+        use(phone, code, Purpose.SIGN_IN, null);
     }
 
     /** Checks a code that confirms an order, as {@link #use(Phone, String)} checks a sign-in code. */
     @Transactional(noRollbackFor = Refused.class)
     public void useForOrder(Phone phone, @Nullable String code) {
-        use(phone, code, Purpose.ORDER);
+        use(phone, code, Purpose.ORDER, null);
+    }
+
+    /** Checks a code that confirms an email address: only a code that was sent to that address is right. */
+    @Transactional(noRollbackFor = Refused.class)
+    public void useForEmail(Phone phone, String email, @Nullable String code) {
+        use(phone, code, Purpose.EMAIL, email);
     }
 
     /** How long until another code to confirm an order can be sent to the phone. Nothing is sent. */
@@ -116,8 +132,12 @@ public class Codes {
         return wait.isNegative() ? Duration.ZERO : wait;
     }
 
-    /** "quiet": while the wait is not over, nothing is sent and the wait is said, instead of a no. */
-    private Sent send(Phone phone, String address, Purpose purpose, boolean quiet) {
+    /**
+     * "quiet": while the wait is not over, nothing is sent and the wait is said, instead of a no. "email": where a code
+     * for an email address goes.
+     */
+    private Sent send(Phone phone, String address, Purpose purpose, boolean quiet, @Nullable String email) {
+        var box = email == null ? "phone" : "email";
         lock(phone);
         jdbc.sql("delete from phone_code where sent_at < now() - interval '1 day'").update();
         var unused = unused(phone, purpose);
@@ -127,7 +147,7 @@ public class Codes {
             if (quiet) {
                 return new Sent(phone, Duration.between(now, allowed));
             }
-            throw new Refused("phone", "You can ask for a new code in " + words(Duration.between(now, allowed)) + ".");
+            throw new Refused(box, "You can ask for a new code in " + words(Duration.between(now, allowed)) + ".");
         }
 
         var asker = asker(address);
@@ -142,10 +162,10 @@ public class Codes {
         // The laptop and the tests ask from the laptop itself. A real shop sees the addresses of its shoppers, as long
         // as the server in front of it passes them on; see the hosting part of the plan.
         if (lastHour[0] >= FROM_ONE_PLACE && !loopback(address)) {
-            throw new Refused("phone", "Many codes were asked for from your network. Please try again in an hour.");
+            throw new Refused(box, "Many codes were asked for from your network. Please try again in an hour.");
         }
         if (lastHour[1] >= IN_ALL) {
-            throw new Refused("phone", "Codes cannot be sent right now. Please try again in a few minutes.");
+            throw new Refused(box, "Codes cannot be sent right now. Please try again in a few minutes.");
         }
 
         var code = Tokens.code();
@@ -155,20 +175,27 @@ public class Codes {
                 """)
                 .param("phone", phone.number())
                 .param("purpose", purpose.kept)
-                .param("hash", hash(phone, code))
+                .param("hash", hash(phone, email, code))
                 .param("asker", asker)
                 .param("minutes", (int) GOOD_FOR.toMinutes())
                 .update();
         var shop = settings.shopName();
-        outbox.text(phone.number(), purpose.kept, code + " is your " + shop + purpose.words + " It works for "
-                + GOOD_FOR.toMinutes() + " minutes. Nobody from " + shop + " will ever ask you for it.");
+        var body = code + " is your " + shop + purpose.words + " It works for " + GOOD_FOR.toMinutes()
+                + " minutes. Nobody from " + shop + " will ever ask you for it.";
+        if (email == null) {
+            outbox.text(phone.number(), purpose.kept, body);
+        } else {
+            outbox.mail(phone.number(), email, purpose.kept, "Your " + shop + " code", body
+                    + "\n\nThe address is added to your account only with this code. If you did not ask for it,"
+                    + " nothing happens.");
+        }
 
         int codes = unused.codes() + 1;
         var again = next(codes, whenever(unused.first(), now), now);
         return new Sent(phone, Duration.between(now, again));
     }
 
-    private void use(Phone phone, @Nullable String code, Purpose purpose) {
+    private void use(Phone phone, @Nullable String code, Purpose purpose, @Nullable String email) {
         var typed = digits(code);
         if (typed.length() != 6) {
             throw new Refused("code", "The code has 6 digits.");
@@ -186,7 +213,7 @@ public class Codes {
         if (live.isEmpty()) {
             throw new Refused("code", "This code does not work any more. Please ask for a new one.");
         }
-        var given = hash(phone, typed).getBytes(StandardCharsets.US_ASCII);
+        var given = hash(phone, email, typed).getBytes(StandardCharsets.US_ASCII);
         boolean right = false;
         for (var c : live) {
             // every code is compared, and in a time that does not depend on how much of it was right
@@ -242,8 +269,9 @@ public class Codes {
         return codes >= MOST_A_DAY ? first.plus(Duration.ofDays(1)) : latest.plus(WAITS.get(codes - 1));
     }
 
-    private static String hash(Phone phone, String code) {
-        return Tokens.hash(phone.number() + ":" + code);
+    /** A code for an email address is kept with the address, so that it confirms no other. */
+    private static String hash(Phone phone, @Nullable String email, String code) {
+        return Tokens.hash(phone.number() + ":" + (email == null ? "" : email + ":") + code);
     }
 
     /** Where a code was asked from, as a hash that cannot be read back. */

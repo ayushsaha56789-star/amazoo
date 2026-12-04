@@ -7,14 +7,14 @@ import { Server, why } from '../core/server';
 import { Staff } from '../core/staff';
 import { when } from '../core/time';
 import { STEP_NAMES } from '../orders/steps';
-import { ABOUT_NAMES, STATE_NAMES, textName } from './words';
+import { ABOUT_NAMES, sentBy, STATE_NAMES, textName } from './words';
 
 /** As long as the server takes. */
 const LONGEST = 2000;
 
 /**
  * One complaint: its deadlines, everything that was written, the order it is about, and the texts of the last week to
- * the shopper's phone. Who answers writes the answer here, and closes it with what was done; the shopper reads each
+ * the shopper's phone, with the emails to the address of their account. Who answers writes the answer here, and closes it with what was done; the shopper reads each
  * with the complaint, and a text says it is there. The shopper sees the shop as one: who answered stays here.
  */
 @Component({
@@ -180,12 +180,12 @@ const LONGEST = 2000;
         }
 
         <section class="panel" aria-labelledby="texts">
-          <h2 class="h" id="texts">Texts to {{ c.phone }} in the last week</h2>
+          <h2 class="h" id="texts">Texts and emails to {{ c.phone }} in the last week</h2>
           @if (c.texts.length) {
             <ul class="sent">
               @for (t of c.texts; track $index) {
                 <li>
-                  <span class="m small">{{ name(t.purpose) }} · {{ when(t.at) }}</span>
+                  <span class="m small">{{ name(t.purpose) }} · {{ by(t) }} · {{ when(t.at) }}</span>
                   <span class="body">{{ t.body }}</span>
                 </li>
               }
@@ -311,6 +311,7 @@ export class ComplaintPage {
   protected readonly steps = STEP_NAMES;
   protected readonly when = when;
   protected readonly name = textName;
+  protected readonly by = sentBy;
   protected readonly LONGEST = LONGEST;
   /** The orders are for who packs: the others see the number without the link. */
   protected readonly packs = computed(() => this.staff.may('PACKING'));
