@@ -49,6 +49,7 @@ class ReturnDaysTests {
     private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH);
     private static final Pattern ORDER_CODE = Pattern.compile("(\\d{6}) is your .+ code to confirm your order\\..*");
+    private static final Pattern SIGN_IN_CODE = Pattern.compile("(\\d{6}) is your .+ sign-in code\\..*");
     private static final Map<String, String> ADDRESS = Map.of("name", "Asha Rao", "house", "Flat 12, Lake View",
             "area", "", "city", "Bengaluru", "state", "Karnataka", "pin", "560001");
 
@@ -320,7 +321,10 @@ class ReturnDaysTests {
                     .content(json.writeValueAsString(Map.of("quantity", quantity, "key", UUID.randomUUID())))));
         }
 
-        /** Orders what is in the cart, and confirms it with the code when one is asked for. */
+        /**
+         * Orders what is in the cart, confirms it with the code when one is asked for, and signs in with the number:
+         * only the account of an order sends things back.
+         */
         String buy(String phone) {
             var cart = read(send(mvc.get().uri("/api/shop/cart")));
             var form = new LinkedHashMap<String, Object>(ADDRESS);
@@ -335,6 +339,10 @@ class ReturnDaysTests {
                         .map(m -> m.group(1)).orElseThrow();
                 read(post("/api/shop/orders/" + number + "/confirm", Map.of("code", code)));
             }
+            assertThat(post("/api/shop/sign-in/code", Map.of("phone", phone))).hasStatusOk();
+            var signIn = texts(phone).stream().map(SIGN_IN_CODE::matcher).filter(Matcher::matches).findFirst()
+                    .map(m -> m.group(1)).orElseThrow();
+            assertThat(post("/api/shop/sign-in", Map.of("phone", phone, "code", signIn))).hasStatusOk();
             return number;
         }
 

@@ -42,8 +42,11 @@ class FirstAccount implements ApplicationRunner {
             log.warn("Nobody can sign in to the admin website yet. To make the first account, open it and type this code: {}",
                     code());
         }
-        if (!properties.rescue().isBlank()) {
-            rescue(properties.rescue().strip().toLowerCase(Locale.ROOT));
+        var named = properties.rescue().strip().toLowerCase(Locale.ROOT);
+        if (named.isEmpty()) {
+            accounts.rescuedNobody();
+        } else {
+            rescue(named);
         }
     }
 
@@ -64,7 +67,11 @@ class FirstAccount implements ApplicationRunner {
         hash = null;
     }
 
-    /** For an owner who lost both password and phone: a link into the log of the server. Empty when nobody fits. */
+    /**
+     * For an owner who lost both password and phone: a link into the log of the server, once while SHOP_STAFF_RESCUE
+     * names them, so that a setting nobody took away does not write a new one at every start. Empty when nobody fits.
+     * An account that is switched off stays so: one owner can always sign in, and may switch it on.
+     */
     Optional<String> rescue(String email) {
         var account = accounts.find(email).filter(a -> a.roles().contains(Role.OWNER));
         if (account.isEmpty()) {
@@ -72,14 +79,27 @@ class FirstAccount implements ApplicationRunner {
             return Optional.empty();
         }
         var a = account.get();
+        if (!a.active()) {
+            log.error("SHOP_STAFF_RESCUE names {}, but this account is switched off. An owner who can sign in can "
+                    + "switch it on again on the Staff page of the admin, and make a new link there.", email);
+            return Optional.empty();
+        }
         var token = transaction.execute(t -> {
-            accounts.active(a.id(), true);
+            if (!accounts.rescued(a.id())) {
+                return null;
+            }
             activity.write(null, "staff", a.id(), "Made a new link for " + a.name()
                     + " to choose a password and set up a phone, because SHOP_STAFF_RESCUE named them.", List.of());
             return accounts.link(a.id(), true);
         });
+        if (token == null) {
+            log.warn("SHOP_STAFF_RESCUE still names {}, who got a link at an earlier start, so no new one was made. "
+                    + "Please take SHOP_STAFF_RESCUE away. For another link, start the server once without it, and "
+                    + "then with it.", email);
+            return Optional.empty();
+        }
         log.warn("A new link for {}: add /invitation#{} to the address of the admin website. It works once, for {} days. "
                 + "Then take SHOP_STAFF_RESCUE away again.", email, token, Accounts.LINK.toDays());
-        return Optional.ofNullable(token);
+        return Optional.of(token);
     }
 }

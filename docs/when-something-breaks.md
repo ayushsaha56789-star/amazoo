@@ -68,8 +68,9 @@ the bottom of the Problems page instead.
 ## What is kept, and what never is
 
 - **Nothing about a shopper.** Before a problem is kept, the server blanks out (with "…") numbers of 4 digits or more,
-  email and web addresses, internet (IP) addresses, the long IDs of the server, and anything in quotes. Where it
-  happened is the kind of request, such as `POST /api/shop/orders/{number}/cancel`, never a real order number.
+  email and web addresses, internet (IP) addresses, the long IDs of the server, anything in quotes, and what the
+  database says of a row it refused. Where it happened is the kind of request, such as
+  `POST /api/shop/orders/{number}/cancel`, never a real order number.
 - The server's own log keeps the whole message, on the server only.
 - **From a page**, the server takes only the name and words of the failure (at most 500 letters, blanked out like the
   rest), the kind of page, such as `/p/:slug` (never which product or which order), and up to 8 places in the files of
@@ -115,6 +116,21 @@ takes the place of the oldest that came only once.
 Many phones of one mobile company can share one internet address. If shoppers often see "Many new carts were started
 from your network", the limits may be too low: tell whoever looks after the server. None of these is a problem of the
 server, so none shows on the Problems page.
+
+## Wrong codes at the admin sign-in
+
+Signing in to the admin takes the password, and then a code from the app on the person's phone or a spare code. After 5
+codes that are not right, the account waits before it takes codes again: 15 minutes the first time, then 1 hour,
+4 hours, and a day each time from then on. The count starts again after a right code, a new password, switching the
+account off and on, or a week without a try.
+
+Whoever types codes knows the password. So when such a wait begins, the person and the owners get an email,
+"5 wrong codes for the account of …":
+
+- If it was the person, nothing needs doing.
+- If it was not, somebody else knows the password. The person chooses a new one under **Your account**, while still
+  signed in somewhere; or an owner makes a link for a new password on the **Staff** page (**New link**), or switches
+  the account off there. A new password also ends the wait.
 
 ## For whoever looks after the server
 

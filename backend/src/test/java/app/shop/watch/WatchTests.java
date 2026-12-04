@@ -125,6 +125,18 @@ class WatchTests {
                 .isEqualTo("duplicate key value violates unique constraint \"…\" Detail: Key (phone)=(…) already exists.");
         assertThat(Noticed.blank("No cart 3f2b6c1e-9a7d-4e2b-8c1f-0a1b2c3d4e5f from fe80::1ff:fe23:4567:890a"))
                 .isEqualTo("No cart … from …");
+        // what PostgreSQL says of a row, and where in the database, but for the key that a row had twice (above)
+        assertThat(Noticed.blank("ERROR: null value in column \"city\" of relation \"address\" violates not-null"
+                + " constraint\n  Detail: Failing row contains (7, Ravi Kumar, MG Road, null).\n  Where: SQL function"
+                + " tidy, Ravi Kumar"))
+                .isEqualTo("ERROR: null value in column \"…\" of relation \"…\" violates not-null constraint\n"
+                        + "  Detail: …\n  Where: …");
+        assertThat(Noticed.blank("new row violates check constraint \"x\": Failing row contains (Ravi Kumar)."))
+                .isEqualTo("new row violates check constraint \"…\": Failing row contains …");
+        // of a long message only the start is looked at, and a quote it cuts through is blanked out all the same
+        assertThat(Noticed.blank("\"" + "x".repeat(1980) + "\" 'Ravi Kumar of MG Road, Bengaluru'"))
+                .isEqualTo("\"…\" '…'…");
+        assertThat(Noticed.blank("ravi ".repeat(200_000))).hasSize(300).endsWith("…");
         // what is no person's stays: names in the code, small numbers, and two colons with nothing around them
         assertThat(Noticed.blank("Watch::look failed 3 times in Orders.java:120")).isEqualTo("Watch::look failed 3 times"
                 + " in Orders.java:120");

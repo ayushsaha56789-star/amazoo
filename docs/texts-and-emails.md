@@ -46,7 +46,7 @@ whether they are right, without ever showing them.
 | --- | --- |
 | `SHOP_TEST_INBOX` | `true` only on the laptop and the private test website: nothing is sent, and the sign-in page shows every text and email instead. Empty on the live server. |
 | `SHOP_TEXTS_ONLY_TO` | Before the shop opens: the only phone numbers that get messages, with commas between them, such as `+91 98000 00001, 9800000002`. Messages to other numbers are not sent. Remove it on the day the shop opens. |
-| `SHOP_SMS_URL` | The web address the SMS service gives for sending a text, with places such as `{to}` and `{text}` (see below). It starts with `https://`. |
+| `SHOP_SMS_URL` | The web address the SMS service gives for sending a text, with places such as `{to}` and `{text}` (see below). It starts with `https://`, so that nobody on the way can read the key and the codes. |
 | `SHOP_SMS_BODY` | Only if the service wants what is sent in a body (POST): the body, with the same places. A body that starts with `{` is sent as JSON; any other as a form. Without it, the server only opens the web address (GET). |
 | `SHOP_SMS_TYPE` | Only if the service wants another kind of body than JSON or a form, such as `text/plain`. |
 | `SHOP_SMS_AUTH` | Only if the service wants its key in a header: the header, such as `authorization: Bearer THE-KEY`. |
@@ -103,6 +103,7 @@ written the way web addresses need, and in JSON inside its quotes.
 | `{entity}` | The ID of the business on the DLT platform |
 | `{values}` | Only what changes in the text, in the order of its `{#var#}`, with `\|` between them, for services that fill in the registered template themselves |
 | `{v1}` … `{v9}` | Each of those alone: the first, the second, … |
+| `{id}` | A number of this text, such as `176485123442`: the same each time the server tries it again, and another for every other text. Many services take such a number (as a "reference" or "client ID") and leave out a text they already took with it, so that a text tried again is not paid for twice. Use it where the service has a place for it. |
 
 Two made-up examples. Your service's own names go where these say `key`, `to`, `message` and so on.
 
@@ -198,13 +199,14 @@ The admin page **Texts and emails** lists the last troubles. What each means:
 | The admin says | What to do |
 | --- | --- |
 | No SMS service is set up on this server yet. / No email service is set up on this server yet. | Set the settings of that service on the server, and restart it. |
-| SHOP_SMS_URL is not a web address … / SHOP_SMS_AUTH is not a header like "authorization: the key". / SHOP_SMS_OK is not a regular expression. / SHOP_MAIL_FROM is empty … / SHOP_MAIL_FROM is not an email address. / SHOP_MAIL_SECURITY is not starttls, ssl or none. | That setting is written wrong: correct it, and restart the server. |
+| SHOP_SMS_URL is not a web address … / SHOP_SMS_URL starts with http:// … / SHOP_SMS_AUTH is not a header like "authorization: the key". / SHOP_SMS_OK is not a regular expression. / SHOP_MAIL_FROM is empty … / SHOP_MAIL_FROM is not an email address. / SHOP_MAIL_SECURITY is not starttls, ssl or none. | That setting is written wrong: correct it, and restart the server. |
 | The sender ID of the texts is not written yet … | Write it in **Texts and emails** in the admin. |
 | This text is not registered yet … | Register it on the DLT platform, and write its template ID in the admin. |
 | Its words are not those it was registered with … | The words changed, as after a new name of the shop: register the text again, and write its new template ID. |
 | The SMS service said no (…) … | Check the key, and that the sender ID and the template IDs are the ones of the DLT platform. Check that the account of the SMS service has money left. |
 | The SMS service answered, but not that it took the text (SHOP_SMS_OK) … | Check the account of the service and the template ID. If the service did send it, `SHOP_SMS_OK` does not match its answer: correct it. |
-| The SMS service could not be reached. / … did not answer in time. / The email service could not be reached. | Mostly a passing trouble: the message is tried again by itself. If it stays, check the web address or the host, the port and the security, and the status page of the service. |
+| The SMS service could not be reached. / The email service could not be reached. | Mostly a passing trouble: the message is tried again by itself. If it stays, check the web address or the host, the port and the security, and the status page of the service. |
+| The SMS service did not answer in time. | The service may have sent the text all the same. A text with a code is not sent again, as each copy costs money: the shopper asks for a new code. Another text is tried again, with the same `{id}`. If it stays, check the status page of the service. |
 | The email service did not take the user name and password of the server … | Check `SHOP_MAIL_USER` and `SHOP_MAIL_PASSWORD`. |
 | The email service did not take the email. | Check the service's own page: the domain may not be confirmed yet, or a daily limit was reached. |
 | The email service refused the address it was to go to. / The email address is not one an email can go to. | The shopper's address does not work. Nothing to do; the shopper still gets the text. |

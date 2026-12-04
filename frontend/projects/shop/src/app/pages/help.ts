@@ -55,8 +55,9 @@ import { call, deliveryCost } from './words';
           <summary>How do I send something back?</summary>
           <p>
             Most things within 7 days of delivery, and the page of each product says its own days. Open the order in
-            <a class="lk" routerLink="/orders">Your orders</a> and press Send things back. Please keep the things unused,
-            with their tags, in their box: a courier collects them from your door.
+            <a class="lk" routerLink="/orders">Your orders</a> and press Send things back; if you ordered without
+            signing in, sign in with the number of the order first. Please keep the things unused, with their tags, in
+            their box: a courier collects them from your door.
           </p>
         </details>
         <details class="panel">

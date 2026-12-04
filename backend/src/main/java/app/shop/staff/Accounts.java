@@ -147,6 +147,17 @@ class Accounts {
                 .param("hash", Secrets.hash(token)).param("now", now()).update() == 1;
     }
 
+    /** Notes that SHOP_STAFF_RESCUE made a link for this account. False when it did already, at an earlier start. */
+    boolean rescued(long id) {
+        return jdbc.sql("update staff set rescued_at = :now where id = :id and rescued_at is null")
+                .param("id", id).param("now", now()).update() == 1;
+    }
+
+    /** The server started without SHOP_STAFF_RESCUE: when it names an owner again, it makes a link again. */
+    void rescuedNobody() {
+        jdbc.sql("update staff set rescued_at = null where rescued_at is not null").update();
+    }
+
     boolean waitsForLink(long id) {
         return jdbc.sql("select exists (select 1 from staff_link where staff_id = :id and until > :now)")
                 .param("id", id).param("now", now()).query(Boolean.class).single();

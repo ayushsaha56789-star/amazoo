@@ -161,6 +161,34 @@ class YourOrdersTests {
         });
     }
 
+    @Test
+    void aGuestsBrowserShowsAnOrderUntil30DaysAfterItEnded() {
+        long mug = mug();
+        keeping(mug, () -> {
+            var phone = phone();
+            var guest = new Browser();
+            var ended = guest.buy(mug, 1, phone);
+            read(guest.post("/api/shop/orders/" + ended + "/cancel", Map.of()));
+            var underWay = guest.buy(mug, 1, phone);
+            assertThat(numbers(guest.orders())).containsExactly(underWay, ended);
+
+            // a month on, a browser that others may use too no longer shows the one that ended, nor its address
+            for (var number : List.of(ended, underWay)) {
+                jdbc.sql("update order_status_history set at = at - interval '31 days' "
+                        + "where order_id = (select id from orders where number = :n)")
+                        .param("n", Orders.number(number).orElseThrow()).update();
+            }
+            assertThat(numbers(guest.orders())).containsExactly(underWay);
+            assertThat(guest.page(ended)).hasStatus(HttpStatus.NOT_FOUND);
+            assertThat(read(guest.page(underWay)).get("status").asString()).isEqualTo("CONFIRMED");
+
+            // signed in with the number of the orders, both are there again
+            guest.signIn(phone);
+            assertThat(numbers(guest.orders())).containsExactlyInAnyOrder(underWay, ended);
+            assertThat(read(guest.page(ended)).get("status").asString()).isEqualTo("CANCELLED");
+        });
+    }
+
     /**
      * Runs a test and puts the stock of this thing back as it was: the orders that still wait lapse first, so that what
      * they hold is given back before the stock is set.

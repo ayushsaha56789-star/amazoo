@@ -18,8 +18,9 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * One thing the watch noticed, before it is kept: what it was, and where. Never with a person's data in it: numbers,
- * email and web addresses, and anything in quotes are blanked out of every message, because what is kept here is
- * mailed to the owners and shown in the admin. The server's own log keeps the whole message, on the server only.
+ * email and web addresses, anything in quotes and the rows of the database are blanked out of every message, because
+ * what is kept here is mailed to the owners and shown in the admin. The server's own log keeps the whole message, on
+ * the server only.
  *
  * @param what  such as "IllegalStateException, because of PSQLException", or "Took more than 3 seconds"
  * @param place where it happened, as people find it: the request, such as "POST /api/shop/orders", or else the code
@@ -40,8 +41,18 @@ record Noticed(Watch.Kind kind, String what, String place, String code, String s
     private static final String SHOP = "app.shop.";
     private static final String WATCH = "app.shop.watch.";
 
-    /** What is blanked out, in this order: what could be a person's, or lead to one. */
-    private static final Pattern EMAIL = Pattern.compile("[^\\s@\"'`<>()\\[\\],;:]+@[^\\s@\"'`<>()\\[\\],;:]+");
+    /** The most of one message that is looked at: what comes after it could only be cut off later. */
+    private static final int LOOKED_AT = 2000;
+
+    /**
+     * What is blanked out, in this order: what could be a person's, or lead to one. First what PostgreSQL says of a row
+     * (its values, and where in the database), but for the key that a row had twice: its values are blanked out below.
+     * An email address starts only where a word does, so that one look goes through a message once.
+     */
+    private static final Pattern FAILING_ROW = Pattern.compile("\\bFailing row contains\\b[^\\n]*");
+    private static final Pattern DETAIL = Pattern.compile("\\b(Detail|Where):(?!\\s*Key \\()[^\\n]*");
+    private static final Pattern EMAIL = Pattern
+            .compile("(?<![^\\s@\"'`<>()\\[\\],;:])[^\\s@\"'`<>()\\[\\],;:]++@[^\\s@\"'`<>()\\[\\],;:]++");
     private static final Pattern WEB = Pattern.compile("(?i)\\b(?:https?|ftp)://[^\\s)\\]>\"'`]+");
     private static final Pattern QUOTED = Pattern.compile("'[^']*'|\"[^\"]*\"|`[^`]*`");
     private static final Pattern VALUES = Pattern.compile("=\\([^)]*\\)");
@@ -174,12 +185,23 @@ record Noticed(Watch.Kind kind, String what, String place, String code, String s
         return line.startsWith(AT) && POSITION.matcher(line.substring(AT.length())).matches();
     }
 
-    /** A message without anything that could be a person's: numbers, addresses, and what is in quotes. */
+    /**
+     * A message without anything that could be a person's: numbers, addresses, what is in quotes, and the rows of the
+     * database. Of a long message only the start is looked at.
+     */
     static String blank(@Nullable String message) {
         if (message == null || message.isBlank()) {
             return "";
         }
-        var text = EMAIL.matcher(message).replaceAll(BLANK + "@" + BLANK);
+        var whole = message.length() <= LOOKED_AT;
+        var text = whole ? message : wholeWords(message.substring(0, LOOKED_AT));
+        text = FAILING_ROW.matcher(text).replaceAll("Failing row contains " + BLANK);
+        text = DETAIL.matcher(text).replaceAll("$1: " + BLANK);
+        if (!whole) {
+            // a quote that was cut through is closed, so that what is left of it is blanked out like any other
+            text = text + closing(text) + BLANK;
+        }
+        text = EMAIL.matcher(text).replaceAll(BLANK + "@" + BLANK);
         text = WEB.matcher(text).replaceAll(BLANK);
         text = QUOTED.matcher(text).replaceAll(m -> m.group().charAt(0) + BLANK + m.group().charAt(0));
         text = VALUES.matcher(text).replaceAll("=(" + BLANK + ")");
@@ -189,6 +211,27 @@ record Noticed(Watch.Kind kind, String what, String place, String code, String s
                 && m.group().chars().anyMatch(Character::isLetterOrDigit) ? BLANK : m.group());
         text = NUMBER.matcher(text).replaceAll(BLANK);
         return cut(text.strip(), LONGEST);
+    }
+
+    /** "text" without the word at its end, which was cut through: it could be part of a number or of an address. */
+    private static String wholeWords(String text) {
+        var end = text.length();
+        while (end > 0 && !Character.isWhitespace(text.charAt(end - 1))) {
+            end--;
+        }
+        return end > 0 ? text.substring(0, end) : text;
+    }
+
+    /** The mark that closes the quote still open at the end of "text", as {@link #QUOTED} pairs them; or "". */
+    private static String closing(String text) {
+        var open = (char) 0;
+        for (var i = 0; i < text.length(); i++) {
+            var c = text.charAt(i);
+            if (open == 0 ? c == '\'' || c == '"' || c == '`' : c == open) {
+                open = open == 0 ? c : 0;
+            }
+        }
+        return open == 0 ? "" : String.valueOf(open);
     }
 
     /** The name of a failure, and of the first one that caused it, if another. */

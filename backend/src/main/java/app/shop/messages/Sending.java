@@ -24,8 +24,10 @@ import org.springframework.stereotype.Component;
  * Takes what waits in the outbox to the services that send it: texts to the SMS service, emails to the email service.
  * What a service did not take is tried again: after half a minute, then 2 minutes, 10, an hour and 3 hours; a code
  * sooner, while it still works. After six tries, or when trying again cannot help, the message is given up, and the
- * owner sees why in Texts in the admin. A text only leaves with the words it was registered with, as the DLT platform
- * stops any other. The services and their keys are set on the server only ({@link SmsSetup}, {@link MailSetup}).
+ * owner sees why in Texts in the admin. A code the service may have sent all the same, as when it did not answer in
+ * time, is not sent again: each copy costs money, and the shopper can ask for a new one. A text only leaves with the
+ * words it was registered with, as the DLT platform stops any other. The services and their keys are set on the server
+ * only ({@link SmsSetup}, {@link MailSetup}).
  *
  * <p>While the shop is not open yet, the server may be told to send only to a few phone numbers
  * (SHOP_TEXTS_ONLY_TO); the others are given up. Emails to the owners always go. A shop with a test inbox sends
@@ -41,8 +43,12 @@ public class Sending {
     public record Setup(boolean testInbox, boolean sms, @Nullable String smsProblem, boolean email,
             @Nullable String emailProblem, List<String> onlyTo) {}
 
-    /** A text as the SMS service gets it. "to" is +91 and ten digits; "values" are what changes in its words. */
-    record OutgoingSms(String to, String text, String template, String sender, String entity, List<String> values) {}
+    /**
+     * A text as the SMS service gets it. "to" is +91 and ten digits; "values" are what changes in its words; "id" is
+     * the same at each try of this text, and another for every other text, so that a service can leave out a repeat.
+     */
+    record OutgoingSms(String to, String text, String template, String sender, String entity, List<String> values,
+            String id) {}
 
     /** An email as the email service gets it, with the name of the shop, and where answers go, if anywhere. */
     record OutgoingMail(String to, String subject, String body, String shop, String replyTo) {}
@@ -55,22 +61,40 @@ public class Sending {
         void send(OutgoingMail mail) throws Trouble;
     }
 
-    /** Why a message was not sent, in words for the owner. "last": trying again does not help. */
+    /**
+     * Why a message was not sent, in words for the owner. "last": trying again does not help. "maybeSent": the service
+     * may have taken it all the same, as when it did not answer in time.
+     */
     static final class Trouble extends Exception {
 
         private final boolean last;
+        private final boolean maybeSent;
 
         Trouble(String words) {
             this(words, false);
         }
 
         Trouble(String words, boolean last) {
+            this(words, last, false);
+        }
+
+        private Trouble(String words, boolean last, boolean maybeSent) {
             super(words, null, false, false);
             this.last = last;
+            this.maybeSent = maybeSent;
+        }
+
+        /** The service may have taken the message all the same, as when it did not answer in time. */
+        static Trouble maybeSent(String words) {
+            return new Trouble(words, false, true);
         }
 
         boolean last() {
             return last;
+        }
+
+        boolean maybeSent() {
+            return maybeSent;
         }
     }
 
@@ -258,7 +282,10 @@ public class Sending {
         }
         var values = m.variables() == null || m.variables().isEmpty() ? List.<String>of()
                 : List.of(m.variables().split("\n", -1));
-        sms.send(new OutgoingSms(m.to(), m.body(), template.id(), sender.header(), sender.entity(), values));
+        // the second it was written, and its number: the same at each try, and not the same for a text of another
+        // server, such as a test server with the same service
+        var id = Long.toString(m.at().getEpochSecond()) + m.id();
+        sms.send(new OutgoingSms(m.to(), m.body(), template.id(), sender.header(), sender.entity(), values, id));
     }
 
     private void sendMail(Waiting m) throws Trouble {
@@ -274,7 +301,8 @@ public class Sending {
     private void failed(Waiting m, Trouble t) {
         var words = Objects.requireNonNullElse(t.getMessage(), "It was not sent.");
         var trouble = words.length() <= LONGEST_TROUBLE ? words : words.substring(0, LONGEST_TROUBLE - 1) + "…";
-        if (t.last() || m.tries() >= TRIES) {
+        // a code the service may have sent is not sent again: each copy costs money, and the shopper asks for a new one
+        if (t.last() || m.tries() >= TRIES || t.maybeSent() && m.code()) {
             jdbc.sql("update outbox_message set failed_at = now(), trouble = :trouble where id = :id")
                     .param("trouble", trouble).param("id", m.id())
                     .update();

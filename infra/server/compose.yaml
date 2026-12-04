@@ -2,6 +2,14 @@
 # The settings are in a file called .env next to this one (see .env.example). It never goes into git.
 name: shop
 
+# Each service keeps at most 5 log files of 10 MB. Without a limit the logs grow until the disk is full, and keep
+# for ever what should go, such as the link of SHOP_STAFF_RESCUE.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
 services:
   database:
     image: postgres:18
@@ -16,6 +24,7 @@ services:
       interval: 5s
       retries: 20
     restart: unless-stopped
+    logging: *logging
 
   backend:
     build:
@@ -47,6 +56,7 @@ services:
       database:
         condition: service_healthy
     restart: unless-stopped
+    logging: *logging
 
   website:
     build:
@@ -59,6 +69,7 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
+    logging: *logging
 
   door:
     build:
@@ -78,6 +89,7 @@ services:
     depends_on:
       - website
     restart: unless-stopped
+    logging: *logging
 
 volumes:
   database:

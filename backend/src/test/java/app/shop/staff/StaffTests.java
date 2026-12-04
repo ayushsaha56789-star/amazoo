@@ -15,6 +15,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import app.shop.ShopTest;
+import app.shop.messages.Outbox;
 
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -67,6 +68,9 @@ class StaffTests {
 
     @Autowired
     Vault vault;
+
+    @Autowired
+    Outbox outbox;
 
     @Autowired
     @Qualifier("requestMappingHandlerMapping")
@@ -251,6 +255,64 @@ class StaffTests {
     }
 
     @Test
+    void theWaitsAfterWrongCodesGrowAndThePersonAndTheOwnersHearOfThem() {
+        var owner = new Member(Role.OWNER);
+        var m = new Member(Role.PRICES);
+        var name = accounts.find(m.id).orElseThrow().name();
+        var b = new Browser();
+        assertThat(b.post("/api/staff/sign-in", m.signIn())).hasStatusOk();
+        for (var wait : List.of("15 minutes", "1 hour", "4 hours", "24 hours", "24 hours")) {
+            for (int i = 1; i <= 5; i++) {
+                refused(b.post("/api/staff/code", form("code", m.wrongCode())), "code", WRONG_CODE);
+            }
+            refused(b.post("/api/staff/code", form("code", m.wrongCode())), "code",
+                    "Too many tries. Please wait " + wait + ".");
+            waitIsOver();
+        }
+
+        var mails = outbox.staffMailsTo(m.email, WrongCodes.PURPOSE);
+        assertThat(mails).hasSize(5);
+        assertThat(mails.getFirst().subject()).endsWith(": 5 wrong codes for the account of " + name);
+        assertThat(mails.getFirst().body())
+                .startsWith("Hello,\n\nSomebody typed the right password of " + name + " (" + m.email + ")")
+                .containsPattern("the last one at \\d{1,2}:\\d\\d [ap]m on [A-Z][a-z]+day \\d{1,2} [A-Z][a-z]+\\.")
+                .contains("Codes for this account can be typed again from ", "the Staff page",
+                        "A new password ends the wait.");
+        assertThat(outbox.staffMailsTo(owner.email, WrongCodes.PURPOSE))
+                .filteredOn(mail -> mail.subject().endsWith(name)).hasSize(5);
+
+        // a right code ends the count, so that the next wait is a short one again
+        assertThat(read(b.post("/api/staff/code", form("code", m.code()))).get("stage").asString()).isEqualTo("IN");
+        var c = new Browser();
+        assertThat(c.post("/api/staff/sign-in", m.signIn())).hasStatusOk();
+        for (int i = 1; i <= 5; i++) {
+            refused(c.post("/api/staff/code", form("code", m.wrongCode())), "code", WRONG_CODE);
+        }
+        refused(c.post("/api/staff/code", form("code", m.wrongCode())), "code", TOO_MANY);
+
+        // and so does switching the account off and on, as an owner would after the email
+        accounts.active(m.id, false);
+        accounts.active(m.id, true);
+        var d = new Browser();
+        assertThat(d.post("/api/staff/sign-in", m.signIn())).hasStatusOk();
+        refused(d.post("/api/staff/code", form("code", m.wrongCode())), "code", WRONG_CODE);
+        assertThat(read(d.post("/api/staff/code", form("code", m.code()))).get("stage").asString()).isEqualTo("IN");
+    }
+
+    @Test
+    void fourWrongCodesAndThenTheRightOneTellNobody() {
+        var m = new Member(Role.PRODUCTS);
+        var b = new Browser();
+        assertThat(b.post("/api/staff/sign-in", m.signIn())).hasStatusOk();
+        for (int i = 1; i <= 4; i++) {
+            refused(b.post("/api/staff/code", form("code", m.wrongCode())), "code", WRONG_CODE);
+        }
+        assertThat(read(b.post("/api/staff/code", form("code", m.code()))).get("stage").asString()).isEqualTo("IN");
+        assertThat(outbox.staffMailsTo(m.email, WrongCodes.PURPOSE)).isEmpty();
+        assertThat(jdbc.sql("select count(*) from staff_try where locks > 0").query(Integer.class).single()).isZero();
+    }
+
+    @Test
     void aSpareCodeWorksOnce() {
         var m = new Member(Role.PRODUCTS);
         var b = new Browser();
@@ -391,11 +453,24 @@ class StaffTests {
     }
 
     @Test
-    void anOwnerWhoLostEverythingGetsALinkFromTheServer() {
+    void anOwnerWhoLostEverythingGetsALinkFromTheServerOnce() {
         var m = new Member(Role.OWNER);
-        accounts.active(m.id, false);
         assertThat(firstAccount.rescue("nobody@test.invalid")).isEmpty();
+        var first = firstAccount.rescue(m.email).orElseThrow();
+
+        // a setting nobody took away makes no new link at the next start, only after a start without it
+        assertThat(firstAccount.rescue(m.email)).isEmpty();
+        accounts.rescuedNobody();
         var token = firstAccount.rescue(m.email).orElseThrow();
+        assertThat(token).isNotEqualTo(first);
+        assertThat(accounts.link(first)).isEmpty();
+
+        // an account that was switched off stays so: an owner who can sign in switches it on
+        var off = new Member(Role.OWNER);
+        accounts.active(off.id, false);
+        assertThat(firstAccount.rescue(off.email)).isEmpty();
+        assertThat(accounts.find(off.id).orElseThrow().active()).isFalse();
+
         var b = new Browser();
         assertThat(read(b.post("/api/staff/invitation", form("token", token))).get("newPhone").asBoolean()).isTrue();
         assertThat(read(b.post("/api/staff/invitation/accept", form("token", token, "password", "a fresh start today")))
@@ -592,6 +667,14 @@ class StaffTests {
             }
         }
         throw new AssertionError("No account " + id);
+    }
+
+    /** As if every wait after wrong codes were over: they last a day at most. */
+    private void waitIsOver() {
+        jdbc.sql("""
+                update staff_try set locked_until = locked_until - interval '1 day 1 second'
+                where locked_until > now()
+                """).update();
     }
 
     private List<String> sentences(long account) {

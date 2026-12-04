@@ -162,7 +162,7 @@ class SendingTests {
         var phone = phone();
         outbox.text(phone, SmsText.SIGN_IN_CODE.with("code", "123456"));
         var failing = sending(sms -> {
-            throw new Trouble("The SMS service did not answer in time.");
+            throw new Trouble("The SMS service could not be reached.");
         }, mails::add, "");
         failing.sendWaiting();
         assertThat(waitOf(phone)).isEqualTo(Sending.CODE_WAITS.get(0).toSeconds());
@@ -179,6 +179,32 @@ class SendingTests {
         assertThat(texts).isEmpty();
         assertThat(last(phone).state()).isEqualTo(SendState.NOT_SENT);
         assertThat(last(phone).trouble()).isEqualTo("The code stopped working before it could be sent.");
+    }
+
+    @Test
+    void aCodeTheServiceMayHaveTakenIsNotSentAgainAndAnotherTextKeepsItsId() {
+        var phone = phone();
+        outbox.text(phone, SmsText.SIGN_IN_CODE.with("code", "123456"));
+        var slow = sending(sms -> {
+            texts.add(sms);
+            throw Trouble.maybeSent("The SMS service did not answer in time.");
+        }, mails::add, "");
+        slow.sendWaiting();
+        assertThat(last(phone).state()).isEqualTo(SendState.NOT_SENT);
+        assertThat(last(phone).trouble()).isEqualTo("The SMS service did not answer in time.");
+        assertThat(tries(phone)).isEqualTo(1);
+
+        // another text is tried again, with the same id, so that the service can leave out a repeat
+        var other = phone();
+        outbox.text(other, placed());
+        slow.sendWaiting();
+        assertThat(last(other).state()).isEqualTo(SendState.WAITING);
+        due();
+        sending(texts::add, mails::add, "").sendWaiting();
+        assertThat(last(other).state()).isEqualTo(SendState.SENT);
+        assertThat(texts).extracting(OutgoingSms::to).containsExactly(phone, other, other);
+        assertThat(texts.get(1).id()).isEqualTo(texts.get(2).id()).isNotEqualTo(texts.get(0).id())
+                .matches("[0-9]{11,}");
     }
 
     @Test

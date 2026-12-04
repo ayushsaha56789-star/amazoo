@@ -51,6 +51,7 @@ class SignIn {
     private final Settings settings;
     private final TransactionOperations transaction;
     private final ObjectProvider<WithoutPassword> door;
+    private final WrongCodes wrongCodes;
 
     /** OUT: nobody. PHONE: the password was right and the app for the codes comes next. CODE: the password was right. */
     enum Stage { OUT, PHONE, CODE, IN }
@@ -70,7 +71,7 @@ class SignIn {
 
     SignIn(Accounts accounts, Attempts attempts, Passwords passwords, Tickets tickets, Vault vault, ActivityLog activity,
             FirstAccount firstAccount, Settings settings, TransactionOperations transaction,
-            ObjectProvider<WithoutPassword> door) {
+            ObjectProvider<WithoutPassword> door, WrongCodes wrongCodes) {
         this.accounts = accounts;
         this.attempts = attempts;
         this.passwords = passwords;
@@ -81,6 +82,7 @@ class SignIn {
         this.settings = settings;
         this.transaction = transaction;
         this.door = door;
+        this.wrongCodes = wrongCodes;
     }
 
     Me me(HttpServletRequest request) {
@@ -106,7 +108,10 @@ class SignIn {
         return give(request, response, a, false);
     }
 
-    /** Six digits from the app, or one of the spare codes. */
+    /**
+     * Six digits from the app, or one of the spare codes. Whoever types them knows the password, so the waits after
+     * wrong codes grow, and the person and the owners hear of each of them.
+     */
     Me code(String code, HttpServletRequest request, HttpServletResponse response) {
         var ticket = tickets.read(request).filter(t -> !t.whole()).orElseThrow(Tickets::signInAgain);
         var a = holder(ticket).orElseThrow(Tickets::signInAgain);
@@ -114,15 +119,19 @@ class SignIn {
         if (locked == null) {
             throw Tickets.signInAgain();
         }
-        attempts.count("code", "code " + a.id(), TRIES);
+        var key = codes(a);
+        var wait = attempts.countGrowing("code", key, TRIES);
         var digits = code.replaceAll("\\s", "");
         boolean spare = !digits.matches("\\d{6}");
         boolean right = spare ? accounts.spend(a.id(), code)
                 : Totp.step(vault.open(a.id(), locked), digits, tickets.now()).stream().anyMatch(s -> accounts.use(a.id(), s));
         if (!right) {
+            if (wait != null) {
+                wrongCodes.tell(a, TRIES, wait);
+            }
             throw new Refused("code", WRONG_CODE);
         }
-        attempts.forget("code " + a.id());
+        attempts.forget(key);
         accounts.signedIn(a.id());
         if (spare) {
             int left = a.spares() - 1;
@@ -159,12 +168,12 @@ class SignIn {
         }
         var secret = tickets.phone(request)
                 .orElseThrow(() -> new Refused("code", "Please show the square code for the app again."));
-        attempts.count("code", "code " + a.id(), TRIES);
+        attempts.count("code", "phone " + a.id(), TRIES);
         var step = Totp.step(secret, code.replaceAll("\\s", ""), tickets.now());
         if (step.isEmpty()) {
             throw new Refused("code", WRONG_CODE);
         }
-        attempts.forget("code " + a.id());
+        attempts.forget("phone " + a.id());
         var spares = Secrets.spares();
         transaction.executeWithoutResult(x -> {
             accounts.phone(a.id(), vault.lock(a.id(), secret), step.getAsLong(), spares);
@@ -299,6 +308,14 @@ class SignIn {
         }
         var stage = ticket.whole() ? Stage.IN : a.secret() == null ? Stage.PHONE : Stage.CODE;
         return new Me(stage, a.name(), a.email(), a.roles().stream().sorted().toList(), a.spares(), first, sample);
+    }
+
+    /**
+     * What the tries of codes for an account count under. A new password, a new phone or switching the account off
+     * and on again gives the account a new stamp, and so a new count without the waits of before.
+     */
+    private static String codes(Account a) {
+        return "code " + a.id() + " " + a.stamp();
     }
 
     /** The account of a ticket, while it may still sign in. A new password or phone ends the tickets from before. */

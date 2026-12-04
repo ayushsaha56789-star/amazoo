@@ -43,6 +43,7 @@ class ParcelsBackTests {
 
     private static final String MUG = "chai-mug-320-ml";
     private static final Pattern ORDER_CODE = Pattern.compile("(\\d{6}) is your .+ code to confirm your order\\..*");
+    private static final Pattern SIGN_IN_CODE = Pattern.compile("(\\d{6}) is your .+ sign-in code\\..*");
     private static final Map<String, String> ADDRESS = Map.of("name", "Meera Iyer", "house", "12 Temple Street",
             "area", "", "city", "Bengaluru", "state", "Karnataka", "pin", "560001");
 
@@ -68,6 +69,8 @@ class ParcelsBackTests {
             var phone = phone();
             var shopper = new Browser();
             var number = shopper.buy(mug, 2, phone);
+            // with the account of the order, which alone may ask to send things back
+            shopper.signIn(phone);
             var packer = Admin.owner(mvc, json, jdbc).with(Role.PACKING);
             var path = "/orders/" + number;
             send(packer, number);
@@ -331,6 +334,14 @@ class ParcelsBackTests {
                 read(post("/api/shop/orders/" + number + "/confirm", Map.of("code", code)));
             }
             return number;
+        }
+
+        /** Signs in with the code that came to this number: the orders it confirmed as a guest join its account. */
+        void signIn(String phone) {
+            assertThat(post("/api/shop/sign-in/code", Map.of("phone", phone))).hasStatusOk();
+            var code = texts(phone).stream().map(SIGN_IN_CODE::matcher).filter(Matcher::matches).findFirst()
+                    .map(m -> m.group(1)).orElseThrow();
+            assertThat(post("/api/shop/sign-in", Map.of("phone", phone, "code", code))).hasStatusOk();
         }
 
         MvcTestResult page(String number) {

@@ -38,7 +38,7 @@ const PHOTOS = 4;
           <p class="m">What you order shows here, with the day it arrives.</p>
           @if (!account.signedIn()) {
             <p class="m">
-              Ordered on another phone or computer?
+              Ordered on another phone or computer, or long ago?
               <a class="lk" routerLink="/account">Sign in</a> with the same number to see it here.
             </p>
           }
@@ -47,8 +47,8 @@ const PHOTOS = 4;
       } @else {
         @if (!account.signedIn()) {
           <p class="m hint" animate.enter="rise">
-            These are the orders placed on this browser.
-            <a class="lk" routerLink="/account">Sign in</a> to see them on every device.
+            These are the orders placed on this browser. Each one stays here until 30 days after it was delivered or
+            cancelled. <a class="lk" routerLink="/account">Sign in</a> to see all of them, on every device.
           </p>
         }
         <ol class="cards">

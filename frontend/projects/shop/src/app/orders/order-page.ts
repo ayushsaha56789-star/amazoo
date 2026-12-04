@@ -30,8 +30,10 @@ import { arrives, counted, placedOn } from './when';
               <p class="m">It is not one of the orders of this account.</p>
             } @else {
               <p class="m">
-                It may have been placed on another phone or computer.
-                <a class="lk" routerLink="/account">Sign in</a> with the number it was placed with to see it.
+                It may have been placed on another phone or computer. A browser also stops showing an order 30 days
+                after it was delivered or cancelled.
+                <a class="lk" routerLink="/account" [state]="{ then: '/orders/' + number() }">Sign in</a> with the
+                number it was placed with to see it.
               </p>
             }
             <a class="btn p" routerLink="/orders">See your orders</a>

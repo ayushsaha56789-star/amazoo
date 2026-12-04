@@ -1,6 +1,8 @@
 import { afterNextRender, Component, computed, inject, Injector, input, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { type OrderLine, type OrderPage, type ReturnAsk, rupees, Rupees } from 'ui';
 
+import { Account } from '../core/account';
 import { Refused } from '../core/api';
 import { Orders, Wrong } from '../core/orders';
 import { onDay } from './when';
@@ -26,11 +28,13 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
  * damaged, wrong, or different from its photos; then the reason must say so. The shopper ticks
  * what goes back, may say why, and says where the money goes; the sentence above the button says how much and where
  * before they confirm. Once asked, the return shows how far it is, and can be stopped until a courier is on the way.
- * The UPI ID or bank account is typed only here and sent once: it is not kept in the browser.
+ * The UPI ID or bank account is typed only here and sent once: it is not kept in the browser. A guest signs in with the
+ * number of the order first, and comes back here: a browser that others use too must not let them say where the money
+ * goes.
  */
 @Component({
   selector: 'shop-send-back',
-  imports: [Rupees],
+  imports: [RouterLink, Rupees],
   template: `
     @let o = order();
     @if (o.returning; as r) {
@@ -114,7 +118,20 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
           @if (ownDays()) {
             <p class="m">Some things have days of their own: you see them when you choose what goes back.</p>
           }
-          <button class="btn" type="button" (click)="start()">Send things back</button>
+          @if (shopper.signedIn()) {
+            <button class="btn" type="button" (click)="start()">Send things back</button>
+          } @else {
+            <p class="m">
+              First sign in with the number of this order, {{ o.phone }}, so that only you can say where your money
+              goes. We text you a code.
+            </p>
+            <a class="btn" routerLink="/account" [state]="{ phone: o.phone, then: '/orders/' + o.number }">
+              Sign in to send things back
+            </a>
+          }
+          @if (wrong(); as w) {
+            <p class="err" role="status">{{ w }}</p>
+          }
         } @else {
           @let s = said();
           <form class="form" novalidate (submit)="$event.preventDefault(); send()">
@@ -515,6 +532,8 @@ export class SendBack {
 
   private readonly orders = inject(Orders);
   private readonly injector = inject(Injector);
+  /** Who is shopping: only the account of the order sends things back. */
+  protected readonly shopper = inject(Account);
 
   protected readonly open = signal(false);
   /** How many of each thing of the order go back, by its place in the order; none when not there. */
@@ -663,8 +682,13 @@ export class SendBack {
       this.forget();
       this.changed.emit(page);
     } catch (e) {
-      const { step, ...fields } = e instanceof Wrong ? e.fields : {};
-      if (Object.keys(fields).length) {
+      const { step, signIn, ...fields } = e instanceof Wrong ? e.fields : {};
+      if (signIn) {
+        // signed out meanwhile, maybe in another tab: nothing typed stays, and the button to sign in shows
+        this.forget();
+        this.wrong.set(signIn);
+        void this.shopper.load();
+      } else if (Object.keys(fields).length) {
         this.said.set(fields);
         this.focus(BOXES.find((b) => fields[b]));
       } else if (step) {

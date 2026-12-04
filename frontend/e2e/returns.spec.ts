@@ -1,8 +1,8 @@
 import type { Browser, Page } from '@playwright/test';
 
 import { ADMIN, asSampleOwner } from './admin';
-import { addMug, newNumber, order, restock } from './buying';
-import { bigEnoughToPress, expect, fitsTheScreen, open, test, usableByEverybody } from './test';
+import { addMug, newNumber, order, restock, useCode } from './buying';
+import { bigEnoughToPress, expect, fitsTheScreen, heading, open, test, usableByEverybody } from './test';
 
 /** The admin website as the sample owner, in a browser of its own. */
 async function desk(browser: Browser): Promise<{ staff: Page; close: () => Promise<void> }> {
@@ -25,6 +25,18 @@ async function deliver(staff: Page, number: string): Promise<void> {
 
 const sentence = (page: Page) => page.locator('.total');
 
+/**
+ * A guest signs in with the number of the order first, as its page asks, and is back at the order: a browser that
+ * others use too does not say where the money goes.
+ */
+async function signInToSendBack(page: Page, number: string): Promise<void> {
+  await page.getByRole('link', { name: 'Sign in to send things back' }).click();
+  await expect(heading(page)).toHaveText('Sign in');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await useCode(page).click();
+  await expect(heading(page)).toHaveText(`Order ${number}`);
+}
+
 test('a shopper sends a thing back, and the shop collects it, checks it and sends the money', async ({
   page,
   browser,
@@ -38,6 +50,11 @@ test('a shopper sends a thing back, and the shop collects it, checks it and send
 
     await open(page, `/orders/${number}`);
     await expect(page.getByRole('heading', { name: 'Send things back' })).toBeVisible();
+    // as a guest, the button to start is not there yet: only the account of the order says where the money goes
+    await expect(page.getByText('First sign in with the number of this order', { exact: false })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Send things back' })).toHaveCount(0);
+    await usableByEverybody(page);
+    await signInToSendBack(page, number);
     await page.getByRole('button', { name: 'Send things back' }).click();
     // the only thing of the order is ticked already, and the money is said before anything is confirmed
     await expect(page.getByRole('checkbox', { name: /Chai mug, 320 ml/ })).toBeChecked();
@@ -113,6 +130,7 @@ test.describe('mistakes', () => {
       await deliver(admin.staff, number);
 
       await open(page, `/orders/${number}`);
+      await signInToSendBack(page, number);
       await page.getByRole('button', { name: 'Send things back' }).click();
       await page.getByRole('button', { name: 'Confirm the return' }).click();
       await expect(page.getByText('Please choose where the money goes.')).toBeVisible();

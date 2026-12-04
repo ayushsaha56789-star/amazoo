@@ -3,14 +3,17 @@ package app.shop.storefront;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -57,6 +60,13 @@ class Checkout {
     static final String MANY_WAITING = "Several orders from your network wait for their code. Please type the code of"
             + " one of them, sign in first, or try again in 15 minutes.";
     private static final int LONG_TEXT = 200;
+    /**
+     * A guest's browser shows an order until 30 days after it was delivered, cancelled or came back, as a computer
+     * that others use too should not show an address for ever. Signing in with the number of the order shows it again.
+     */
+    static final Duration GUEST_SEES = Duration.ofDays(30);
+    static final String SIGN_IN_TO_RETURN = "Please sign in with the number of this order first. Then you can send "
+            + "things back, and only you say where the money goes.";
 
     /** The browser that asks: whose cart it has, if any yet, and the account when it is signed in. */
     record Who(@Nullable UUID owner, @Nullable Session session) {}
@@ -149,6 +159,9 @@ class Checkout {
 
     private static final List<Orders.Status> WAY = List.of(Orders.Status.CONFIRMED, Orders.Status.PACKED,
             Orders.Status.SHIPPED, Orders.Status.OUT, Orders.Status.DELIVERED);
+    /** Where an order stops: nothing happens to it any more, but a return. */
+    private static final Set<Orders.Status> ENDS = EnumSet.of(Orders.Status.DELIVERED, Orders.Status.BACK,
+            Orders.Status.CANCELLED, Orders.Status.LAPSED);
 
     private final Storefront storefront;
     private final Carts carts;
@@ -160,9 +173,10 @@ class Checkout {
     private final Returns returns;
     private final Invoices invoices;
     private final Networks networks;
+    private final Clock clock;
 
     Checkout(Storefront storefront, Carts carts, Orders orders, Delivery delivery, Codes codes, Customers customers,
-            Settings settings, Returns returns, Invoices invoices, Networks networks) {
+            Settings settings, Returns returns, Invoices invoices, Networks networks, Clock clock) {
         this.storefront = storefront;
         this.carts = carts;
         this.orders = orders;
@@ -173,6 +187,7 @@ class Checkout {
         this.returns = returns;
         this.invoices = invoices;
         this.networks = networks;
+        this.clock = clock;
     }
 
     /**
@@ -289,13 +304,26 @@ class Checkout {
         return placed(order, again(order, address));
     }
 
-    /** The order of this browser with this number. */
+    /**
+     * The order of this browser with this number: one of its account when it is signed in, or else one that its guest
+     * placed, until 30 days after the order ended.
+     */
     Orders.Order mine(Who who, String number) {
         var session = who.session();
         return Orders.number(number).flatMap(orders::withNumber)
-                .filter(o -> o.owner().equals(who.owner())
-                        || session != null && Long.valueOf(session.customer()).equals(o.customer()))
+                .filter(o -> session != null
+                        ? o.owner().equals(who.owner()) || Long.valueOf(session.customer()).equals(o.customer())
+                        : o.owner().equals(who.owner()) && guestSees(o))
                 .orElseThrow(() -> new NotFound("There is no order " + number + " here."));
+    }
+
+    /** A guest's browser shows an order while it is on its way, and for 30 days after it ended. */
+    private boolean guestSees(Orders.Order order) {
+        if (!ENDS.contains(order.status())) {
+            return true;
+        }
+        var ended = order.at(order.status());
+        return (ended == null ? order.placedAt() : ended).isAfter(clock.instant().minus(GUEST_SEES));
     }
 
     /**
@@ -317,12 +345,13 @@ class Checkout {
 
     /**
      * The orders in a shopper's list, newest first: those of the account when signed in, or else those this browser
-     * placed as a guest. Each is just as its own page shows it.
+     * placed as a guest, until 30 days after they ended. Each is just as its own page shows it.
      */
     List<OrderPage> orders(Who who) {
         var session = who.session();
         var list = session != null ? orders.ofCustomer(session.customer())
-                : who.owner() != null ? orders.ofCart(who.owner()) : List.<Orders.Order>of();
+                : who.owner() != null ? orders.ofCart(who.owner()).stream().filter(this::guestSees).toList()
+                : List.<Orders.Order>of();
         if (list.isEmpty()) {
             return List.of();
         }
@@ -376,9 +405,17 @@ class Checkout {
         return page(orders.cancel(order.number(), Orders.By.SHOPPER, "").order());
     }
 
-    /** The shopper sends things of their delivered order back, within 7 days. Sent twice, it is one return. */
+    /**
+     * The shopper sends things of their delivered order back, within 7 days. Sent twice, it is one return. Only when
+     * signed in with the account of the order: a guest's browser may be one that others use too, and they must not
+     * say where its money goes.
+     */
     OrderPage giveBack(Who who, String number, ReturnAsk ask) {
         var order = mine(who, number);
+        var session = who.session();
+        if (session == null || !Long.valueOf(session.customer()).equals(order.customer())) {
+            throw new Refused("signIn", SIGN_IN_TO_RETURN);
+        }
         var things = ask.things() == null ? List.<ReturnPick>of() : ask.things();
         if (things.size() > 100 || things.stream().anyMatch(Objects::isNull)) {
             throw new Refused("things", "Please choose again what you send back.");

@@ -112,7 +112,7 @@ test('with no orders yet, the page says where they will be', async ({ page }) =>
   await expect(heading(page)).toHaveText('Your orders');
   await expect(page.getByText('No orders yet.')).toBeVisible();
   await expect(page.getByText('What you order shows here, with the day it arrives.')).toBeVisible();
-  await expect(page.getByText('Ordered on another phone or computer?')).toBeVisible();
+  await expect(page.getByText('Ordered on another phone or computer, or long ago?')).toBeVisible();
   await stillness(page);
   await usableByEverybody(page);
   await bigEnoughToPress(page);

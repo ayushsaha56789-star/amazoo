@@ -127,7 +127,10 @@ import { call } from './words';
           </div>
           <div>
             <dt>Your cart</dt>
-            <dd>A random number that finds your cart and wishlist before you sign in, for a year.</dd>
+            <dd>
+              A random number that finds your cart, your wishlist and the orders placed on this browser before you sign
+              in, for a year. It shows an order until 30 days after it was delivered or cancelled.
+            </dd>
           </div>
           <div>
             <dt>Your PIN code</dt>

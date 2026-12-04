@@ -83,9 +83,11 @@ import { deliveryLine } from './words';
             arrive damaged, wrong, or different from their photos.
           </li>
           <li>
-            Open the order in <a class="lk" routerLink="/orders">Your orders</a> and press Send things back. Choose
-            everything that goes back at once, as an order has one return, and say where your money should go: a UPI ID
-            or a bank account. A courier collects the things from your door, and you pay nothing for that.
+            Open the order in <a class="lk" routerLink="/orders">Your orders</a> and press Send things back. If you
+            ordered without signing in, the page first asks you to sign in with the number of the order: we text you a
+            code, so that only you say where the money goes. Choose everything that goes back at once, as an order has
+            one return, and say where your money should go: a UPI ID or a bank account. A courier collects the things
+            from your door, and you pay nothing for that.
           </li>
           <li>Please send them unused, with their tags, in their box.</li>
           <li>You can stop the return until we ask the courier to collect it.</li>

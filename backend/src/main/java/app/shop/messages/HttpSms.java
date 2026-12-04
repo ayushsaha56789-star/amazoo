@@ -4,12 +4,14 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
@@ -32,16 +34,27 @@ import org.jspecify.annotations.Nullable;
  * platform
  * <li>{values}: what changes in its words, as the service is to fill them in its template, with | between them;
  * {v1} to {v9}: each of them alone
+ * <li>{id}: the same at each try of a text, and another for every other text, for a service that leaves out a text it
+ * already took
  * </ul>
  *
  * The answer of the service is never kept nor written in the log: it may repeat the text, and a text may hold a code.
+ * Only https carries the key and the texts, but to a service on this very computer, as in the tests.
  */
 final class HttpSms implements Sending.SmsService {
 
-    private static final Pattern PLACE = Pattern.compile("\\{(to|plus|ten|text|template|sender|entity|values|v[1-9])\\}");
+    private static final Pattern PLACE = Pattern
+            .compile("\\{(to|plus|ten|text|template|sender|entity|values|v[1-9]|id)\\}");
     private static final Pattern HEADER = Pattern.compile("([A-Za-z0-9-]+)\\s*:\\s*(.+)");
+    /** This very computer, as the host of a web address: by its name, or as an IPv4 or an IPv6 address. */
+    private static final Pattern THIS_COMPUTER = Pattern
+            .compile("localhost|127(\\.(25[0-5]|2[0-4][0-9]|1?[0-9]?[0-9])){3}|\\[::1\\]", Pattern.CASE_INSENSITIVE);
+
+    /** How long the service may take to answer, once the text is on its way. */
+    static final Duration ANSWER_WITHIN = Duration.ofSeconds(15);
 
     private final HttpClient http;
+    private final Duration answerWithin;
     private final String url;
     private final String body;
     private final String type;
@@ -49,10 +62,20 @@ final class HttpSms implements Sending.SmsService {
     private final @Nullable String authValue;
     private final @Nullable Pattern ok;
 
-    /** Checks the settings: the words of a mistake never repeat them, as they hold the key. */
     HttpSms(SmsSetup setup) {
+        this(setup, ANSWER_WITHIN);
+    }
+
+    /** Checks the settings: the words of a mistake never repeat them, as they hold the key. */
+    HttpSms(SmsSetup setup, Duration answerWithin) {
+        this.answerWithin = answerWithin;
         this.url = setup.url().strip();
-        if (!url.startsWith("https://") && !url.startsWith("http://")) {
+        var scheme = url.toLowerCase(Locale.ROOT);
+        if (scheme.startsWith("http://") && !THIS_COMPUTER.matcher(host(url)).matches()) {
+            throw new IllegalArgumentException("SHOP_SMS_URL starts with http://, so anyone on the way could read the"
+                    + " key and the codes: it starts with https://.");
+        }
+        if (!scheme.startsWith("https://") && !scheme.startsWith("http://")) {
             throw new IllegalArgumentException("SHOP_SMS_URL is not a web address: it starts with https://.");
         }
         this.body = setup.body().strip();
@@ -89,7 +112,7 @@ final class HttpSms implements Sending.SmsService {
         } catch (IllegalArgumentException e) {
             throw new Trouble("The web address of the SMS service (SHOP_SMS_URL) is not right.");
         }
-        var request = HttpRequest.newBuilder(address).timeout(Duration.ofSeconds(15));
+        var request = HttpRequest.newBuilder(address).timeout(answerWithin);
         try {
             if (body.isEmpty()) {
                 request.GET();
@@ -109,8 +132,11 @@ final class HttpSms implements Sending.SmsService {
         HttpResponse<String> answer;
         try {
             answer = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        } catch (HttpConnectTimeoutException e) {
+            throw new Trouble("The SMS service could not be reached.");
         } catch (HttpTimeoutException e) {
-            throw new Trouble("The SMS service did not answer in time.");
+            // the text was on its way: the service may have taken it all the same
+            throw Trouble.maybeSent("The SMS service did not answer in time.");
         } catch (IOException e) {
             throw new Trouble("The SMS service could not be reached.");
         } catch (InterruptedException e) {
@@ -142,7 +168,25 @@ final class HttpSms implements Sending.SmsService {
         for (int i = 1; i <= 9; i++) {
             places.put("v" + i, i <= sms.values().size() ? sms.values().get(i - 1) : "");
         }
+        places.put("id", sms.id());
         return places;
+    }
+
+    /** The host of a web address, with its port and any name and password before it left out. */
+    private static String host(String url) {
+        var start = url.indexOf("://") + 3;
+        var end = start;
+        while (end < url.length() && "/?#\\".indexOf(url.charAt(end)) < 0) {
+            end++;
+        }
+        var host = url.substring(start, end);
+        host = host.substring(host.lastIndexOf('@') + 1);
+        if (host.startsWith("[")) {
+            var close = host.indexOf(']') + 1;
+            return close > 0 && (close == host.length() || host.charAt(close) == ':') ? host.substring(0, close) : host;
+        }
+        var port = host.indexOf(':');
+        return port >= 0 ? host.substring(0, port) : host;
     }
 
     private static String fill(String words, Map<String, String> places, UnaryOperator<String> escape) {

@@ -45,6 +45,7 @@ class ReturnsTests {
     private static final String MUG = "chai-mug-320-ml";
     private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
     private static final Pattern ORDER_CODE = Pattern.compile("(\\d{6}) is your .+ code to confirm your order\\..*");
+    private static final Pattern SIGN_IN_CODE = Pattern.compile("(\\d{6}) is your .+ sign-in code\\..*");
     private static final Map<String, String> ADDRESS = Map.of("name", "Asha Rao", "house", "Flat 12, Lake View",
             "area", "", "city", "Bengaluru", "state", "Karnataka", "pin", "560001");
 
@@ -74,6 +75,13 @@ class ReturnsTests {
             var packer = owner.with(Role.PACKING);
             deliver(packer, number);
             var path = "/returns/" + number;
+
+            // a guest's browser may be one that others use too: only the account of the order says where money goes
+            assertThat(shopper.read(shopper.page(number)).get("canReturn").asBoolean()).isTrue();
+            assertThat(shopper.refused(giveBack(number), upi(1, "asha.rao@okaxis"), "signIn"))
+                    .startsWith("Please sign in with the number of this order first.");
+            assertThat(returns(number)).isZero();
+            shopper.signIn(phone);
 
             var page = shopper.read(shopper.page(number));
             assertThat(page.get("canReturn").asBoolean()).isTrue();
@@ -190,6 +198,7 @@ class ReturnsTests {
             var shopper = new Browser();
             var number = shopper.buy(mug, 1, phone);
             deliver(Admin.owner(mvc, json, jdbc).with(Role.PACKING), number);
+            shopper.signIn(phone);
 
             var asked = shopper.read(shopper.post(giveBack(number),
                     bank("1234 5678 9012", "123456789012", " sbin0001234", "  Asha   Rao ")));
@@ -220,8 +229,10 @@ class ReturnsTests {
     void thingsGoBackOnlyOnceTheyAreDeliveredAndForSevenDays() {
         long mug = mug();
         keeping(mug, () -> {
+            var phone = phone();
             var shopper = new Browser();
-            var number = shopper.buy(mug, 1, phone());
+            var number = shopper.buy(mug, 1, phone);
+            shopper.signIn(phone);
             var page = shopper.read(shopper.page(number));
             assertThat(page.get("canReturn").asBoolean()).isFalse();
             assertThat(none(page.path("returnBy"))).isTrue();
@@ -244,9 +255,11 @@ class ReturnsTests {
     void eachWrongAnswerIsToldAtItsPlaceAndNothingIsKept() {
         long mug = mug();
         keeping(mug, () -> {
+            var phone = phone();
             var shopper = new Browser();
-            var number = shopper.buy(mug, 2, phone());
+            var number = shopper.buy(mug, 2, phone);
             deliver(Admin.owner(mvc, json, jdbc).with(Role.PACKING), number);
+            shopper.signIn(phone);
             var path = giveBack(number);
 
             assertThat(shopper.refused(path, with(upi(1, "asha.rao@okaxis"), "things", List.of()), "things"))
@@ -284,6 +297,7 @@ class ReturnsTests {
             var number = shopper.buy(mug, 1, phone);
             var packer = Admin.owner(mvc, json, jdbc).with(Role.PACKING);
             deliver(packer, number);
+            shopper.signIn(phone);
             var path = "/returns/" + number;
             shopper.read(shopper.post(giveBack(number), upi(1, "asha.rao@okaxis")));
             packer.post(path + "/pickup", Map.of("courier", "Shiprocket", "tracking", tracking()));
@@ -311,11 +325,13 @@ class ReturnsTests {
     void whenTheMistakeWasTheShopsTheDeliveryChargeGoesBackToo() {
         long mug = mug();
         keeping(mug, () -> {
+            var phone = phone();
             var shopper = new Browser();
-            var number = shopper.buy(mug, 1, phone());
+            var number = shopper.buy(mug, 1, phone);
             var owner = Admin.owner(mvc, json, jdbc);
             var packer = owner.with(Role.PACKING);
             deliver(packer, number);
+            shopper.signIn(phone);
             var page = shopper.read(shopper.page(number));
             var each = new BigDecimal(page.get("lines").get(0).get("each").asString());
             var delivery = new BigDecimal(page.get("total").get("delivery").asString());
@@ -340,9 +356,11 @@ class ReturnsTests {
     void onlyWhoPacksAndWhoSendsTheMoneySeeReturnsAndAParcelNumberIsUsedOnce() {
         long mug = mug();
         keeping(mug, () -> {
+            var phone = phone();
             var shopper = new Browser();
-            var first = shopper.buy(mug, 1, phone());
-            var second = shopper.buy(mug, 1, phone());
+            var first = shopper.buy(mug, 1, phone);
+            var second = shopper.buy(mug, 1, phone);
+            shopper.signIn(phone);
             var owner = Admin.owner(mvc, json, jdbc);
             var packer = owner.with(Role.PACKING);
             for (var n : List.of(first, second)) {
@@ -508,6 +526,14 @@ class ReturnsTests {
                 read(post("/api/shop/orders/" + number + "/confirm", Map.of("code", code)));
             }
             return number;
+        }
+
+        /** Signs in with the code that came to this number: the orders it confirmed as a guest join its account. */
+        void signIn(String phone) {
+            assertThat(post("/api/shop/sign-in/code", Map.of("phone", phone))).hasStatusOk();
+            var code = texts(phone).stream().map(SIGN_IN_CODE::matcher).filter(Matcher::matches).findFirst()
+                    .map(m -> m.group(1)).orElseThrow();
+            assertThat(post("/api/shop/sign-in", Map.of("phone", phone, "code", code))).hasStatusOk();
         }
 
         MvcTestResult page(String number) {
