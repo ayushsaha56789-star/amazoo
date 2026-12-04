@@ -33,9 +33,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Returns. Until the end of the 7th day after delivery a shopper sends back things that are unused and in their box,
- * without writing to anyone: they choose the things, may say why, and say where the money goes, a UPI ID or a bank
- * account, before they confirm. The shop has a courier collect the parcel, checks what comes back, puts it back on the
+ * Returns. Within the days the page of each product said when it was bought (7 for most, 0 for some), a shopper sends
+ * back things that are unused and in their box, without writing to anyone: they choose the things, may say why, and say
+ * where the money goes, a UPI ID or a bank account, before they confirm. Whatever its days, a thing that arrived
+ * damaged, wrong, or different from its photos can come back within 7 days, as the law wants a shop to take such
+ * things back. The shop has a courier collect the parcel, checks what comes back, puts it back on the
  * shelf and sends the money. One return for each order; one its shopper withdrew before the pickup does not count.
  *
  * <p>Each step is taken once: asked for again, it does nothing more. A step back or one skipped is refused. The shopper
@@ -47,8 +49,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class Returns {
 
-    /** A return can be asked for until the end of the 7th day after delivery, a day as it is in India. */
+    /**
+     * A thing that arrived damaged, wrong or different can be sent back until the end of the 7th day after delivery, a
+     * day as it is in India, also when its own days are fewer.
+     */
     public static final int DAYS = 7;
+
+    /** How a thing of an order can be sent back today: for any reason, only as one that arrived not as it should, or no more. */
+    public enum Back {
+        ANY, FAULT, NO
+    }
 
     private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
     private static final Pattern UPI = Pattern.compile("[a-z0-9][a-z0-9._-]{1,99}@[a-z][a-z0-9]{1,63}");
@@ -255,16 +265,53 @@ public class Returns {
         this.clock = clock;
     }
 
-    /** The last day a return of this order can be asked for, or null when it was not delivered. */
+    /** The last day a return of this order can be asked for, for some of its things, or null when it was not delivered. */
     public @Nullable LocalDate lastDay(Order order) {
-        var delivered = order.status() == Status.DELIVERED ? order.at(Status.DELIVERED) : null;
-        return delivered == null ? null : delivered.atZone(INDIA).toLocalDate().plusDays(DAYS);
+        var day = deliveredOn(order);
+        return day == null ? null : day.plusDays(Math.max(DAYS,
+                order.lines().stream().mapToInt(Orders.Line::returnDays).max().orElse(0)));
+    }
+
+    /**
+     * The last day this thing of the order can be sent back for any reason, or null when it was not delivered, or when
+     * it can only come back as one that arrived damaged, wrong or different.
+     */
+    public @Nullable LocalDate lastDay(Order order, Orders.Line line) {
+        var day = deliveredOn(order);
+        return day == null || line.returnDays() == 0 ? null : day.plusDays(line.returnDays());
     }
 
     /** Whether a return of this order can still be asked for, as far as the days go. */
     public boolean inTime(Order order) {
         var last = lastDay(order);
-        return last != null && !LocalDate.now(clock.withZone(INDIA)).isAfter(last);
+        return last != null && !today().isAfter(last);
+    }
+
+    /** How this thing of the order can be sent back today, as far as the days go. */
+    public Back back(Order order, Orders.Line line) {
+        var day = deliveredOn(order);
+        if (day == null) {
+            return Back.NO;
+        }
+        var own = lastDay(order, line);
+        if (own != null && !today().isAfter(own)) {
+            return Back.ANY;
+        }
+        return today().isAfter(day.plusDays(Math.max(DAYS, line.returnDays()))) ? Back.NO : Back.FAULT;
+    }
+
+    /** Whether things may come back for this reason also when their own days are over: they did not arrive as they should. */
+    static boolean fault(@Nullable Reason reason) {
+        return reason == Reason.DAMAGED || reason == Reason.WRONG || reason == Reason.DIFFERENT;
+    }
+
+    private @Nullable LocalDate deliveredOn(Order order) {
+        var delivered = order.status() == Status.DELIVERED ? order.at(Status.DELIVERED) : null;
+        return delivered == null ? null : delivered.atZone(INDIA).toLocalDate();
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(INDIA));
     }
 
     /** The returns that count of these orders, by order: those not withdrawn. Read in one go. */
@@ -295,8 +342,8 @@ public class Returns {
     }
 
     /**
-     * A shopper sends things back. Refused when the order is not delivered, the 7 days are over, it has a return
-     * already, or the things are not in the order. The same return asked for again is the same return. "words" come
+     * A shopper sends things back. Refused when the order is not delivered, the days of its things are over, it has a
+     * return already, or the things are not in the order. The same return asked for again is the same return. "words" come
      * tidied.
      */
     @Transactional
@@ -324,8 +371,26 @@ public class Returns {
             throw new Refused("step", "This order has a return already.");
         }
         if (!inTime(order)) {
-            throw new Refused("step", "The " + DAYS + " days to send things back ended on "
+            throw new Refused("step", "The days to send things back ended on "
                     + OrderTexts.DAY.format(Objects.requireNonNull(lastDay(order))) + ".");
+        }
+        for (var i : items) {
+            var line = order.lines().get(i.position());
+            switch (back(order, line)) {
+                case ANY -> { }
+                case FAULT -> {
+                    if (!fault(ask.reason())) {
+                        var own = lastDay(order, line);
+                        throw new Refused("reason", (own == null ? line.name() + " can only be sent back"
+                                : "The " + line.returnDays() + " days to send back " + line.name() + " ended on "
+                                        + OrderTexts.DAY.format(own) + ". It can still come back")
+                                + " when it arrived damaged, wrong, or different from its photos: please say which.");
+                    }
+                }
+                case NO -> throw new Refused("things", "The days to send back " + line.name() + " ended on "
+                        + OrderTexts.DAY.format(Objects.requireNonNull(deliveredOn(order))
+                                .plusDays(Math.max(DAYS, line.returnDays()))) + ".");
+            }
         }
         var amount = BigDecimal.ZERO;
         for (var i : items) {

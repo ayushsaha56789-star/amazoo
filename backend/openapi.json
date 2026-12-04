@@ -1865,6 +1865,10 @@
       },
       "OrderLine" : {
         "properties" : {
+          "back" : {
+            "enum" : [ "ANY", "FAULT", "NO" ],
+            "type" : "string"
+          },
           "colour" : {
             "type" : "string"
           },
@@ -1881,6 +1885,14 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "returnBy" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "returnDays" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "size" : {
             "type" : "string"
           },
@@ -1891,7 +1903,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "colour", "each", "name", "quantity", "size", "slug", "sum" ],
+        "required" : [ "back", "colour", "each", "name", "quantity", "returnDays", "size", "slug", "sum" ],
         "type" : "object"
       },
       "OrderPage" : {
@@ -3242,6 +3254,9 @@
             },
             "type" : "array"
           },
+          "films" : {
+            "type" : "boolean"
+          },
           "freeFrom" : {
             "type" : "string"
           },
@@ -3256,7 +3271,7 @@
             "$ref" : "#/components/schemas/Place"
           }
         },
-        "required" : [ "cashLimit", "deliveryCharge", "departments", "examples", "freeFrom", "mostOfOne", "name", "place" ],
+        "required" : [ "cashLimit", "deliveryCharge", "departments", "examples", "films", "freeFrom", "mostOfOne", "name", "place" ],
         "type" : "object"
       },
       "Shopper" : {

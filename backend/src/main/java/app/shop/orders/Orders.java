@@ -153,9 +153,12 @@ public class Orders {
     /** Where an order goes, and who takes it. "area" is the street, area or landmark, and may be empty. */
     public record Address(String name, String house, String area, String city, String state, String pin) {}
 
-    /** One thing of an order, as it was bought; "price" is each. */
+    /**
+     * One thing of an order, as it was bought; "price" is each. "returnDays" are the days after delivery it may be sent
+     * back, as the page of its product said then: with 0 only when it came damaged, wrong or different (see Returns).
+     */
     public record Line(long variant, String slug, String name, String colour, String size, String sku, int quantity,
-            BigDecimal price) {}
+            BigDecimal price, int returnDays) {}
 
     /**
      * An order to place: the key "Place order" was sent with, the cart it comes from, the account when the shopper is
@@ -365,8 +368,8 @@ public class Orders {
         for (var line : o.lines()) {
             jdbc.sql("""
                     insert into order_item (order_id, position, variant_id, slug, name, colour, size, sku, quantity,
-                                            price)
-                    values (:order, :position, :variant, :slug, :name, :colour, :size, :sku, :quantity, :price)
+                                            price, return_days)
+                    values (:order, :position, :variant, :slug, :name, :colour, :size, :sku, :quantity, :price, :days)
                     """)
                     .param("order", placed.id())
                     .param("position", position++)
@@ -378,6 +381,7 @@ public class Orders {
                     .param("sku", line.sku())
                     .param("quantity", line.quantity())
                     .param("price", line.price())
+                    .param("days", line.returnDays())
                     .update();
             wanted.merge(line.variant(), line.quantity(), Integer::sum);
         }
@@ -800,7 +804,7 @@ public class Orders {
         var ids = heads.stream().map(Order::id).toList();
         var lines = new HashMap<Long, List<Line>>();
         jdbc.sql("""
-                select order_id, variant_id, slug, name, colour, size, sku, quantity, price from order_item
+                select order_id, variant_id, slug, name, colour, size, sku, quantity, price, return_days from order_item
                 where order_id in (:ids)
                 order by order_id, position
                 """)
@@ -855,7 +859,8 @@ public class Orders {
 
     private static Line line(ResultSet rs) throws SQLException {
         return new Line(rs.getLong("variant_id"), rs.getString("slug"), rs.getString("name"), rs.getString("colour"),
-                rs.getString("size"), rs.getString("sku"), rs.getInt("quantity"), rs.getBigDecimal("price"));
+                rs.getString("size"), rs.getString("sku"), rs.getInt("quantity"), rs.getBigDecimal("price"),
+                rs.getInt("return_days"));
     }
 
     private static Head head(ResultSet rs) throws SQLException {

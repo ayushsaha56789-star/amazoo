@@ -6,7 +6,7 @@
       <ui-icon name="search" />
     </a>
     <nav aria-label="Main">
-      @for (p of places; track p.to) {
+      @for (p of places(); track p.to) {
         @if (p.to === '/cart') {
           <a href="/cart" [attr.aria-current]="onCart() ? 'page' : null" [attr.aria-label]="cartName()" (click)="toCart($event)">
             <ui-icon name="cart" />Cart
@@ -57,6 +57,9 @@
   <footer>
     <div class="in">
       <a class="lk" routerLink="/help">Help and contact</a>
+      <a class="lk" routerLink="/returns">Delivery and returns</a>
+      <a class="lk" routerLink="/terms">Terms of use</a>
+      <a class="lk" routerLink="/privacy">Privacy</a>
       <p>Test shop. Products, prices and stock are samples, and nothing is sold yet.</p>
     </div>
   </footer>

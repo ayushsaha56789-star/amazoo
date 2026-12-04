@@ -1,0 +1,64 @@
+/* The pages of the shop's rules (delivery and returns, terms of use, privacy): one column to read, a panel for each part. */
+.page {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+  padding-block: clamp(24px, 5vw, 56px);
+}
+.page > * {
+  max-width: 760px;
+}
+.top {
+  display: grid;
+  gap: 8px;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+section {
+  display: grid;
+  gap: 12px;
+}
+h3 {
+  font-size: inherit;
+}
+ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.25em;
+}
+.ways {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.ways div {
+  display: grid;
+  grid-template-columns: 12em 1fr;
+  gap: 0 16px;
+  align-items: baseline;
+}
+dt {
+  color: var(--mut);
+}
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.lines {
+  white-space: pre-line;
+}
+.also {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+@media (max-width: 560px) {
+  .ways div {
+    grid-template-columns: 1fr;
+  }
+}

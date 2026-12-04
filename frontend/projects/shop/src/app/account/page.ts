@@ -89,7 +89,9 @@ const GOOD_FOR = 9 * 60_000;
           </div>
           <p class="err" id="phone-error" role="status">{{ error() }}</p>
           <button class="btn p" [disabled]="busy()">Send code</button>
-          <p class="m small" id="phone-notice">{{ me.notice }}</p>
+          <p class="m small" id="phone-notice">
+            {{ me.notice }} <a class="lk" routerLink="/privacy">How we look after your details</a>
+          </p>
         </form>
       } @else {
         <div class="two">

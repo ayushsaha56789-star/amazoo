@@ -1,7 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { Icon, type IconName, MessageBar } from 'ui';
+import { Icon, MessageBar } from 'ui';
 // its own entry, not the 'ui' barrel: it comes later, in a piece of its own (see app.html)
 import { Theme } from 'ui/theme';
 import { filter, map } from 'rxjs';
@@ -17,21 +17,14 @@ import { Pages } from './core/pages';
 import { takes } from './core/press';
 import { Shop } from './core/shop';
 import { Wishlist } from './core/wishlist';
-
-const PLACES: { to: string; name: string; icon: IconName }[] = [
-  { to: '/', name: 'Shop', icon: 'shop' },
-  { to: '/videos', name: 'Videos', icon: 'play' },
-  { to: '/wishlist', name: 'Wishlist', icon: 'heart' },
-  { to: '/orders', name: 'Orders', icon: 'box' },
-  { to: '/cart', name: 'Cart', icon: 'cart' },
-];
+import { placesFor } from './menu';
 
 /** "/orders/123-456-789" is within "/orders", and "/orders?x" too, but "/ordersx" is not. */
 function within(url: string, place: string): boolean {
   return url === place || (url.startsWith(place) && '/?#'.includes(url[place.length]));
 }
 
-/** The frame around every page: five places at the top, on the phone at the bottom, and signing in at the top. */
+/** The frame around every page: the places at the top, on the phone at the bottom, and signing in at the top. */
 @Component({
   selector: 'shop-root',
   imports: [RouterOutlet, RouterLink, Icon, MessageBar, Theme, Ambient, Drawer, Sizes, AlertSheet],
@@ -51,7 +44,8 @@ export class App {
   protected readonly shop = inject(Shop);
   protected readonly pages = inject(Pages);
   protected readonly busy = computed(() => this.router.currentNavigation() !== null);
-  protected readonly places = PLACES;
+  /** "Videos" only while some product has a film. */
+  protected readonly places = computed(() => placesFor(this.shop.info()?.films ?? false));
   protected readonly name = computed(() => this.shop.info()?.name ?? 'Shop');
   /** The goods belong to the shop, so the first place stays marked there. */
   protected readonly inShop = computed(() => /^\/($|[?#]|c\/|p\/|search)/.test(this.url()));
@@ -60,7 +54,7 @@ export class App {
    * RouterLinkActive takes away an aria-current it did not set itself when the address changes within a place.
    */
   protected readonly place = computed(() =>
-    this.inShop() ? '/' : (PLACES.find((p) => p.to !== '/' && within(this.url(), p.to))?.to ?? null),
+    this.inShop() ? '/' : (this.places().find((p) => p.to !== '/' && within(this.url(), p.to))?.to ?? null),
   );
   protected readonly onAccount = computed(() => within(this.url(), '/account'));
 

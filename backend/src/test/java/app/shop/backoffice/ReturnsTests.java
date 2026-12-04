@@ -235,7 +235,7 @@ class ReturnsTests {
             assertThat(late.get("canReturn").asBoolean()).isFalse();
             assertThat(late.get("returnBy").asString()).isEqualTo(LocalDate.now(INDIA).minusDays(1).toString());
             assertThat(shopper.refused(giveBack(number), upi(1, "asha.rao@okaxis"), "step"))
-                    .startsWith("The 7 days to send things back ended on ");
+                    .startsWith("The days to send things back ended on ");
             assertThat(returns(number)).isZero();
         });
     }

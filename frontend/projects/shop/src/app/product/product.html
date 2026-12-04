@@ -93,7 +93,11 @@
             @for (f of p.facts; track f) {
               <li>{{ f }}</li>
             }
-            <li>Return within {{ p.returnDays }} days.</li>
+            @if (p.returnDays) {
+              <li>Can be sent back within {{ p.returnDays }} {{ p.returnDays === 1 ? 'day' : 'days' }} of delivery.</li>
+            } @else {
+              <li>Cannot be sent back, unless it arrives damaged, wrong, or different from its photos.</li>
+            }
           </ul>
         </div>
         @if (shown(); as c) {

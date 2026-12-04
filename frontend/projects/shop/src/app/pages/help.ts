@@ -1,8 +1,9 @@
 import { Component, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { type Help, isZero, Rupees, rupees } from 'ui';
+import { type Help, Rupees } from 'ui';
 
 import { Shop } from '../core/shop';
+import { call, deliveryCost } from './words';
 
 /**
  * Help and contact: answers first, then a person. The e-commerce rules ask a shop to say how delivery, payment,
@@ -40,7 +41,7 @@ import { Shop } from '../core/shop';
         @if (i) {
           <details class="panel">
             <summary>What does delivery cost?</summary>
-            <p>{{ delivery(i.deliveryCharge, i.freeFrom) }}</p>
+            <p>{{ deliveryCost(i.deliveryCharge, i.freeFrom) }}</p>
           </details>
         }
         <details class="panel">
@@ -53,9 +54,9 @@ import { Shop } from '../core/shop';
         <details class="panel">
           <summary>How do I send something back?</summary>
           <p>
-            Within 7 days of delivery: open the order in <a class="lk" routerLink="/orders">Your orders</a> and press
-            Send things back. Please keep the things unused, with their tags, in their box: a courier collects them
-            from your door.
+            Most things within 7 days of delivery, and the page of each product says its own days. Open the order in
+            <a class="lk" routerLink="/orders">Your orders</a> and press Send things back. Please keep the things unused,
+            with their tags, in their box: a courier collects them from your door.
           </p>
         </details>
         <details class="panel">
@@ -69,6 +70,10 @@ import { Shop } from '../core/shop';
           <summary>Can I change the size or colour?</summary>
           <p>Not yet, we are sorry: please send it back, and order the size or colour you would like.</p>
         </details>
+        <p class="m">
+          All of it in full: <a class="lk" routerLink="/returns">Delivery and returns</a>,
+          <a class="lk" routerLink="/terms">Terms of use</a> and <a class="lk" routerLink="/privacy">Privacy</a>.
+        </p>
       </section>
 
       <section class="panel" aria-labelledby="person">
@@ -229,14 +234,6 @@ export class HelpScreen {
 
   protected readonly shop = inject(Shop);
 
-  protected delivery(charge: string, free: string): string {
-    return isZero(charge)
-      ? 'Nothing: delivery is free.'
-      : `${rupees(charge)} for an order, and nothing when its items come to ${rupees(free)} or more.`;
-  }
-
-  /** A phone number as a link that calls it: digits only, and the + of a country code. */
-  protected call(phone: string): string {
-    return `tel:${phone.replace(/[^\d+]/g, '')}`;
-  }
+  protected readonly deliveryCost = deliveryCost;
+  protected readonly call = call;
 }

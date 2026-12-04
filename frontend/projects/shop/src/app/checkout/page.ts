@@ -300,6 +300,10 @@ type Said = Partial<Record<Box | 'code', string>>;
                   <p class="err said" id="to-state-said">{{ s.state }}</p>
                 </div>
               </div>
+              <p class="m small">
+                Your name and address go only to the courier that brings the parcel.
+                <a class="lk" routerLink="/privacy">How we look after them</a>
+              </p>
             </section>
 
             <section class="panel" aria-labelledby="pay" animate.enter="rise">
@@ -339,7 +343,8 @@ type Said = Partial<Record<Box | 'code', string>>;
                   <p class="err said" id="to-phone-said">{{ s.phone }}</p>
                 </div>
                 <p class="m small" id="to-phone-notice">
-                  We text a code to this number to confirm the order. It is never used for adverts.
+                  We text a code to this number to confirm the order, and the courier may call it when the parcel
+                  comes. It is never used for adverts.
                 </p>
                 @if (p.phone) {
                   <button class="lk" type="button" (click)="useOther(false)">Use {{ p.phone }}</button>
@@ -406,6 +411,9 @@ type Said = Partial<Record<Box | 'code', string>>;
             </button>
             <p class="m small">
               {{ p.phone && !other() ? 'Your order is placed at once.' : 'Next, you type the code we text you.' }}
+            </p>
+            <p class="m small">
+              Placing the order means you agree to our <a class="lk" routerLink="/terms">terms of use</a>.
             </p>
           </aside>
         </div>

@@ -81,8 +81,13 @@ class Checkout {
     record Placed(String number, Orders.Status status, String phone, int again, Instant until, Money total,
             Arrival arrival) {}
 
+    /**
+     * One thing of an order. "returnDays" are the days after delivery it may be sent back, as the page of its product
+     * said when it was bought. Once delivered, "returnBy" is the last of them (none with 0 days), and "back" says how it
+     * can be sent back today: for any reason, only as one that arrived damaged, wrong or different, or no more.
+     */
     record OrderLine(String slug, String name, String colour, String size, @Nullable Picture picture, int quantity,
-            String each, String sum) {}
+            String each, String sum, int returnDays, @Nullable LocalDate returnBy, Returns.Back back) {}
 
     /** One step of a confirmed order on its way: done, and when, or still to come. */
     record TrackStep(Orders.Status step, boolean done, @Nullable Instant at) {}
@@ -329,7 +334,8 @@ class Checkout {
             Invoices.@Nullable Invoice invoice) {
         var lines = order.lines().stream()
                 .map(l -> new OrderLine(l.slug(), l.name(), l.colour(), l.size(), pictures.get(l.variant()),
-                        l.quantity(), text(l.price()), text(l.price().multiply(BigDecimal.valueOf(l.quantity())))))
+                        l.quantity(), text(l.price()), text(l.price().multiply(BigDecimal.valueOf(l.quantity()))),
+                        l.returnDays(), returns.lastDay(order, l), returns.back(order, l)))
                 .toList();
         return new OrderPage(order.shown(), order.status(), order.placedAt(),
                 order.status() == Orders.Status.WAITING ? order.until() : null, new Phone(order.phone()).shown(),

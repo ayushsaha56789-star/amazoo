@@ -1,6 +1,7 @@
 import { type UrlSegment } from '@angular/router';
 
 import { goods, videos } from './app.routes';
+import { placesFor } from './menu';
 
 const parts = (path: string) => path.split('/').filter(Boolean).map((p) => ({ path: p })) as UrlSegment[];
 const at = (path: string) => goods(parts(path));
@@ -28,5 +29,12 @@ describe('the page of the videos', () => {
     expect(videos(parts('/'))).toBeNull();
     expect(videos(parts('/video'))).toBeNull();
     expect(videos(parts('/videos/lamp/more'))).toBeNull();
+  });
+});
+
+describe('the menu', () => {
+  it('has the videos only while some product has a film', () => {
+    expect(placesFor(true).map((p) => p.name)).toEqual(['Shop', 'Videos', 'Wishlist', 'Orders', 'Cart']);
+    expect(placesFor(false).map((p) => p.name)).toEqual(['Shop', 'Wishlist', 'Orders', 'Cart']);
   });
 });

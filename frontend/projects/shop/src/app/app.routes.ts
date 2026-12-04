@@ -165,6 +165,23 @@ export const routes: Routes = [
     title: titled('Help and contact'),
   },
   {
+    path: 'returns',
+    loadComponent: () => import('./pages/returns').then((m) => m.ReturnsScreen),
+    title: titled('Delivery and returns'),
+  },
+  {
+    path: 'terms',
+    loadComponent: () => import('./pages/terms').then((m) => m.TermsScreen),
+    resolve: { help },
+    title: titled('Terms of use'),
+  },
+  {
+    path: 'privacy',
+    loadComponent: () => import('./pages/privacy').then((m) => m.PrivacyScreen),
+    resolve: { help },
+    title: titled('Privacy'),
+  },
+  {
     path: 'trouble',
     loadComponent: () => import('./pages/trouble').then((m) => m.Trouble),
     title: titled('Please try again'),

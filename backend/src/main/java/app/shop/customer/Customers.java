@@ -22,7 +22,7 @@ public class Customers implements Outbox.Addresses {
 
     /** What a shopper is told beside the box for the number. Kept word for word with each account. */
     public static final String NOTICE = "Your number is used to sign you in and to send you the texts you ask for."
-            + " It is never shared, and never used for adverts.";
+            + " Only the services that carry our texts and parcels get it: it is never sold, and never used for adverts.";
 
     /** What a shopper is told beside the box for an email address. Kept word for word when they add one. */
     public static final String EMAIL_NOTICE = "We email you what we text you: your orders, returns and complaints, and"

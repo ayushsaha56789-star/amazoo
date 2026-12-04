@@ -107,7 +107,8 @@ class Storefront {
     ShopInfo shop(@Nullable String pin) {
         return new ShopInfo(settings.shopName(), text(settings.deliveryCharge()), text(settings.freeDeliveryFrom()),
                 text(settings.cashLimit()), settings.mostOfOne(), place(delivery.areaOrHome(pin)),
-                catalogue.departments().stream().map(Storefront::department).toList(), settings.searchExamples());
+                catalogue.departments().stream().map(Storefront::department).toList(), settings.searchExamples(),
+                !videos(null, 0, pin).reels().isEmpty());
     }
 
     Place place(String pin) {
@@ -215,7 +216,8 @@ class Storefront {
             count += line.quantity();
             if (counted > 0) {
                 dispatchDays = Math.max(dispatchDays, p.dispatchDays());
-                ordered.add(new Orders.Line(v.id(), p.slug(), p.name(), v.colour(), v.size(), v.sku(), counted, each));
+                ordered.add(new Orders.Line(v.id(), p.slug(), p.name(), v.colour(), v.size(), v.sku(), counted, each,
+                        p.returnDays()));
             }
             lines.add(new CartLine(v.id(), p.slug(), p.name(), v.colour(), v.size(),
                     facts.pictures(p, v.colour()).stream().findFirst().orElse(null), line.quantity(), Math.min(most, left),

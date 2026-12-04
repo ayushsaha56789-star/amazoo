@@ -2289,12 +2289,18 @@ export interface components {
             code?: string;
         };
         OrderLine: {
+            /** @enum {string} */
+            back: "ANY" | "FAULT" | "NO";
             colour: string;
             each: string;
             name: string;
             picture?: components["schemas"]["Picture"];
             /** Format: int32 */
             quantity: number;
+            /** Format: date */
+            returnBy?: string;
+            /** Format: int32 */
+            returnDays: number;
             size: string;
             slug: string;
             sum: string;
@@ -2750,6 +2756,7 @@ export interface components {
             deliveryCharge: string;
             departments: components["schemas"]["Department"][];
             examples: string[];
+            films: boolean;
             freeFrom: string;
             /** Format: int32 */
             mostOfOne: number;

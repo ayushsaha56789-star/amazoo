@@ -9,7 +9,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -23,6 +25,9 @@ class StorefrontTests {
 
     @Autowired
     JsonMapper json;
+
+    @Autowired
+    JdbcClient jdbc;
 
     JsonNode get(String path) {
         var answer = mvc.get().uri(path).exchange();
@@ -118,6 +123,16 @@ class StorefrontTests {
         var other = get(SHOP + "/products?q=red kurta&without=colour:red&with=size:M&with=price:-1000&sort=price&exact=true");
         assertThat(other.get("chips").findValuesAsString("key")).containsExactly("word:kurta", "size:M", "price:-1000");
         assertThat(get(SHOP).get("examples")).hasSize(6);
+    }
+
+    /** The menu offers the videos only while there are some, so they never open on an empty page. */
+    @Test
+    @Transactional
+    void theVideosAreOfferedOnlyWhileSomeProductHasAFilm() {
+        assertThat(get(SHOP).get("films").asBoolean()).isTrue();
+        jdbc.sql("delete from product_video").update();
+        assertThat(get(SHOP + "/videos").get("reels")).isEmpty();
+        assertThat(get(SHOP).get("films").asBoolean()).isFalse();
     }
 
     @Test

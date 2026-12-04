@@ -19,8 +19,9 @@ final class Views {
 
     private Views() {}
 
+    /** "films": some product on sale has a film to watch, so the videos page has something to show. */
     record ShopInfo(String name, String deliveryCharge, String freeFrom, String cashLimit, int mostOfOne, Place place,
-            List<Department> departments, List<String> examples) {}
+            List<Department> departments, List<String> examples, boolean films) {}
 
     record Place(String pin, String name) {}
 

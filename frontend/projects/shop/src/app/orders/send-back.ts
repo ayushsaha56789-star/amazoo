@@ -21,7 +21,9 @@ const REASONS: readonly (readonly [Reason, string])[] = [
 const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accountAgain', 'ifsc', 'holder'] as const;
 
 /**
- * Sending things back, on the page of a delivered order: within 7 days, without writing to anyone. The shopper ticks
+ * Sending things back, on the page of a delivered order: within the days of each thing, 7 for most, without writing to
+ * anyone. A thing whose days are over, or that cannot be sent back, can still come back within 7 days when it arrived
+ * damaged, wrong, or different from its photos; then the reason must say so. The shopper ticks
  * what goes back, may say why, and says where the money goes; the sentence above the button says how much and where
  * before they confirm. Once asked, the return shows how far it is, and can be stopped until a courier is on the way.
  * The UPI ID or bank account is typed only here and sent once: it is not kept in the browser.
@@ -103,12 +105,15 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
           <p role="status">Your return is stopped. You keep the things.</p>
         }
         @if (!o.canReturn) {
-          <p class="m">The 7 days to send things back ended on {{ onDay(last) }}.</p>
+          <p class="m">The days to send things back ended on {{ onDay(last) }}.</p>
         } @else if (!open()) {
           <p>
             You can send things back until <b>{{ onDay(last) }}</b>: unused, with their tags, in their box. A courier
             collects them, and we send the money to your UPI ID or bank account.
           </p>
+          @if (ownDays()) {
+            <p class="m">Some things have days of their own: you see them when you choose what goes back.</p>
+          }
           <button class="btn" type="button" (click)="start()">Send things back</button>
         } @else {
           @let s = said();
@@ -117,9 +122,17 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
               <legend class="l">What do you send back?</legend>
               @for (l of o.lines; track $index; let i = $index) {
                 @let n = picked()[i] ?? 0;
+                @let note = days(l, last);
                 <div class="pick">
                   <label class="row">
-                    <input #box type="checkbox" [checked]="n > 0" (change)="tick(i, l.quantity, box.checked)" />
+                    <input
+                      #box
+                      type="checkbox"
+                      [checked]="n > 0"
+                      [disabled]="l.back === 'NO'"
+                      [attr.aria-describedby]="note ? 'back-days-' + i : null"
+                      (change)="tick(i, l.quantity, box.checked)"
+                    />
                     <span class="name">{{ l.name }}<span class="m">{{ kind(l) }}</span></span>
                     <span class="m money">{{ l.each | rupees }}{{ l.quantity > 1 ? ' each' : '' }}</span>
                   </label>
@@ -133,13 +146,18 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
                       </select>
                     </label>
                   }
+                  @if (note) {
+                    <p class="m small days" [id]="'back-days-' + i">{{ note }}</p>
+                  }
                 </div>
               }
               <p class="err said" id="back-things-said">{{ s['things'] }}</p>
             </fieldset>
 
             <div class="field">
-              <label class="l" for="back-reason">Why? You may leave this out</label>
+              <label class="l" for="back-reason">
+                {{ needsWhy() ? 'Why? Please say what was wrong' : 'Why? You may leave this out' }}
+              </label>
               <select
                 #why
                 id="back-reason"
@@ -346,6 +364,14 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
       gap: 12px;
       min-height: var(--tap);
       cursor: pointer;
+    }
+    .row:has(:disabled) {
+      cursor: default;
+    }
+    /* a thing's own days, under its name */
+    .days {
+      flex-basis: 100%;
+      margin: -4px 0 4px 32px;
     }
     .name {
       flex: 1;
@@ -556,6 +582,18 @@ export class SendBack {
       : `We send ${money} back when the things are back with us and checked. Choose where it goes.`;
   });
 
+  /** Some things of the order have days of their own, or cannot be sent back. */
+  protected readonly ownDays = computed(() => {
+    const o = this.order();
+    return o.lines.some((l) => l.back !== 'ANY' || (l.returnBy && l.returnBy !== o.returnBy));
+  });
+
+  /** A thing that comes back only when something was wrong with it is chosen, so the reason must say what. */
+  protected readonly needsWhy = computed(() => {
+    const picked = this.picked();
+    return this.order().lines.some((l, i) => (picked[i] ?? 0) > 0 && l.back === 'FAULT');
+  });
+
   protected start(): void {
     this.stopped.set(false);
     this.wrong.set('');
@@ -576,6 +614,24 @@ export class SendBack {
 
   protected upTo(n: number): number[] {
     return Array.from({ length: n }, (_, i) => i + 1);
+  }
+
+  /**
+   * What the days of one thing say, when they are not the order's: "It can go back until Monday, 7 December.", why it
+   * comes back only when something was wrong with it, or that it cannot go back any more. Nothing for the rest.
+   */
+  protected days(l: OrderLine, last: string): string {
+    const fault = 'when it arrived damaged, wrong, or different from its photos';
+    switch (l.back) {
+      case 'NO':
+        return l.returnBy ? `Its days to send it back ended on ${onDay(l.returnBy)}.` : 'It cannot be sent back.';
+      case 'FAULT':
+        return l.returnBy
+          ? `Its ${l.returnDays} days to send it back ended on ${onDay(l.returnBy)}. It can still come back ${fault}.`
+          : `It cannot be sent back, only ${fault}.`;
+      default:
+        return l.returnBy && l.returnBy !== last ? `It can go back until ${onDay(l.returnBy)}.` : '';
+    }
   }
 
   /** ", Pink, size M", or nothing for a thing that comes in one kind only. */

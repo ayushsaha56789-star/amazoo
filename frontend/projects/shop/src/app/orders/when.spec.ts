@@ -10,6 +10,8 @@ const line = (name: string, quantity: number): OrderLine => ({
   quantity,
   each: '249.00',
   sum: `${249 * quantity}.00`,
+  returnDays: 7,
+  back: 'ANY',
 });
 
 describe('the days of an order', () => {
