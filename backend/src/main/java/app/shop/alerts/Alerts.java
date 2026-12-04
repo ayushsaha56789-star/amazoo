@@ -10,9 +10,9 @@ import app.shop.catalogue.Catalogue;
 import app.shop.catalogue.Product;
 import app.shop.customer.Phone;
 import app.shop.messages.Outbox;
+import app.shop.messages.SmsText;
 import app.shop.platform.Refused;
 import app.shop.price.Prices;
-import app.shop.settings.Settings;
 import app.shop.stock.Stock;
 import app.shop.stock.StockChanged;
 
@@ -36,9 +36,6 @@ public class Alerts {
     /** How many alerts of one account can wait at the same time. */
     public static final int MOST = 50;
 
-    /** Why the outbox has the message. */
-    static final String PURPOSE = "back-in-stock";
-
     /**
      * An alert that waits for its thing: "kind" is the product in one colour and one size. "onSale" is false while the
      * shop does not sell it; the alert waits on, in case it comes back.
@@ -53,17 +50,15 @@ public class Alerts {
     private final Prices prices;
     private final Stock stock;
     private final Outbox outbox;
-    private final Settings settings;
     private final ApplicationEventPublisher events;
 
-    Alerts(JdbcClient jdbc, Catalogue catalogue, Prices prices, Stock stock, Outbox outbox, Settings settings,
+    Alerts(JdbcClient jdbc, Catalogue catalogue, Prices prices, Stock stock, Outbox outbox,
             ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.catalogue = catalogue;
         this.prices = prices;
         this.stock = stock;
         this.outbox = outbox;
-        this.settings = settings;
         this.events = events;
     }
 
@@ -193,10 +188,9 @@ public class Alerts {
                 returning phone
                 """)
                 .param("variant", variant).query(String.class).list();
-        var body = "Good news from " + settings.shopName() + ": " + thing.get()
-                + " can be bought again. This is the one message you asked for.";
+        var text = SmsText.BACK_IN_STOCK.with("thing", thing.get());
         var subject = "Back in stock: " + thing.get().replaceFirst(",$", "");
-        phones.forEach(phone -> outbox.tell(phone, PURPOSE, subject, body, null));
+        phones.forEach(phone -> outbox.tell(phone, subject, text, null));
     }
 
     private int left(long variant) {

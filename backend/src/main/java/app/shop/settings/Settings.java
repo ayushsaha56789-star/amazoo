@@ -80,6 +80,16 @@ public class Settings {
                 text("grievance.designation"), text("grievance.phone"), text("grievance.email"));
     }
 
+    /**
+     * How the texts are registered on the DLT platform: the sender ID phones show (the header, such as AMAZOO), and the
+     * ID of the business there (the principal entity). Each is empty until the owner writes it.
+     */
+    public record Sender(String header, String entity) {}
+
+    public Sender sender() {
+        return new Sender(text("sms.header"), text("sms.entity"));
+    }
+
     /** The start of every invoice number: AZ. */
     public String invoicePrefix() {
         return text("invoice.prefix");

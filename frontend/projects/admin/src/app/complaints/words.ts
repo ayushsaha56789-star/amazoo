@@ -34,6 +34,20 @@ export const textName = (purpose: string): string => TEXT_NAMES[purpose] ?? purp
 /** "Text", or "Email to name@example.com": how a message went. */
 export const sentBy = (sent: SentText): string => (sent.email ? `Email to ${sent.email}` : 'Text');
 
+/** Where a message is on its way: "Sent", "Waiting to be sent", "Not sent." and why, or only in the test inbox. */
+export function sentState(sent: Pick<SentText, 'state' | 'trouble'>): string {
+  switch (sent.state) {
+    case 'SENT':
+      return 'Sent';
+    case 'WAITING':
+      return sent.trouble ? `Waiting to be sent again. ${sent.trouble}` : 'Waiting to be sent';
+    case 'NOT_SENT':
+      return sent.trouble ? `Not sent. ${sent.trouble}` : 'Not sent';
+    case 'TEST_INBOX':
+      return 'Only in the test inbox: a test shop sends nothing';
+  }
+}
+
 /** "3 texts and 1 email", "1 text", or "Nothing": what went to a mobile number. */
 export function sentCount(sent: readonly SentText[]): string {
   const emails = sent.filter((s) => s.email).length;

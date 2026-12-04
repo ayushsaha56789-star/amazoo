@@ -60,6 +60,29 @@ shop:
     key: ${SHOP_STAFF_KEY:}
     # the e-mail address of an owner who lost both password and phone; take it away again afterwards
     rescue: ${SHOP_STAFF_RESCUE:}
+  # Texts and emails really leave, through the services the owner signed up with; their keys are only ever set here,
+  # on the server, never in the admin. See docs/texts-and-emails.md.
+  texts:
+    # while the shop is not open yet: messages only go to these phone numbers, such as +919800000001,+919800000002
+    only-to: ${SHOP_TEXTS_ONLY_TO:}
+  sms:
+    # the web address of the SMS service, with places such as {to} and {text}; with "body", it is sent there (POST)
+    url: ${SHOP_SMS_URL:}
+    body: ${SHOP_SMS_BODY:}
+    type: ${SHOP_SMS_TYPE:}
+    # a header with the key, such as "authorization: the key"
+    auth: ${SHOP_SMS_AUTH:}
+    # words the answer has when the service took the text, as a regular expression
+    ok: ${SHOP_SMS_OK:}
+  mail:
+    host: ${SHOP_MAIL_HOST:}
+    port: ${SHOP_MAIL_PORT:587}
+    user: ${SHOP_MAIL_USER:}
+    password: ${SHOP_MAIL_PASSWORD:}
+    # the address the emails come from, of the shop's own domain
+    from: ${SHOP_MAIL_FROM:}
+    # starttls (port 587) or ssl (port 465)
+    security: ${SHOP_MAIL_SECURITY:starttls}
 
 ---
 # The laptop: a PostgreSQL of its own, sample products, nothing to install.
@@ -88,7 +111,7 @@ shop:
     # the cookies that know the cart of a guest and a signed-in shopper; a laptop has no https
     secure: false
   texts:
-    # nothing is really texted before phase 5: the sign-in page shows the texts of a number in a test inbox
+    # the laptop sends nothing: the sign-in page shows the texts of a number in a test inbox
     test-inbox: true
   local:
     folder: ../.local
@@ -109,6 +132,6 @@ shop:
   local:
     samples: true
   texts:
-    # Before phase 5 nothing is really texted, so the codes are shown in a test inbox: whoever can open this website
-    # can sign in with any number. Only for a website that is private; off once texts really go out.
+    # Nothing is really sent here: the codes are shown in a test inbox, so whoever can open this website can sign in
+    # with any number. Only for a website that is private; the live shop sends its texts and emails.
     test-inbox: true

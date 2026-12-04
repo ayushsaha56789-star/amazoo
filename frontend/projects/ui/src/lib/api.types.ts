@@ -123,7 +123,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["texts"];
+        get: operations["sentTexts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -685,6 +685,22 @@ export interface paths {
         };
         get: operations["care"];
         put: operations["changeCare"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/shop-details/texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["textRegistration"];
+        put: operations["changeTextRegistration"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2537,6 +2553,18 @@ export interface components {
         RefuseText: {
             reason: string;
         };
+        RegisteredText: {
+            example: string;
+            key: string;
+            /** Format: date-time */
+            registeredAt?: string;
+            /** @enum {string} */
+            state: "REGISTERED" | "CHANGED" | "NOT_REGISTERED";
+            templateId: string;
+            title: string;
+            type: string;
+            words: string;
+        };
         Repair: {
             typed: string;
             used: string;
@@ -2647,12 +2675,39 @@ export interface components {
             /** @enum {string} */
             role: "OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY" | "ANSWERS";
         };
+        SendingState: {
+            email: boolean;
+            emailProblem?: string;
+            /** Format: int32 */
+            given: number;
+            onlyTo: string[];
+            /** Format: int32 */
+            sent: number;
+            sms: boolean;
+            smsProblem?: string;
+            testInbox: boolean;
+            troubles: components["schemas"]["SendingTrouble"][];
+            /** Format: int32 */
+            waiting: number;
+        };
+        SendingTrouble: {
+            /** Format: date-time */
+            at: string;
+            channel: string;
+            given: boolean;
+            purpose: string;
+            to: string;
+            trouble: string;
+        };
         SentText: {
             /** Format: date-time */
             at: string;
             body: string;
             email?: string;
             purpose: string;
+            /** @enum {string} */
+            state: "WAITING" | "SENT" | "NOT_SENT" | "TEST_INBOX";
+            trouble?: string;
         };
         SentTexts: {
             phone: string;
@@ -2765,6 +2820,19 @@ export interface components {
         };
         TestMailbox: {
             mails: components["schemas"]["InboxMail"][];
+        };
+        TextRegistration: {
+            entity: string;
+            header: string;
+            sending: components["schemas"]["SendingState"];
+            texts: components["schemas"]["RegisteredText"][];
+        };
+        TextRegistrationText: {
+            entity: string;
+            header: string;
+            templateIds: {
+                [key: string]: string;
+            };
         };
         Token: {
             token: string;
@@ -3025,6 +3093,7 @@ export type Recorded = components['schemas']['Recorded'];
 export type Reel = components['schemas']['Reel'];
 export type Reels = components['schemas']['Reels'];
 export type RefuseText = components['schemas']['RefuseText'];
+export type RegisteredText = components['schemas']['RegisteredText'];
 export type Repair = components['schemas']['Repair'];
 export type ReturnAsk = components['schemas']['ReturnAsk'];
 export type ReturnCase = components['schemas']['ReturnCase'];
@@ -3035,6 +3104,8 @@ export type ReturnPick = components['schemas']['ReturnPick'];
 export type ReturnRow = components['schemas']['ReturnRow'];
 export type ReturnStep = components['schemas']['ReturnStep'];
 export type RoleInfo = components['schemas']['RoleInfo'];
+export type SendingState = components['schemas']['SendingState'];
+export type SendingTrouble = components['schemas']['SendingTrouble'];
 export type SentText = components['schemas']['SentText'];
 export type SentTexts = components['schemas']['SentTexts'];
 export type Sequence = components['schemas']['Sequence'];
@@ -3055,6 +3126,8 @@ export type TagText = components['schemas']['TagText'];
 export type TaxText = components['schemas']['TaxText'];
 export type TestInbox = components['schemas']['TestInbox'];
 export type TestMailbox = components['schemas']['TestMailbox'];
+export type TextRegistration = components['schemas']['TextRegistration'];
+export type TextRegistrationText = components['schemas']['TextRegistrationText'];
 export type Token = components['schemas']['Token'];
 export type TrackStep = components['schemas']['TrackStep'];
 export type Understood = components['schemas']['Understood'];
@@ -3270,7 +3343,7 @@ export interface operations {
             };
         };
     };
-    texts: {
+    sentTexts: {
         parameters: {
             query?: {
                 phone?: string;
@@ -4402,6 +4475,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CareDetails"];
+                };
+            };
+        };
+    };
+    textRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TextRegistration"];
+                };
+            };
+        };
+    };
+    changeTextRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TextRegistrationText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TextRegistration"];
                 };
             };
         };

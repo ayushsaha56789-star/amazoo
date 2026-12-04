@@ -192,7 +192,9 @@ class EmailTests {
             assertThat(orderMail.get("subject").asString()).isEqualTo("Your order " + order);
             var placed = texts(phone).getFirst();
             assertThat(placed).contains("order " + order + " is placed.");
-            assertThat(orderMail.get("body").asString()).isEqualTo(placed + "\n\n" + WHY);
+            // the same words, with ₹ where a text, without Unicode, says "Rs."
+            assertThat(placed).contains("Please pay Rs. ");
+            assertThat(orderMail.get("body").asString()).isEqualTo(placed.replace("Rs. ", "₹") + "\n\n" + WHY);
             assertThat(mails(email)).hasSize(before + 1);
 
             // a complaint: the text says where to read it, the email has a copy of it

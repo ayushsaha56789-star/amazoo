@@ -176,6 +176,8 @@ test.describe('the admin website', () => {
       await expect(texts).toContainText('Sign-in code');
       await expect(texts).toContainText('••••••');
       await expect(texts).not.toContainText(/\d is your/);
+      // on a laptop no text leaves the shop
+      await expect(texts).toContainText('Only in the test inbox: a test shop sends nothing');
       await fine(page);
 
       // an empty answer is said at its box

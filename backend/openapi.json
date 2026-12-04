@@ -2672,6 +2672,38 @@
         "required" : [ "reason" ],
         "type" : "object"
       },
+      "RegisteredText" : {
+        "properties" : {
+          "example" : {
+            "type" : "string"
+          },
+          "key" : {
+            "type" : "string"
+          },
+          "registeredAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "state" : {
+            "enum" : [ "REGISTERED", "CHANGED", "NOT_REGISTERED" ],
+            "type" : "string"
+          },
+          "templateId" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "words" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "example", "key", "state", "templateId", "title", "type", "words" ],
+        "type" : "object"
+      },
       "Repair" : {
         "properties" : {
           "typed" : {
@@ -2971,6 +3003,76 @@
         "required" : [ "about", "name", "role" ],
         "type" : "object"
       },
+      "SendingState" : {
+        "properties" : {
+          "email" : {
+            "type" : "boolean"
+          },
+          "emailProblem" : {
+            "type" : "string"
+          },
+          "given" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "onlyTo" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "sent" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sms" : {
+            "type" : "boolean"
+          },
+          "smsProblem" : {
+            "type" : "string"
+          },
+          "testInbox" : {
+            "type" : "boolean"
+          },
+          "troubles" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SendingTrouble"
+            },
+            "type" : "array"
+          },
+          "waiting" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "email", "given", "onlyTo", "sent", "sms", "testInbox", "troubles", "waiting" ],
+        "type" : "object"
+      },
+      "SendingTrouble" : {
+        "properties" : {
+          "at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "channel" : {
+            "type" : "string"
+          },
+          "given" : {
+            "type" : "boolean"
+          },
+          "purpose" : {
+            "type" : "string"
+          },
+          "to" : {
+            "type" : "string"
+          },
+          "trouble" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "channel", "given", "purpose", "to", "trouble" ],
+        "type" : "object"
+      },
       "SentText" : {
         "properties" : {
           "at" : {
@@ -2985,9 +3087,16 @@
           },
           "purpose" : {
             "type" : "string"
+          },
+          "state" : {
+            "enum" : [ "WAITING", "SENT", "NOT_SENT", "TEST_INBOX" ],
+            "type" : "string"
+          },
+          "trouble" : {
+            "type" : "string"
           }
         },
-        "required" : [ "at", "body", "purpose" ],
+        "required" : [ "at", "body", "purpose", "state" ],
         "type" : "object"
       },
       "SentTexts" : {
@@ -3343,6 +3452,49 @@
           }
         },
         "required" : [ "mails" ],
+        "type" : "object"
+      },
+      "TextRegistration" : {
+        "properties" : {
+          "entity" : {
+            "type" : "string"
+          },
+          "header" : {
+            "type" : "string"
+          },
+          "sending" : {
+            "$ref" : "#/components/schemas/SendingState"
+          },
+          "texts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/RegisteredText"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "entity", "header", "sending", "texts" ],
+        "type" : "object"
+      },
+      "TextRegistrationText" : {
+        "properties" : {
+          "entity" : {
+            "maxLength" : 40,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "header" : {
+            "maxLength" : 20,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "templateIds" : {
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "type" : "object"
+          }
+        },
+        "required" : [ "entity", "header", "templateIds" ],
         "type" : "object"
       },
       "Token" : {
@@ -3983,7 +4135,7 @@
     },
     "/api/admin/complaints/texts" : {
       "get" : {
-        "operationId" : "texts",
+        "operationId" : "sentTexts",
         "parameters" : [ {
           "in" : "query",
           "name" : "phone",
@@ -5623,6 +5775,50 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/CareDetails"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "shop-details-controller" ]
+      }
+    },
+    "/api/admin/shop-details/texts" : {
+      "get" : {
+        "operationId" : "textRegistration",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TextRegistration"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "shop-details-controller" ]
+      },
+      "put" : {
+        "operationId" : "changeTextRegistration",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TextRegistrationText"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TextRegistration"
                 }
               }
             },

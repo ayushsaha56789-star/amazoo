@@ -7,7 +7,7 @@ import { Server, why } from '../core/server';
 import { Staff } from '../core/staff';
 import { when } from '../core/time';
 import { STEP_NAMES } from '../orders/steps';
-import { ABOUT_NAMES, sentBy, STATE_NAMES, textName } from './words';
+import { ABOUT_NAMES, sentBy, sentState, STATE_NAMES, textName } from './words';
 
 /** As long as the server takes. */
 const LONGEST = 2000;
@@ -186,6 +186,9 @@ const LONGEST = 2000;
               @for (t of c.texts; track $index) {
                 <li>
                   <span class="m small">{{ name(t.purpose) }} · {{ by(t) }} · {{ when(t.at) }}</span>
+                  <span class="small" [class.m]="t.state !== 'NOT_SENT'" [class.err]="t.state === 'NOT_SENT'">{{
+                    state(t)
+                  }}</span>
                   <span class="body">{{ t.body }}</span>
                 </li>
               }
@@ -312,6 +315,7 @@ export class ComplaintPage {
   protected readonly when = when;
   protected readonly name = textName;
   protected readonly by = sentBy;
+  protected readonly state = sentState;
   protected readonly LONGEST = LONGEST;
   /** The orders are for who packs: the others see the number without the link. */
   protected readonly packs = computed(() => this.staff.may('PACKING'));

@@ -3,7 +3,10 @@ package app.shop.backoffice;
 import app.shop.backoffice.Forms.CareDetails;
 import app.shop.backoffice.Forms.ShopDetails;
 import app.shop.backoffice.Forms.ShopDetailsText;
+import app.shop.backoffice.Forms.TextRegistrationText;
+import app.shop.backoffice.TextsDesk.TextRegistration;
 
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,9 +21,11 @@ import org.springframework.web.bind.annotation.RestController;
 class ShopDetailsController {
 
     private final ShopDetailsDesk desk;
+    private final TextsDesk texts;
 
-    ShopDetailsController(ShopDetailsDesk desk) {
+    ShopDetailsController(ShopDetailsDesk desk, TextsDesk texts) {
         this.desk = desk;
+        this.texts = texts;
     }
 
     @GetMapping
@@ -42,5 +47,21 @@ class ShopDetailsController {
     @PutMapping("/help")
     CareDetails changeCare(@Valid @RequestBody CareDetails text) {
         return desk.changeCare(text);
+    }
+
+    /**
+     * The texts as the owner registered them on the DLT platform, and how sending goes. The keys of the SMS and email
+     * services are not here: they are only ever set on the server.
+     */
+    @GetMapping("/texts")
+    @Operation(operationId = "textRegistration")
+    TextRegistration texts() {
+        return texts.page();
+    }
+
+    @PutMapping("/texts")
+    @Operation(operationId = "changeTextRegistration")
+    TextRegistration changeTexts(@Valid @RequestBody TextRegistrationText text) {
+        return texts.change(text);
     }
 }

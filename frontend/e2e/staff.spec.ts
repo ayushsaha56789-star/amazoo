@@ -66,10 +66,11 @@ test.describe('somebody new', () => {
     await page.getByRole('button', { name: 'Done, I kept them' }).click();
     await expect(heading(page)).toHaveText('Overview');
     await expect(page.getByText(`Hello ${name}.`)).toBeVisible();
-    // only owners see the staff and the log
+    // only owners see the staff, the log, and the texts with their IDs
     const menu = page.getByRole('navigation', { name: 'Main' });
     await expect(menu.getByRole('link', { name: 'Overview' })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Staff' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Texts and emails' })).toHaveCount(0);
 
     // they sign out; the link works only once; signing in takes the password and a spare code
     await page.getByRole('link', { name: `Your account: ${name}` }).click();
@@ -132,6 +133,7 @@ const signedIn = {
   'the staff': '/staff',
   'the log': '/log',
   'the shop details': '/shop',
+  'the texts and emails': '/texts',
   'the cash': '/cash',
   'your account': '/account',
 };

@@ -7,7 +7,7 @@ import { count } from '../catalogue/words';
 import { Field, FormState } from '../core/forms';
 import { Server, why } from '../core/server';
 import { when } from '../core/time';
-import { ABOUT_NAMES, deadline, sentBy, sentCount, textName } from './words';
+import { ABOUT_NAMES, deadline, sentBy, sentCount, sentState, textName } from './words';
 
 /**
  * The complaints of shoppers: the open ones with the nearest deadline first, as the working day starts with them, or
@@ -127,6 +127,9 @@ import { ABOUT_NAMES, deadline, sentBy, sentCount, textName } from './words';
               @for (t of s.texts; track $index) {
                 <li>
                   <span class="m small">{{ name(t.purpose) }} · {{ by(t) }} · {{ when(t.at) }}</span>
+                  <span class="small" [class.m]="t.state !== 'NOT_SENT'" [class.err]="t.state === 'NOT_SENT'">{{
+                    state(t)
+                  }}</span>
                   <span class="body">{{ t.body }}</span>
                 </li>
               }
@@ -270,6 +273,7 @@ export class ComplaintsPage {
   protected readonly deadline = deadline;
   protected readonly name = textName;
   protected readonly by = sentBy;
+  protected readonly state = sentState;
 
   protected readonly closed = computed(() => this.which() === 'closed');
   protected readonly list = resource({

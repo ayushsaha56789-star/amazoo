@@ -1,18 +1,24 @@
 package app.shop.messages;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
+import app.shop.settings.Settings;
+
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 /**
- * The texts and emails that are to go out. A message is kept for a week, long enough to answer "I never got it". A code
- * only ever goes to the phone, or the email, it proves; what the shop tells a shopper goes by text, and by email too
- * when their account has an email address they confirmed.
+ * The texts and emails that are to go out. A message waits here until a service took it, and is tried again when the
+ * service is down (see {@link Sending}); it is kept for a week, long enough to answer "I never got it". A code only ever
+ * goes to the phone, or the email, it proves; what the shop tells a shopper goes by text, and by email too when their
+ * account has an email address they confirmed. A shop with a test inbox shows its messages there, and sends nothing.
  */
 @Service
 public class Outbox {
@@ -23,8 +29,17 @@ public class Outbox {
     /** How many messages of a week the staff see at most. */
     private static final int WEEK = 50;
 
+    /** How many troubles the owner sees at most. */
+    private static final int TROUBLES = 10;
+
     /** The code at the start of a message with a code in it, such as a sign-in code. */
-    private static final Pattern CODE = Pattern.compile("^[0-9]{4,8}(?= is your )");
+    static final Pattern CODE = Pattern.compile("^[0-9]{4,8}(?= is your )");
+
+    /** What a code is replaced with where a person of the shop may see it. */
+    static final String HIDDEN = "••••••";
+
+    /** Why a message of a shop with a test inbox was not sent. */
+    static final String TEST_INBOX = "Only shown in the test inbox.";
 
     /** At the end of every email that tells a shopper something: why it came, and how to stop it. */
     static final String WHY = "You get this email because you added this address to your account with us. To stop these"
@@ -36,11 +51,36 @@ public class Outbox {
     /** One email, as it reaches the mailbox. */
     public record Mail(String subject, String body, Instant at) {}
 
+    /** Where a message is on its way. */
+    public enum SendState {
+        /** Not sent yet, or tried and to be tried again. */
+        WAITING,
+        SENT,
+        /** Tried for long enough, or not to be sent at all. */
+        NOT_SENT,
+        /** Shown in the test inbox of a test shop instead. */
+        TEST_INBOX
+    }
+
     /**
-     * A message as a person of the shop may see it, with why it was sent; a code in it is hidden. "email" is the
-     * address an email went to; a text has none.
+     * A message as a person of the shop may see it, with why it was sent, and where it is on its way; a code in it is
+     * hidden. "email" is the address an email went to; a text has none. "trouble" says what went wrong the last time
+     * it was tried.
      */
-    public record Sent(String purpose, @Nullable String email, String body, Instant at) {}
+    public record Sent(String purpose, @Nullable String email, String body, Instant at, SendState state,
+            @Nullable String trouble) {}
+
+    /**
+     * What went wrong with a message the last time it was tried, for the owner. "to" is the phone number or the email
+     * address; "given" is true when it will not be tried again.
+     */
+    public record SendTrouble(String channel, String to, String purpose, String trouble, Instant at, boolean given) {}
+
+    /**
+     * How sending goes: what waits now, what was sent in the last 24 hours and what was given up, and the last troubles,
+     * newest first.
+     */
+    public record Report(int waiting, int sent, int given, List<SendTrouble> troubles) {}
 
     /** Where else the shop reaches the person with a phone number. */
     public interface Addresses {
@@ -51,28 +91,39 @@ public class Outbox {
 
     private final JdbcClient jdbc;
     private final Addresses addresses;
+    private final Settings settings;
+    private final boolean testInbox;
 
-    Outbox(JdbcClient jdbc, Addresses addresses) {
+    Outbox(JdbcClient jdbc, Addresses addresses, Settings settings,
+            @Value("${shop.texts.test-inbox:false}") boolean testInbox) {
         this.jdbc = jdbc;
         this.addresses = addresses;
+        this.settings = settings;
+        this.testInbox = testInbox;
     }
 
-    /**
-     * Puts a text for a phone number (+91 and ten digits) in the outbox, and nothing else: this is for codes. "purpose"
-     * says why, such as "sign-in".
-     */
-    public void text(String phone, String purpose, String body) {
-        put("sms", phone, phone, purpose, null, body);
+    /** Whether this shop shows its messages in a test inbox, and sends nothing. */
+    public boolean testInbox() {
+        return testInbox;
+    }
+
+    /** Puts a text for a phone number (+91 and ten digits) in the outbox, and nothing else: this is for codes. */
+    public void text(String phone, SmsText.Filled text) {
+        var shop = settings.shopName();
+        put("sms", phone, phone, text.text().purpose(), null, text.sms(shop), text.text().name(),
+                String.join("\n", text.smsValues()));
     }
 
     /**
      * Tells the person with a phone number something: a text, and the same as an email with "subject" when their
-     * account has a confirmed email. "more" goes in the email only, such as a copy of what they wrote.
+     * account has a confirmed email. "more" goes in the email only, such as a link, or a copy of what they wrote: a
+     * registered text cannot carry it.
      */
-    public void tell(String phone, String purpose, String subject, String body, @Nullable String more) {
-        text(phone, purpose, body);
-        addresses.emailOf(phone).ifPresent(email -> mail(phone, email, purpose, subject,
-                body + (more == null || more.isBlank() ? "" : "\n\n" + more) + "\n\n" + WHY));
+    public void tell(String phone, String subject, SmsText.Filled text, @Nullable String more) {
+        text(phone, text);
+        addresses.emailOf(phone).ifPresent(email -> mail(phone, email, text.text().purpose(), subject,
+                text.email(settings.shopName()) + (more == null || more.isBlank() ? "" : "\n\n" + more) + "\n\n"
+                        + WHY));
     }
 
     /** Whether what the shop tells the person with a phone number goes by email too. */
@@ -82,7 +133,7 @@ public class Outbox {
 
     /** Puts an email in the outbox, for the person with the phone number. */
     public void mail(String phone, String email, String purpose, String subject, String body) {
-        put("email", email, phone, purpose, subject, body);
+        put("email", email, phone, purpose, subject, body, null, null);
     }
 
     /** The texts of the last day for a phone number, newest first. */
@@ -118,27 +169,71 @@ public class Outbox {
      */
     public List<Sent> lastWeekTo(String phone) {
         return jdbc.sql("""
-                select channel, recipient, purpose, body, created_at from outbox_message
+                select channel, recipient, purpose, body, created_at, sent_at, failed_at, trouble from outbox_message
                 where phone = :to and created_at > now() - interval '7 days'
                 order by created_at desc, id desc
                 limit :most
                 """)
                 .param("to", phone).param("most", WEEK)
-                .query((rs, n) -> new Sent(rs.getString("purpose"),
-                        "email".equals(rs.getString("channel")) ? rs.getString("recipient") : null,
-                        CODE.matcher(rs.getString("body")).replaceFirst("••••••"),
-                        rs.getTimestamp("created_at").toInstant()))
+                .query((rs, n) -> {
+                    var state = state(rs);
+                    return new Sent(rs.getString("purpose"),
+                            "email".equals(rs.getString("channel")) ? rs.getString("recipient") : null,
+                            CODE.matcher(rs.getString("body")).replaceFirst(HIDDEN),
+                            rs.getTimestamp("created_at").toInstant(), state,
+                            state == SendState.SENT || state == SendState.TEST_INBOX ? null : rs.getString("trouble"));
+                })
                 .list();
     }
 
-    private void put(String channel, String to, String phone, String purpose, @Nullable String subject, String body) {
+    /** How sending goes, for the owner. */
+    public Report report() {
+        var counts = jdbc.sql("""
+                select count(*) filter (where sent_at is null and failed_at is null) as waiting,
+                       count(*) filter (where sent_at > now() - interval '1 day') as sent,
+                       count(*) filter (where failed_at > now() - interval '1 day' and tried_at is not null) as given
+                from outbox_message
+                """)
+                .query((rs, n) -> new int[] {rs.getInt("waiting"), rs.getInt("sent"), rs.getInt("given")})
+                .single();
+        var troubles = jdbc.sql("""
+                select channel, recipient, purpose, trouble, tried_at, failed_at is not null as given
+                from outbox_message
+                where sent_at is null and trouble is not null and tried_at is not null
+                order by tried_at desc, id desc
+                limit :most
+                """)
+                .param("most", TROUBLES)
+                .query((rs, n) -> new SendTrouble(rs.getString("channel"), rs.getString("recipient"),
+                        rs.getString("purpose"), rs.getString("trouble"), rs.getTimestamp("tried_at").toInstant(),
+                        rs.getBoolean("given")))
+                .list();
+        return new Report(counts[0], counts[1], counts[2], troubles);
+    }
+
+    private static SendState state(ResultSet rs) throws SQLException {
+        if (rs.getTimestamp("sent_at") != null) {
+            return SendState.SENT;
+        }
+        if (rs.getTimestamp("failed_at") == null) {
+            return SendState.WAITING;
+        }
+        return TEST_INBOX.equals(rs.getString("trouble")) ? SendState.TEST_INBOX : SendState.NOT_SENT;
+    }
+
+    private void put(String channel, String to, String phone, String purpose, @Nullable String subject, String body,
+            @Nullable String textKey, @Nullable String variables) {
         jdbc.sql("delete from outbox_message where created_at < now() - interval '7 days'").update();
+        // a test shop only shows its messages, so that none of them is ever sent, not even after it starts sending
         jdbc.sql("""
-                insert into outbox_message (channel, recipient, phone, purpose, subject, body)
-                values (:channel, :to, :phone, :purpose, :subject, :body)
+                insert into outbox_message (channel, recipient, phone, purpose, subject, body, text_key, variables,
+                                            failed_at, trouble)
+                values (:channel, :to, :phone, :purpose, :subject, :body, :key, :variables,
+                        case when :test then now() end, case when :test then :why end)
                 """)
                 .param("channel", channel).param("to", to).param("phone", phone).param("purpose", purpose)
-                .param("subject", subject).param("body", body)
+                .param("subject", subject).param("body", body).param("key", textKey).param("variables", variables)
+                .param("test", testInbox).param("why", TEST_INBOX)
                 .update();
     }
 }

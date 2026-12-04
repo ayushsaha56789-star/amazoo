@@ -90,7 +90,7 @@ class AfterTheOrderTests {
             assertThat(shipped.get("status").asString()).isEqualTo("SHIPPED");
             assertThat(shipped.get("parcel").get("courier").asString()).isEqualTo("Delhivery");
             assertThat(texts(phone).getFirst()).contains("is on its way with Delhivery, parcel number " + tracking)
-                    .contains("Follow it here: https://example.com/track");
+                    .contains("Please pay Rs. ").doesNotContain("https://");
 
             // now the shopper may not cancel, and is told what to do instead
             assertThat(shopper.read(shopper.page(number)).get("canCancel").asBoolean()).isFalse();
@@ -166,7 +166,7 @@ class AfterTheOrderTests {
             assertThat(cancelled.get("status").asString()).isEqualTo("CANCELLED");
             assertThat(cancelled.get("cancelReason").asString()).isEqualTo("The mug broke while packing");
             assertThat(texts(phone).getFirst()).contains("we are sorry, we had to cancel order " + number
-                    + ". The mug broke while packing. There is nothing to pay.");
+                    + ". The reason is on the page of your order. There is nothing to pay.");
         });
     }
 

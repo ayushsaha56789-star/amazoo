@@ -181,4 +181,14 @@ final class Forms {
             @NotNull @Size(max = 80, message = "At most 80 letters.") String officerDesignation,
             @NotNull @Size(max = 30, message = ShopDetailsDesk.NOT_A_PHONE) String officerPhone,
             @NotNull @Size(max = 120, message = "At most 120 letters.") String officerEmail) {}
+
+    /**
+     * What the owner copied from the DLT platform: the sender ID (the header), the ID of the business there (the
+     * principal entity ID), and the template ID of each text, by its key such as "ORDER_PLACED". Each may be empty.
+     */
+    record TextRegistrationText(
+            @NotNull @Size(max = 20, message = "A sender ID has 3 to 11 capital letters or digits.") String header,
+            @NotNull @Size(max = 40, message = "The ID of the business has only digits, most often 19.") String entity,
+            @NotNull @Size(max = 50) java.util.Map<String, @NotNull @Size(max = 40,
+                    message = "A template ID has only digits, most often 19.") String> templateIds) {}
 }

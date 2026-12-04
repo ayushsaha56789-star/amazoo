@@ -122,7 +122,7 @@ const SHOWN = 5;
               @for (mail of mails(); track $index; let first = $first) {
                 <details [open]="first">
                   <summary>
-                    <b>{{ mail.subject }}</b><span class="unseen">,</span> <span class="m">{{ when(mail.at) }}</span>
+                    <b>{{ mail.subject }}</b><span class="m"><span class="unseen">,</span> {{ when(mail.at) }}</span>
                   </summary>
                   <p class="text">{{ mail.body }}</p>
                 </details>

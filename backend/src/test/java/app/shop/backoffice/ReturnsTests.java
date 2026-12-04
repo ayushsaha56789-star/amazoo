@@ -91,7 +91,7 @@ class ReturnsTests {
             assertThat(note.get("canWithdraw").asBoolean()).isTrue();
             assertThat(asked.get("canReturn").asBoolean()).isFalse();
             assertThat(texts(phone).getFirst()).contains("we have your return of order " + number + ": 1 thing.")
-                    .contains("we send " + Rupees.of(each) + " to your UPI ID as***@okaxis.");
+                    .contains("we send " + sms(Rupees.of(each)) + " to your UPI ID as***@okaxis.");
 
             // sent twice, it is one return and one text
             int sent = texts(phone).size();
@@ -128,7 +128,7 @@ class ReturnsTests {
             assertThat(received.get("back").asString()).isEqualTo(Rupees.of(each));
             assertThat(left(mug)).isEqualTo(before + 1);
             assertThat(texts(phone).getFirst()).contains("your return of order " + number + " is back with us and fine. "
-                    + "We send " + Rupees.of(each) + " to your UPI ID as***@okaxis soon");
+                    + "We send " + sms(Rupees.of(each)) + " to your UPI ID as***@okaxis soon");
             packer.post(path + "/received", Map.of("deliveryBack", false));
             assertThat(left(mug)).isEqualTo(before + 1);
 
@@ -148,7 +148,7 @@ class ReturnsTests {
             assertThat(refunded.get("step").asString()).isEqualTo("REFUNDED");
             assertThat(refunded.get("reference").asString()).isEqualTo(utr);
             assertThat(refunded.get("refundedBy").asString()).isNotBlank();
-            assertThat(texts(phone).getFirst()).contains("we sent " + Rupees.of(each)
+            assertThat(texts(phone).getFirst()).contains("we sent " + sms(Rupees.of(each))
                     + " to your UPI ID as***@okaxis for your return of order " + number + ". The bank's reference is "
                     + utr + ".");
 
@@ -294,7 +294,8 @@ class ReturnsTests {
             assertThat(refused.get("step").asString()).isEqualTo("REFUSED");
             assertThat(refused.get("refusedBecause").asString()).isEqualTo("The mug was used");
             assertThat(texts(phone).getFirst())
-                    .contains("we are sorry, we cannot take back the things of order " + number + ". The mug was used.");
+                    .contains("we are sorry, we cannot take back the things of order " + number
+                            + ". The reason is on the page of your order.");
             assertThat(left(mug)).isEqualTo(before);
             assertThat(kept(number)).isZero();
 
@@ -446,6 +447,11 @@ class ReturnsTests {
     }
 
     /** The texts that came to a phone, newest first. */
+    /** An amount as a text has it: a phone shows no ₹ without Unicode. */
+    private static String sms(String amount) {
+        return amount.replace("₹", "Rs. ");
+    }
+
     private List<String> texts(String phone) {
         var answer = mvc.get().uri("/api/shop/test-inbox").param("phone", phone).exchange();
         assertThat(answer).hasStatusOk();

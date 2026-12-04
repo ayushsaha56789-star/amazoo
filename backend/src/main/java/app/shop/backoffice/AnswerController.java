@@ -5,9 +5,11 @@ import java.time.LocalDate;
 import java.util.List;
 
 import app.shop.complaints.Complaints;
+import app.shop.messages.Outbox;
 import app.shop.orders.Orders;
 import app.shop.staff.Person;
 
+import io.swagger.v3.oas.annotations.Operation;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -46,8 +48,12 @@ class AnswerController {
     record ComplaintOrder(String number, Orders.Status status, Instant placedAt, LocalDate arrivesOn, String total,
             @Nullable String courier, @Nullable String tracking, @Nullable String link) {}
 
-    /** A text that went to the phone, or an email to the "email" address of its account; a code in it is hidden. */
-    record SentText(String purpose, @Nullable String email, String body, Instant at) {}
+    /**
+     * A text that went to the phone, or an email to the "email" address of its account; a code in it is hidden.
+     * "state" says whether it left, and "trouble" what went wrong the last time it was tried.
+     */
+    record SentText(String purpose, @Nullable String email, String body, Instant at, Outbox.SendState state,
+            @Nullable String trouble) {}
 
     /** The texts and emails of the last week to the person with a phone, newest first. */
     record SentTexts(String phone, List<SentText> texts) {}
@@ -76,6 +82,7 @@ class AnswerController {
 
     /** The texts and emails of the last week to the person with a mobile number, as it may be typed. */
     @GetMapping("/texts")
+    @Operation(operationId = "sentTexts")
     SentTexts texts(@RequestParam(defaultValue = "") String phone) {
         return desk.texts(phone);
     }

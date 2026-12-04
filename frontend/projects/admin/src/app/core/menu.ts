@@ -44,6 +44,12 @@ export const MENU: readonly Place[] = [
   },
   { path: 'search', label: 'Search', load: () => import('../search/search-page').then((m) => m.SearchPage) },
   { path: 'shop', label: 'Shop details', owners: true, load: () => import('../shop/shop-page').then((m) => m.ShopPage) },
+  {
+    path: 'texts',
+    label: 'Texts and emails',
+    owners: true,
+    load: () => import('../texts/texts-page').then((m) => m.TextsPage),
+  },
   { path: 'staff', label: 'Staff', owners: true, load: () => import('../staff/staff-page').then((m) => m.StaffPage) },
   { path: 'log', label: 'Log', owners: true, load: () => import('../log/log-page').then((m) => m.LogPage) },
 ];

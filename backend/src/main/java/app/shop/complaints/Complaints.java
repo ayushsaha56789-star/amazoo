@@ -13,9 +13,9 @@ import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
 import app.shop.messages.Outbox;
+import app.shop.messages.SmsText;
 import app.shop.platform.NotFound;
 import app.shop.platform.Refused;
-import app.shop.settings.Settings;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -40,7 +40,6 @@ public class Complaints {
 
     private static final int LISTED = 50;
     private static final int FIRST = 160;
-    private static final String PURPOSE = "complaint";
     private static final String MISSING = "There is no complaint with this number.";
     private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH);
@@ -102,12 +101,10 @@ public class Complaints {
 
     private final JdbcClient jdbc;
     private final Outbox outbox;
-    private final Settings settings;
 
-    Complaints(JdbcClient jdbc, Outbox outbox, Settings settings) {
+    Complaints(JdbcClient jdbc, Outbox outbox) {
         this.jdbc = jdbc;
         this.outbox = outbox;
-        this.settings = settings;
     }
 
     /** As people read and say it: C-123456. */
@@ -170,9 +167,8 @@ public class Complaints {
                 .single();
         add(id, null, body);
         var made = withId(id);
-        tell(made, "we have your complaint " + made.shown() + ". A person answers you within 48 hours, and we resolve"
-                + " it by " + DAY.format(made.resolveBy().atZone(INDIA)) + ". You find it, with what you wrote, in Help"
-                + " and contact.", "What you wrote:\n" + body);
+        tell(made, SmsText.COMPLAINT_MADE.with("complaint", made.shown(), "day",
+                DAY.format(made.resolveBy().atZone(INDIA))), "What you wrote:\n" + body);
         return made;
     }
 
@@ -274,8 +270,7 @@ public class Complaints {
                 .param("id", c.id())
                 .update();
         var answered = withId(c.id());
-        tell(answered, "we answered your complaint " + answered.shown() + ". You find our answer in Help and contact,"
-                + " under Your complaints.", "Our answer:\n" + body);
+        tell(answered, SmsText.COMPLAINT_ANSWERED.with("complaint", answered.shown()), "Our answer:\n" + body);
         return answered;
     }
 
@@ -296,8 +291,7 @@ public class Complaints {
                 .param("id", c.id())
                 .update();
         var closed = withId(c.id());
-        tell(closed, "your complaint " + closed.shown() + " is resolved. What we did is in Help and contact, under"
-                + " Your complaints. Thank you for telling us.", "What we did:\n" + body);
+        tell(closed, SmsText.COMPLAINT_RESOLVED.with("complaint", closed.shown()), "What we did:\n" + body);
         return new Moved(closed, true);
     }
 
@@ -379,9 +373,9 @@ public class Complaints {
         }
     }
 
-    /** Texts the shopper "words", and emails them too, with "copy" after the words, when they have an email address. */
-    private void tell(Complaint c, String words, String copy) {
-        outbox.tell(c.phone(), PURPOSE, "Your complaint " + c.shown(), settings.shopName() + ": " + words, copy);
+    /** Texts the shopper, and emails them too, with "copy" after the words, when they have an email address. */
+    private void tell(Complaint c, SmsText.Filled text, String copy) {
+        outbox.tell(c.phone(), "Your complaint " + c.shown(), text, copy);
     }
 
     private static Complaint complaint(ResultSet rs, List<Message> messages) throws SQLException {

@@ -9,9 +9,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 import app.shop.messages.Outbox;
+import app.shop.messages.SmsText;
 import app.shop.platform.Refused;
 import app.shop.settings.Settings;
 
@@ -46,18 +48,18 @@ public class Codes {
     /** A code is on its way. Another can be asked for after "again". */
     public record Sent(Phone phone, Duration again) {}
 
-    /** What a code is for. Each counts its own waits. */
+    /** What a code is for. Each counts its own waits. A code for a phone goes in a text of the list of texts. */
     private enum Purpose {
-        SIGN_IN("sign-in", " sign-in code."),
-        ORDER("order", " code to confirm your order."),
-        EMAIL("email", " code to confirm your email address.");
+        SIGN_IN("sign-in", SmsText.SIGN_IN_CODE),
+        ORDER("order", SmsText.ORDER_CODE),
+        EMAIL("email", null);
 
         private final String kept;
-        private final String words;
+        private final @Nullable SmsText text;
 
-        Purpose(String kept, String words) {
+        Purpose(String kept, @Nullable SmsText text) {
             this.kept = kept;
-            this.words = words;
+            this.text = text;
         }
     }
 
@@ -179,15 +181,14 @@ public class Codes {
                 .param("asker", asker)
                 .param("minutes", (int) GOOD_FOR.toMinutes())
                 .update();
-        var shop = settings.shopName();
-        var body = code + " is your " + shop + purpose.words + " It works for " + GOOD_FOR.toMinutes()
-                + " minutes. Nobody from " + shop + " will ever ask you for it.";
         if (email == null) {
-            outbox.text(phone.number(), purpose.kept, body);
+            outbox.text(phone.number(), Objects.requireNonNull(purpose.text).with("code", code));
         } else {
-            outbox.mail(phone.number(), email, purpose.kept, "Your " + shop + " code", body
-                    + "\n\nThe address is added to your account only with this code. If you did not ask for it,"
-                    + " nothing happens.");
+            var shop = settings.shopName();
+            outbox.mail(phone.number(), email, purpose.kept, "Your " + shop + " code", code + " is your " + shop
+                    + " code to confirm your email address. It works for " + GOOD_FOR.toMinutes()
+                    + " minutes. Nobody from " + shop + " will ever ask you for it.\n\nThe address is added to your"
+                    + " account only with this code. If you did not ask for it, nothing happens.");
         }
 
         int codes = unused.codes() + 1;
