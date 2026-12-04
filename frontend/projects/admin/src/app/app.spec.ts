@@ -29,14 +29,17 @@ describe('the frame', () => {
     expect(await menu(null)).toEqual([]);
   });
 
-  it('shows owners the staff and the log', async () => {
-    expect(await menu(someone(['OWNER']))).toEqual(expect.arrayContaining(['Overview', 'Staff', 'Log']));
+  it('shows owners the staff, the log and the problems', async () => {
+    expect(await menu(someone(['OWNER']))).toEqual(
+      expect.arrayContaining(['Overview', 'Staff', 'Log', 'Problems']),
+    );
   });
 
-  it('keeps the staff and the log from the others', async () => {
+  it('keeps the staff, the log and the problems from the others', async () => {
     const shown = await menu(someone(['PRODUCTS', 'PRICES']));
     expect(shown).toContain('Overview');
     expect(shown).not.toContain('Staff');
     expect(shown).not.toContain('Log');
+    expect(shown).not.toContain('Problems');
   });
 });

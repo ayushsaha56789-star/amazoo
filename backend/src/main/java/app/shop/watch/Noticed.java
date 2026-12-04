@@ -1,0 +1,200 @@
+package app.shop.watch;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HexFormat;
+import java.util.IdentityHashMap;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+import org.jspecify.annotations.Nullable;
+
+/**
+ * One thing the watch noticed, before it is kept: what it was, and where. Never with a person's data in it: numbers,
+ * email and web addresses, and anything in quotes are blanked out of every message, because what is kept here is
+ * mailed to the owners and shown in the admin. The server's own log keeps the whole message, on the server only.
+ *
+ * @param what  such as "IllegalStateException, because of PSQLException", or "Took more than 3 seconds"
+ * @param place where it happened, as people find it: the request, such as "POST /api/shop/orders", or else the code
+ * @param code  the first line of the shop's own code it went through, such as "Orders.place"; empty when none
+ * @param sample the messages, and the lines of the shop's code it went through
+ */
+record Noticed(Watch.Kind kind, String what, String place, String code, String sample, Instant at) {
+
+    /** The most of one message that is kept. */
+    private static final int LONGEST = 300;
+
+    /** The most lines of code kept for a failure, and for each failure that caused it. */
+    private static final int LINES = 8;
+    private static final int CAUSE_LINES = 3;
+    private static final int LONGEST_SAMPLE = 4000;
+
+    private static final String SHOP = "app.shop.";
+    private static final String WATCH = "app.shop.watch.";
+
+    /** What is blanked out, in this order: what could be a person's, or lead to one. */
+    private static final Pattern EMAIL = Pattern.compile("[^\\s@\"'`<>()\\[\\],;:]+@[^\\s@\"'`<>()\\[\\],;:]+");
+    private static final Pattern WEB = Pattern.compile("(?i)\\b(?:https?|ftp)://[^\\s)\\]>\"'`]+");
+    private static final Pattern QUOTED = Pattern.compile("'[^']*'|\"[^\"]*\"|`[^`]*`");
+    private static final Pattern VALUES = Pattern.compile("=\\([^)]*\\)");
+    private static final Pattern UUID = Pattern
+            .compile("(?i)\\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\b");
+    private static final Pattern IP4 = Pattern.compile("\\b\\d{1,3}(?:\\.\\d{1,3}){3}\\b");
+    private static final Pattern IP6 = Pattern.compile("(?i)\\b[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}\\b");
+    private static final Pattern NUMBER = Pattern.compile("\\d{4,}");
+    private static final String BLANK = "…";
+
+    /** What makes two the same, so that they are one row however often they happen. */
+    String key() {
+        try {
+            var hash = MessageDigest.getInstance("SHA-256")
+                    .digest(String.join("\n", kind.name(), what, place, code).getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * A failure the server wrote in its log: "message" is the line of the log, "thrown" the failure with it, if any,
+     * "logger" who wrote it, and "route" the request it happened in, if any.
+     */
+    static Noticed failure(String message, @Nullable Throwable thrown, String logger, @Nullable String route,
+            Instant at) {
+        var code = thrown == null ? "" : code(thrown);
+        var what = thrown == null ? firstLine(blank(message)) : what(thrown);
+        var place = route != null ? route : !code.isEmpty() ? code : simple(logger);
+        var sample = new StringBuilder(blank(message));
+        if (thrown != null) {
+            lines(sample, thrown, LINES, "");
+        }
+        return new Noticed(Watch.Kind.FAILURE, what, place, code, cut(sample.toString(), LONGEST_SAMPLE), at);
+    }
+
+    /** A request that took longer than it may. */
+    static Noticed slow(String route, Duration took, Duration limit, Instant at) {
+        return new Noticed(Watch.Kind.SLOW, "Took more than " + seconds(limit), route, "",
+                "Took " + seconds(took) + ".", at);
+    }
+
+    /** Something the watch looks at by itself that is not as it should be, such as a disk that is almost full. */
+    static Noticed check(String what, String place, String sample, Instant at) {
+        return new Noticed(Watch.Kind.CHECK, what, place, "", sample, at);
+    }
+
+    /** An owner asked for a test, to see that the emails about problems arrive. */
+    static Noticed test(Instant at) {
+        return new Noticed(Watch.Kind.TEST, "A test of the emails about problems", "The Problems page of the admin", "",
+                "An owner asked for this test. Nothing is wrong.", at);
+    }
+
+    /** A message without anything that could be a person's: numbers, addresses, and what is in quotes. */
+    static String blank(@Nullable String message) {
+        if (message == null || message.isBlank()) {
+            return "";
+        }
+        var text = EMAIL.matcher(message).replaceAll(BLANK + "@" + BLANK);
+        text = WEB.matcher(text).replaceAll(BLANK);
+        text = QUOTED.matcher(text).replaceAll(m -> m.group().charAt(0) + BLANK + m.group().charAt(0));
+        text = VALUES.matcher(text).replaceAll("=(" + BLANK + ")");
+        text = UUID.matcher(text).replaceAll(BLANK);
+        text = IP4.matcher(text).replaceAll(BLANK);
+        text = IP6.matcher(text).replaceAll(m -> m.group().chars().filter(c -> c == ':').count() >= 2
+                && m.group().chars().anyMatch(Character::isLetterOrDigit) ? BLANK : m.group());
+        text = NUMBER.matcher(text).replaceAll(BLANK);
+        return cut(text.strip(), LONGEST);
+    }
+
+    /** The name of a failure, and of the first one that caused it, if another. */
+    private static String what(Throwable thrown) {
+        var root = root(thrown);
+        var name = thrown.getClass().getSimpleName();
+        return root == thrown ? name : name + ", because of " + root.getClass().getSimpleName();
+    }
+
+    /** The first line of the shop's own code a failure went through, without its line number, such as "Orders.place". */
+    private static String code(Throwable thrown) {
+        Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (var failure = thrown; failure != null && seen.add(failure); failure = failure.getCause()) {
+            for (var line : failure.getStackTrace()) {
+                if (ours(line)) {
+                    return simple(line.getClassName()) + "." + line.getMethodName();
+                }
+            }
+        }
+        return "";
+    }
+
+    /** Writes a failure and those that caused it, each with its message and a few lines of the shop's code. */
+    private static void lines(StringBuilder sample, Throwable thrown, int most, String before) {
+        Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        var failure = thrown;
+        var lines = most;
+        var prefix = before;
+        while (failure != null && seen.add(failure)) {
+            sample.append(sample.isEmpty() ? "" : "\n").append(prefix).append(failure.getClass().getSimpleName());
+            var message = blank(failure.getMessage());
+            if (!message.isEmpty()) {
+                sample.append(": ").append(message);
+            }
+            var ours = new ArrayList<StackTraceElement>();
+            for (var line : failure.getStackTrace()) {
+                if (ours(line) && ours.size() < lines) {
+                    ours.add(line);
+                }
+            }
+            if (ours.isEmpty() && failure.getStackTrace().length > 0) {
+                ours.add(failure.getStackTrace()[0]);
+            }
+            for (var line : ours) {
+                sample.append("\n    at ").append(line.getClassName()).append('.').append(line.getMethodName())
+                        .append(line.getLineNumber() > 0 ? ":" + line.getLineNumber() : "");
+            }
+            failure = failure.getCause();
+            lines = CAUSE_LINES;
+            prefix = "Because of: ";
+        }
+    }
+
+    private static Throwable root(Throwable thrown) {
+        Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        var root = thrown;
+        while (root.getCause() != null && seen.add(root)) {
+            root = root.getCause();
+        }
+        return root;
+    }
+
+    private static boolean ours(StackTraceElement line) {
+        var name = line.getClassName();
+        return name.startsWith(SHOP) && !name.startsWith(WATCH) && !name.contains("$$");
+    }
+
+    private static String simple(String name) {
+        return name.substring(name.lastIndexOf('.') + 1);
+    }
+
+    private static String firstLine(String text) {
+        var end = text.indexOf('\n');
+        var line = end < 0 ? text : text.substring(0, end);
+        return line.isBlank() ? "A failure without words" : cut(line, 150);
+    }
+
+    private static String cut(String text, int most) {
+        return text.length() <= most ? text : text.substring(0, most - 1) + BLANK;
+    }
+
+    /** Such as "3 seconds", or "4.2 seconds". */
+    static String seconds(Duration took) {
+        var tenths = took.toMillis() / 100;
+        var whole = tenths % 10 == 0;
+        var text = whole ? String.valueOf(tenths / 10) : String.format(Locale.ENGLISH, "%.1f", tenths / 10.0);
+        return text + (tenths == 10 ? " second" : " seconds");
+    }
+}

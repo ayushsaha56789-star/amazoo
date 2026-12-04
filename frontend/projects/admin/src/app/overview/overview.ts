@@ -1,12 +1,17 @@
 import { Component, computed, inject, resource } from '@angular/core';
-import type { ShopInfo, Wall } from 'ui';
+import { RouterLink } from '@angular/router';
+import type { OpenProblems, ShopInfo, Wall } from 'ui';
 
 import { Server, why } from '../core/server';
 import { Staff } from '../core/staff';
 
-/** The first page after signing in: that the server and the database work, and the shop in a few numbers. */
+/**
+ * The first page after signing in: that the server and the database work, and the shop in a few numbers. Owners
+ * also see how many problems of the server are open.
+ */
 @Component({
   selector: 'admin-overview',
+  imports: [RouterLink],
   template: `
     <div class="in page">
       <h1 class="d">Overview</h1>
@@ -37,6 +42,13 @@ import { Staff } from '../core/staff';
             <dt>Home area</dt>
             <dd>{{ s.place }}</dd>
           </div>
+          @if (problems.value(); as p) {
+            <div class="panel" [class.bad]="p.open > 0">
+              <dt>Open problems</dt>
+              <dd class="big">{{ p.open }}</dd>
+              <dd class="see"><a class="lk" routerLink="/problems">See the problems</a></dd>
+            </div>
+          }
         </dl>
       } @else {
         <p class="m" role="status">Asking the server.</p>
@@ -90,6 +102,9 @@ import { Staff } from '../core/staff';
     .tiles > div:nth-child(5) {
       animation-delay: 160ms;
     }
+    .tiles > div:nth-child(6) {
+      animation-delay: 200ms;
+    }
     dt {
       color: var(--mut);
       font-size: 14px;
@@ -107,6 +122,14 @@ import { Staff } from '../core/staff';
       font-weight: 750;
       letter-spacing: -0.03em;
       font-variant-numeric: tabular-nums;
+    }
+    .bad .big {
+      color: var(--sig);
+    }
+    .see {
+      font-size: 14px;
+      line-height: 24px;
+      font-weight: 500;
     }
   `,
 })
@@ -131,4 +154,9 @@ export class Overview {
     },
   });
   protected readonly trouble = computed(() => why(this.state.error()));
+  /** Only for owners; nothing, and no trouble shown, when the server does not answer it. */
+  protected readonly problems = resource({
+    params: () => (this.staff.owner() ? true : undefined),
+    loader: () => this.server.get<OpenProblems>('/api/admin/problems/open').catch(() => null),
+  });
 }

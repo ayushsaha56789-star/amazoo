@@ -18,7 +18,8 @@ import org.springframework.stereotype.Service;
  * The texts and emails that are to go out. A message waits here until a service took it, and is tried again when the
  * service is down (see {@link Sending}); it is kept for a week, long enough to answer "I never got it". A code only ever
  * goes to the phone, or the email, it proves; what the shop tells a shopper goes by text, and by email too when their
- * account has an email address they confirmed. A shop with a test inbox shows its messages there, and sends nothing.
+ * account has an email address they confirmed. The owners get their emails about problems on the server here too. A
+ * shop with a test inbox shows its messages there, and sends nothing.
  */
 @Service
 public class Outbox {
@@ -82,6 +83,9 @@ public class Outbox {
      */
     public record Report(int waiting, int sent, int given, List<SendTrouble> troubles) {}
 
+    /** Since when the oldest message of a channel ("sms" or "email") waits to be sent. */
+    public record Oldest(String channel, Instant since) {}
+
     /** Where else the shop reaches the person with a phone number. */
     public interface Addresses {
 
@@ -136,6 +140,26 @@ public class Outbox {
         put("email", email, phone, purpose, subject, body, null, null);
     }
 
+    /**
+     * Puts an email for a person of the shop in the outbox, such as an owner told about a problem on the server. It is
+     * no message of a shopper's phone, so it goes even while the server sends to the phone numbers of its list only.
+     */
+    public void toStaff(String email, String purpose, String subject, String body) {
+        put("email", email, null, purpose, subject, body, null, null);
+    }
+
+    /** For each channel, since when its oldest message waits to be sent; nothing for a channel where none waits. */
+    public List<Oldest> oldestWaiting() {
+        return jdbc.sql("""
+                select channel, min(created_at) as since from outbox_message
+                where sent_at is null and failed_at is null
+                group by channel
+                order by channel
+                """)
+                .query((rs, n) -> new Oldest(rs.getString("channel"), rs.getTimestamp("since").toInstant()))
+                .list();
+    }
+
     /** The texts of the last day for a phone number, newest first. */
     public List<Sms> textsTo(String phone) {
         return jdbc.sql("""
@@ -158,6 +182,24 @@ public class Outbox {
                 limit :shown
                 """)
                 .param("to", email).param("shown", SHOWN)
+                .query((rs, n) -> new Mail(rs.getString("subject"), rs.getString("body"),
+                        rs.getTimestamp("created_at").toInstant()))
+                .list();
+    }
+
+    /**
+     * The emails of the last day to a person of the shop about one thing, newest first: such as those to an owner about
+     * problems on the server, for the test inbox of the admin.
+     */
+    public List<Mail> staffMailsTo(String email, String purpose) {
+        return jdbc.sql("""
+                select subject, body, created_at from outbox_message
+                where channel = 'email' and phone is null and recipient = :to and purpose = :purpose
+                  and created_at > now() - interval '1 day'
+                order by created_at desc, id desc
+                limit :shown
+                """)
+                .param("to", email).param("purpose", purpose).param("shown", SHOWN)
                 .query((rs, n) -> new Mail(rs.getString("subject"), rs.getString("body"),
                         rs.getTimestamp("created_at").toInstant()))
                 .list();
@@ -221,8 +263,8 @@ public class Outbox {
         return TEST_INBOX.equals(rs.getString("trouble")) ? SendState.TEST_INBOX : SendState.NOT_SENT;
     }
 
-    private void put(String channel, String to, String phone, String purpose, @Nullable String subject, String body,
-            @Nullable String textKey, @Nullable String variables) {
+    private void put(String channel, String to, @Nullable String phone, String purpose, @Nullable String subject,
+            String body, @Nullable String textKey, @Nullable String variables) {
         jdbc.sql("delete from outbox_message where created_at < now() - interval '7 days'").update();
         // a test shop only shows its messages, so that none of them is ever sent, not even after it starts sending
         jdbc.sql("""

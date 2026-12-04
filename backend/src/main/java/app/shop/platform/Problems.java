@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.util.DisconnectedClientHelper;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /** Turns every failure into one shape with a sentence a person can read. No error codes, no inner details. */
@@ -45,7 +46,12 @@ class Problems extends ResponseEntityExceptionHandler {
     }
 
     @ExceptionHandler
-    ProblemDetail anythingElse(Exception e) {
+    @Nullable ProblemDetail anythingElse(Exception e) {
+        // a browser that went away before its answer came: nobody is left to answer, and nothing went wrong here
+        if (DisconnectedClientHelper.isClientDisconnectedException(e)) {
+            log.debug("The browser went away before its answer came: {}", e.getClass().getName());
+            return null;
+        }
         log.error("Unexpected failure", e);
         return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
                 "Something went wrong on our side. Please try again in a moment.");

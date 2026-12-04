@@ -1833,6 +1833,16 @@
         "required" : [ "password" ],
         "type" : "object"
       },
+      "OpenProblems" : {
+        "properties" : {
+          "open" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "open" ],
+        "type" : "object"
+      },
       "Option" : {
         "properties" : {
           "count" : {
@@ -2386,6 +2396,101 @@
           }
         },
         "required" : [ "price" ],
+        "type" : "object"
+      },
+      "Problem" : {
+        "properties" : {
+          "doneAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "firstAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "kind" : {
+            "enum" : [ "FAILURE", "SLOW", "CHECK", "TEST" ],
+            "type" : "string"
+          },
+          "lastAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "place" : {
+            "type" : "string"
+          },
+          "sample" : {
+            "type" : "string"
+          },
+          "times" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "toldAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "what" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "firstAt", "id", "kind", "lastAt", "place", "sample", "times", "what" ],
+        "type" : "object"
+      },
+      "ProblemList" : {
+        "properties" : {
+          "done" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Problem"
+            },
+            "type" : "array"
+          },
+          "email" : {
+            "type" : "boolean"
+          },
+          "mails" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ProblemMail"
+            },
+            "type" : "array"
+          },
+          "open" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Problem"
+            },
+            "type" : "array"
+          },
+          "owners" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "testInbox" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "done", "email", "mails", "open", "owners", "testInbox" ],
+        "type" : "object"
+      },
+      "ProblemMail" : {
+        "properties" : {
+          "at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "subject" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "body", "subject" ],
         "type" : "object"
       },
       "ProductForm" : {
@@ -4853,6 +4958,87 @@
           }
         },
         "tags" : [ "stock-controller" ]
+      }
+    },
+    "/api/admin/problems" : {
+      "get" : {
+        "operationId" : "problems",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "problems-controller" ]
+      }
+    },
+    "/api/admin/problems/open" : {
+      "get" : {
+        "operationId" : "openProblems",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OpenProblems"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "problems-controller" ]
+      }
+    },
+    "/api/admin/problems/test" : {
+      "post" : {
+        "operationId" : "testProblemEmail",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "problems-controller" ]
+      }
+    },
+    "/api/admin/problems/{id}/done" : {
+      "post" : {
+        "operationId" : "problemDone",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "problems-controller" ]
       }
     },
     "/api/admin/products" : {

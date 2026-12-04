@@ -28,7 +28,8 @@ import org.springframework.stereotype.Component;
  * stops any other. The services and their keys are set on the server only ({@link SmsSetup}, {@link MailSetup}).
  *
  * <p>While the shop is not open yet, the server may be told to send only to a few phone numbers
- * (SHOP_TEXTS_ONLY_TO); the others are given up. A shop with a test inbox sends nothing at all.
+ * (SHOP_TEXTS_ONLY_TO); the others are given up. Emails to the owners always go. A shop with a test inbox sends
+ * nothing at all.
  */
 @Component
 public class Sending {
@@ -73,8 +74,8 @@ public class Sending {
         }
     }
 
-    private record Waiting(long id, String channel, String to, String phone, @Nullable String subject, String body,
-            @Nullable String textKey, @Nullable String variables, int tries, Instant at) {
+    private record Waiting(long id, String channel, String to, @Nullable String phone, @Nullable String subject,
+            String body, @Nullable String textKey, @Nullable String variables, int tries, Instant at) {
 
         boolean code() {
             return Outbox.CODE.matcher(body).find();
@@ -210,7 +211,8 @@ public class Sending {
     private void send(Waiting m) {
         try {
             try {
-                if (!onlyTo.isEmpty() && !onlyTo.contains(m.phone())) {
+                // an email to the owners is no message of a shopper's phone
+                if (!onlyTo.isEmpty() && m.phone() != null && !onlyTo.contains(m.phone())) {
                     throw new Trouble(NOT_ON_LIST, true);
                 }
                 if (m.code() && m.at().plus(CODE_WORKS).isBefore(Instant.now())) {

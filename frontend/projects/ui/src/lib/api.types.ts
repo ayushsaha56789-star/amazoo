@@ -372,6 +372,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/problems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["problems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/problems/{id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["problemDone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/problems/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["openProblems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/problems/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["testProblemEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/products": {
         parameters: {
             query?: never;
@@ -2277,6 +2341,10 @@ export interface components {
         OnlyPassword: {
             password: string;
         };
+        OpenProblems: {
+            /** Format: int32 */
+            open: number;
+        };
         Option: {
             /** Format: int32 */
             count: number;
@@ -2472,6 +2540,39 @@ export interface components {
         };
         PriceText: {
             price: number;
+        };
+        Problem: {
+            /** Format: date-time */
+            doneAt?: string;
+            /** Format: date-time */
+            firstAt: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "FAILURE" | "SLOW" | "CHECK" | "TEST";
+            /** Format: date-time */
+            lastAt: string;
+            place: string;
+            sample: string;
+            /** Format: int32 */
+            times: number;
+            /** Format: date-time */
+            toldAt?: string;
+            what: string;
+        };
+        ProblemList: {
+            done: components["schemas"]["Problem"][];
+            email: boolean;
+            mails: components["schemas"]["ProblemMail"][];
+            open: components["schemas"]["Problem"][];
+            owners: string[];
+            testInbox: boolean;
+        };
+        ProblemMail: {
+            /** Format: date-time */
+            at: string;
+            body: string;
+            subject: string;
         };
         ProductForm: {
             canFilm: boolean;
@@ -3068,6 +3169,7 @@ export type NewLink = components['schemas']['NewLink'];
 export type NewPhone = components['schemas']['NewPhone'];
 export type NotDeliveredText = components['schemas']['NotDeliveredText'];
 export type OnlyPassword = components['schemas']['OnlyPassword'];
+export type OpenProblems = components['schemas']['OpenProblems'];
 export type Option = components['schemas']['Option'];
 export type OrderCode = components['schemas']['OrderCode'];
 export type OrderLine = components['schemas']['OrderLine'];
@@ -3090,6 +3192,9 @@ export type Placed = components['schemas']['Placed'];
 export type PlaceOrder = components['schemas']['PlaceOrder'];
 export type PricePoint = components['schemas']['PricePoint'];
 export type PriceText = components['schemas']['PriceText'];
+export type Problem = components['schemas']['Problem'];
+export type ProblemList = components['schemas']['ProblemList'];
+export type ProblemMail = components['schemas']['ProblemMail'];
 export type ProductForm = components['schemas']['ProductForm'];
 export type ProductList = components['schemas']['ProductList'];
 export type ProductPage = components['schemas']['ProductPage'];
@@ -3795,6 +3900,88 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["StockRow"];
+                };
+            };
+        };
+    };
+    problems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProblemList"];
+                };
+            };
+        };
+    };
+    problemDone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    openProblems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OpenProblems"];
+                };
+            };
+        };
+    };
+    testProblemEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Problem"];
                 };
             };
         };
