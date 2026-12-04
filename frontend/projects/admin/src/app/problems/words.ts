@@ -8,6 +8,7 @@ export const KIND_NAMES: Readonly<Record<Problem['kind'], string>> = {
   SLOW: 'Slow answer',
   CHECK: 'Check',
   TEST: 'Test',
+  PAGE: 'Page',
 };
 
 /** How often a problem happened, and when. */

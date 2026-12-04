@@ -1,5 +1,6 @@
 import {
   type ApplicationConfig,
+  ErrorHandler,
   inject,
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
@@ -13,12 +14,14 @@ import {
 } from '@angular/router';
 
 import { routes } from './app.routes';
+import { ShopErrors } from './core/page-errors';
 import { Pages } from './core/pages';
 import { Shop } from './core/shop';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    { provide: ErrorHandler, useExisting: ShopErrors },
     provideClientHydration(withEventReplay()),
     provideRouter(
       routes,

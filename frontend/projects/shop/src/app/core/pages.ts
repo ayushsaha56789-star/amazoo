@@ -12,6 +12,8 @@ import {
 } from '@angular/router';
 import { calm, Messages } from 'ui';
 
+import { PageErrors } from './page-errors';
+
 /**
  * What a navigation says about itself: "stay" changes the goods under the eyes of the person, so the page does not move.
  * "box" leads to the search box.
@@ -25,6 +27,7 @@ export class Pages {
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
   private readonly messages = inject(Messages);
+  private readonly errors = inject(PageErrors);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   /** The product whose photo grows into its page, or goes back into its card. */
@@ -72,6 +75,8 @@ export class Pages {
 
   /** A page could not be loaded. In the browser the person stays where they are. */
   trouble(error: NavigationError): RedirectCommand | void {
+    // the page that could not be opened, as far as it was found
+    this.errors.report(error.error, error.target?.root ?? null);
     if (this.browser && /dynamically imported module|Importing a module script/i.test(String(error.error))) {
       this.document.location.assign(error.url); // a newer version of the shop is online
     } else if (this.browser && this.started) {

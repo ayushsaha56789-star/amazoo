@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 
 import app.shop.messages.Outbox;
@@ -42,10 +43,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Keeps watch over the server, and tells the owners by email when something is wrong: a failure the server wrote in its
- * log, a request that took too long, texts that wait too long to be sent, a disk that is almost full. The same problem
- * is one row however often it happens. An email tells of it once, and again when it still happens 6 hours later; at
- * most one email goes every 15 minutes, with all that is new since. The owners see every problem on the Problems page
- * of the admin, and mark it dealt with there; when it comes back after that, they hear of it again.
+ * log, a request that took too long, a page of the shop that failed, texts that wait too long to be sent, a disk that
+ * is almost full. The same problem is one row however often it happens. An email tells of it once, and again when it
+ * still happens 6 hours later; at most one email goes every 15 minutes, with all that is new since. The owners see
+ * every problem on the Problems page of the admin, and mark it dealt with there; when it comes back after that, they
+ * hear of it again.
  *
  * <p>Nothing here carries a person's data: see {@link Noticed}. The server's own log keeps the whole story, on the
  * server only. Whether the server answers at all, a monitor outside it looks at: see docs/when-something-breaks.md.
@@ -62,7 +64,9 @@ public class Watch {
         /** Something the watch looks at by itself, such as the disk. */
         CHECK,
         /** A test an owner asked for, to see that the emails arrive. */
-        TEST
+        TEST,
+        /** Something went wrong in a page of the shop: in a shopper's browser, or while the server made the page. */
+        PAGE
     }
 
     /**
@@ -96,6 +100,12 @@ public class Watch {
 
     /** A slow request is told of when it happened this often: once can be the slow line of one shopper. */
     static final int SLOW_TIMES = 5;
+
+    /** A failure in a page is told of when it happened this often: one browser can be odd, such as a very old one. */
+    static final int PAGE_TIMES = 3;
+
+    /** At most this many new failures in pages are kept in a day: anyone may tell of one, so more are only counted. */
+    static final int NEW_PAGES = 20;
 
     /** How many problems one email lists at most, and how much of the details of each. */
     static final int LISTED = 10;
@@ -192,27 +202,75 @@ public class Watch {
         // the same order on every server, so that two never wait for each other
         var byKey = new TreeMap<String, List<Noticed>>();
         noticed.forEach(n -> byKey.computeIfAbsent(n.key(), key -> new ArrayList<>()).add(n));
-        transaction.executeWithoutResult(t -> byKey.forEach((key, same) -> {
-            var first = same.stream().map(Noticed::at).min(Comparator.naturalOrder()).orElseThrow();
-            var last = same.stream().max(Comparator.comparing(Noticed::at)).orElseThrow();
-            jdbc.sql("""
-                    insert into problem as p (kind, key, what, place, sample, times, first_at, last_at)
-                    values (:kind, :key, :what, :place, :sample, :times, :first, :last)
-                    on conflict (key) do update set
-                      times      = case when p.done_at is null then p.times + excluded.times else excluded.times end,
-                      first_at   = case when p.done_at is null then p.first_at else excluded.first_at end,
-                      last_at    = greatest(case when p.done_at is null then p.last_at end, excluded.last_at),
-                      sample     = excluded.sample,
-                      told_at    = case when p.done_at is null then p.told_at end,
-                      told_times = case when p.done_at is null then p.told_times else 0 end,
-                      done_at    = null
-                    where p.done_at is null or excluded.last_at > p.done_at
-                    """)
-                    .param("kind", name(last.kind())).param("key", key).param("what", last.what())
-                    .param("place", last.place()).param("sample", last.sample()).param("times", same.size())
-                    .param("first", at(first)).param("last", at(last.at()))
-                    .update();
-        }));
+        transaction.executeWithoutResult(t -> {
+            var counted = fewerPages(byKey);
+            if (counted > 0) {
+                var now = clock.instant();
+                var check = Noticed.check("More new failures in pages than the watch keeps in a day",
+                        "The watch of the server", counted + " more were only counted, until " + when(now) + ". Any"
+                                + " browser may tell the shop of a failure in a page, so at most " + NEW_PAGES
+                                + " new ones are kept in a day. Many more can mean that someone sends them on purpose.",
+                        now);
+                byKey.computeIfAbsent(check.key(), key -> new ArrayList<>()).add(check);
+            }
+            byKey.forEach(this::keep);
+        });
+    }
+
+    /** Keeps one problem, noticed once or more. */
+    private void keep(String key, List<Noticed> same) {
+        var first = same.stream().map(Noticed::at).min(Comparator.naturalOrder()).orElseThrow();
+        var last = same.stream().max(Comparator.comparing(Noticed::at)).orElseThrow();
+        jdbc.sql("""
+                insert into problem as p (kind, key, what, place, sample, times, first_at, last_at)
+                values (:kind, :key, :what, :place, :sample, :times, :first, :last)
+                on conflict (key) do update set
+                  times      = case when p.done_at is null then p.times + excluded.times else excluded.times end,
+                  first_at   = case when p.done_at is null then p.first_at else excluded.first_at end,
+                  last_at    = greatest(case when p.done_at is null then p.last_at end, excluded.last_at),
+                  sample     = excluded.sample,
+                  told_at    = case when p.done_at is null then p.told_at end,
+                  told_times = case when p.done_at is null then p.told_times else 0 end,
+                  done_at    = null
+                where p.done_at is null or excluded.last_at > p.done_at
+                """)
+                .param("kind", name(last.kind())).param("key", key).param("what", last.what())
+                .param("place", last.place()).param("sample", last.sample()).param("times", same.size())
+                .param("first", at(first)).param("last", at(last.at()))
+                .update();
+    }
+
+    /**
+     * Leaves out the new failures in pages beyond 20 in a day, and says how many it left out: any browser may tell the
+     * server of one. Those it has already are counted on as always.
+     */
+    private int fewerPages(Map<String, List<Noticed>> byKey) {
+        var pages = byKey.entrySet().stream()
+                .filter(e -> e.getValue().getFirst().kind() == Kind.PAGE)
+                .map(Map.Entry::getKey)
+                .toList();
+        if (pages.isEmpty()) {
+            return 0;
+        }
+        var known = Set.copyOf(jdbc.sql("select key from problem where key in (:keys)").param("keys", pages)
+                .query(String.class).list());
+        int kept = jdbc.sql("select count(*) from problem where kind = 'page' and first_at > :since")
+                .param("since", at(clock.instant().minus(Duration.ofDays(1))))
+                .query(Integer.class).single();
+        var counted = 0;
+        for (var it = byKey.entrySet().iterator(); it.hasNext();) {
+            var e = it.next();
+            if (e.getValue().getFirst().kind() != Kind.PAGE || known.contains(e.getKey())) {
+                continue;
+            }
+            if (kept < NEW_PAGES) {
+                kept++;
+            } else {
+                counted += e.getValue().size();
+                it.remove();
+            }
+        }
+        return counted;
     }
 
     /** Forgets what last happened 90 days ago. */
@@ -241,11 +299,11 @@ public class Watch {
             var due = jdbc.sql("select " + COLUMNS + """
                      from problem
                     where done_at is null and kind <> 'test'
-                      and times - told_times >= case when kind = 'slow' then :slow else 1 end
+                      and times - told_times >= case kind when 'slow' then :slow when 'page' then :page else 1 end
                       and (told_at is null or told_at <= :again)
                     order by last_at desc, id desc
                     """)
-                    .param("slow", SLOW_TIMES).param("again", at(now.minus(AGAIN)))
+                    .param("slow", SLOW_TIMES).param("page", PAGE_TIMES).param("again", at(now.minus(AGAIN)))
                     .query(Watch::problem)
                     .list();
             if (due.isEmpty()) {
@@ -413,7 +471,8 @@ public class Watch {
                 """);
         body.append("\nDetails\n");
         for (var i = 0; i < listed.size(); i++) {
-            var sample = listed.get(i).sample();
+            var p = listed.get(i);
+            var sample = p.kind() == Kind.PAGE ? pageDetails(p.sample()) : p.sample();
             body.append("\n").append(i + 1).append(". ")
                     .append(sample.length() <= DETAILS ? sample : sample.substring(0, DETAILS - 1) + "…")
                     .append("\n");
@@ -423,11 +482,21 @@ public class Watch {
         return new Mail(subject, body.toString());
     }
 
+    /**
+     * The details of a failure in a page, for the email: only the places in the files of the shop. Its words came from
+     * a browser, which anyone may use, so they are only on the Problems page.
+     */
+    private static String pageDetails(String sample) {
+        var places = sample.lines().filter(Noticed::position).toList();
+        return "What the page said is on the Problems page of the admin."
+                + (places.isEmpty() ? "" : "\n" + String.join("\n", places));
+    }
+
     private static String times(Problem p) {
         return switch (p.kind()) {
             case CHECK -> "Noticed at " + when(p.lastAt()) + ".";
             case TEST -> "Asked for at " + when(p.lastAt()) + ".";
-            case FAILURE, SLOW -> p.times() == 1 ? "Happened once, at " + when(p.lastAt()) + "."
+            case FAILURE, SLOW, PAGE -> p.times() == 1 ? "Happened once, at " + when(p.lastAt()) + "."
                     : "Happened " + p.times() + " times, the last time at " + when(p.lastAt()) + ".";
         };
     }

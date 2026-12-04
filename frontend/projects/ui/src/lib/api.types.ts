@@ -1316,6 +1316,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shop/page-error": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["pageError"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop/places/{pin}": {
         parameters: {
             query?: never;
@@ -2405,6 +2421,12 @@ export interface components {
             /** Format: int32 */
             refused: number;
         };
+        PageError: {
+            lines?: string;
+            made?: boolean;
+            what?: string;
+            where?: string;
+        };
         PaidRow: {
             amount: string;
             number: string;
@@ -2549,7 +2571,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             /** @enum {string} */
-            kind: "FAILURE" | "SLOW" | "CHECK" | "TEST";
+            kind: "FAILURE" | "SLOW" | "CHECK" | "TEST" | "PAGE";
             /** Format: date-time */
             lastAt: string;
             place: string;
@@ -3175,6 +3197,7 @@ export type OrderCode = components['schemas']['OrderCode'];
 export type OrderLine = components['schemas']['OrderLine'];
 export type OrderPage = components['schemas']['OrderPage'];
 export type OtherParcels = components['schemas']['OtherParcels'];
+export type PageError = components['schemas']['PageError'];
 export type PaidRow = components['schemas']['PaidRow'];
 export type Parcel = components['schemas']['Parcel'];
 export type ParcelBack = components['schemas']['ParcelBack'];
@@ -5634,6 +5657,28 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["OrderPage"];
                 };
+            };
+        };
+    };
+    pageError: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageError"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

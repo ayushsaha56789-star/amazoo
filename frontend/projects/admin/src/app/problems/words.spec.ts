@@ -56,6 +56,6 @@ describe('the words of the problems', () => {
   });
 
   it('names every kind of problem', () => {
-    expect(Object.keys(KIND_NAMES).sort()).toEqual(['CHECK', 'FAILURE', 'SLOW', 'TEST']);
+    expect(Object.keys(KIND_NAMES).sort()).toEqual(['CHECK', 'FAILURE', 'PAGE', 'SLOW', 'TEST']);
   });
 });

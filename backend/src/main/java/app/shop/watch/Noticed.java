@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HexFormat;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -22,7 +23,8 @@ import org.jspecify.annotations.Nullable;
  *
  * @param what  such as "IllegalStateException, because of PSQLException", or "Took more than 3 seconds"
  * @param place where it happened, as people find it: the request, such as "POST /api/shop/orders", or else the code
- * @param code  the first line of the shop's own code it went through, such as "Orders.place"; empty when none
+ * @param code  the first line of the shop's own code it went through, such as "Orders.place"; for a failure in a page,
+ *              its words and the first place in the files of the shop; empty when none
  * @param sample the messages, and the lines of the shop's code it went through
  */
 record Noticed(Watch.Kind kind, String what, String place, String code, String sample, Instant at) {
@@ -49,6 +51,28 @@ record Noticed(Watch.Kind kind, String what, String place, String code, String s
     private static final Pattern IP6 = Pattern.compile("(?i)\\b[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){2,7}\\b");
     private static final Pattern NUMBER = Pattern.compile("\\d{4,}");
     private static final String BLANK = "…";
+
+    /** How much of what a page told is looked at, at most: anyone may send it. */
+    private static final int LONGEST_TOLD = 1000;
+
+    /**
+     * The name of a failure in a page, such as "TypeError", and the number Angular gives its own, such as "NG0203": of
+     * what a page told, only these go in an email.
+     */
+    private static final Pattern PAGE_FAILURE = Pattern.compile("(?:[A-Z][A-Za-z]{0,40})?Error");
+    private static final Pattern ANGULAR = Pattern.compile(":\\s*(NG0\\d{3,4})\\b");
+
+    /** The pattern of a page of the shop, such as "/p/:slug": only letters, dashes and slashes, never an address. */
+    private static final Pattern PAGE_ROUTE = Pattern
+            .compile("/|(?:/(?:[a-z][a-z-]{0,30}|:[a-z][a-zA-Z]{0,20}|\\*\\*)){1,6}");
+
+    /**
+     * A place in the files the build of the shop makes, such as "/main-QSB2SOWM.js:1:2345" in a browser, or
+     * "/chunk-34NZG23U.mjs:3:120" on the server that makes the pages. Nothing else of the lines a page told is kept.
+     */
+    private static final Pattern POSITION = Pattern.compile("/(?:(?:main|polyfills)(?:-[A-Za-z0-9_-]{8})?\\.js"
+            + "|chunk-[A-Za-z0-9_-]{8}\\.m?js|(?:server|main\\.server|polyfills\\.server)\\.mjs):\\d{1,7}:\\d{1,7}");
+    private static final String AT = "    at ";
 
     /** What makes two the same, so that they are one row however often they happen. */
     String key() {
@@ -92,6 +116,48 @@ record Noticed(Watch.Kind kind, String what, String place, String code, String s
     static Noticed test(Instant at) {
         return new Noticed(Watch.Kind.TEST, "A test of the emails about problems", "The Problems page of the admin", "",
                 "An owner asked for this test. Nothing is wrong.", at);
+    }
+
+    /**
+     * Something went wrong in a page of the shop, as the page told it: in a shopper's browser, or while the server made
+     * the page ("made"). Anyone may send this, so little of it is taken: the name of the failure, the pattern of the
+     * page, and places in the files of the shop. Its words are blanked out like any other, and stay out of the emails.
+     */
+    static Noticed page(@Nullable String message, @Nullable String route, @Nullable String lines, boolean made,
+            Instant at) {
+        var told = message == null ? "" : cut(message.strip(), LONGEST_TOLD);
+        var page = route != null && PAGE_ROUTE.matcher(route).matches() ? "Page " + route : "A page";
+        var place = page + (made ? ", while the server made it" : ", in a shopper's browser");
+        var words = blank(told);
+        var positions = positions(lines);
+        var sample = new StringBuilder(words.isEmpty() ? "The page gave no words." : words);
+        positions.forEach(position -> sample.append('\n').append(AT).append(position));
+        // the same words at the same place are the same problem; a new build of the shop has new places
+        var code = words + (positions.isEmpty() ? "" : "\n" + positions.getFirst());
+        return new Noticed(Watch.Kind.PAGE, pageFailure(told), place, code, cut(sample.toString(), LONGEST_SAMPLE), at);
+    }
+
+    /** Such as "TypeError in a page", or "Error NG0203 in a page"; else "An error in a page". */
+    private static String pageFailure(String told) {
+        var name = PAGE_FAILURE.matcher(told);
+        if (!name.lookingAt() || name.end() < told.length() && told.charAt(name.end()) != ':') {
+            return "An error in a page";
+        }
+        var angular = ANGULAR.matcher(told).region(name.end(), told.length());
+        return name.group() + (angular.lookingAt() ? " " + angular.group(1) : "") + " in a page";
+    }
+
+    /** The places in the files of the shop a page told of, at most 8: every other line is left out. */
+    private static List<String> positions(@Nullable String lines) {
+        return lines == null ? List.of() : lines.lines().map(String::strip)
+                .filter(line -> POSITION.matcher(line).matches())
+                .limit(LINES)
+                .toList();
+    }
+
+    /** Whether a line of the sample of a failure in a page is a place in the files of the shop. */
+    static boolean position(String line) {
+        return line.startsWith(AT) && POSITION.matcher(line.substring(AT.length())).matches();
     }
 
     /** A message without anything that could be a person's: numbers, addresses, and what is in quotes. */

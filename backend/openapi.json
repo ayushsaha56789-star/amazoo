@@ -2004,6 +2004,23 @@
         "required" : [ "back", "refused" ],
         "type" : "object"
       },
+      "PageError" : {
+        "properties" : {
+          "lines" : {
+            "type" : "string"
+          },
+          "made" : {
+            "type" : "boolean"
+          },
+          "what" : {
+            "type" : "string"
+          },
+          "where" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "PaidRow" : {
         "properties" : {
           "amount" : {
@@ -2413,7 +2430,7 @@
             "type" : "integer"
           },
           "kind" : {
-            "enum" : [ "FAILURE", "SLOW", "CHECK", "TEST" ],
+            "enum" : [ "FAILURE", "SLOW", "CHECK", "TEST", "PAGE" ],
             "type" : "string"
           },
           "lastAt" : {
@@ -7135,6 +7152,27 @@
           }
         },
         "tags" : [ "order-controller" ]
+      }
+    },
+    "/api/shop/page-error" : {
+      "post" : {
+        "operationId" : "pageError",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PageError"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "page-errors" ]
       }
     },
     "/api/shop/places/{pin}" : {

@@ -115,3 +115,57 @@ test.describe('the problems of the server', () => {
     await fine(page);
   });
 });
+
+const FAILURE = 'a test of the reports of failures in pages';
+
+test.describe('a failure in a page of the shop', () => {
+  // the failure is shown where Angular shows it, as on the screen of any shopper
+  test.use({ expected: new RegExp(FAILURE) });
+
+  test('is told to the server, and shown to the owners as a problem of a page', async ({ page }, info) => {
+    // one problem for the whole shop: the laptop tells of it, and the phone would only find it again
+    test.skip(info.project.use.isMobile === true, 'one problem for the whole shop');
+    // the watch writes down what it heard every 15 seconds
+    test.setTimeout(90_000);
+    // a file of the shop that fails, as one of a new build could; at the same place each time, so the same problem
+    await page.route('**/chunk-TESTTEST.js', (route) =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        body: `setTimeout(function fail() { throw new TypeError('${FAILURE}'); });`,
+      }),
+    );
+    await open(page, '/cart');
+    const told = page.waitForRequest((r) => r.url().endsWith('/api/shop/page-error') && r.method() === 'POST');
+    await page.addScriptTag({ url: '/chunk-TESTTEST.js' });
+    // only the failure, the pattern of the page and the places in the files of the shop
+    expect((await told).postDataJSON()).toEqual({
+      what: `TypeError: ${FAILURE}`,
+      where: '/cart',
+      lines: expect.stringMatching(/^\/chunk-TESTTEST\.js:1:\d+$/),
+      made: false,
+    });
+
+    await asSampleOwner(page);
+    const opened = region(page, 'Open').getByRole('listitem').filter({ hasText: FAILURE });
+    await expect(async () => {
+      await open(page, `${ADMIN}/problems`);
+      await expect(opened).toHaveCount(1, { timeout: 1_000 });
+    }).toPass({ timeout: 60_000, intervals: [3_000] });
+    await expect(heading(page)).toHaveText('Problems');
+    await expect(opened.locator('.kind')).toHaveText('Page');
+    await expect(opened.locator('.kind')).toHaveClass(/\berr\b/);
+    await expect(opened.getByRole('heading', { level: 3 })).toHaveText('TypeError in a page');
+    await expect(opened.locator('.place')).toHaveText("Page /cart, in a shopper's browser");
+    await opened.getByText('Details for whoever looks after the server').click();
+    await expect(opened.locator('pre')).toHaveText(
+      new RegExp(`^TypeError: ${FAILURE}\\n {4}at /chunk-TESTTEST\\.js:1:\\d+$`),
+    );
+    await fine(page);
+
+    // dealt with; the next run opens it again
+    await opened.getByRole('button', { name: 'Mark as dealt with: TypeError in a page' }).click();
+    await expect(bar(page)).toContainText('“TypeError in a page” is marked as dealt with.');
+    await expect(opened).toHaveCount(0);
+    await fine(page);
+  });
+});

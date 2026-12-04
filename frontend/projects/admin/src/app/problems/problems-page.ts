@@ -39,7 +39,9 @@ const API = '/api/admin/problems';
                 <li class="panel problem">
                   <h3 class="sub">{{ x.what }}</h3>
                   <p class="meta">
-                    <span class="kind" [class.err]="x.kind === 'FAILURE'">{{ kinds[x.kind] }}</span>
+                    <span class="kind" [class.err]="x.kind === 'FAILURE' || x.kind === 'PAGE'">{{
+                      kinds[x.kind]
+                    }}</span>
                     <span class="code place">{{ x.place }}</span>
                   </p>
                   <p class="m when">{{ happened(x) }} · {{ standing(x) }}</p>
@@ -121,6 +123,7 @@ const API = '/api/admin/problems';
           <ul class="rules m">
             <li>An email tells of what is new, at most one email in 15 minutes.</li>
             <li>An answer that took too long is told of once it happened 5 times.</li>
+            <li>A failure in a page of the shop is told of once it happened 3 times.</li>
             <li>
               A problem that goes on is told of again after 6 hours at the soonest, until it is marked
               as dealt with.
