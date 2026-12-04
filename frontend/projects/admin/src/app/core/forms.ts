@@ -98,10 +98,10 @@ let made = 0;
 export class Field {
   readonly label = input.required<string>();
   readonly name = input.required<string>();
-  readonly type = input<'text' | 'email' | 'password'>('text');
+  readonly type = input<'text' | 'email' | 'tel' | 'password'>('text');
   readonly value = input('');
   readonly autocomplete = input('off');
-  readonly inputmode = input<'text' | 'numeric' | 'email' | null>(null);
+  readonly inputmode = input<'text' | 'numeric' | 'email' | 'tel' | null>(null);
   readonly maxlength = input<number | null>(null);
   /** Codes, e-mail addresses and passwords: no spelling help and no capital letter at the start. */
   readonly plain = input(false);

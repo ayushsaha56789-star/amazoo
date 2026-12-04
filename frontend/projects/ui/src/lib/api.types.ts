@@ -132,6 +132,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/orders/{number}/back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["back"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/orders/{number}/cancel": {
         parameters: {
             query?: never;
@@ -190,6 +206,22 @@ export interface paths {
         get: operations["label"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/orders/{number}/not-delivered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["notDelivered"];
         delete?: never;
         options?: never;
         head?: never;
@@ -564,6 +596,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/shop-details/help": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["care"];
+        put: operations["changeCare"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/staff": {
         parameters: {
             query?: never;
@@ -828,6 +876,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["checkout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/help": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["help"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1410,6 +1474,10 @@ export interface components {
             day: string;
             label: string;
         };
+        BackText: {
+            damage?: string;
+            fine: number[];
+        };
         CancelNote: {
             /** Format: date-time */
             at?: string;
@@ -1431,6 +1499,15 @@ export interface components {
             /** Format: int64 */
             variant?: number;
             video: boolean;
+        };
+        CareDetails: {
+            email: string;
+            hours: string;
+            officerDesignation: string;
+            officerEmail: string;
+            officerName: string;
+            officerPhone: string;
+            phone: string;
         };
         CartChange: {
             /** Format: uuid */
@@ -1632,6 +1709,7 @@ export interface components {
             address: components["schemas"]["ShipTo"];
             /** Format: date */
             arrivesOn: string;
+            cameBack?: components["schemas"]["ParcelBack"];
             cancelledBy?: string;
             cancelReason?: string;
             delivery: string;
@@ -1639,10 +1717,11 @@ export interface components {
             items: string;
             lines: components["schemas"]["DispatchLine"][];
             number: string;
+            others?: components["schemas"]["OtherParcels"];
             parcel?: components["schemas"]["Handed"];
             phone: string;
             /** @enum {string} */
-            status: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "CANCELLED" | "LAPSED";
+            status: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "RETURNING" | "BACK" | "CANCELLED" | "LAPSED";
             steps: components["schemas"]["DispatchStep"][];
             total: string;
         };
@@ -1656,8 +1735,10 @@ export interface components {
             number: string;
             phone: string;
             pin: string;
+            /** Format: int32 */
+            refusals: number;
             /** @enum {string} */
-            status: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "CANCELLED" | "LAPSED";
+            status: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "RETURNING" | "BACK" | "CANCELLED" | "LAPSED";
             /** Format: int32 */
             things: number;
             total: string;
@@ -1666,7 +1747,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            step: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "CANCELLED" | "LAPSED";
+            step: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "RETURNING" | "BACK" | "CANCELLED" | "LAPSED";
         };
         DoneText: {
             words: string;
@@ -1693,6 +1774,18 @@ export interface components {
             courier: string;
             link?: string;
             tracking: string;
+        };
+        Help: {
+            address: string;
+            careEmail: string;
+            careHours: string;
+            carePhone: string;
+            gstin: string;
+            officerDesignation: string;
+            officerEmail: string;
+            officerName: string;
+            officerPhone: string;
+            seller: string;
         };
         Image: {
             alt: string;
@@ -1820,6 +1913,11 @@ export interface components {
         NewPhone: {
             password?: string;
         };
+        NotDeliveredText: {
+            /** @enum {string} */
+            reason: "REFUSED" | "AWAY" | "ADDRESS" | "OTHER";
+            words?: string;
+        };
         OnlyPassword: {
             password: string;
         };
@@ -1853,6 +1951,8 @@ export interface components {
             canReturn: boolean;
             invoice?: string;
             lines: components["schemas"]["OrderLine"][];
+            /** @enum {string} */
+            notDelivered?: "REFUSED" | "AWAY" | "ADDRESS" | "OTHER";
             number: string;
             parcel?: components["schemas"]["Parcel"];
             payment: string;
@@ -1863,11 +1963,17 @@ export interface components {
             returnBy?: string;
             returning?: components["schemas"]["ReturnNote"];
             /** @enum {string} */
-            status: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "CANCELLED" | "LAPSED";
+            status: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "RETURNING" | "BACK" | "CANCELLED" | "LAPSED";
             total: components["schemas"]["Money"];
             track: components["schemas"]["TrackStep"][];
             /** Format: date-time */
             until?: string;
+        };
+        OtherParcels: {
+            /** Format: int32 */
+            back: number;
+            /** Format: int32 */
+            refused: number;
         };
         PaidRow: {
             amount: string;
@@ -1884,6 +1990,17 @@ export interface components {
             courier: string;
             link?: string;
             tracking: string;
+        };
+        ParcelBack: {
+            /** Format: date-time */
+            at: string;
+            /** Format: date-time */
+            checkedAt?: string;
+            damage: string;
+            fine: number[];
+            /** @enum {string} */
+            reason: "REFUSED" | "AWAY" | "ADDRESS" | "OTHER";
+            words: string;
         };
         Password: {
             email: string;
@@ -1967,7 +2084,7 @@ export interface components {
             number: string;
             phone: string;
             /** @enum {string} */
-            status: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "CANCELLED" | "LAPSED";
+            status: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "RETURNING" | "BACK" | "CANCELLED" | "LAPSED";
             total: components["schemas"]["Money"];
             /** Format: date-time */
             until: string;
@@ -2251,7 +2368,7 @@ export interface components {
             /** Format: int32 */
             count: number;
             /** @enum {string} */
-            step: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "CANCELLED" | "LAPSED";
+            step: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "RETURNING" | "BACK" | "CANCELLED" | "LAPSED";
         };
         StockList: {
             /** Format: int32 */
@@ -2301,7 +2418,7 @@ export interface components {
             at?: string;
             done: boolean;
             /** @enum {string} */
-            step: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "CANCELLED" | "LAPSED";
+            step: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "RETURNING" | "BACK" | "CANCELLED" | "LAPSED";
         };
         Understood: {
             chips: string[];
@@ -2445,9 +2562,11 @@ export type AlertOffer = components['schemas']['AlertOffer'];
 export type AlertRow = components['schemas']['AlertRow'];
 export type AlertsPage = components['schemas']['AlertsPage'];
 export type Arrival = components['schemas']['Arrival'];
+export type BackText = components['schemas']['BackText'];
 export type CancelNote = components['schemas']['CancelNote'];
 export type CancelText = components['schemas']['CancelText'];
 export type Card = components['schemas']['Card'];
+export type CareDetails = components['schemas']['CareDetails'];
 export type CartChange = components['schemas']['CartChange'];
 export type CartLine = components['schemas']['CartLine'];
 export type CartPage = components['schemas']['CartPage'];
@@ -2480,6 +2599,7 @@ export type Filter = components['schemas']['Filter'];
 export type First = components['schemas']['First'];
 export type Handed = components['schemas']['Handed'];
 export type HandOver = components['schemas']['HandOver'];
+export type Help = components['schemas']['Help'];
 export type Image = components['schemas']['Image'];
 export type InboxText = components['schemas']['InboxText'];
 export type Invitation = components['schemas']['Invitation'];
@@ -2498,13 +2618,16 @@ export type MoneySent = components['schemas']['MoneySent'];
 export type Move = components['schemas']['Move'];
 export type NewLink = components['schemas']['NewLink'];
 export type NewPhone = components['schemas']['NewPhone'];
+export type NotDeliveredText = components['schemas']['NotDeliveredText'];
 export type OnlyPassword = components['schemas']['OnlyPassword'];
 export type Option = components['schemas']['Option'];
 export type OrderCode = components['schemas']['OrderCode'];
 export type OrderLine = components['schemas']['OrderLine'];
 export type OrderPage = components['schemas']['OrderPage'];
+export type OtherParcels = components['schemas']['OtherParcels'];
 export type PaidRow = components['schemas']['PaidRow'];
 export type Parcel = components['schemas']['Parcel'];
+export type ParcelBack = components['schemas']['ParcelBack'];
 export type Password = components['schemas']['Password'];
 export type PayeeDetails = components['schemas']['PayeeDetails'];
 export type PaymentList = components['schemas']['PaymentList'];
@@ -2860,6 +2983,32 @@ export interface operations {
             };
         };
     };
+    back: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DispatchOrder"];
+                };
+            };
+        };
+    };
     cancel_1: {
         parameters: {
             query?: never;
@@ -2948,6 +3097,32 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": string;
+                };
+            };
+        };
+    };
+    notDelivered: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotDeliveredText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DispatchOrder"];
                 };
             };
         };
@@ -3691,6 +3866,50 @@ export interface operations {
             };
         };
     };
+    care: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CareDetails"];
+                };
+            };
+        };
+    };
+    changeCare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CareDetails"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CareDetails"];
+                };
+            };
+        };
+    };
     staff: {
         parameters: {
             query?: never;
@@ -4175,6 +4394,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CheckoutPage"];
+                };
+            };
+        };
+    };
+    help: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Help"];
                 };
             };
         };

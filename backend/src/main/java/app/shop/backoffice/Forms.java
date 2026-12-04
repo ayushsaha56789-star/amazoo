@@ -168,4 +168,17 @@ final class Forms {
             @NotNull @Size(max = 30, message = "A GSTIN has 15 letters and digits.") String gstin,
             @NotNull @Size(max = 300, message = "At most 300 letters.") String returnAddress,
             @NotNull @Size(max = 10, message = "Please write 1 to 4 capital letters or digits, such as AZ.") String invoicePrefix) {}
+
+    /**
+     * How shoppers reach a person, as the help page shows it: customer care, and the grievance officer that the
+     * e-commerce rules ask for. Each may be empty, and the help page leaves out what is.
+     */
+    record CareDetails(
+            @NotNull @Size(max = 30, message = ShopDetailsDesk.NOT_A_PHONE) String phone,
+            @NotNull @Size(max = 120, message = "At most 120 letters.") String email,
+            @NotNull @Size(max = 100, message = "At most 100 letters.") String hours,
+            @NotNull @Size(max = 80, message = "At most 80 letters.") String officerName,
+            @NotNull @Size(max = 80, message = "At most 80 letters.") String officerDesignation,
+            @NotNull @Size(max = 30, message = ShopDetailsDesk.NOT_A_PHONE) String officerPhone,
+            @NotNull @Size(max = 120, message = "At most 120 letters.") String officerEmail) {}
 }

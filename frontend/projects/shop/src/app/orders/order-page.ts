@@ -50,7 +50,8 @@ import { arrives, counted, placedOn } from './when';
         <div class="grid">
           <div class="main">
             <section class="panel state" aria-labelledby="state" animate.enter="rise">
-              @switch (o.status) {
+              <!-- back in the shop is, for the shopper, the same as on its way back -->
+              @switch (o.status === 'BACK' ? 'RETURNING' : o.status) {
                 @case ('CANCELLED') {
                   <h2 class="h" id="state">Cancelled</h2>
                   @if (o.cancelled?.by === 'SHOP') {
@@ -59,6 +60,11 @@ import { arrives, counted, placedOn } from './when';
                     <p>You cancelled this order.</p>
                   }
                   <p class="m">There is nothing to pay.</p>
+                }
+                @case ('RETURNING') {
+                  <h2 class="h" id="state">Not delivered</h2>
+                  <p>{{ undelivered(o) }}</p>
+                  <p class="m">It comes back to us, and there is nothing to pay.</p>
                 }
                 @case ('DELIVERED') {
                   <h2 class="h when" id="state"><ui-icon name="tick" /><span>Delivered</span></h2>
@@ -174,8 +180,16 @@ import { arrives, counted, placedOn } from './when';
                 <dd>{{ isZero(t.delivery) ? 'Free' : (t.delivery | rupees) }}</dd>
               </div>
               <div class="door">
-                <dt>To pay in cash</dt>
-                <dd>{{ t.door | rupees }}</dd>
+                @if (o.status === 'CANCELLED' || o.status === 'RETURNING' || o.status === 'BACK') {
+                  <dt>To pay</dt>
+                  <dd>Nothing</dd>
+                } @else if (o.status === 'DELIVERED') {
+                  <dt>Paid in cash</dt>
+                  <dd>{{ t.door | rupees }}</dd>
+                } @else {
+                  <dt>To pay in cash</dt>
+                  <dd>{{ t.door | rupees }}</dd>
+                }
               </div>
             </dl>
             <p class="cash">
@@ -446,10 +460,25 @@ export class OrderScreen {
     SHIPPED: 'With the courier',
     OUT: 'Out for delivery',
     DELIVERED: 'Delivered',
+    RETURNING: 'Not delivered',
   };
 
   protected readonly isZero = isZero;
   protected readonly placedOn = placedOn;
+
+  /** Why the parcel was not delivered, as the courier says it. */
+  protected undelivered(o: OrderPage): string {
+    switch (o.notDelivered) {
+      case 'REFUSED':
+        return 'The courier says the parcel was refused at the door.';
+      case 'AWAY':
+        return 'The courier says nobody was there to take the parcel.';
+      case 'ADDRESS':
+        return 'The courier could not find the address.';
+      default:
+        return 'The courier could not deliver the parcel.';
+    }
+  }
   protected readonly arrives = arrives;
 
   /** Each load is its own: an answer to an older question does not overwrite a newer one. */

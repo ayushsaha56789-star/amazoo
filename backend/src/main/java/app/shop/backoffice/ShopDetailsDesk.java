@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import app.shop.backoffice.Forms.CareDetails;
 import app.shop.backoffice.Forms.ShopDetails;
 import app.shop.backoffice.Forms.ShopDetailsText;
 import app.shop.catalogue.Catalogue;
@@ -22,7 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The details of the shop that its invoices print: who sells, from where, with which GSTIN, where returns go, and the
- * start of every invoice number. Only the owner sees and changes them, and every change is written to the log.
+ * start of every invoice number; and how shoppers reach a person, as the help page shows it. Only the owner sees and
+ * changes them, and every change is written to the log.
  */
 @Service
 class ShopDetailsDesk {
@@ -32,6 +34,17 @@ class ShopDetailsDesk {
      * letter that checks all the others.
      */
     private static final Pattern GSTIN = Pattern.compile("[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]");
+
+    /**
+     * A phone number of India, without its spaces and dashes: a mobile, a landline with its area code, or a toll-free
+     * number.
+     */
+    private static final Pattern PHONE = Pattern.compile("\\+91[1-9][0-9]{9}|0[1-9][0-9]{9}|[6-9][0-9]{9}|18[06]0[0-9]{6,7}");
+
+    private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s.]+(\\.[^@\\s.]+)+");
+
+    static final String NOT_A_PHONE = "Please write a phone number of India, such as 98765 43210, 080 4123 4567 or 1800 123"
+            + " 4567.";
 
     private static final String CHARACTERS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     private static final String AGAIN = " Please copy it again from the GST certificate.";
@@ -93,6 +106,72 @@ class ShopDetailsDesk {
             log.write("shop", 0, "Changed the details of the shop.", changes);
         }
         return details();
+    }
+
+    CareDetails care() {
+        var care = settings.care();
+        return new CareDetails(care.phone(), care.email(), care.hours(), care.officerName(), care.officerDesignation(),
+                care.officerPhone(), care.officerEmail());
+    }
+
+    /**
+     * The rules ask to show the grievance officer with their designation and how to reach them, so a name needs those,
+     * and those need a name. The rest may stay empty.
+     */
+    @Transactional
+    CareDetails changeCare(CareDetails text) {
+        var phone = phone("phone", text.phone());
+        var email = email("email", text.email());
+        var hours = text.hours().strip().replaceAll("\\s+", " ");
+        var officerName = text.officerName().strip().replaceAll("\\s+", " ");
+        var officerDesignation = text.officerDesignation().strip().replaceAll("\\s+", " ");
+        var officerPhone = phone("officerPhone", text.officerPhone());
+        var officerEmail = email("officerEmail", text.officerEmail());
+        if (officerName.isEmpty() && !(officerDesignation + officerPhone + officerEmail).isEmpty()) {
+            throw new Refused("officerName", "Please write the name of the grievance officer.");
+        }
+        if (!officerName.isEmpty() && officerDesignation.isEmpty()) {
+            throw new Refused("officerDesignation", "The rules ask to show what the grievance officer is in the shop."
+                    + " Please write it, such as: Customer care manager.");
+        }
+        if (!officerName.isEmpty() && officerPhone.isEmpty() && officerEmail.isEmpty()) {
+            throw new Refused("officerEmail", "Please write how shoppers reach the grievance officer: an email address,"
+                    + " a phone number, or both.");
+        }
+        var before = care();
+        var changes = new ArrayList<Change>();
+        differ(changes, "Customer care phone", before.phone(), phone);
+        differ(changes, "Customer care email", before.email(), email);
+        differ(changes, "Customer care hours", before.hours(), hours);
+        differ(changes, "Grievance officer", before.officerName(), officerName);
+        differ(changes, "Grievance officer's designation", before.officerDesignation(), officerDesignation);
+        differ(changes, "Grievance officer's phone", before.officerPhone(), officerPhone);
+        differ(changes, "Grievance officer's email", before.officerEmail(), officerEmail);
+        if (!changes.isEmpty()) {
+            settings.change(Map.of("care.phone", phone, "care.email", email, "care.hours", hours, "grievance.name",
+                    officerName, "grievance.designation", officerDesignation, "grievance.phone", officerPhone,
+                    "grievance.email", officerEmail));
+            log.write("shop", 0, "Changed how shoppers reach a person.", changes);
+        }
+        return care();
+    }
+
+    /** A phone number as it was written, with single spaces; empty stays empty. */
+    private static String phone(String field, String text) {
+        var phone = text.strip().replaceAll("\\s+", " ");
+        if (!phone.isEmpty() && !PHONE.matcher(phone.replaceAll("[\\s().-]", "")).matches()) {
+            throw new Refused(field, NOT_A_PHONE);
+        }
+        return phone;
+    }
+
+    /** An email address in small letters; empty stays empty. */
+    private static String email(String field, String text) {
+        var email = text.strip().toLowerCase(Locale.ROOT);
+        if (!email.isEmpty() && !EMAIL.matcher(email).matches()) {
+            throw new Refused(field, "This does not look like an email address, such as help@example.com.");
+        }
+        return email;
     }
 
     /** What is wrong with a GSTIN, in words for people, or null when nothing is. */

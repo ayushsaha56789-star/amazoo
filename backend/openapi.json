@@ -123,6 +123,24 @@
         "required" : [ "date", "day", "label" ],
         "type" : "object"
       },
+      "BackText" : {
+        "properties" : {
+          "damage" : {
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "fine" : {
+            "items" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "fine" ],
+        "type" : "object"
+      },
       "CancelNote" : {
         "properties" : {
           "at" : {
@@ -183,6 +201,47 @@
           }
         },
         "required" : [ "arrival", "colour", "name", "price", "slug", "soldOut", "video" ],
+        "type" : "object"
+      },
+      "CareDetails" : {
+        "properties" : {
+          "email" : {
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "hours" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "officerDesignation" : {
+            "maxLength" : 80,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "officerEmail" : {
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "officerName" : {
+            "maxLength" : 80,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "officerPhone" : {
+            "maxLength" : 30,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "phone" : {
+            "maxLength" : 30,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "hours", "officerDesignation", "officerEmail", "officerName", "officerPhone", "phone" ],
         "type" : "object"
       },
       "CartChange" : {
@@ -745,6 +804,9 @@
             "format" : "date",
             "type" : "string"
           },
+          "cameBack" : {
+            "$ref" : "#/components/schemas/ParcelBack"
+          },
           "cancelReason" : {
             "type" : "string"
           },
@@ -769,6 +831,9 @@
           "number" : {
             "type" : "string"
           },
+          "others" : {
+            "$ref" : "#/components/schemas/OtherParcels"
+          },
           "parcel" : {
             "$ref" : "#/components/schemas/Handed"
           },
@@ -776,7 +841,7 @@
             "type" : "string"
           },
           "status" : {
-            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "CANCELLED", "LAPSED" ],
+            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "RETURNING", "BACK", "CANCELLED", "LAPSED" ],
             "type" : "string"
           },
           "steps" : {
@@ -817,8 +882,12 @@
           "pin" : {
             "type" : "string"
           },
+          "refusals" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "status" : {
-            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "CANCELLED", "LAPSED" ],
+            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "RETURNING", "BACK", "CANCELLED", "LAPSED" ],
             "type" : "string"
           },
           "things" : {
@@ -829,7 +898,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "arrivesOn", "city", "confirmedAt", "name", "number", "phone", "pin", "status", "things", "total" ],
+        "required" : [ "arrivesOn", "city", "confirmedAt", "name", "number", "phone", "pin", "refusals", "status", "things", "total" ],
         "type" : "object"
       },
       "DispatchStep" : {
@@ -839,7 +908,7 @@
             "type" : "string"
           },
           "step" : {
-            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "CANCELLED", "LAPSED" ],
+            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "RETURNING", "BACK", "CANCELLED", "LAPSED" ],
             "type" : "string"
           }
         },
@@ -934,6 +1003,42 @@
           }
         },
         "required" : [ "at", "courier", "tracking" ],
+        "type" : "object"
+      },
+      "Help" : {
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "careEmail" : {
+            "type" : "string"
+          },
+          "careHours" : {
+            "type" : "string"
+          },
+          "carePhone" : {
+            "type" : "string"
+          },
+          "gstin" : {
+            "type" : "string"
+          },
+          "officerDesignation" : {
+            "type" : "string"
+          },
+          "officerEmail" : {
+            "type" : "string"
+          },
+          "officerName" : {
+            "type" : "string"
+          },
+          "officerPhone" : {
+            "type" : "string"
+          },
+          "seller" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "address", "careEmail", "careHours", "carePhone", "gstin", "officerDesignation", "officerEmail", "officerName", "officerPhone", "seller" ],
         "type" : "object"
       },
       "Image" : {
@@ -1320,6 +1425,21 @@
         },
         "type" : "object"
       },
+      "NotDeliveredText" : {
+        "properties" : {
+          "reason" : {
+            "enum" : [ "REFUSED", "AWAY", "ADDRESS", "OTHER" ],
+            "type" : "string"
+          },
+          "words" : {
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "reason" ],
+        "type" : "object"
+      },
       "OnlyPassword" : {
         "properties" : {
           "password" : {
@@ -1417,6 +1537,10 @@
             },
             "type" : "array"
           },
+          "notDelivered" : {
+            "enum" : [ "REFUSED", "AWAY", "ADDRESS", "OTHER" ],
+            "type" : "string"
+          },
           "number" : {
             "type" : "string"
           },
@@ -1441,7 +1565,7 @@
             "$ref" : "#/components/schemas/ReturnNote"
           },
           "status" : {
-            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "CANCELLED", "LAPSED" ],
+            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "RETURNING", "BACK", "CANCELLED", "LAPSED" ],
             "type" : "string"
           },
           "total" : {
@@ -1459,6 +1583,20 @@
           }
         },
         "required" : [ "address", "arrival", "canCancel", "canReturn", "lines", "number", "payment", "phone", "placedAt", "status", "total", "track" ],
+        "type" : "object"
+      },
+      "OtherParcels" : {
+        "properties" : {
+          "back" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "refused" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "back", "refused" ],
         "type" : "object"
       },
       "PaidRow" : {
@@ -1503,6 +1641,37 @@
           }
         },
         "required" : [ "at", "courier", "tracking" ],
+        "type" : "object"
+      },
+      "ParcelBack" : {
+        "properties" : {
+          "at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "damage" : {
+            "type" : "string"
+          },
+          "fine" : {
+            "items" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "type" : "array"
+          },
+          "reason" : {
+            "enum" : [ "REFUSED", "AWAY", "ADDRESS", "OTHER" ],
+            "type" : "string"
+          },
+          "words" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "damage", "fine", "reason", "words" ],
         "type" : "object"
       },
       "Password" : {
@@ -1786,7 +1955,7 @@
             "type" : "string"
           },
           "status" : {
-            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "CANCELLED", "LAPSED" ],
+            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "RETURNING", "BACK", "CANCELLED", "LAPSED" ],
             "type" : "string"
           },
           "total" : {
@@ -2616,7 +2785,7 @@
             "type" : "integer"
           },
           "step" : {
-            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "CANCELLED", "LAPSED" ],
+            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "RETURNING", "BACK", "CANCELLED", "LAPSED" ],
             "type" : "string"
           }
         },
@@ -2761,7 +2930,7 @@
             "type" : "boolean"
           },
           "step" : {
-            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "CANCELLED", "LAPSED" ],
+            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "RETURNING", "BACK", "CANCELLED", "LAPSED" ],
             "type" : "string"
           }
         },
@@ -3602,6 +3771,42 @@
         "tags" : [ "dispatch-controller" ]
       }
     },
+    "/api/admin/orders/{number}/back" : {
+      "post" : {
+        "operationId" : "back",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BackText"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DispatchOrder"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dispatch-controller" ]
+      }
+    },
     "/api/admin/orders/{number}/cancel" : {
       "post" : {
         "operationId" : "cancel_1",
@@ -3709,6 +3914,42 @@
                 "schema" : {
                   "format" : "byte",
                   "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dispatch-controller" ]
+      }
+    },
+    "/api/admin/orders/{number}/not-delivered" : {
+      "post" : {
+        "operationId" : "notDelivered",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NotDeliveredText"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DispatchOrder"
                 }
               }
             },
@@ -4743,6 +4984,50 @@
         "tags" : [ "shop-details-controller" ]
       }
     },
+    "/api/admin/shop-details/help" : {
+      "get" : {
+        "operationId" : "care",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CareDetails"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "shop-details-controller" ]
+      },
+      "put" : {
+        "operationId" : "changeCare",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CareDetails"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CareDetails"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "shop-details-controller" ]
+      }
+    },
     "/api/admin/staff" : {
       "get" : {
         "operationId" : "staff",
@@ -5352,6 +5637,24 @@
           }
         },
         "tags" : [ "order-controller" ]
+      }
+    },
+    "/api/shop/help" : {
+      "get" : {
+        "operationId" : "help",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Help"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "storefront-controller" ]
       }
     },
     "/api/shop/me" : {

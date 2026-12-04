@@ -130,9 +130,21 @@ nav a[aria-current],
 }
 footer {
   border-top: 1px solid var(--line);
-  padding-block: 24px 40px;
+  padding-block: 16px 40px;
   color: var(--mut);
   font-size: 14px;
+}
+footer .in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 24px;
+}
+footer .lk {
+  color: var(--ink);
+}
+footer p {
+  margin: 0;
 }
 
 @media (hover: hover) {

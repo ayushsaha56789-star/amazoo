@@ -13,6 +13,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import app.shop.cart.Carts;
 import app.shop.customer.Codes;
@@ -126,13 +127,14 @@ class Checkout {
      * One order, as its shopper sees it. "track" is the way of a confirmed order, from confirmed to delivered; it is
      * empty for one that was never confirmed. "canCancel" says the shopper may still cancel it. A delivered order can
      * be sent back until "returnBy", when "canReturn" says so; "returning" is its return. "invoice" is the number of
-     * its invoice, made when it was packed, to download.
+     * its invoice, made when it was packed, to download. "notDelivered" says why the courier could not deliver it, when
+     * it could not: then "track" goes as far as the parcel went, and ends with it coming back.
      */
     record OrderPage(String number, Orders.Status status, Instant placedAt, @Nullable Instant until, String phone,
             AddressForm address, List<OrderLine> lines, Money total, Arrival arrival, String payment,
             List<TrackStep> track, @Nullable Parcel parcel, @Nullable CancelNote cancelled, boolean canCancel,
             @Nullable LocalDate returnBy, boolean canReturn, @Nullable ReturnNote returning,
-            @Nullable String invoice) {}
+            @Nullable String invoice, Orders.@Nullable Undelivered notDelivered) {}
 
     private static final List<Orders.Status> WAY = List.of(Orders.Status.CONFIRMED, Orders.Status.PACKED,
             Orders.Status.SHIPPED, Orders.Status.OUT, Orders.Status.DELIVERED);
@@ -335,7 +337,8 @@ class Checkout {
                 storefront.arrival(order.arrivesOn()), "Cash on delivery", track(order), parcel(order),
                 note(order), order.status().cancellable(), returns.lastDay(order),
                 back == null && returns.inTime(order), back == null ? null : note(back),
-                invoice == null ? null : invoice.number());
+                invoice == null ? null : invoice.number(),
+                order.cameBack() == null ? null : order.cameBack().reason());
     }
 
     /** The shopper cancels their order, while it is still in the shop. */
@@ -374,10 +377,16 @@ class Checkout {
         if (!order.status().confirmed()) {
             return List.of();
         }
-        return WAY.stream().map(step -> {
+        var way = WAY.stream().map(step -> {
             var at = step == Orders.Status.CONFIRMED ? order.confirmedAt() : order.at(step);
             return new TrackStep(step, at != null, at);
-        }).toList();
+        });
+        if (!order.status().undelivered()) {
+            return way.toList();
+        }
+        // not delivered: as far as the parcel went, and then on its way back
+        return Stream.concat(way.filter(TrackStep::done),
+                Stream.of(new TrackStep(Orders.Status.RETURNING, true, order.at(Orders.Status.RETURNING)))).toList();
     }
 
     private static @Nullable Parcel parcel(Orders.Order order) {

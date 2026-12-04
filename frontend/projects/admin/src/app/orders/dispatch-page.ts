@@ -1,14 +1,20 @@
-import { Component, computed, inject, input, resource, signal } from '@angular/core';
+import { afterNextRender, Component, computed, inject, Injector, input, resource, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { DispatchOrder } from 'ui';
+import type { DispatchOrder, OtherParcels, ParcelBack } from 'ui';
 
-import { about, Server, why } from '../core/server';
+import { Refused, Server, why } from '../core/server';
 import { when } from '../core/time';
-import { STEP_NAMES } from './steps';
+import { STEP_NAMES, UNDELIVERED } from './steps';
 
 type Next = 'packed' | 'shipped' | 'out' | 'delivered';
 
-/** One order: what to pack, where it goes, and the one button for its next step. */
+/** The boxes of the forms below that the server may say something about, each under its box. */
+const FIELDS = ['courier', 'tracking', 'link', 'reason', 'words', 'fine', 'damage'];
+
+/**
+ * One order: what to pack, where it goes, and the one button for its next step. A parcel the courier could not hand
+ * over comes back: the staff say why, and check it when it is back.
+ */
 @Component({
   selector: 'admin-dispatch-page',
   imports: [RouterLink],
@@ -20,7 +26,30 @@ type Next = 'packed' | 'shipped' | 'out' | 'delivered';
         <p class="err" role="alert">{{ trouble() }}</p>
       }
       @if (shown(); as o) {
-        <p class="state"><b>{{ names[o.status] }}</b> · {{ o.total }} to collect in cash</p>
+        @let w = wrong();
+        @let undelivered = o.status === 'RETURNING' || o.status === 'BACK';
+        <p class="state"><b>{{ names[o.status] }}</b> · {{ due(o) }}</p>
+        @if (o.others; as x) {
+          <p class="warn"><b>Please note:</b> {{ before(x) }}</p>
+        }
+
+        @if (o.cameBack; as b) {
+          <section class="panel" aria-labelledby="back">
+            <h2 class="h" id="back">Not delivered</h2>
+            <p>{{ reasons[b.reason] }}, as the courier says · {{ when(b.at) }}</p>
+            @if (b.words) {
+              <p>Written down: {{ b.words }}</p>
+            }
+            @if (b.checkedAt) {
+              <p>Checked {{ when(b.checkedAt) }}: {{ shelved(o, b) }}</p>
+              @if (b.damage) {
+                <p>Not fine: {{ b.damage }}</p>
+              }
+            } @else {
+              <p class="m">On its way back to the shop. Nothing is to be paid.</p>
+            }
+          </section>
+        }
 
         <section class="panel" aria-labelledby="pack">
           <h2 class="h" id="pack">What to pack</h2>
@@ -59,6 +88,8 @@ type Next = 'packed' | 'shipped' | 'out' | 'delivered';
               Invoice {{ o.invoice }}.
               @if (o.status === 'CANCELLED') {
                 It stays, marked cancelled: the order was cancelled after packing.
+              } @else if (undelivered) {
+                It stays, marked cancelled: the parcel was not delivered.
               } @else {
                 The invoice goes in the box, the label on it: 4 by 6 inches, for a label printer.
               }
@@ -88,14 +119,36 @@ type Next = 'packed' | 'shipped' | 'out' | 'delivered';
             @case ('PACKED') {
               <form class="grid" novalidate (submit)="ship($event)">
                 <label class="l" for="courier">Courier</label>
-                <input id="courier" class="field-in" name="courier" value="Shiprocket" />
+                <input
+                  id="courier"
+                  class="field-in"
+                  name="courier"
+                  value="Shiprocket"
+                  [attr.aria-invalid]="w['courier'] ? true : null"
+                  aria-describedby="courier-said"
+                />
+                <p class="err said" id="courier-said">{{ w['courier'] }}</p>
                 <label class="l" for="tracking">Parcel number (AWB)</label>
-                <input id="tracking" class="field-in" name="tracking" autocomplete="off" />
+                <input
+                  id="tracking"
+                  class="field-in"
+                  name="tracking"
+                  autocomplete="off"
+                  [attr.aria-invalid]="w['tracking'] ? true : null"
+                  aria-describedby="tracking-said"
+                />
+                <p class="err said" id="tracking-said">{{ w['tracking'] }}</p>
                 <label class="l" for="link">Link to follow it (if there is one)</label>
-                <input id="link" class="field-in" name="link" type="url" placeholder="https://" />
-                @if (wrong(); as w) {
-                  <p class="err" role="alert">{{ w }}</p>
-                }
+                <input
+                  id="link"
+                  class="field-in"
+                  name="link"
+                  type="url"
+                  placeholder="https://"
+                  [attr.aria-invalid]="w['link'] ? true : null"
+                  aria-describedby="link-said"
+                />
+                <p class="err said" id="link-said">{{ w['link'] }}</p>
                 <button class="btn p" [disabled]="busy()">Handed to the courier</button>
               </form>
             }
@@ -107,17 +160,90 @@ type Next = 'packed' | 'shipped' | 'out' | 'delivered';
                 Delivered, cash collected
               </button>
             }
+            @case ('RETURNING') {
+              <form class="grid" novalidate (submit)="checked($event, o)">
+                <p>When the parcel is back, open it and check each thing. What is fine goes back on the shelf.</p>
+                @for (l of o.lines; track $index) {
+                  <label class="l" [for]="'fine-' + $index">
+                    {{ l.quantity }} × {{ l.name }}@if (l.colour) {, {{ l.colour }}}@if (l.size) {, size {{ l.size }}}:
+                    how many are fine?
+                  </label>
+                  <select
+                    class="field-in"
+                    [id]="'fine-' + $index"
+                    [name]="'fine-' + $index"
+                    [attr.aria-invalid]="w['fine'] ? true : null"
+                    aria-describedby="fine-said"
+                  >
+                    @for (n of upTo(l.quantity); track n) {
+                      <option [value]="n" [selected]="n === l.quantity">{{ n }}</option>
+                    }
+                  </select>
+                }
+                <p class="err said" id="fine-said">{{ w['fine'] }}</p>
+                <label class="l" for="damage">What was missing or not fine? (only when something was)</label>
+                <input
+                  id="damage"
+                  class="field-in"
+                  name="damage"
+                  maxlength="300"
+                  autocomplete="off"
+                  [attr.aria-invalid]="w['damage'] ? true : null"
+                  aria-describedby="damage-said"
+                />
+                <p class="err said" id="damage-said">{{ w['damage'] }}</p>
+                <button class="btn p" [disabled]="busy()">Checked: back in the shop</button>
+              </form>
+            }
             @default {
               <p class="m">Nothing more to do.</p>
             }
           }
+          @if (o.status === 'SHIPPED' || o.status === 'OUT') {
+            <form class="grid other" novalidate (submit)="notDelivered($event)">
+              <fieldset class="whys">
+                <legend class="l">Not delivered? Choose why, as the courier says it</legend>
+                @for (r of reasonKeys; track r) {
+                  <label class="tick">
+                    <input
+                      type="radio"
+                      name="why"
+                      [value]="r"
+                      [attr.aria-invalid]="w['reason'] ? true : null"
+                      aria-describedby="why-said"
+                    />
+                    <span>{{ reasons[r] }}</span>
+                  </label>
+                }
+              </fieldset>
+              <p class="err said" id="why-said">{{ w['reason'] }}</p>
+              <label class="l" for="words">What the courier said (only the shop reads it; needed for another reason)</label>
+              <input
+                id="words"
+                class="field-in"
+                name="words"
+                maxlength="300"
+                autocomplete="off"
+                [attr.aria-invalid]="w['words'] ? true : null"
+                aria-describedby="words-said"
+              />
+              <p class="err said" id="words-said">{{ w['words'] }}</p>
+              <button class="btn" [disabled]="busy()">Not delivered: it comes back</button>
+            </form>
+          }
           @if (o.status === 'CONFIRMED' || o.status === 'PACKED') {
-            <form class="grid cancel" novalidate (submit)="cancel($event)">
+            <form class="grid other" novalidate (submit)="cancel($event)">
               <label class="l" for="reason">Cancel it? Write why: the shopper reads this in a text.</label>
-              <input id="reason" class="field-in" name="reason" maxlength="300" autocomplete="off" />
-              @if (wrongReason(); as w) {
-                <p class="err" role="alert">{{ w }}</p>
-              }
+              <input
+                id="reason"
+                class="field-in"
+                name="reason"
+                maxlength="300"
+                autocomplete="off"
+                [attr.aria-invalid]="w['reason'] ? true : null"
+                aria-describedby="reason-said"
+              />
+              <p class="err said" id="reason-said">{{ w['reason'] }}</p>
               <button class="btn" [disabled]="busy()">Cancel the order</button>
             </form>
           }
@@ -156,8 +282,35 @@ type Next = 'packed' | 'shipped' | 'out' | 'delivered';
       gap: 6px;
       max-width: 420px;
     }
-    .cancel {
+    .other {
       margin-top: 24px;
+    }
+    .said:empty {
+      display: none;
+    }
+    .whys {
+      display: grid;
+    }
+    .tick {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      cursor: pointer;
+    }
+    .tick input {
+      width: 20px;
+      height: 20px;
+      flex: none;
+      margin: 0;
+      accent-color: var(--acc);
+    }
+    .warn {
+      padding: 10px 14px;
+      border: 1px solid var(--line);
+      border-left: 6px solid var(--pop);
+      border-radius: var(--radius);
+      background: var(--s2);
     }
     .files {
       display: flex;
@@ -174,13 +327,16 @@ export class DispatchPage {
   readonly number = input.required<string>();
 
   private readonly server = inject(Server);
+  private readonly injector = inject(Injector);
 
   protected readonly names = STEP_NAMES;
+  protected readonly reasons = UNDELIVERED;
+  protected readonly reasonKeys = Object.keys(UNDELIVERED);
   protected readonly when = when;
   protected readonly busy = signal(false);
   protected readonly failed = signal('');
-  protected readonly wrong = signal('');
-  protected readonly wrongReason = signal('');
+  /** What the server said of each box, such as {tracking: "…"}. */
+  protected readonly wrong = signal<Readonly<Record<string, string>>>({});
 
   protected readonly order = resource({
     params: () => this.number(),
@@ -196,41 +352,92 @@ export class DispatchPage {
     return `/api/admin/orders/${encodeURIComponent(number)}/${which}`;
   }
 
+  /** What the courier collects at the door, or why nothing. */
+  protected due(o: DispatchOrder): string {
+    return o.status === 'RETURNING' || o.status === 'BACK'
+      ? 'not delivered, so there is no cash to collect'
+      : `${o.total} to collect in cash`;
+  }
+
+  /** What came back before for the same mobile number, so that whoever packs or sends it knows. */
+  protected before(x: OtherParcels): string {
+    if (x.back === 1) {
+      return x.refused
+        ? 'Another parcel for this mobile number came back: it was refused at the door.'
+        : 'Another parcel for this mobile number came back: it was not delivered.';
+    }
+    if (!x.refused) return `${x.back} other parcels for this mobile number came back: they were not delivered.`;
+    if (x.refused === x.back) return `${x.back} other parcels for this mobile number came back: all were refused at the door.`;
+    return `${x.back} other parcels for this mobile number came back, ${x.refused} of them refused at the door.`;
+  }
+
+  /** "1 of 2 things back on the shelf." */
+  protected shelved(o: DispatchOrder, b: ParcelBack): string {
+    const all = o.lines.reduce((sum, l) => sum + l.quantity, 0);
+    const fine = b.fine.reduce((sum, n) => sum + n, 0);
+    return `${fine} of ${all} ${all === 1 ? 'thing' : 'things'} back on the shelf.`;
+  }
+
+  /** 0, 1, … up to n: how many of a thing can be fine. */
+  protected upTo(n: number): number[] {
+    return Array.from({ length: n + 1 }, (_, i) => i);
+  }
+
   protected move(step: Exclude<Next, 'shipped'>): Promise<void> {
     return this.send(`/${step}`, {});
   }
 
   protected ship(event: Event): Promise<void> {
-    event.preventDefault();
-    const f = (event.target as HTMLFormElement).elements;
-    const value = (name: string) => (f.namedItem(name) as HTMLInputElement).value.trim();
+    const value = this.values(event);
     return this.send('/shipped', { courier: value('courier'), tracking: value('tracking'), link: value('link') || null });
   }
 
   protected cancel(event: Event): Promise<void> {
+    const value = this.values(event);
+    return this.send('/cancel', { reason: value('reason') });
+  }
+
+  protected notDelivered(event: Event): Promise<void> {
+    const value = this.values(event);
+    const chosen = (event.target as HTMLFormElement).querySelector<HTMLInputElement>('input[name="why"]:checked');
+    return this.send('/not-delivered', { reason: chosen?.value ?? null, words: value('words') || null });
+  }
+
+  protected checked(event: Event, o: DispatchOrder): Promise<void> {
+    const value = this.values(event);
+    return this.send('/back', { fine: o.lines.map((_, i) => Number(value(`fine-${i}`))), damage: value('damage') || null });
+  }
+
+  private values(event: Event): (name: string) => string {
     event.preventDefault();
-    const reason = ((event.target as HTMLFormElement).elements.namedItem('reason') as HTMLInputElement).value.trim();
-    return this.send('/cancel', { reason });
+    const f = (event.target as HTMLFormElement).elements;
+    return (name) => ((f.namedItem(name) as HTMLInputElement | HTMLSelectElement | null)?.value ?? '').trim();
   }
 
   private async send(path: string, body: unknown): Promise<void> {
+    if (this.busy()) return;
     this.busy.set(true);
     this.failed.set('');
-    this.wrong.set('');
-    this.wrongReason.set('');
+    this.wrong.set({});
     try {
       this.moved.set(
         await this.server.send<DispatchOrder>('POST', `/api/admin/orders/${encodeURIComponent(this.number())}${path}`, body),
       );
     } catch (e) {
-      const field =
-        about(e, 'courier') || about(e, 'tracking') || about(e, 'link');
-      const reason = about(e, 'reason');
-      if (field) this.wrong.set(field);
-      else if (reason) this.wrongReason.set(reason);
-      else this.failed.set(why(e));
-      this.order.reload();
-      this.moved.set(undefined);
+      const at = e instanceof Refused ? Object.entries(e.fields).filter(([name]) => FIELDS.includes(name)) : [];
+      if (at.length) {
+        // each mistake under its box, and the first of those boxes gets the focus
+        this.wrong.set(Object.fromEntries(at));
+        afterNextRender(
+          { write: () => document.querySelector<HTMLElement>('.act [aria-invalid="true"]')?.focus() },
+          { injector: this.injector },
+        );
+      } else {
+        // it may have moved on meanwhile: say what went wrong, and show it as it is now
+        this.failed.set(why(e));
+        this.order.reload();
+        this.moved.set(undefined);
+      }
     } finally {
       this.busy.set(false);
     }

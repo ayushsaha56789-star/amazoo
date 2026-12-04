@@ -68,6 +68,18 @@ public class Settings {
                 text("seller.return-address"));
     }
 
+    /**
+     * How shoppers reach a person: customer care, and the grievance officer that the e-commerce rules ask for. Each may
+     * be empty until the owner writes it.
+     */
+    public record Care(String phone, String email, String hours, String officerName, String officerDesignation,
+            String officerPhone, String officerEmail) {}
+
+    public Care care() {
+        return new Care(text("care.phone"), text("care.email"), text("care.hours"), text("grievance.name"),
+                text("grievance.designation"), text("grievance.phone"), text("grievance.email"));
+    }
+
     /** The start of every invoice number: AZ. */
     public String invoicePrefix() {
         return text("invoice.prefix");

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpMethod.PUT;
 
 import app.shop.ShopTest;
+import app.shop.backoffice.Forms.CareDetails;
 import app.shop.backoffice.Forms.ShopDetailsText;
 import app.shop.settings.Settings;
 import app.shop.staff.ActivityLog;
@@ -17,7 +18,10 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
-/** The details of the shop that its invoices print, as the owner writes them. Every test is undone after it. */
+/**
+ * The details of the shop that its invoices print, and how shoppers reach a person, as the owner writes them. Every
+ * test is undone after it.
+ */
 @ShopTest
 @Transactional
 class ShopDetailsTests {
@@ -108,6 +112,76 @@ class ShopDetailsTests {
         // without a GSTIN the invoices name the shop, so nothing else is needed
         var plain = owner.put("/shop-details", details("", "", "", "AZ"));
         assertThat(plain.get("gstin").asString()).isEmpty();
+    }
+
+    static CareDetails care(String officerName, String officerDesignation, String officerPhone, String officerEmail) {
+        return new CareDetails("", "", "", officerName, officerDesignation, officerPhone, officerEmail);
+    }
+
+    @Test
+    void theOwnerWritesHowShoppersReachAPersonAndTheHelpPageShowsIt() {
+        var before = owner.get("/shop-details/help");
+        var saved = owner.put("/shop-details/help", new CareDetails(" +91 80  4123 4567 ", " Help@Zq.Example ",
+                " Monday to Saturday,  10 am to 6 pm ", "  Asha   Rao ", " Customer care  manager ", " 98765-43210 ", ""));
+        assertThat(saved.get("phone").asString()).isEqualTo("+91 80 4123 4567");
+        assertThat(saved.get("email").asString()).isEqualTo("help@zq.example");
+        assertThat(saved.get("hours").asString()).isEqualTo("Monday to Saturday, 10 am to 6 pm");
+        assertThat(saved.get("officerName").asString()).isEqualTo("Asha Rao");
+        assertThat(saved.get("officerDesignation").asString()).isEqualTo("Customer care manager");
+        assertThat(saved.get("officerPhone").asString()).isEqualTo("98765-43210");
+        assertThat(saved.get("officerEmail").asString()).isEmpty();
+
+        var entries = log.read(null, "shop", 0L, null);
+        assertThat(entries).first().satisfies(e -> {
+            assertThat(e.sentence()).isEqualTo("Changed how shoppers reach a person.");
+            assertThat(e.changes()).contains(
+                    new Change("Grievance officer", Phrases.brief(before.get("officerName").asString()), "Asha Rao"),
+                    new Change("Customer care email", Phrases.brief(before.get("email").asString()), "help@zq.example"));
+        });
+
+        // shoppers see it on the help page, with the name of the shop until the owner writes the legal name
+        var answer = mvc.get().uri("/api/shop/help").exchange();
+        assertThat(answer).hasStatusOk();
+        var help = json.readTree(answer.getResponse().getContentAsByteArray());
+        var legalName = settings.seller().legalName();
+        assertThat(help.get("seller").asString()).isEqualTo(legalName.isEmpty() ? settings.shopName() : legalName);
+        assertThat(help.get("carePhone").asString()).isEqualTo("+91 80 4123 4567");
+        assertThat(help.get("careHours").asString()).isEqualTo("Monday to Saturday, 10 am to 6 pm");
+        assertThat(help.get("officerName").asString()).isEqualTo("Asha Rao");
+        assertThat(help.get("officerPhone").asString()).isEqualTo("98765-43210");
+
+        // the same again changes nothing, and writes nothing
+        owner.put("/shop-details/help", new CareDetails("+91 80 4123 4567", "help@zq.example",
+                "Monday to Saturday, 10 am to 6 pm", "Asha Rao", "Customer care manager", "98765-43210", ""));
+        assertThat(log.read(null, "shop", 0L, null)).hasSameSizeAs(entries);
+    }
+
+    @Test
+    void aGrievanceOfficerNeedsANameADesignationAndAWayToReachThem() {
+        assertThat(owner.refused(PUT, "/shop-details/help", care("", "Customer care manager", "", ""), "officerName"))
+                .isEqualTo("Please write the name of the grievance officer.");
+        assertThat(owner.refused(PUT, "/shop-details/help", care("", "", "", "asha@zq.example"), "officerName"))
+                .isEqualTo("Please write the name of the grievance officer.");
+        assertThat(owner.refused(PUT, "/shop-details/help", care("Asha Rao", " ", "98765 43210", ""), "officerDesignation"))
+                .startsWith("The rules ask to show what the grievance officer is in the shop.");
+        assertThat(owner.refused(PUT, "/shop-details/help", care("Asha Rao", "Manager", "", ""), "officerEmail"))
+                .startsWith("Please write how shoppers reach the grievance officer");
+        assertThat(owner.refused(PUT, "/shop-details/help", care("Asha Rao", "Manager", "", "asha at zq"), "officerEmail"))
+                .isEqualTo("This does not look like an email address, such as help@example.com.");
+        assertThat(owner.refused(PUT, "/shop-details/help", care("Asha Rao", "Manager", "12345", ""), "officerPhone"))
+                .isEqualTo(ShopDetailsDesk.NOT_A_PHONE);
+        assertThat(owner.refused(PUT, "/shop-details/help",
+                new CareDetails("5876543210", "", "", "", "", "", ""), "phone")).isEqualTo(ShopDetailsDesk.NOT_A_PHONE);
+
+        // phones of India as people write them: mobiles, landlines with their area code, and toll-free numbers
+        for (var phone : new String[] {"98765 43210", "+91 98765 43210", "+91-80-4123-4567", "080 4123 4567",
+                "(080) 41234567", "1800 123 4567", "1800-180-1551"}) {
+            assertThat(owner.put("/shop-details/help", new CareDetails(phone, "", "", "", "", "", ""))
+                    .get("phone").asString()).isEqualTo(phone);
+        }
+        // everything may be empty until the owner writes it
+        assertThat(owner.put("/shop-details/help", new CareDetails("", "", "", "", "", "", "")).get("phone").asString())
+                .isEmpty();
     }
 
     @Test

@@ -44,6 +44,7 @@ import app.shop.storefront.Views.Choice;
 import app.shop.storefront.Views.Clip;
 import app.shop.storefront.Views.Colour;
 import app.shop.storefront.Views.Department;
+import app.shop.storefront.Views.Help;
 import app.shop.storefront.Views.LabelLine;
 import app.shop.storefront.Views.Money;
 import app.shop.storefront.Views.Picture;
@@ -111,6 +112,14 @@ class Storefront {
 
     Place place(String pin) {
         return place(delivery.area(pin));
+    }
+
+    Help help() {
+        var seller = settings.seller();
+        var care = settings.care();
+        return new Help(seller.legalName().isEmpty() ? settings.shopName() : seller.legalName(), seller.address(),
+                seller.gstin(), care.phone(), care.email(), care.hours(), care.officerName(), care.officerDesignation(),
+                care.officerPhone(), care.officerEmail());
     }
 
     Wall wall(Ask ask, @Nullable String pin) {

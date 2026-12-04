@@ -1,5 +1,5 @@
 import { inject, Service, signal } from '@angular/core';
-import type { Place, ProductPage, Reels, ShopInfo, Wall } from 'ui';
+import type { Help, Place, ProductPage, Reels, ShopInfo, Wall } from 'ui';
 
 import { address, type Asked } from '../search/asked';
 import { Api } from './api';
@@ -71,6 +71,11 @@ export class Shop {
     );
     const reels = new Map(all.flatMap((v) => v.reels).map((r) => [r.card.slug, r]));
     return { reels: [...reels.values()], more: all[pages - 1].more, start, pages };
+  }
+
+  /** Who sells and how to reach a person, for the help page. */
+  help(): Promise<Help> {
+    return this.api.get('/api/shop/help');
   }
 
   place(pin: string): Promise<Place> {

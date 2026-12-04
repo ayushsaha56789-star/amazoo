@@ -301,8 +301,9 @@ final class InvoicePaper {
         var notes = new ArrayList<String>();
         var cancelled = bill.invoice().cancelledAt();
         if (cancelled != null) {
-            notes.add("This invoice was cancelled on " + day(cancelled) + ": the order was cancelled before it left the"
-                    + " shop, and nothing is to be paid.");
+            notes.add("This invoice was cancelled on " + day(cancelled) + (bill.order().status().undelivered()
+                    ? ": the parcel was not delivered and came back to the shop, and nothing is to be paid."
+                    : ": the order was cancelled before it left the shop, and nothing is to be paid."));
         }
         if (bill.invoice().taxed()) {
             notes.add("The prices include GST.");

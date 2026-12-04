@@ -7,7 +7,7 @@ import {
   type UrlMatchResult,
   type UrlSegment,
 } from '@angular/router';
-import type { ProductPage, Reel } from 'ui';
+import type { Help, ProductPage, Reel } from 'ui';
 
 import { Account } from './core/account';
 import { Refused } from './core/api';
@@ -61,6 +61,8 @@ const wallTitle: ResolveFn<string> = (route) => {
   const department = info?.departments.find((d) => d.slug === route.params['department']);
   return [asked(route.queryParamMap).q, department?.name, info?.name ?? 'Shop'].filter(Boolean).join(' - ');
 };
+
+const help: ResolveFn<Help> = () => inject(Shop).help();
 
 const product: ResolveFn<ProductPage | null> = (route) => orNothing(inject(Shop).product(route.params['slug']));
 
@@ -136,6 +138,12 @@ export const routes: Routes = [
     path: 'account',
     loadComponent: () => import('./account/page').then((m) => m.AccountScreen),
     title: accountTitle,
+  },
+  {
+    path: 'help',
+    loadComponent: () => import('./pages/help').then((m) => m.HelpScreen),
+    resolve: { help },
+    title: titled('Help and contact'),
   },
   {
     path: 'trouble',

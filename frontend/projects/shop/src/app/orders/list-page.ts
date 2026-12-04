@@ -76,8 +76,25 @@ const PHOTOS = 4;
                 }
               </div>
               <p class="when">
-                <ui-icon name="van" />
-                <span>{{ arrives(o.arrival.date) }} <b>{{ o.arrival.label }}</b></span>
+                @switch (o.status) {
+                  @case ('DELIVERED') {
+                    <ui-icon name="tick" />
+                    <span>Delivered</span>
+                  }
+                  @case ('CANCELLED') {
+                    <span>Cancelled: nothing to pay</span>
+                  }
+                  @case ('RETURNING') {
+                    <span>Not delivered: nothing to pay</span>
+                  }
+                  @case ('BACK') {
+                    <span>Not delivered: nothing to pay</span>
+                  }
+                  @default {
+                    <ui-icon name="van" />
+                    <span>{{ arrives(o.arrival.date) }} <b>{{ o.arrival.label }}</b></span>
+                  }
+                }
               </p>
             </li>
           }

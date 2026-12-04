@@ -24,6 +24,14 @@ final class Views {
 
     record Place(String pin, String name) {}
 
+    /**
+     * Who runs the shop and how to reach a person, as the help page shows it: the seller's legal name (or the shop's,
+     * until there is one), its address and GSTIN, customer care, and the grievance officer that the e-commerce rules ask
+     * for. What the owner has not written yet is empty.
+     */
+    record Help(String seller, String address, String gstin, String carePhone, String careEmail, String careHours,
+            String officerName, String officerDesignation, String officerPhone, String officerEmail) {}
+
     record Department(String slug, String name) {}
 
     /**

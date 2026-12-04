@@ -8,6 +8,7 @@ import app.shop.messages.Outbox;
 import app.shop.orders.Orders.By;
 import app.shop.orders.Orders.Order;
 import app.shop.orders.Orders.Shipment;
+import app.shop.orders.Orders.Undelivered;
 import app.shop.orders.Returns.Return;
 import app.shop.platform.Rupees;
 import app.shop.settings.Settings;
@@ -15,8 +16,9 @@ import app.shop.settings.Settings;
 import org.springframework.stereotype.Component;
 
 /**
- * The texts a shopper gets as an order goes on: placed, on its way, out for delivery, delivered or cancelled; and as a
- * return goes on. Where the money of a return goes is only ever said masked.
+ * The texts a shopper gets as an order goes on: placed, on its way, out for delivery, delivered, not delivered or
+ * cancelled; and as a return goes on. Where the money of a return goes is only ever said masked. What the staff wrote
+ * about a parcel that was not delivered is never sent: only why, as the courier says.
  */
 @Component
 class OrderTexts {
@@ -50,6 +52,16 @@ class OrderTexts {
 
     void delivered(Order o) {
         send(o, "order " + o.shown() + " was delivered. Thank you for shopping with us!");
+    }
+
+    void notDelivered(Order o, Undelivered reason) {
+        var why = switch (reason) {
+            case REFUSED -> " was not delivered: the courier says it was refused at the door.";
+            case AWAY -> " was not delivered: the courier says nobody was there to take it.";
+            case ADDRESS -> " was not delivered: the courier could not find the address.";
+            case OTHER -> " could not be delivered.";
+        };
+        send(o, "order " + o.shown() + why + " It comes back to us, and there is nothing to pay.");
     }
 
     void cancelled(Order o, By by, String reason) {

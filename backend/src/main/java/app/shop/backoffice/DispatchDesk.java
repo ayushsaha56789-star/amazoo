@@ -1,8 +1,10 @@
 package app.shop.backoffice;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Locale;
 
+import app.shop.backoffice.DispatchController.BackText;
 import app.shop.backoffice.DispatchController.DispatchLine;
 import app.shop.backoffice.DispatchController.DispatchList;
 import app.shop.backoffice.DispatchController.DispatchOrder;
@@ -10,13 +12,18 @@ import app.shop.backoffice.DispatchController.DispatchRow;
 import app.shop.backoffice.DispatchController.DispatchStep;
 import app.shop.backoffice.DispatchController.HandOver;
 import app.shop.backoffice.DispatchController.Handed;
+import app.shop.backoffice.DispatchController.NotDeliveredText;
+import app.shop.backoffice.DispatchController.OtherParcels;
+import app.shop.backoffice.DispatchController.ParcelBack;
 import app.shop.backoffice.DispatchController.ShipTo;
 import app.shop.backoffice.DispatchController.StepCount;
 import app.shop.orders.Invoices;
 import app.shop.orders.Orders;
 import app.shop.orders.Orders.Moved;
 import app.shop.orders.Orders.Order;
+import app.shop.orders.Orders.Refusals;
 import app.shop.orders.Orders.Status;
+import app.shop.orders.Orders.Undelivered;
 import app.shop.papers.Papers;
 import app.shop.platform.NotFound;
 import app.shop.platform.Refused;
@@ -26,7 +33,11 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The steps of an order after it was confirmed. A step that moved the order is written to the activity log. */
+/**
+ * The steps of an order after it was confirmed, and of a parcel that was not delivered. A step that moved the order is
+ * written to the activity log. The orders of a mobile number whose parcels came back before are marked, so that who
+ * packs sees it: the owner decides what is done about them.
+ */
 @Service
 class DispatchDesk {
 
@@ -53,7 +64,8 @@ class DispatchDesk {
         int at = Math.max(1, page);
         var found = orders.listed(status, tidy(words), (at - 1) * PAGE, PAGE);
         int pages = Math.max(1, (found.total() + PAGE - 1) / PAGE);
-        var rows = found.orders().stream().map(DispatchDesk::row).toList();
+        var refusals = orders.refusals(found.orders().stream().map(Order::id).toList());
+        var rows = found.orders().stream().map(o -> row(o, refusals.getOrDefault(o.id(), Refusals.NONE))).toList();
         var counts = orders.counts().entrySet().stream().map(e -> new StepCount(e.getKey(), e.getValue())).toList();
         return new DispatchList(rows, found.total(), at, pages, counts);
     }
@@ -69,11 +81,14 @@ class DispatchDesk {
         return new Paper("invoice-" + bill.invoice().fileName() + ".pdf", papers.invoice(bill));
     }
 
-    /** The label of the parcel of a packed order, until it is delivered; none for one that was cancelled. */
+    /** The label of the parcel of a packed order, until it is delivered; none for one cancelled or not delivered. */
     Paper label(String number) {
         var order = find(number);
         if (order.status() == Status.CANCELLED) {
             throw new Refused("step", "This order was cancelled, so its parcel is not sent.");
+        }
+        if (order.status().undelivered()) {
+            throw new Refused("step", "This parcel was not delivered: it comes back to the shop.");
         }
         if (order.status() == Status.DELIVERED) {
             throw new Refused("step", "This order was delivered already.");
@@ -124,6 +139,42 @@ class DispatchDesk {
         return view(moved.order());
     }
 
+    /** Not delivered, as the courier says: the parcel comes back, and the shopper gets a text. */
+    @Transactional
+    DispatchOrder notDelivered(String number, NotDeliveredText text, long staff) {
+        var words = text.words() == null ? "" : tidy(text.words());
+        if (text.reason() == Undelivered.OTHER && words.isEmpty()) {
+            throw new Refused("words", "Please write why it was not delivered.");
+        }
+        var moved = orders.notDelivered(find(number).number(), text.reason(), words, staff);
+        if (moved.moved()) {
+            var why = switch (text.reason()) {
+                case REFUSED -> "refused at the door.";
+                case AWAY -> "nobody was there to take it.";
+                case ADDRESS -> "the courier could not find the address.";
+                case OTHER -> Phrases.brief(words);
+            };
+            log.write("order", moved.order().id(), "Order " + moved.order().shown() + " is coming back: " + why);
+        }
+        return view(moved.order());
+    }
+
+    /** The parcel that came back is checked: what is fine is on the shelf again, and what is not is written down. */
+    @Transactional
+    DispatchOrder back(String number, BackText text, long staff) {
+        var damage = text.damage() == null ? "" : tidy(text.damage());
+        var moved = orders.back(find(number).number(), text.fine(), damage, staff);
+        if (moved.moved()) {
+            var order = moved.order();
+            int all = order.lines().stream().mapToInt(Orders.Line::quantity).sum();
+            int fine = text.fine().stream().mapToInt(Integer::intValue).sum();
+            log.write("order", order.id(), "Order " + order.shown() + " is back in the shop: " + fine + " of " + all
+                    + (all == 1 ? " thing" : " things") + " back on the shelf."
+                    + (damage.isEmpty() ? "" : " Not fine: " + Phrases.brief(damage)));
+        }
+        return view(moved.order());
+    }
+
     private DispatchOrder done(Moved moved, String sentence) {
         if (moved.moved()) {
             log.write("order", moved.order().id(), sentence.formatted(moved.order().shown()));
@@ -149,11 +200,11 @@ class DispatchDesk {
         throw new Refused("step", "There is no such step.");
     }
 
-    private static DispatchRow row(Order o) {
+    private static DispatchRow row(Order o, Refusals before) {
         int things = o.lines().stream().mapToInt(Orders.Line::quantity).sum();
         var confirmed = o.confirmedAt() == null ? o.placedAt() : o.confirmedAt();
         return new DispatchRow(o.shown(), o.status(), confirmed, o.address().name(), o.address().city(),
-                o.address().pin(), o.phone(), things, Phrases.rupees(o.total()), o.arrivesOn());
+                o.address().pin(), o.phone(), things, Phrases.rupees(o.total()), o.arrivesOn(), before.refused());
     }
 
     private DispatchOrder view(Order o) {
@@ -163,13 +214,17 @@ class DispatchDesk {
         var steps = o.steps().stream().map(s -> new DispatchStep(s.status(), s.at())).toList();
         var s = o.shipment();
         var c = o.cancelled();
+        var b = o.cameBack();
+        var others = orders.refusals(List.of(o.id())).getOrDefault(o.id(), Refusals.NONE);
         return new DispatchOrder(o.shown(), o.status(), o.phone(),
                 new ShipTo(a.name(), a.house(), a.area(), a.city(), a.state(), a.pin()), lines, Phrases.rupees(o.items()),
                 Phrases.rupees(o.delivery()), Phrases.rupees(o.total()), o.arrivesOn(), steps,
                 s == null ? null : new Handed(s.courier(), s.tracking(), s.link(), s.handedAt()),
                 c == null ? null : c.by() == Orders.By.SHOP ? "The shop" : "The shopper",
                 c == null || c.reason().isEmpty() ? null : c.reason(),
-                invoices.of(o.id()).map(Invoices.Invoice::number).orElse(null));
+                invoices.of(o.id()).map(Invoices.Invoice::number).orElse(null),
+                b == null ? null : new ParcelBack(b.reason(), b.words(), b.saidAt(), b.checkedAt(), b.fine(), b.damage()),
+                others.back() == 0 ? null : new OtherParcels(others.back(), others.refused()));
     }
 
     private static String tidy(String text) {

@@ -49,8 +49,16 @@ import { STEP_NAMES, STEPS } from './steps';
           @for (r of l.rows; track r.number) {
             <li class="panel">
               <a class="lk number" [routerLink]="[r.number]">{{ r.number }}</a>
-              <span>{{ r.name }}, {{ r.city }} {{ r.pin }}</span>
-              <span class="m">{{ r.things === 1 ? '1 thing' : r.things + ' things' }} · {{ r.total }} in cash</span>
+              <span>
+                {{ r.name }}, {{ r.city }} {{ r.pin }}
+                @if (r.refusals) {
+                  <span class="flag">{{ r.refusals === 1 ? '1 parcel' : r.refusals + ' parcels' }} refused before</span>
+                }
+              </span>
+              <span class="m">
+                {{ r.things === 1 ? '1 thing' : r.things + ' things' }} ·
+                {{ r.status === 'RETURNING' || r.status === 'BACK' ? 'not delivered' : r.total + ' in cash' }}
+              </span>
               <span class="m small">Confirmed {{ when(r.confirmedAt) }}</span>
             </li>
           }
@@ -114,6 +122,17 @@ import { STEP_NAMES, STEPS } from './steps';
     }
     .old {
       opacity: 0.6;
+    }
+    /* the next order of a mobile number whose parcels were refused at the door stands out */
+    .flag {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 0 8px;
+      border: 1px solid var(--pop);
+      border-radius: var(--round);
+      background: color-mix(in oklab, var(--pop) 14%, var(--s2));
+      font-size: 14px;
+      white-space: nowrap;
     }
     @media (max-width: 860px) {
       .lines li {

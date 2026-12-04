@@ -7,6 +7,7 @@ import java.util.Set;
 
 import app.shop.search.Ask;
 import app.shop.search.Search;
+import app.shop.storefront.Views.Help;
 import app.shop.storefront.Views.Place;
 import app.shop.storefront.Views.ProductPage;
 import app.shop.storefront.Views.Reels;
@@ -44,6 +45,12 @@ class StorefrontController {
     @GetMapping
     ShopInfo shop(@RequestParam(required = false) @Nullable String pin) {
         return storefront.shop(pin);
+    }
+
+    /** Who runs the shop, and how to reach a person. */
+    @GetMapping("/help")
+    Help help() {
+        return storefront.help();
     }
 
     /**

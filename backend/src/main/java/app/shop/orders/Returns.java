@@ -309,6 +309,7 @@ public class Returns {
             throw new Refused("step", switch (order.status()) {
                 case CANCELLED -> "This order was cancelled.";
                 case WAITING, LAPSED -> "This order is not confirmed.";
+                case RETURNING, BACK -> "This order was not delivered: it came back to us, and there is nothing to pay.";
                 default -> "Things can be sent back once the order is delivered.";
             });
         }

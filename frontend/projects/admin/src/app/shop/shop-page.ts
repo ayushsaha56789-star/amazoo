@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { ShopDetails, ShopDetailsText } from 'ui';
+import type { CareDetails, ShopDetails, ShopDetailsText } from 'ui';
 import { Messages } from 'ui';
 
 import { Area } from '../catalogue/fields';
@@ -12,7 +12,8 @@ const API = '/api/admin/shop-details';
 
 /**
  * Who sells, as every invoice names them: the legal name, the address and the GSTIN as the GST certificate says them,
- * where parcels that cannot be delivered come back to, and how the invoice numbers start. Only the owner comes here.
+ * where parcels that cannot be delivered come back to, and how the invoice numbers start. Below, how shoppers reach a
+ * person, as the help page of the shop shows it. Only the owner comes here.
  */
 @Component({
   selector: 'admin-shop-page',
@@ -94,6 +95,85 @@ const API = '/api/admin/shop-details';
       } @else {
         <p class="m" role="status">Asking the server.</p>
       }
+      @if (care(); as c) {
+        <h2 class="h" id="care-title">How shoppers reach a person</h2>
+        <p class="m intro">
+          The help page of the shop shows these. The e-commerce rules ask every shop to show its customer care, and a
+          grievance officer who answers complaints: their name, what they are in the shop, and how to reach them. What
+          is empty is left out.
+        </p>
+        <form class="form" novalidate aria-labelledby="care-title" (submit)="saveCare($event)">
+          <admin-field
+            label="Customer care phone"
+            name="phone"
+            type="tel"
+            inputmode="tel"
+            hint="Such as 98765 43210, 080 4123 4567 or 1800 123 4567."
+            [value]="c.phone"
+            [maxlength]="30"
+            [error]="careForm.at('phone')"
+          />
+          <admin-field
+            label="Customer care email"
+            name="email"
+            type="email"
+            inputmode="email"
+            hint="Such as help@yourshop.in"
+            [value]="c.email"
+            [maxlength]="120"
+            [plain]="true"
+            [error]="careForm.at('email')"
+          />
+          <admin-field
+            label="Hours"
+            name="hours"
+            hint="When somebody answers, such as: Monday to Saturday, 10 am to 6 pm."
+            [value]="c.hours"
+            [maxlength]="100"
+            [error]="careForm.at('hours')"
+          />
+          <admin-field
+            label="Grievance officer"
+            name="officerName"
+            hint="The person who answers complaints: their full name."
+            [value]="c.officerName"
+            [maxlength]="80"
+            [error]="careForm.at('officerName')"
+          />
+          <admin-field
+            label="Their designation"
+            name="officerDesignation"
+            hint="What they are in the shop, such as: Customer care manager."
+            [value]="c.officerDesignation"
+            [maxlength]="80"
+            [error]="careForm.at('officerDesignation')"
+          />
+          <admin-field
+            label="Their phone"
+            name="officerPhone"
+            type="tel"
+            inputmode="tel"
+            hint="A phone number, an email address below, or both."
+            [value]="c.officerPhone"
+            [maxlength]="30"
+            [error]="careForm.at('officerPhone')"
+          />
+          <admin-field
+            label="Their email"
+            name="officerEmail"
+            type="email"
+            inputmode="email"
+            [value]="c.officerEmail"
+            [maxlength]="120"
+            [plain]="true"
+            [error]="careForm.at('officerEmail')"
+          />
+          @if (careForm.general(); as said) {
+            <p class="err" role="alert">{{ said }}</p>
+          }
+          <div><button class="btn p" [disabled]="careForm.busy()">Save how shoppers reach a person</button></div>
+        </form>
+      }
     </div>
   `,
   styles: `
@@ -109,8 +189,10 @@ export class ShopPage {
   private readonly messages = inject(Messages);
 
   protected readonly details = signal<ShopDetails | null>(null);
+  protected readonly care = signal<CareDetails | null>(null);
   protected readonly trouble = signal('');
   protected readonly form = new FormState();
+  protected readonly careForm = new FormState();
 
   constructor() {
     void this.load();
@@ -135,9 +217,31 @@ export class ShopPage {
     if (done) this.messages.say('The details of the shop are saved.');
   }
 
+  protected async saveCare(event: Event): Promise<void> {
+    const done = await this.careForm.send(event, async (v) => {
+      // the server tidies the spaces, and says what is wrong field by field
+      const text: CareDetails = {
+        phone: v.text('phone'),
+        email: v.text('email'),
+        hours: v.text('hours'),
+        officerName: v.text('officerName'),
+        officerDesignation: v.text('officerDesignation'),
+        officerPhone: v.text('officerPhone'),
+        officerEmail: v.text('officerEmail'),
+      };
+      this.care.set(await this.server.send<CareDetails>('PUT', `${API}/help`, text));
+    });
+    if (done) this.messages.say('How shoppers reach a person is saved.');
+  }
+
   private async load(): Promise<void> {
     try {
-      this.details.set(await this.server.get<ShopDetails>(API));
+      const [details, care] = await Promise.all([
+        this.server.get<ShopDetails>(API),
+        this.server.get<CareDetails>(`${API}/help`),
+      ]);
+      this.details.set(details);
+      this.care.set(care);
     } catch (e) {
       this.trouble.set(why(e));
     }
