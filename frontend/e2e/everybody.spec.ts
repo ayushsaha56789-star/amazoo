@@ -24,6 +24,7 @@ const pages = {
   'the cart': '/cart',
   'the wishlist': '/wishlist',
   'your orders': '/orders',
+  'your complaints': '/complaints',
   'a page that is not here': '/p/no-such-product',
   'the admin website': `${ADMIN}/`,
 };

@@ -175,7 +175,7 @@ class ShopDetailsTests {
 
         // phones of India as people write them: mobiles, landlines with their area code, and toll-free numbers
         for (var phone : new String[] {"98765 43210", "+91 98765 43210", "+91-80-4123-4567", "080 4123 4567",
-                "(080) 41234567", "1800 123 4567", "1800-180-1551"}) {
+                "(080) 41234567", "1800 123 4567", "1800-123-4567"}) {
             assertThat(owner.put("/shop-details/help", new CareDetails(phone, "", "", "", "", "", ""))
                     .get("phone").asString()).isEqualTo(phone);
         }

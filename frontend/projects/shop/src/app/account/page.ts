@@ -50,6 +50,7 @@ const GOOD_FOR = 9 * 60_000;
         <div class="chips" animate.enter="rise">
           <a class="chip" routerLink="/orders"><ui-icon name="box" />Your orders</a>
           <a class="chip" routerLink="/wishlist"><ui-icon name="heart" />Your wishlist</a>
+          <a class="chip" routerLink="/complaints"><ui-icon name="talk" />Your complaints</a>
         </div>
         <shop-alert-list />
         <section class="out" animate.enter="rise">

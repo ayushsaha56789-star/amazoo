@@ -12,6 +12,7 @@ export const ROLE_NAMES: Readonly<Record<Role, string>> = {
   PRICES: 'Prices',
   PACKING: 'Packing',
   MONEY: 'Money',
+  ANSWERS: 'Answering shoppers',
 };
 
 /** Who uses the admin website, and how far they have come in signing in. */

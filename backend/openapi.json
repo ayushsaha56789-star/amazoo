@@ -107,6 +107,14 @@
         "required" : [ "rows" ],
         "type" : "object"
       },
+      "AnswerText" : {
+        "properties" : {
+          "words" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "Arrival" : {
         "properties" : {
           "date" : {
@@ -692,6 +700,313 @@
         "required" : [ "hex", "name", "pictures", "soldOut" ],
         "type" : "object"
       },
+      "ComplaintAsk" : {
+        "properties" : {
+          "about" : {
+            "type" : "string"
+          },
+          "order" : {
+            "type" : "string"
+          },
+          "words" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ComplaintFile" : {
+        "properties" : {
+          "about" : {
+            "enum" : [ "DELIVERY", "PRODUCT", "RETURN", "MONEY", "OTHER" ],
+            "type" : "string"
+          },
+          "answerBy" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "answeredAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "closedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "closedBy" : {
+            "type" : "string"
+          },
+          "due" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "late" : {
+            "type" : "boolean"
+          },
+          "madeAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "notes" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ComplaintNote"
+            },
+            "type" : "array"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "order" : {
+            "$ref" : "#/components/schemas/ComplaintOrder"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "resolveBy" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "state" : {
+            "enum" : [ "NEW", "ANSWERED", "CLOSED" ],
+            "type" : "string"
+          },
+          "texts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SentText"
+            },
+            "type" : "array"
+          },
+          "waiting" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "about", "answerBy", "late", "madeAt", "notes", "number", "phone", "resolveBy", "state", "texts", "waiting" ],
+        "type" : "object"
+      },
+      "ComplaintLine" : {
+        "properties" : {
+          "about" : {
+            "enum" : [ "DELIVERY", "PRODUCT", "RETURN", "MONEY", "OTHER" ],
+            "type" : "string"
+          },
+          "closedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "due" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "first" : {
+            "type" : "string"
+          },
+          "late" : {
+            "type" : "boolean"
+          },
+          "madeAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "order" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "state" : {
+            "enum" : [ "NEW", "ANSWERED", "CLOSED" ],
+            "type" : "string"
+          },
+          "waiting" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "about", "first", "late", "madeAt", "number", "phone", "state", "waiting" ],
+        "type" : "object"
+      },
+      "ComplaintList" : {
+        "properties" : {
+          "late" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ComplaintLine"
+            },
+            "type" : "array"
+          },
+          "open" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pages" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "total" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "late", "lines", "open", "page", "pages", "total" ],
+        "type" : "object"
+      },
+      "ComplaintNote" : {
+        "properties" : {
+          "at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "by" : {
+            "type" : "string"
+          },
+          "fromShop" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "at", "body", "fromShop" ],
+        "type" : "object"
+      },
+      "ComplaintOrder" : {
+        "properties" : {
+          "arrivesOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "courier" : {
+            "type" : "string"
+          },
+          "link" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "placedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "RETURNING", "BACK", "CANCELLED", "LAPSED" ],
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "string"
+          },
+          "tracking" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "arrivesOn", "number", "placedAt", "status", "total" ],
+        "type" : "object"
+      },
+      "ComplaintPage" : {
+        "properties" : {
+          "about" : {
+            "enum" : [ "DELIVERY", "PRODUCT", "RETURN", "MONEY", "OTHER" ],
+            "type" : "string"
+          },
+          "answerBy" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "answeredAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "closedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "madeAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "messages" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ComplaintSaid"
+            },
+            "type" : "array"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "order" : {
+            "type" : "string"
+          },
+          "resolveBy" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "state" : {
+            "enum" : [ "NEW", "ANSWERED", "CLOSED" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "about", "answerBy", "madeAt", "messages", "number", "resolveBy", "state" ],
+        "type" : "object"
+      },
+      "ComplaintReply" : {
+        "properties" : {
+          "words" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ComplaintRow" : {
+        "properties" : {
+          "about" : {
+            "enum" : [ "DELIVERY", "PRODUCT", "RETURN", "MONEY", "OTHER" ],
+            "type" : "string"
+          },
+          "first" : {
+            "type" : "string"
+          },
+          "madeAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "order" : {
+            "type" : "string"
+          },
+          "state" : {
+            "enum" : [ "NEW", "ANSWERED", "CLOSED" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "about", "first", "madeAt", "number", "state" ],
+        "type" : "object"
+      },
+      "ComplaintSaid" : {
+        "properties" : {
+          "at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "fromShop" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "at", "body", "fromShop" ],
+        "type" : "object"
+      },
       "Department" : {
         "properties" : {
           "name" : {
@@ -1115,7 +1430,7 @@
           },
           "roles" : {
             "items" : {
-              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY" ],
+              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY", "ANSWERS" ],
               "type" : "string"
             },
             "type" : "array",
@@ -1276,7 +1591,7 @@
           },
           "roles" : {
             "items" : {
-              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY" ],
+              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY", "ANSWERS" ],
               "type" : "string"
             },
             "type" : "array"
@@ -1323,7 +1638,7 @@
           },
           "roles" : {
             "items" : {
-              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY" ],
+              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY", "ANSWERS" ],
               "type" : "string"
             },
             "type" : "array"
@@ -1406,6 +1721,18 @@
             "type" : "string"
           }
         },
+        "type" : "object"
+      },
+      "MyComplaints" : {
+        "properties" : {
+          "rows" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ComplaintRow"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "rows" ],
         "type" : "object"
       },
       "NewLink" : {
@@ -2581,11 +2908,42 @@
             "type" : "string"
           },
           "role" : {
-            "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY" ],
+            "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY", "ANSWERS" ],
             "type" : "string"
           }
         },
         "required" : [ "about", "name", "role" ],
+        "type" : "object"
+      },
+      "SentText" : {
+        "properties" : {
+          "at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "body" : {
+            "type" : "string"
+          },
+          "purpose" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "at", "body", "purpose" ],
+        "type" : "object"
+      },
+      "SentTexts" : {
+        "properties" : {
+          "phone" : {
+            "type" : "string"
+          },
+          "texts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SentText"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "phone", "texts" ],
         "type" : "object"
       },
       "Sequence" : {
@@ -3350,7 +3708,7 @@
           },
           "roles" : {
             "items" : {
-              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY" ],
+              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY", "ANSWERS" ],
               "type" : "string"
             },
             "type" : "array",
@@ -3370,7 +3728,7 @@
   "paths" : {
     "/api/admin/cash" : {
       "get" : {
-        "operationId" : "list_5",
+        "operationId" : "list_6",
         "parameters" : [ {
           "in" : "query",
           "name" : "state",
@@ -3414,7 +3772,7 @@
     },
     "/api/admin/cash/parcels/{number}/close" : {
       "post" : {
-        "operationId" : "close",
+        "operationId" : "close_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "number",
@@ -3500,6 +3858,175 @@
           }
         },
         "tags" : [ "cash-controller" ]
+      }
+    },
+    "/api/admin/complaints" : {
+      "get" : {
+        "operationId" : "list_5",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "closed",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "q",
+          "required" : false,
+          "schema" : {
+            "default" : "",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "default" : 1,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComplaintList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "answer-controller" ]
+      }
+    },
+    "/api/admin/complaints/texts" : {
+      "get" : {
+        "operationId" : "texts",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "phone",
+          "required" : false,
+          "schema" : {
+            "default" : "",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SentTexts"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "answer-controller" ]
+      }
+    },
+    "/api/admin/complaints/{number}" : {
+      "get" : {
+        "operationId" : "complaint_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComplaintFile"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "answer-controller" ]
+      }
+    },
+    "/api/admin/complaints/{number}/answer" : {
+      "post" : {
+        "operationId" : "answer",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AnswerText"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComplaintFile"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "answer-controller" ]
+      }
+    },
+    "/api/admin/complaints/{number}/close" : {
+      "post" : {
+        "operationId" : "close",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AnswerText"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComplaintFile"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "answer-controller" ]
       }
     },
     "/api/admin/departments" : {
@@ -5637,6 +6164,112 @@
           }
         },
         "tags" : [ "order-controller" ]
+      }
+    },
+    "/api/shop/complaints" : {
+      "get" : {
+        "operationId" : "mine",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyComplaints"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "complaint-controller" ]
+      },
+      "post" : {
+        "operationId" : "make",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ComplaintAsk"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComplaintPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "complaint-controller" ]
+      }
+    },
+    "/api/shop/complaints/{number}" : {
+      "get" : {
+        "operationId" : "complaint",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComplaintPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "complaint-controller" ]
+      }
+    },
+    "/api/shop/complaints/{number}/messages" : {
+      "post" : {
+        "operationId" : "write",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ComplaintReply"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComplaintPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "complaint-controller" ]
       }
     },
     "/api/shop/help" : {

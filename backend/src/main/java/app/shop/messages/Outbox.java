@@ -2,6 +2,7 @@ package app.shop.messages;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -13,8 +14,17 @@ public class Outbox {
     /** How many texts the test inbox shows at most. */
     private static final int SHOWN = 20;
 
+    /** How many texts of a week the staff see at most. */
+    private static final int WEEK = 50;
+
+    /** The code at the start of a text with a sign-in code or a code to confirm an order. */
+    private static final Pattern CODE = Pattern.compile("^[0-9]{4,8}(?= is your )");
+
     /** One text, as it reaches a phone. */
     public record Sms(String body, Instant at) {}
+
+    /** A text as a person of the shop may see it, with why it was sent; a code in it is hidden. */
+    public record Sent(String purpose, String body, Instant at) {}
 
     private final JdbcClient jdbc;
 
@@ -39,6 +49,23 @@ public class Outbox {
                 """)
                 .param("to", phone).param("shown", SHOWN)
                 .query((rs, n) -> new Sms(rs.getString("body"), rs.getTimestamp("created_at").toInstant()))
+                .list();
+    }
+
+    /**
+     * The texts of the last week for a phone number, newest first, to answer "I never got it". The codes in them are
+     * hidden: nobody of the shop may sign in as a shopper, or confirm an order for them.
+     */
+    public List<Sent> lastWeekTo(String phone) {
+        return jdbc.sql("""
+                select purpose, body, created_at from outbox_message
+                where channel = 'sms' and recipient = :to and created_at > now() - interval '7 days'
+                order by created_at desc, id desc
+                limit :most
+                """)
+                .param("to", phone).param("most", WEEK)
+                .query((rs, n) -> new Sent(rs.getString("purpose"),
+                        CODE.matcher(rs.getString("body")).replaceFirst("••••••"), rs.getTimestamp("created_at").toInstant()))
                 .list();
     }
 }

@@ -201,6 +201,11 @@ import { arrives, counted, placedOn } from './when';
                 <ui-icon name="download" />Download the invoice (PDF)
               </a>
             }
+            @if (o.status !== 'WAITING' && o.status !== 'LAPSED') {
+              <a class="lk file" routerLink="/complaints/new" [queryParams]="{ order: o.number }">
+                <ui-icon name="talk" />Something wrong? Make a complaint
+              </a>
+            }
           </aside>
         </div>
       }

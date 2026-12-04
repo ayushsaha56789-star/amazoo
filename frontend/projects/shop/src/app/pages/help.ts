@@ -103,9 +103,13 @@ import { Shop } from '../core/shop';
       <section class="panel" aria-labelledby="grievance">
         <h2 class="h" id="grievance">Complaints</h2>
         <p>
-          When something went wrong and was not put right, please tell our grievance officer. We confirm every complaint
-          within 48 hours and resolve it within one month.
+          When something went wrong and was not put right, please make a complaint. We text you its number at once, a
+          person answers within 48 hours, and we resolve it within one month. Our grievance officer sees to every one.
         </p>
+        <div class="acts">
+          <a class="btn p" routerLink="/complaints/new">Make a complaint</a>
+          <a class="lk" routerLink="/complaints">Your complaints</a>
+        </div>
         @if (h.officerName) {
           <dl class="ways">
             <div>
@@ -204,6 +208,12 @@ import { Shop } from '../core/shop';
     }
     .lines {
       white-space: pre-line;
+    }
+    .acts {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 20px;
     }
     @media (max-width: 560px) {
       .ways div {

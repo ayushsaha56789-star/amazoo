@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -29,7 +29,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["close"];
+        post: operations["close_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -46,6 +46,86 @@ export interface paths {
         get: operations["payments"];
         put?: never;
         post: operations["record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_5"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/complaints/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["complaint_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/complaints/{number}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/complaints/{number}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/complaints/texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["texts"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -884,6 +964,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shop/complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["mine"];
+        put?: never;
+        post: operations["make"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/complaints/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["complaint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/complaints/{number}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["write"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop/help": {
         parameters: {
             query?: never;
@@ -1468,6 +1596,9 @@ export interface components {
         AlertsPage: {
             rows: components["schemas"]["AlertRow"][];
         };
+        AnswerText: {
+            words?: string;
+        };
         Arrival: {
             /** Format: date */
             date: string;
@@ -1668,6 +1799,127 @@ export interface components {
             pictures: components["schemas"]["Picture"][];
             soldOut: boolean;
         };
+        ComplaintAsk: {
+            about?: string;
+            order?: string;
+            words?: string;
+        };
+        ComplaintFile: {
+            /** @enum {string} */
+            about: "DELIVERY" | "PRODUCT" | "RETURN" | "MONEY" | "OTHER";
+            /** Format: date-time */
+            answerBy: string;
+            /** Format: date-time */
+            answeredAt?: string;
+            /** Format: date-time */
+            closedAt?: string;
+            closedBy?: string;
+            /** Format: date-time */
+            due?: string;
+            late: boolean;
+            /** Format: date-time */
+            madeAt: string;
+            notes: components["schemas"]["ComplaintNote"][];
+            number: string;
+            order?: components["schemas"]["ComplaintOrder"];
+            phone: string;
+            /** Format: date-time */
+            resolveBy: string;
+            /** @enum {string} */
+            state: "NEW" | "ANSWERED" | "CLOSED";
+            texts: components["schemas"]["SentText"][];
+            waiting: boolean;
+        };
+        ComplaintLine: {
+            /** @enum {string} */
+            about: "DELIVERY" | "PRODUCT" | "RETURN" | "MONEY" | "OTHER";
+            /** Format: date-time */
+            closedAt?: string;
+            /** Format: date-time */
+            due?: string;
+            first: string;
+            late: boolean;
+            /** Format: date-time */
+            madeAt: string;
+            number: string;
+            order?: string;
+            phone: string;
+            /** @enum {string} */
+            state: "NEW" | "ANSWERED" | "CLOSED";
+            waiting: boolean;
+        };
+        ComplaintList: {
+            /** Format: int32 */
+            late: number;
+            lines: components["schemas"]["ComplaintLine"][];
+            /** Format: int32 */
+            open: number;
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pages: number;
+            /** Format: int32 */
+            total: number;
+        };
+        ComplaintNote: {
+            /** Format: date-time */
+            at: string;
+            body: string;
+            by?: string;
+            fromShop: boolean;
+        };
+        ComplaintOrder: {
+            /** Format: date */
+            arrivesOn: string;
+            courier?: string;
+            link?: string;
+            number: string;
+            /** Format: date-time */
+            placedAt: string;
+            /** @enum {string} */
+            status: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "RETURNING" | "BACK" | "CANCELLED" | "LAPSED";
+            total: string;
+            tracking?: string;
+        };
+        ComplaintPage: {
+            /** @enum {string} */
+            about: "DELIVERY" | "PRODUCT" | "RETURN" | "MONEY" | "OTHER";
+            /** Format: date-time */
+            answerBy: string;
+            /** Format: date-time */
+            answeredAt?: string;
+            /** Format: date-time */
+            closedAt?: string;
+            /** Format: date-time */
+            madeAt: string;
+            messages: components["schemas"]["ComplaintSaid"][];
+            number: string;
+            order?: string;
+            /** Format: date-time */
+            resolveBy: string;
+            /** @enum {string} */
+            state: "NEW" | "ANSWERED" | "CLOSED";
+        };
+        ComplaintReply: {
+            words?: string;
+        };
+        ComplaintRow: {
+            /** @enum {string} */
+            about: "DELIVERY" | "PRODUCT" | "RETURN" | "MONEY" | "OTHER";
+            first: string;
+            /** Format: date-time */
+            madeAt: string;
+            number: string;
+            order?: string;
+            /** @enum {string} */
+            state: "NEW" | "ANSWERED" | "CLOSED";
+        };
+        ComplaintSaid: {
+            /** Format: date-time */
+            at: string;
+            body: string;
+            fromShop: boolean;
+        };
         Department: {
             name: string;
             slug: string;
@@ -1812,7 +2064,7 @@ export interface components {
         Invite: {
             email: string;
             name: string;
-            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY")[];
+            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY" | "ANSWERS")[];
         };
         LabelLine: {
             name: string;
@@ -1860,7 +2112,7 @@ export interface components {
             email?: string;
             first: boolean;
             name?: string;
-            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY")[];
+            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY" | "ANSWERS")[];
             sample: boolean;
             /** Format: int32 */
             spares: number;
@@ -1877,7 +2129,7 @@ export interface components {
             link: boolean;
             name: string;
             phone: boolean;
-            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY")[];
+            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY" | "ANSWERS")[];
             waiting: boolean;
         };
         Missed: {
@@ -1906,6 +2158,9 @@ export interface components {
             /** Format: int32 */
             quantity?: number;
             size?: string;
+        };
+        MyComplaints: {
+            rows: components["schemas"]["ComplaintRow"][];
         };
         NewLink: {
             phone: boolean;
@@ -2305,7 +2560,17 @@ export interface components {
             about: string;
             name: string;
             /** @enum {string} */
-            role: "OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY";
+            role: "OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY" | "ANSWERS";
+        };
+        SentText: {
+            /** Format: date-time */
+            at: string;
+            body: string;
+            purpose: string;
+        };
+        SentTexts: {
+            phone: string;
+            texts: components["schemas"]["SentText"][];
         };
         Sequence: {
             ids: number[];
@@ -2546,7 +2811,7 @@ export interface components {
         };
         Work: {
             name: string;
-            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY")[];
+            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY" | "ANSWERS")[];
         };
     };
     responses: never;
@@ -2561,6 +2826,7 @@ export type AlertChange = components['schemas']['AlertChange'];
 export type AlertOffer = components['schemas']['AlertOffer'];
 export type AlertRow = components['schemas']['AlertRow'];
 export type AlertsPage = components['schemas']['AlertsPage'];
+export type AnswerText = components['schemas']['AnswerText'];
 export type Arrival = components['schemas']['Arrival'];
 export type BackText = components['schemas']['BackText'];
 export type CancelNote = components['schemas']['CancelNote'];
@@ -2586,6 +2852,16 @@ export type CodeAsk = components['schemas']['CodeAsk'];
 export type CodeSent = components['schemas']['CodeSent'];
 export type CodeTry = components['schemas']['CodeTry'];
 export type Colour = components['schemas']['Colour'];
+export type ComplaintAsk = components['schemas']['ComplaintAsk'];
+export type ComplaintFile = components['schemas']['ComplaintFile'];
+export type ComplaintLine = components['schemas']['ComplaintLine'];
+export type ComplaintList = components['schemas']['ComplaintList'];
+export type ComplaintNote = components['schemas']['ComplaintNote'];
+export type ComplaintOrder = components['schemas']['ComplaintOrder'];
+export type ComplaintPage = components['schemas']['ComplaintPage'];
+export type ComplaintReply = components['schemas']['ComplaintReply'];
+export type ComplaintRow = components['schemas']['ComplaintRow'];
+export type ComplaintSaid = components['schemas']['ComplaintSaid'];
 export type Department = components['schemas']['Department'];
 export type DepartmentRow = components['schemas']['DepartmentRow'];
 export type DepartmentText = components['schemas']['DepartmentText'];
@@ -2616,6 +2892,7 @@ export type MissedSearch = components['schemas']['MissedSearch'];
 export type Money = components['schemas']['Money'];
 export type MoneySent = components['schemas']['MoneySent'];
 export type Move = components['schemas']['Move'];
+export type MyComplaints = components['schemas']['MyComplaints'];
 export type NewLink = components['schemas']['NewLink'];
 export type NewPhone = components['schemas']['NewPhone'];
 export type NotDeliveredText = components['schemas']['NotDeliveredText'];
@@ -2662,6 +2939,8 @@ export type ReturnPick = components['schemas']['ReturnPick'];
 export type ReturnRow = components['schemas']['ReturnRow'];
 export type ReturnStep = components['schemas']['ReturnStep'];
 export type RoleInfo = components['schemas']['RoleInfo'];
+export type SentText = components['schemas']['SentText'];
+export type SentTexts = components['schemas']['SentTexts'];
 export type Sequence = components['schemas']['Sequence'];
 export type Settled = components['schemas']['Settled'];
 export type ShipTo = components['schemas']['ShipTo'];
@@ -2700,7 +2979,7 @@ export type WordText = components['schemas']['WordText'];
 export type Work = components['schemas']['Work'];
 export type $defs = Record<string, never>;
 export interface operations {
-    list_5: {
+    list_6: {
         parameters: {
             query?: {
                 page?: number;
@@ -2724,7 +3003,7 @@ export interface operations {
             };
         };
     };
-    close: {
+    close_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -2792,6 +3071,126 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Recorded"];
+                };
+            };
+        };
+    };
+    list_5: {
+        parameters: {
+            query?: {
+                closed?: boolean;
+                page?: number;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ComplaintList"];
+                };
+            };
+        };
+    };
+    complaint_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ComplaintFile"];
+                };
+            };
+        };
+    };
+    answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ComplaintFile"];
+                };
+            };
+        };
+    };
+    close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ComplaintFile"];
+                };
+            };
+        };
+    };
+    texts: {
+        parameters: {
+            query?: {
+                phone?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SentTexts"];
                 };
             };
         };
@@ -4394,6 +4793,98 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CheckoutPage"];
+                };
+            };
+        };
+    };
+    mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MyComplaints"];
+                };
+            };
+        };
+    };
+    make: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComplaintAsk"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ComplaintPage"];
+                };
+            };
+        };
+    };
+    complaint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ComplaintPage"];
+                };
+            };
+        };
+    };
+    write: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComplaintReply"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ComplaintPage"];
                 };
             };
         };

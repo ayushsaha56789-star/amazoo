@@ -93,6 +93,10 @@ const accountTitle: ResolveFn<string> = () =>
 const orderTitle: ResolveFn<string> = (route) =>
   `Order ${route.params['number']} - ${inject(Shop).info()?.name ?? 'Shop'}`;
 
+/** "Complaint C-123456 - Amazoo": the number is in the address. */
+const complaintTitle: ResolveFn<string> = (route) =>
+  `Complaint ${route.params['number']} - ${inject(Shop).info()?.name ?? 'Shop'}`;
+
 export const routes: Routes = [
   {
     matcher: goods,
@@ -127,6 +131,21 @@ export const routes: Routes = [
     path: 'orders/:number',
     loadComponent: () => import('./orders/order-page').then((m) => m.OrderScreen),
     title: orderTitle,
+  },
+  {
+    path: 'complaints',
+    loadComponent: () => import('./complaints/list-page').then((m) => m.ComplaintsScreen),
+    title: titled('Your complaints'),
+  },
+  {
+    path: 'complaints/new',
+    loadComponent: () => import('./complaints/new-page').then((m) => m.NewComplaintScreen),
+    title: titled('Make a complaint'),
+  },
+  {
+    path: 'complaints/:number',
+    loadComponent: () => import('./complaints/complaint-page').then((m) => m.ComplaintScreen),
+    title: complaintTitle,
   },
   { path: 'cart', loadComponent: () => import('./cart/page').then((m) => m.CartScreen), title: titled('Cart') },
   {

@@ -4,10 +4,11 @@ import java.util.Locale;
 
 /**
  * What a person works on. The owner may do everything. PACKING sees the orders, with the addresses on them, and takes
- * returns back; MONEY sends the money of a return, and sees where it goes.
+ * returns back; MONEY sends the money of a return, and sees where it goes; ANSWERS answers the complaints of shoppers,
+ * and sees the texts that went to their phones.
  */
 public enum Role {
-    OWNER, PRODUCTS, PRICES, PACKING, MONEY;
+    OWNER, PRODUCTS, PRICES, PACKING, MONEY, ANSWERS;
 
     String code() {
         return name().toLowerCase(Locale.ROOT);
