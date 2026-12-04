@@ -10,13 +10,13 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | 1 | Browse and search | 17 of 17 | 100 % | 2 | built, waits for you |
 | 2 | Cart, wishlist, account | 11 of 11 | 100 % | 1 | built, waits for you |
 | 3 | Checkout with cash on delivery | 9 of 9 | 100 % | 0 | finished |
-| 4 | After the order | 8 of 10 | 80 % | 2 | in work |
+| 4 | After the order | 9 of 10 | 90 % | 2 | in work |
 | 5 | Get ready | 0 of 9 | 0 % | 5 | not started |
 | 6 | Launch small, cash on delivery only | 0 of 3 | 0 % | 2 | not started |
 | 7 | Online payment | 0 of 4 | 0 % | 1 | not started |
 | 8 | Grow | 0 of 8 | 0 % | 1 | not started |
 | 9 | Other sellers | 0 of 5 | 0 % | 1 | not started |
-|  | **Whole project** | 58 of 90 | **64 %** | 18 |  |
+|  | **Whole project** | 59 of 90 | **65 %** | 18 |  |
 <!-- table:end -->
 
 ## Phase 0: Design and foundation
@@ -96,7 +96,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 ## Phase 4: After the order
 
 - [x] Order tracking
-- [ ] SMS and email messages (test inbox)
+- [x] SMS and email messages (test inbox)
 - [x] Invoices
 - [x] Cancel
 - [x] Return and refund
