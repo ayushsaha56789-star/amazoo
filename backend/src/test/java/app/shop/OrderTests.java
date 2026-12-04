@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,6 +35,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -57,6 +59,8 @@ class OrderTests {
     private static final String QUICKER = "Someone was quicker: ";
     private static final String LOOK_AGAIN = "Please look at your cart again.";
     private static final String NOT_RIGHT = "That code is not right.";
+    private static final String MANY_WAITING = "Several orders from your network wait for their code. Please type the"
+            + " code of one of them, or try again in 15 minutes.";
     private static final Map<String, String> ADDRESS = Map.of("name", "Asha Rao", "house", "Flat 12, Lake View",
             "area", "Near the post office, MG Road", "city", "Bengaluru", "state", "Karnataka", "pin", "560001");
 
@@ -377,6 +381,73 @@ class OrderTests {
     }
 
     @Test
+    void aPhoneHasOneOrderThatWaitsWhicheverCartPlacedIt() {
+        long mug = variant(MUG, null);
+        keeping(List.of(mug), () -> {
+            int before = left(mug);
+            var phone = phone();
+            var browser = new Browser();
+            browser.put(mug, 1);
+            var first = read(browser.place(form(browser.cart(), phone))).get("number").asString();
+            // where it was placed from is kept while it waits, as hashes that cannot be read back
+            assertThat(where(first)).doesNotContainNull();
+
+            // the same number from another browser: the newer order is the one that waits, and the older one lets go
+            var other = new Browser();
+            other.put(mug, 1);
+            var second = read(other.place(form(other.cart(), phone))).get("number").asString();
+            assertThat(read(browser.order(first)).get("status").asString()).isEqualTo("LAPSED");
+            assertThat(where(first)).containsOnlyNulls();
+            assertThat(left(mug)).isEqualTo(before - 1);
+
+            // the code that came for the first one confirms it, and then where it came from is gone
+            assertThat(orderTexts(phone)).hasSize(1);
+            assertThat(read(other.confirm(second, orderCode(phone))).get("status").asString()).isEqualTo("CONFIRMED");
+            assertThat(where(second)).containsOnlyNulls();
+        });
+    }
+
+    /**
+     * A network has three orders that wait for their code, and the networks around it ten, so that nobody can hold
+     * the things of the shop with orders that are never confirmed. All the test does is undone.
+     */
+    @Test
+    @Transactional
+    void aNetworkHasAFewOrdersThatWaitForTheirCode() {
+        // without the codes of the other tests, which could make the shop busy
+        jdbc.sql("delete from phone_code").update();
+        long mug = variant(MUG, null);
+        stock.set(mug, 100);
+        var home = "198.18.7.1";
+        var phone = phone();
+        var browser = new Browser(home);
+        browser.put(mug, 1);
+        var number = read(browser.place(form(browser.cart(), phone))).get("number").asString();
+        read(placeFrom(home, mug));
+        read(placeFrom(home, mug));
+        refused(placeFrom(home, mug), MANY_WAITING);
+
+        // a confirmed order waits no more
+        read(browser.confirm(number, orderCode(phone)));
+        read(placeFrom(home, mug));
+        refused(placeFrom(home, mug), MANY_WAITING);
+
+        // the networks next to it count together: with ten waiting, one more is held up
+        for (int i = 0; i < 3; i++) {
+            read(placeFrom("198.18.7.2", mug));
+            read(placeFrom("198.18.7.3", mug));
+        }
+        read(placeFrom("198.18.7.4", mug));
+        refused(placeFrom("198.18.7.5", mug), MANY_WAITING);
+        // the ones further along are not
+        read(placeFrom("198.18.8.1", mug));
+        // and the laptop places as many as its tests need
+        for (int i = 0; i < 4; i++) {
+            read(placeFrom("127.0.0.1", mug));
+        }
+    }
+
+    @Test
     void anotherCodeIsSentOnlyWhenAskedForAndAfterTheWait() {
         long mug = variant(MUG, null);
         keeping(List.of(mug), () -> {
@@ -533,13 +604,38 @@ class OrderTests {
         }
     }
 
+    /** Places an order of one thing for a number of its own, from a new browser at this address. */
+    private MvcTestResult placeFrom(String address, long variant) {
+        var browser = new Browser(address);
+        browser.put(variant, 1);
+        return browser.place(form(browser.cart(), phone()));
+    }
+
+    /** Where an order was placed from, as the shop keeps it while it waits: its network and the ones around it. */
+    private List<@Nullable String> where(String number) {
+        return jdbc.sql("select asker, wide from orders where number = :n")
+                .param("n", digits(number))
+                .query((rs, n) -> Arrays.asList(rs.getString("asker"), rs.getString("wide")))
+                .single();
+    }
+
     /**
-     * A browser of its own: it sends the cookies it was given, keeps those it gets, and drops those it is told to
-     * forget. Two of its requests may go at once.
+     * A browser of its own, on the laptop unless it is given another address: it sends the cookies it was given,
+     * keeps those it gets, and drops those it is told to forget. Two of its requests may go at once.
      */
     private final class Browser {
 
         private final Map<String, Cookie> cookies = Collections.synchronizedMap(new LinkedHashMap<>());
+        private final String address;
+
+        Browser() {
+            this("127.0.0.1");
+        }
+
+        /** A browser whose requests come from this address, as the server in front of the shop says it. */
+        Browser(String address) {
+            this.address = address;
+        }
 
         MvcTestResult send(MockMvcTester.MockMvcRequestBuilder request) {
             List<Cookie> sent;
@@ -549,7 +645,10 @@ class OrderTests {
             for (var cookie : sent) {
                 request = request.cookie(cookie);
             }
-            var answer = request.exchange();
+            var answer = request.with(r -> {
+                r.setRemoteAddr(address);
+                return r;
+            }).exchange();
             for (var cookie : answer.getResponse().getCookies()) {
                 if (cookie.getMaxAge() == 0) {
                     cookies.remove(cookie.getName());

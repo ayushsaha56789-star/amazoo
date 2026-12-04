@@ -39,8 +39,8 @@ export interface Told {
 
 /**
  * What a failure says, when it is the shop's to fix: of its places, only those in the files of the shop itself are
- * kept. In a browser "origin" is where the shop is, such as "https://amazoo.in"; without one, the files are on the disk
- * of the server that made the page.
+ * kept. In a browser "origin" is where the shop is, such as "https://amazoo.example"; without one, the files are on
+ * the disk of the server that made the page.
  */
 export function described(error: unknown, origin: string | null): Told | null {
   if (!(error instanceof Error) || passing(error)) return null;

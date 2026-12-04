@@ -1,6 +1,7 @@
 package app.shop.messages;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -258,6 +259,30 @@ class SendingTests {
         assertThat(sending.sendWaiting()).isEqualTo(Sending.BATCH);
         assertThat(sending.sendWaiting()).isEqualTo(2);
         assertThat(texts).hasSize(Sending.BATCH + 2);
+    }
+
+    @Test
+    void aShopThatSendsHasNoTestInbox() {
+        var sms = new SmsSetup("https://sms.example.com/send?to={to}&text={text}", "", "", "", "");
+        var mail = new MailSetup("smtp.example.com", 587, "shop", "secret", "orders@example.com", "starttls");
+        var noSms = new SmsSetup("", "", "", "", "");
+        var noMail = new MailSetup("", 587, "", "", "", "starttls");
+        // the server does not start with the test inbox on and a service set up
+        assertThatThrownBy(() -> new Sending(jdbc, settings, registration, sms, noMail, true, ""))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("SHOP_TEST_INBOX");
+        assertThatThrownBy(() -> new Sending(jdbc, settings, registration, noSms, mail, true, ""))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("SHOP_TEST_INBOX");
+        assertThat(new Sending(jdbc, settings, registration, sms, mail, false, "").setup().testInbox()).isFalse();
+        assertThat(new Sending(jdbc, settings, registration, noSms, noMail, true, "").setup().testInbox()).isTrue();
+    }
+
+    @Test
+    void theTestMailboxNeverShowsAnEmailToAPersonOfTheShop() {
+        var email = "owner" + ThreadLocalRandom.current().nextInt(1_000_000) + "@example.com";
+        outbox.toStaff(email, "problems", "Something broke", "What broke, and where");
+        assertThat(outbox.mailsTo(email)).isEmpty();
+        assertThat(outbox.staffMailsTo(email, "problems")).singleElement()
+                .satisfies(m -> assertThat(m.subject()).isEqualTo("Something broke"));
     }
 
     private Sending sending(Sending.@Nullable SmsService sms, Sending.@Nullable MailService mail, String onlyTo) {

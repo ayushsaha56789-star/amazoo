@@ -1,3 +1,12 @@
+# Who asked, and how, is said by Caddy alone: it writes X-Forwarded-For, -Proto and -Host itself, and takes away the
+# headers a browser could make up about it.
+(forwarded) {
+	header_up -Forwarded
+	header_up -X-Forwarded-Port
+	header_up -X-Forwarded-Prefix
+	header_up -X-Forwarded-Ssl
+}
+
 # The private test website: only people with the test password see it, and search engines are asked to stay away.
 (private) {
 	encode zstd gzip
@@ -19,13 +28,17 @@
 	}
 	@server path /api/shop /api/shop/* /media/*
 	handle @server {
-		reverse_proxy backend:8080
+		reverse_proxy backend:8080 {
+			import forwarded
+		}
 	}
 	handle /api/* {
 		respond 404
 	}
 	handle {
-		reverse_proxy website:4300
+		reverse_proxy website:4300 {
+			import forwarded
+		}
 	}
 }
 
@@ -38,7 +51,9 @@
 	}
 	@server path /api/* /media/*
 	handle @server {
-		reverse_proxy backend:8080
+		reverse_proxy backend:8080 {
+			import forwarded
+		}
 	}
 	handle {
 		root * /srv/admin

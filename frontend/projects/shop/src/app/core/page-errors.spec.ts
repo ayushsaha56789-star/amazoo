@@ -5,7 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { Refused } from './api';
 import { described, PageErrors, pattern, ShopErrors } from './page-errors';
 
-const SHOP = 'https://amazoo.in';
+const SHOP = 'https://amazoo.example';
 const WORDS = "TypeError: Cannot read properties of undefined (reading 'price')";
 const PLACES = '/chunk-7xO6-rjx.js:2:345\n/main-QSB2SOWM.js:1:23456';
 

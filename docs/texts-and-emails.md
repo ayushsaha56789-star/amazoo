@@ -26,21 +26,25 @@ Where to see how it goes, in the admin website:
 
 | Server | What happens | How |
 | --- | --- | --- |
-| The laptop, and the private test website | Nothing leaves. Each text and email only shows in a test inbox on the sign-in page. | Already set: the profiles `local` and `samples` turn the test inbox on. |
+| The laptop, and the private test website | Nothing leaves. Each text and email only shows in a test inbox on the sign-in page. | The laptop: already set (the profile `local`). The test website, behind its password: `SHOP_TEST_INBOX=true`. |
 | The live server before the shop opens | Real texts and emails, but only to the phone numbers on a short list. | `SHOP_TEXTS_ONLY_TO`, see below. |
 | The open shop | Everything leaves. | The live server without `SHOP_TEXTS_ONLY_TO`. |
 
-The test inbox must never be on in the live shop: anyone could read the sign-in codes there.
+The test inbox must never be on in the live shop: anyone could read the sign-in codes there. So it is a setting of its
+own, off unless it is set, and the server does not start with it on while `SHOP_SMS_URL` or `SHOP_MAIL_HOST` is set.
+Its mailbox never shows emails to the people of the shop, such as those about problems on the server.
 
 ## The settings on the server
 
-The keys and passwords of the services are **only** set on the server, as environment variables of the server program
-(for example in the environment file of its service, which only the server can read). They are never written in the
-admin website, never in the database, and never in GitHub. After changing them, restart the server. The admin page
-**Texts and emails** then says whether they are right, without ever showing them.
+The keys and passwords of the services are **only** set on the server, as environment variables of the server program:
+in the file `.env` next to `infra/server/compose.yaml` (see `.env.example` there), which only the server can read. A
+value with a `$` or a `#` in it goes between single quotes. They are never written in the admin website, never in the
+database, and never in GitHub. After changing them, restart the server. The admin page **Texts and emails** then says
+whether they are right, without ever showing them.
 
 | Setting | What it is |
 | --- | --- |
+| `SHOP_TEST_INBOX` | `true` only on the laptop and the private test website: nothing is sent, and the sign-in page shows every text and email instead. Empty on the live server. |
 | `SHOP_TEXTS_ONLY_TO` | Before the shop opens: the only phone numbers that get messages, with commas between them, such as `+91 98000 00001, 9800000002`. Messages to other numbers are not sent. Remove it on the day the shop opens. |
 | `SHOP_SMS_URL` | The web address the SMS service gives for sending a text, with places such as `{to}` and `{text}` (see below). It starts with `https://`. |
 | `SHOP_SMS_BODY` | Only if the service wants what is sent in a body (POST): the body, with the same places. A body that starts with `{` is sent as JSON; any other as a form. Without it, the server only opens the web address (GET). |
@@ -147,7 +151,39 @@ be reached", ask them to open port 587 (or 465).
 2. Sign in on the shop with each of those numbers, place an order, and write a complaint. Check that the texts arrive,
    and the emails too, for an account with a confirmed email address. Messages to other numbers say "This server only
    sends to the phone numbers on its list for now".
-3. On the day the shop opens, remove `SHOP_TEXTS_ONLY_TO` and restart the server.
+3. On the day the shop opens, remove `SHOP_TEXTS_ONLY_TO`, check that `SHOP_PROFILES` and `SHOP_TEST_INBOX` are empty
+   (no sample products, no test inbox), and restart the server.
+
+## How many codes, and how many orders wait
+
+Each code costs money, and codes could be used to annoy people, so the server limits who gets how many:
+
+- **One phone number**: a new code after 30 seconds, then after longer waits; at most 8 codes of a kind a day, used or
+  not. A sign-in code, a code for an order and a code for an email address are three kinds.
+- **One email address**: 3 codes a day, whichever accounts asked for them.
+- **One network**, such as a home or an office: 50 codes an hour. **The networks next to it**, as an internet company
+  hands them out: 150 an hour together.
+- **The whole shop**: from 400 codes in an hour, a code only goes to a network that asked for none in that hour, and a
+  sign-in code only to a number that already has an account. At 500, none go until the hour is over. From 400, the
+  owners get an email about it (see [when-something-breaks.md](when-something-breaks.md)).
+- **Orders that wait for their code**: one for each phone number (a new one takes the place of the one before, which
+  gives back what it held in the stock), 3 from one network, and 10 from the networks next to it. Confirming an order
+  makes room for the next one; an order that is not confirmed lapses after 15 minutes.
+
+Where a request came from is kept only as a scrambled code made with a secret of the server, never the address itself:
+for a day with a code, and with an order only while it waits for its code.
+
+Good to know:
+
+- Many phones of one mobile company can share one internet address; Jio, Airtel and Vi do this. If shoppers often see
+  "Many codes were asked for from your network" or "Several orders from your network wait for their code", the limits
+  may be too low: tell whoever looks after the server. They are `FROM_ONE_PLACE` and `FROM_AROUND` in
+  `backend/src/main/java/app/shop/customer/Codes.java`, and `WAITING_FROM_ONE_PLACE` and `WAITING_FROM_AROUND` in
+  `backend/src/main/java/app/shop/storefront/Checkout.java`.
+- Someone who knows a shopper's number can place an order for it, and so take the place of an order of the shopper's
+  that waits for its code. Nothing else happens: the shopper places their order again.
+- The laptop that runs the shop for its tests asks from itself as often as it needs, and none of these limits counts
+  it. A live server never does this: only the laptop sets `shop.laptop.unlimited`.
 
 ## When something is not sent
 

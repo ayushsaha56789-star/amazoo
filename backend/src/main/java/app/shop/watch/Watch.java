@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 
+import app.shop.customer.Codes;
 import app.shop.messages.Outbox;
 import app.shop.platform.NotFound;
 import app.shop.platform.Refused;
@@ -43,11 +44,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Keeps watch over the server, and tells the owners by email when something is wrong: a failure the server wrote in its
- * log, a request that took too long, a page of the shop that failed, texts that wait too long to be sent, a disk that
- * is almost full. The same problem is one row however often it happens. An email tells of it once, and again when it
- * still happens 6 hours later; at most one email goes every 15 minutes, with all that is new since. The owners see
- * every problem on the Problems page of the admin, and mark it dealt with there; when it comes back after that, they
- * hear of it again.
+ * log, a request that took too long, a page of the shop that failed, texts that wait too long to be sent, more codes
+ * asked for in an hour than shoppers need, a disk that is almost full. The same problem is one row however often it
+ * happens. An email tells of it once, and again when it still happens 6 hours later; at most one email goes every 15
+ * minutes, with all that is new since. The owners see every problem on the Problems page of the admin, and mark it
+ * dealt with there; when it comes back after that, they hear of it again.
  *
  * <p>Nothing here carries a person's data: see {@link Noticed}. The server's own log keeps the whole story, on the
  * server only. Whether the server answers at all, a monitor outside it looks at: see docs/when-something-breaks.md.
@@ -137,17 +138,19 @@ public class Watch {
     private final JdbcClient jdbc;
     private final TransactionTemplate transaction;
     private final Outbox outbox;
+    private final Codes codes;
     private final Owners owners;
     private final Settings settings;
     private final Clock clock;
     private final Path disk;
     private @Nullable Instant diskLooked;
 
-    Watch(JdbcClient jdbc, PlatformTransactionManager transactions, Outbox outbox, Owners owners, Settings settings,
-            Clock clock, @Value("${shop.media.folder:media}") String media) {
+    Watch(JdbcClient jdbc, PlatformTransactionManager transactions, Outbox outbox, Codes codes, Owners owners,
+            Settings settings, Clock clock, @Value("${shop.media.folder:media}") String media) {
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(transactions);
         this.outbox = outbox;
+        this.codes = codes;
         this.owners = owners;
         this.settings = settings;
         this.clock = clock;
@@ -411,6 +414,16 @@ public class Watch {
             }
         } catch (RuntimeException e) {
             log.warn("The watch could not look at the outbox: {}", e.getClass().getName());
+        }
+        try {
+            codes.busy().ifPresent(sent -> found.add(Noticed.check("Many codes were asked for in the last hour",
+                    "Codes by text and email", sent + " codes went out in the hour before " + when(now) + ". From "
+                            + Codes.BUSY + " in an hour, a code only goes to a network that asked for none in the hour,"
+                            + " and a sign-in code only to a number that has an account; at " + Codes.IN_ALL + ", none"
+                            + " go until the hour is over. Many shoppers may have come at once, but more likely"
+                            + " someone asks for codes on purpose: tell whoever looks after the server.", now)));
+        } catch (RuntimeException e) {
+            log.warn("The watch could not count the codes: {}", e.getClass().getName());
         }
         if (diskLooked == null || !now.isBefore(diskLooked.plus(DISK_EVERY))) {
             diskLooked = now;

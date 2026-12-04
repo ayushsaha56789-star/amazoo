@@ -173,11 +173,15 @@ public class Outbox {
                 .list();
     }
 
-    /** The emails of the last day to an address, newest first. */
+    /**
+     * The emails of the last day to an address, newest first: only those to shoppers, never one to a person of the
+     * shop, whose address anyone might know.
+     */
     public List<Mail> mailsTo(String email) {
         return jdbc.sql("""
                 select subject, body, created_at from outbox_message
-                where channel = 'email' and recipient = :to and created_at > now() - interval '1 day'
+                where channel = 'email' and phone is not null and recipient = :to
+                  and created_at > now() - interval '1 day'
                 order by created_at desc, id desc
                 limit :shown
                 """)

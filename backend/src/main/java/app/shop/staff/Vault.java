@@ -9,13 +9,17 @@ import java.util.Arrays;
 import java.util.Base64;
 
 import javax.crypto.Cipher;
+import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 import org.springframework.stereotype.Component;
 
-/** Locks the secrets of the authenticator apps, so that a stolen copy of the database opens no door. */
+/**
+ * Locks the secrets of the authenticator apps, so that a stolen copy of the database opens no door; and makes the
+ * other secrets of the server from the same key (see {@link ServerSecrets}).
+ */
 @Component
 class Vault {
 
@@ -42,6 +46,20 @@ class Vault {
     byte[] open(long account, byte[] locked) {
         return run(Cipher.DECRYPT_MODE, account, Arrays.copyOf(locked, NONCE_BYTES),
                 Arrays.copyOfRange(locked, NONCE_BYTES, locked.length));
+    }
+
+    /**
+     * A secret of its own for one use, made from the key with HMAC-SHA256. What it is made over starts with words no
+     * locked secret starts with, so it never meets the locking of the secrets of the apps.
+     */
+    byte[] derive(String use) {
+        try {
+            var mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(key.getEncoded(), "HmacSHA256"));
+            return mac.doFinal(("shop secret for: " + use).getBytes(StandardCharsets.UTF_8));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("The server cannot make its secrets", e);
+        }
     }
 
     private byte[] run(int mode, long account, byte[] nonce, byte[] text) {

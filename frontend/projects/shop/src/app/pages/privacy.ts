@@ -68,6 +68,10 @@ import { call } from './words';
             <strong>The codes we text you</strong>: only scrambled, so nobody here can read them, and only for a day.
           </li>
           <li>
+            <strong>Where you asked from</strong>: when you ask for a code or place an order, a scrambled form of your
+            internet address that cannot be turned back into it, to stop anyone who asks for codes again and again.
+          </li>
+          <li>
             <strong>What you say to search</strong>: your browser turns your voice into words, and to do that it may send
             the sound to the company that makes the browser. We only get the words.
           </li>
@@ -90,6 +94,7 @@ import { call } from './words';
           <li>Being signed in: 90 days after you last used the shop on a device, then you sign in again.</li>
           <li>The texts and emails we sent you: 7 days.</li>
           <li>The codes we text you: 1 day.</li>
+          <li>Where you asked for a code from: 1 day. Where an order came from: only while it waits for its code.</li>
           <li>The record of what happens on our computers: 1 year.</li>
         </ul>
         <p>When you delete your account, we delete what is kept for it, except what the law asks us to keep.</p>

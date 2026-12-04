@@ -30,7 +30,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The orders. Placing one holds its things at once; confirming it sells them; one that waits longer than 15 minutes
- * lapses and gives them back. The same key twice is one order, and one cart places one order at a time.
+ * lapses and gives them back. The same key twice is one order, and one cart places one order at a time. A phone has
+ * one order at a time that waits for its code, and an order that waits keeps where it was placed from, so that nobody
+ * can hold the things of the shop with orders that are never confirmed.
  *
  * <p>A confirmed order is then packed, handed to the courier, taken out for delivery and delivered, one step after the
  * other and never back. Until it leaves the shop it can be cancelled, by its shopper or by the shop, and what it sold
@@ -162,10 +164,15 @@ public class Orders {
 
     /**
      * An order to place: the key "Place order" was sent with, the cart it comes from, the account when the shopper is
-     * signed in, the phone as +91 and ten digits, and the money: "items" and "delivery" add up to what is paid.
+     * signed in, the phone as +91 and ten digits, and the money: "items" and "delivery" add up to what is paid. One
+     * that is to wait for its code has where it was placed from: hashes of the network and of the networks around it.
      */
     public record NewOrder(UUID key, UUID owner, @Nullable Long customer, String phone, Address address,
-            List<Line> lines, BigDecimal items, BigDecimal delivery, LocalDate arrivesOn) {}
+            List<Line> lines, BigDecimal items, BigDecimal delivery, LocalDate arrivesOn, @Nullable String asker,
+            @Nullable String wide) {}
+
+    /** The orders that wait for their code from one network, and from the networks around it. */
+    public record Waiting(int here, int around) {}
 
     /**
      * An order. "open" says that it waits and its 15 minutes are not over. "steps" are those it took, oldest first;
@@ -223,10 +230,17 @@ public class Orders {
     /** One order at a time for one cart: a second tap waits for the first, and then finds its order by the key. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void lock(UUID owner) {
-        jdbc.sql("select pg_advisory_xact_lock(hashtextextended(:key, 0))")
-                .param("key", "orders:" + owner)
-                .query((rs, n) -> n)
-                .single();
+        lock("orders:" + owner);
+    }
+
+    /**
+     * One order at a time that is to wait for a code to this phone, or that comes from these networks ("wide"), so
+     * that two at once cannot both get past the limits. Taken after {@link #lock(UUID)} and before anything else.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockWaiting(String phone, String wide) {
+        lock("orders-phone:" + phone);
+        lock("orders-network:" + wide);
     }
 
     public Optional<Order> withKey(UUID owner, UUID key) {
@@ -330,6 +344,36 @@ public class Orders {
                 .forEach(this::end);
     }
 
+    /**
+     * The waiting orders of a phone lapse now, whatever cart they came from: an order placed for the same phone is the
+     * newer one. One that is being confirmed or dropped right now is left to that.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void dropPhone(String phone) {
+        jdbc.sql("""
+                select id, status, hold, false as open from orders
+                where phone = :p and status = 'waiting'
+                for update skip locked
+                """)
+                .param("p", phone)
+                .query((rs, n) -> head(rs))
+                .list()
+                .forEach(this::end);
+    }
+
+    /** How many orders wait for their code from a network ("asker"), and from the networks around it ("wide"). */
+    public Waiting waiting(String asker, String wide) {
+        return jdbc.sql("""
+                select count(*) filter (where asker = :asker) as here, count(*) as around
+                from orders
+                where status = 'waiting' and until > now() and wide = :wide
+                """)
+                .param("asker", asker)
+                .param("wide", wide)
+                .query((rs, n) -> new Waiting(rs.getInt("here"), rs.getInt("around")))
+                .single();
+    }
+
     /** Places an order and holds its things; it waits for its code. Throws Holds.Short when one has too few left. */
     @Transactional
     public Order place(NewOrder o) {
@@ -340,9 +384,9 @@ public class Orders {
         var address = o.address();
         var placed = jdbc.sql("""
                 insert into orders (number, key, owner, customer_id, phone, name, house, area, city, state, pin, items,
-                                    delivery, total, arrives_on, until)
+                                    delivery, total, arrives_on, until, asker, wide)
                 values (:number, :key, :owner, :customer, :phone, :name, :house, :area, :city, :state, :pin, :items,
-                        :delivery, :total, :arrives, now() + make_interval(mins => :minutes))
+                        :delivery, :total, :arrives, now() + make_interval(mins => :minutes), :asker, :wide)
                 returning id, hold
                 """)
                 .param("number", number)
@@ -361,6 +405,8 @@ public class Orders {
                 .param("total", o.items().add(o.delivery()))
                 .param("arrives", o.arrivesOn())
                 .param("minutes", (int) HELD.toMinutes())
+                .param("asker", o.asker())
+                .param("wide", o.wide())
                 .query((rs, n) -> new Head(rs.getLong("id"), Status.WAITING, rs.getObject("hold", UUID.class), true))
                 .single();
         var wanted = new HashMap<Long, Integer>();
@@ -408,7 +454,9 @@ public class Orders {
         if (!holds.sell(head.hold())) {
             throw new IllegalStateException("Order " + number + " waits, but holds nothing");
         }
-        jdbc.sql("update orders set status = 'confirmed', confirmed_at = now() where id = :id")
+        jdbc.sql("""
+                update orders set status = 'confirmed', confirmed_at = now(), asker = null, wide = null where id = :id
+                """)
                 .param("id", head.id()).update();
         jdbc.sql("update payment set status = 'due', changed_at = now() where order_id = :id")
                 .param("id", head.id()).update();
@@ -726,9 +774,18 @@ public class Orders {
         return digits.matches("[1-9][0-9]{8}") ? Optional.of(Long.parseLong(digits)) : Optional.empty();
     }
 
+    /** One at a time for the key, to the end of the transaction. */
+    private void lock(String key) {
+        jdbc.sql("select pg_advisory_xact_lock(hashtextextended(:key, 0))")
+                .param("key", key)
+                .query((rs, n) -> n)
+                .single();
+    }
+
     private void end(Head head) {
         holds.release(head.hold());
-        jdbc.sql("update orders set status = 'lapsed' where id = :id").param("id", head.id()).update();
+        jdbc.sql("update orders set status = 'lapsed', asker = null, wide = null where id = :id")
+                .param("id", head.id()).update();
         jdbc.sql("update payment set status = 'void', changed_at = now() where order_id = :id")
                 .param("id", head.id()).update();
         history(head.id(), "lapsed");

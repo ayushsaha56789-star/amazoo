@@ -6,11 +6,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
-import java.util.regex.Pattern;
+import java.util.OptionalInt;
 
 import app.shop.messages.Outbox;
 import app.shop.messages.SmsText;
@@ -27,9 +25,16 @@ import org.springframework.transaction.annotation.Transactional;
  * minutes and for five tries, and using one ends all the others of that phone for the same thing. A sign-in code does
  * not confirm an order, nor the other way round; a code for an email address goes to that address and confirms only it.
  *
- * <p>Nobody can use the shop to flood a phone with texts, or to guess a code: each new code of a phone waits longer
- * than the one before, from half a minute to an hour, and after eight a phone gets no more that day. One network gets
- * fifty codes an hour and the whole shop five hundred, which also caps what the texts can cost.
+ * <p>Nobody can use the shop to flood a phone or a mailbox, or to guess a code: each new code of a phone waits longer
+ * than the one before, from half a minute to an hour, and a phone gets eight of each kind a day, used or not. An email
+ * address gets three a day, whichever accounts asked. One network gets fifty codes an hour, and the networks around it
+ * together a hundred and fifty. The whole shop sends at most five hundred an hour, which also caps what the texts can
+ * cost; once four hundred went in an hour, the rest are kept for shoppers who did not ask yet: a code only goes to a
+ * network that asked for none that hour, and a sign-in code only to a number that has an account. The owners hear of it
+ * (see {@link #busy()}).
+ *
+ * <p>The laptop that runs the shop asks from itself as often as its tests need, and none of these limits counts what
+ * it asks for (shop.laptop.unlimited). A live shop knows no such exception.
  */
 @Service
 public class Codes {
@@ -40,10 +45,16 @@ public class Codes {
     static final List<Duration> WAITS = List.of(Duration.ofSeconds(30), Duration.ofMinutes(1), Duration.ofMinutes(2),
             Duration.ofMinutes(5), Duration.ofMinutes(10), Duration.ofMinutes(30), Duration.ofHours(1));
     static final int MOST_A_DAY = 8;
+    static final int TO_ONE_ADDRESS = 3;
     static final int FROM_ONE_PLACE = 50;
-    static final int IN_ALL = 500;
+    static final int FROM_AROUND = 150;
+    /** From this many codes in an hour on, the rest are kept for shoppers who did not ask yet. */
+    public static final int BUSY = 400;
+    /** The most codes the shop sends in an hour. */
+    public static final int IN_ALL = 500;
 
-    private static final Pattern GROUP = Pattern.compile("[0-9a-f]{1,4}");
+    static final String FROM_YOUR_NETWORK = "Many codes were asked for from your network. Please try again in an hour.";
+    static final String NOT_NOW = "Codes cannot be sent right now. Please try again in a few minutes.";
 
     /** A code is on its way. Another can be asked for after "again". */
     public record Sent(Phone phone, Duration again) {}
@@ -63,21 +74,27 @@ public class Codes {
         }
     }
 
-    /** The codes of one phone that were not used: how many, the first and the latest, and the time now. */
-    private record Unused(int codes, @Nullable Instant first, @Nullable Instant latest, Instant now) {}
+    /**
+     * The codes of one kind a phone got in the last day: how many, the first of them, how many were not used, the
+     * latest of those, and the time now.
+     */
+    private record Recent(int codes, @Nullable Instant first, int unused, @Nullable Instant latest, Instant now) {}
+
+    /** The codes of the last hour: from the network of a request, from the networks around it, and in all. */
+    private record Hour(int here, int around, int everywhere) {}
 
     private record Live(long id, String hash, int tries) {}
 
     private final JdbcClient jdbc;
     private final Outbox outbox;
     private final Settings settings;
-    /** Mixed into an address before it is hashed, so that the hashes kept cannot be turned back into addresses. */
-    private final String pepper = Tokens.token();
+    private final Networks networks;
 
-    Codes(JdbcClient jdbc, Outbox outbox, Settings settings) {
+    Codes(JdbcClient jdbc, Outbox outbox, Settings settings, Networks networks) {
         this.jdbc = jdbc;
         this.outbox = outbox;
         this.settings = settings;
+        this.networks = networks;
     }
 
     /** Texts a new sign-in code to the phone. "address" is where the request came from. */
@@ -97,7 +114,8 @@ public class Codes {
 
     /**
      * Emails a code to an address the account of the phone wants to add, as {@link #send(Phone, String)} texts one. The
-     * waits are those of the phone, so nobody can use the shop to flood a mailbox either.
+     * waits are those of the phone, and the address gets three codes a day, so nobody can use the shop to flood a
+     * mailbox either.
      */
     @Transactional
     public Sent sendForEmail(Phone phone, String email, String address) {
@@ -129,9 +147,22 @@ public class Codes {
     /** How long until another code to confirm an order can be sent to the phone. Nothing is sent. */
     @Transactional(readOnly = true)
     public Duration untilNextForOrder(Phone phone) {
-        var unused = unused(phone, Purpose.ORDER);
-        var wait = Duration.between(unused.now(), allowed(unused));
+        var recent = recent(phone, Purpose.ORDER);
+        var wait = Duration.between(recent.now(), allowed(recent));
         return wait.isNegative() ? Duration.ZERO : wait;
+    }
+
+    /**
+     * How many codes went in the last hour, when it is so many ({@link #BUSY}) that the rest are kept for shoppers who
+     * did not ask yet. Many people may have come at once; more likely someone asks for codes to run up the costs or to
+     * keep shoppers out.
+     */
+    @Transactional(readOnly = true)
+    public OptionalInt busy() {
+        int sent = jdbc.sql("select count(*) from phone_code where sent_at > now() - interval '1 hour' and not laptop")
+                .query(Integer.class)
+                .single();
+        return sent >= BUSY ? OptionalInt.of(sent) : OptionalInt.empty();
     }
 
     /**
@@ -140,45 +171,74 @@ public class Codes {
      */
     private Sent send(Phone phone, String address, Purpose purpose, boolean quiet, @Nullable String email) {
         var box = email == null ? "phone" : "email";
-        lock(phone);
+        var to = email == null ? null : sentTo(email);
+        lock("phone_code:" + phone.number());
+        if (to != null) {
+            // always after the phone, so that two requests never wait for each other
+            lock("phone_code:to:" + to);
+        }
         jdbc.sql("delete from phone_code where sent_at < now() - interval '1 day'").update();
-        var unused = unused(phone, purpose);
-        var now = unused.now();
-        var allowed = allowed(unused);
+        var recent = recent(phone, purpose);
+        var now = recent.now();
+        var allowed = allowed(recent);
         if (now.isBefore(allowed)) {
             if (quiet) {
                 return new Sent(phone, Duration.between(now, allowed));
             }
             throw new Refused(box, "You can ask for a new code in " + words(Duration.between(now, allowed)) + ".");
         }
+        if (to != null) {
+            var first = jdbc.sql("""
+                    select min(sent_at) from phone_code
+                    where sent_to = :to and sent_at > now() - interval '1 day'
+                    having count(*) >= :most
+                    """)
+                    .param("to", to)
+                    .param("most", TO_ONE_ADDRESS)
+                    .query((rs, n) -> rs.getTimestamp(1).toInstant())
+                    .optional();
+            if (first.isPresent()) {
+                var again = words(Duration.between(now, first.get().plus(Duration.ofDays(1))));
+                throw new Refused(box, "This address got " + TO_ONE_ADDRESS + " codes today. You can ask for another"
+                        + " in " + again + ", or use another address.");
+            }
+        }
 
-        var asker = asker(address);
-        var lastHour = jdbc.sql("""
-                select count(*) filter (where asker = :asker) as here, count(*) as everywhere
+        var from = networks.of(address);
+        var hour = jdbc.sql("""
+                select count(*) filter (where asker = :asker) as here, count(*) filter (where wide = :wide) as around,
+                       count(*) filter (where not laptop) as everywhere
                 from phone_code
                 where sent_at > now() - interval '1 hour'
                 """)
-                .param("asker", asker)
-                .query((rs, n) -> new int[] {rs.getInt("here"), rs.getInt("everywhere")})
+                .param("asker", from.asker())
+                .param("wide", from.wide())
+                .query((rs, n) -> new Hour(rs.getInt("here"), rs.getInt("around"), rs.getInt("everywhere")))
                 .single();
-        // The laptop and the tests ask from the laptop itself. A real shop sees the addresses of its shoppers, as long
-        // as the server in front of it passes them on; see the hosting part of the plan.
-        if (lastHour[0] >= FROM_ONE_PLACE && !loopback(address)) {
-            throw new Refused(box, "Many codes were asked for from your network. Please try again in an hour.");
+        // The laptop and the tests ask from the laptop itself, as often as they need. A real shop sees the addresses
+        // of its shoppers, as the server in front of it says them (see "forward-headers-strategy"), and holds up its
+        // own address like any other: it only ever sees it when someone made it up.
+        if (!from.laptop() && (hour.here() >= FROM_ONE_PLACE || hour.around() >= FROM_AROUND)) {
+            throw new Refused(box, FROM_YOUR_NETWORK);
         }
-        if (lastHour[1] >= IN_ALL) {
-            throw new Refused(box, "Codes cannot be sent right now. Please try again in a few minutes.");
+        if (!from.laptop() && (hour.everywhere() >= IN_ALL
+                || hour.everywhere() >= BUSY && (hour.here() > 0 || purpose == Purpose.SIGN_IN && !known(phone)))) {
+            throw new Refused(box, NOT_NOW);
         }
 
         var code = Tokens.code();
         jdbc.sql("""
-                insert into phone_code (phone, purpose, hash, asker, sent_at, until)
-                values (:phone, :purpose, :hash, :asker, now(), now() + make_interval(mins => :minutes))
+                insert into phone_code (phone, purpose, hash, asker, wide, sent_to, laptop, sent_at, until)
+                values (:phone, :purpose, :hash, :asker, :wide, :to, :laptop, now(),
+                        now() + make_interval(mins => :minutes))
                 """)
                 .param("phone", phone.number())
                 .param("purpose", purpose.kept)
                 .param("hash", hash(phone, email, code))
-                .param("asker", asker)
+                .param("asker", from.asker())
+                .param("wide", from.wide())
+                .param("to", to)
+                .param("laptop", from.laptop())
                 .param("minutes", (int) GOOD_FOR.toMinutes())
                 .update();
         if (email == null) {
@@ -191,9 +251,8 @@ public class Codes {
                     + " account only with this code. If you did not ask for it, nothing happens.");
         }
 
-        int codes = unused.codes() + 1;
-        var again = next(codes, whenever(unused.first(), now), now);
-        return new Sent(phone, Duration.between(now, again));
+        var after = new Recent(recent.codes() + 1, whenever(recent.first(), now), recent.unused() + 1, now, now);
+        return new Sent(phone, Duration.between(now, allowed(after)));
     }
 
     private void use(Phone phone, @Nullable String code, Purpose purpose, @Nullable String email) {
@@ -201,7 +260,7 @@ public class Codes {
         if (typed.length() != 6) {
             throw new Refused("code", "The code has 6 digits.");
         }
-        lock(phone);
+        lock("phone_code:" + phone.number());
         var live = jdbc.sql("""
                 select id, hash, tries from phone_code
                 where phone = :phone and purpose = :purpose and used_at is null and until > now() and tries < :tries
@@ -236,38 +295,47 @@ public class Codes {
                 : "That code is not right. Please ask for a new code.");
     }
 
-    /** One phone at a time, so that two requests at once cannot both get past a limit or a try. */
-    private void lock(Phone phone) {
+    /** One phone, or one email address, at a time: two requests at once cannot both get past a limit or a try. */
+    private void lock(String key) {
         jdbc.sql("select pg_advisory_xact_lock(hashtextextended(:key, 0))")
-                .param("key", "phone_code:" + phone.number())
+                .param("key", key)
                 .query((rs, n) -> n)
                 .single();
     }
 
-    /** When a phone that has this many unused codes may have another. */
-    /** The codes of one kind sent to a phone that were not used yet. */
-    private Unused unused(Phone phone, Purpose purpose) {
+    /** The codes of one kind sent to a phone in the last day, used or not. */
+    private Recent recent(Phone phone, Purpose purpose) {
         return jdbc.sql("""
-                select count(*) as codes, min(sent_at) as first, max(sent_at) as latest, now() as now
+                select count(*) as codes, min(sent_at) as first, count(*) filter (where used_at is null) as unused,
+                       max(sent_at) filter (where used_at is null) as latest, now() as now
                 from phone_code
-                where phone = :phone and purpose = :purpose and used_at is null and sent_at > now() - interval '1 day'
+                where phone = :phone and purpose = :purpose and sent_at > now() - interval '1 day'
                 """)
                 .param("phone", phone.number())
                 .param("purpose", purpose.kept)
-                .query((rs, n) -> new Unused(rs.getInt("codes"), instant(rs, "first"), instant(rs, "latest"),
-                        rs.getTimestamp("now").toInstant()))
+                .query((rs, n) -> new Recent(rs.getInt("codes"), instant(rs, "first"), rs.getInt("unused"),
+                        instant(rs, "latest"), rs.getTimestamp("now").toInstant()))
                 .single();
     }
 
-    /** When another code may be sent: at once while none waits unused. */
-    private static Instant allowed(Unused unused) {
-        var now = unused.now();
-        return unused.codes() == 0 ? now
-                : next(unused.codes(), whenever(unused.first(), now), whenever(unused.latest(), now));
+    /**
+     * When another code may be sent: once the phone had eight in a day, a day after the first of them; else at once
+     * while none waits unused, and otherwise after the wait of as many unused codes. Signing in starts the waits again.
+     */
+    private static Instant allowed(Recent recent) {
+        var now = recent.now();
+        if (recent.codes() >= MOST_A_DAY) {
+            return whenever(recent.first(), now).plus(Duration.ofDays(1));
+        }
+        return recent.unused() == 0 ? now : whenever(recent.latest(), now).plus(WAITS.get(recent.unused() - 1));
     }
 
-    private static Instant next(int codes, Instant first, Instant latest) {
-        return codes >= MOST_A_DAY ? first.plus(Duration.ofDays(1)) : latest.plus(WAITS.get(codes - 1));
+    /** Whether the phone number has an account. */
+    private boolean known(Phone phone) {
+        return jdbc.sql("select exists (select 1 from customer where phone = :phone)")
+                .param("phone", phone.number())
+                .query(Boolean.class)
+                .single();
     }
 
     /** A code for an email address is kept with the address, so that it confirms no other. */
@@ -275,63 +343,9 @@ public class Codes {
         return Tokens.hash(phone.number() + ":" + (email == null ? "" : email + ":") + code);
     }
 
-    /** Where a code was asked from, as a hash that cannot be read back. */
-    String asker(String address) {
-        return Tokens.hash(pepper + ":" + network(address));
-    }
-
-    /**
-     * The network of an address. With IPv4 that is the address; with IPv6 a home or an office has many addresses that
-     * share their first half, so it is that half. Read by hand, as a lookup could ask the internet about the address.
-     */
-    static String network(String address) {
-        var a = address.strip().toLowerCase(Locale.ROOT);
-        if (a.startsWith("[") && a.endsWith("]")) {
-            a = a.substring(1, a.length() - 1);
-        }
-        int zone = a.indexOf('%');
-        if (zone >= 0) {
-            a = a.substring(0, zone);
-        }
-        if (a.indexOf(':') < 0) {
-            return a;
-        }
-        var end = a.substring(a.lastIndexOf(':') + 1);
-        if (end.contains(".")) {
-            return end; // an IPv4 address written as IPv6, such as ::ffff:203.0.113.7
-        }
-        var halves = a.split("::", -1);
-        if (halves.length > 2) {
-            return a;
-        }
-        var groups = new ArrayList<String>(groups(halves[0]));
-        var rest = halves.length == 2 ? groups(halves[1]) : List.<String>of();
-        int missing = 8 - groups.size() - rest.size();
-        if (halves.length == 2 ? missing < 1 : missing != 0) {
-            return a;
-        }
-        for (int i = 0; i < missing; i++) {
-            groups.add("0");
-        }
-        groups.addAll(rest);
-        var half = new ArrayList<String>();
-        for (var g : groups.subList(0, 4)) {
-            if (!GROUP.matcher(g).matches()) {
-                return a;
-            }
-            half.add(Integer.toHexString(Integer.parseInt(g, 16)));
-        }
-        return String.join(":", half) + "::/64";
-    }
-
-    private static List<String> groups(String part) {
-        return part.isEmpty() ? List.of() : List.of(part.split(":", -1));
-    }
-
-    static boolean loopback(String address) {
-        var a = address.strip().toLowerCase(Locale.ROOT);
-        return a.startsWith("127.") || a.equals("::1") || a.equals("[::1]") || a.equals("0:0:0:0:0:0:0:1")
-                || a.startsWith("::ffff:127.");
+    /** Where a code for an email address went, as a hash, so that the codes of an address can be counted. */
+    private static String sentTo(String email) {
+        return Tokens.hash("email:" + email);
     }
 
     /** The digits of a code as typed, in any script, with spaces or dashes between them; "" for anything else. */

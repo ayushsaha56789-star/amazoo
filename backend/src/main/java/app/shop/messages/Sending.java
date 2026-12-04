@@ -118,6 +118,11 @@ public class Sending {
     Sending(JdbcClient jdbc, Settings settings, Registration registration, SmsSetup smsSetup, MailSetup mailSetup,
             @Value("${shop.texts.test-inbox:false}") boolean testInbox,
             @Value("${shop.texts.only-to:}") String onlyTo) {
+        if (testInbox && (smsSetup.set() || mailSetup.set())) {
+            throw new IllegalStateException("The test inbox (SHOP_TEST_INBOX) is on while texts or emails are set up"
+                    + " to leave (SHOP_SMS_URL, SHOP_MAIL_HOST). It shows every sign-in code to whoever opens the"
+                    + " website: switch it off on a shop that sends.");
+        }
         this.jdbc = jdbc;
         this.settings = settings;
         this.registration = registration;

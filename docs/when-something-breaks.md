@@ -18,6 +18,8 @@ The server keeps watch over itself, and every 15 seconds it looks at what it not
   they are nothing to fix.
 - **Its own checks**:
   - texts or emails that wait more than 10 minutes to be sent;
+  - many codes asked for in an hour: 400 or more, when the shop starts to hold codes back (see "How many codes" in
+    [texts-and-emails.md](texts-and-emails.md));
   - a disk that is almost full: less than 5 GB free, or less than a tenth of the disk. This is the disk that holds the
     photos and the films, looked at every 10 minutes;
   - more problems at once than the watch can keep: more than 500 in 15 seconds. The rest are only counted, and the
@@ -84,6 +86,7 @@ the bottom of the Problems page instead.
 | More new failures in pages than the watch keeps in a day | Most often a new version of the shop that went wrong: tell whoever looks after the server at once. They may put back the version before. It can also be someone who sends failures on purpose; the shop goes on working. |
 | Took more than 3 seconds | Once now and then, such as on a busy sale day, is fine: mark it as dealt with. If it comes back often, tell whoever looks after the server: the server may need more memory, or the database a faster way to find things. |
 | Texts wait more than 10 minutes to be sent / Emails wait more than 10 minutes to be sent | Open **Texts and emails** in the admin: it says why. The section "When something is not sent" of [texts-and-emails.md](texts-and-emails.md) says what to do. While no email can leave, the emails about problems cannot leave either, but the Problems page and the Overview still show them. |
+| Many codes were asked for in the last hour | Many shoppers may have come at once, such as on a sale day. More likely someone asks for codes on purpose, which costs money: tell whoever looks after the server. Mark it as dealt with when the hour is quiet again. |
 | The disk is almost full | Tell whoever looks after the server today. Without room no photo or film can be added, and a database on the same disk stops taking orders. They make room, or move the shop to a larger disk. |
 | More problems at once than the watch could keep | Something fails again and again. Forward the email to whoever looks after the server at once. |
 | A test of the emails about problems | Your own test. Mark it as dealt with. |

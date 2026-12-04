@@ -57,14 +57,27 @@ record Noticed(Watch.Kind kind, String what, String place, String code, String s
 
     /**
      * The name of a failure in a page, such as "TypeError", and the number Angular gives its own, such as "NG0203": of
-     * what a page told, only these go in an email.
+     * what a page told, only these go in an email, and the name only when it is one of {@link #FAILURES}.
      */
     private static final Pattern PAGE_FAILURE = Pattern.compile("(?:[A-Z][A-Za-z]{0,40})?Error");
     private static final Pattern ANGULAR = Pattern.compile(":\\s*(NG0\\d{3,4})\\b");
 
-    /** The pattern of a page of the shop, such as "/p/:slug": only letters, dashes and slashes, never an address. */
-    private static final Pattern PAGE_ROUTE = Pattern
-            .compile("/|(?:/(?:[a-z][a-z-]{0,30}|:[a-z][a-zA-Z]{0,20}|\\*\\*)){1,6}");
+    /**
+     * The names of the failures a page may tell of: those of JavaScript, of the browser and of the libraries of the
+     * shop. Anyone may send a name, so any other one is "An error in a page": no stranger writes in the owners' email.
+     */
+    static final Set<String> FAILURES = Set.of("Error", "AggregateError", "EvalError", "InternalError", "RangeError",
+            "ReferenceError", "SyntaxError", "TypeError", "URIError", "DataCloneError", "InvalidStateError",
+            "NotAllowedError", "NotFoundError", "NotSupportedError", "QuotaExceededError", "SecurityError",
+            "EmptyError", "UnsubscriptionError");
+
+    /**
+     * The patterns of the pages of the shop, as in frontend/projects/shop/src/app/app.routes.ts; "/" is also a page
+     * found another way, such as a department or the videos. Any other one is "A page", for the same reason.
+     */
+    static final Set<String> PAGES = Set.of("/", "/p/:slug", "/wishlist", "/orders", "/orders/:number", "/complaints",
+            "/complaints/new", "/complaints/:number", "/cart", "/checkout", "/account", "/help", "/returns", "/terms",
+            "/privacy", "/trouble", "/**");
 
     /**
      * A place in the files the build of the shop makes, such as "/main-QSB2SOWM.js:1:2345" in a browser, or
@@ -126,7 +139,7 @@ record Noticed(Watch.Kind kind, String what, String place, String code, String s
     static Noticed page(@Nullable String message, @Nullable String route, @Nullable String lines, boolean made,
             Instant at) {
         var told = message == null ? "" : cut(message.strip(), LONGEST_TOLD);
-        var page = route != null && PAGE_ROUTE.matcher(route).matches() ? "Page " + route : "A page";
+        var page = route != null && PAGES.contains(route) ? "Page " + route : "A page";
         var place = page + (made ? ", while the server made it" : ", in a shopper's browser");
         var words = blank(told);
         var positions = positions(lines);
@@ -140,7 +153,8 @@ record Noticed(Watch.Kind kind, String what, String place, String code, String s
     /** Such as "TypeError in a page", or "Error NG0203 in a page"; else "An error in a page". */
     private static String pageFailure(String told) {
         var name = PAGE_FAILURE.matcher(told);
-        if (!name.lookingAt() || name.end() < told.length() && told.charAt(name.end()) != ':') {
+        if (!name.lookingAt() || name.end() < told.length() && told.charAt(name.end()) != ':'
+                || !FAILURES.contains(name.group())) {
             return "An error in a page";
         }
         var angular = ANGULAR.matcher(told).region(name.end(), told.length());

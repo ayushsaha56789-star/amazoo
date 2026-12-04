@@ -18,6 +18,7 @@ import java.util.stream.Stream;
 import app.shop.cart.Carts;
 import app.shop.customer.Codes;
 import app.shop.customer.Customers;
+import app.shop.customer.Networks;
 import app.shop.customer.Phone;
 import app.shop.customer.Sessions.Session;
 import app.shop.delivery.Area;
@@ -50,6 +51,11 @@ import org.springframework.transaction.annotation.Transactional;
 class Checkout {
 
     private static final int SHORT_TEXT = 100;
+    /** How many orders may wait for their code from one network, and from the networks around it. */
+    static final int WAITING_FROM_ONE_PLACE = 3;
+    static final int WAITING_FROM_AROUND = 10;
+    static final String MANY_WAITING = "Several orders from your network wait for their code. Please type the code of"
+            + " one of them, or try again in 15 minutes.";
     private static final int LONG_TEXT = 200;
 
     /** The browser that asks: whose cart it has, if any yet, and the account when it is signed in. */
@@ -153,9 +159,10 @@ class Checkout {
     private final Settings settings;
     private final Returns returns;
     private final Invoices invoices;
+    private final Networks networks;
 
     Checkout(Storefront storefront, Carts carts, Orders orders, Delivery delivery, Codes codes, Customers customers,
-            Settings settings, Returns returns, Invoices invoices) {
+            Settings settings, Returns returns, Invoices invoices, Networks networks) {
         this.storefront = storefront;
         this.carts = carts;
         this.orders = orders;
@@ -165,6 +172,7 @@ class Checkout {
         this.settings = settings;
         this.returns = returns;
         this.invoices = invoices;
+        this.networks = networks;
     }
 
     /**
@@ -212,8 +220,23 @@ class Checkout {
         if (form.version() == null || form.version() != cart.version()) {
             throw new Refused("cart", "Your cart changed in the meantime. Please look at it again.");
         }
+        boolean confirmed = session != null && session.phone().equals(phone);
+        var from = networks.of(address);
+        if (!confirmed) {
+            orders.lockWaiting(phone.number(), from.wide());
+        }
         // an order placed before and not confirmed is this one's draft: what it holds can go into this one
         orders.drop(owner);
+        if (!confirmed) {
+            // and so is one placed for the same phone from another cart. Nobody holds the things of the shop with
+            // orders that are never confirmed: a phone has one that waits, and a network a few.
+            orders.dropPhone(phone.number());
+            var waiting = orders.waiting(from.asker(), from.wide());
+            if (!from.laptop()
+                    && (waiting.here() >= WAITING_FROM_ONE_PLACE || waiting.around() >= WAITING_FROM_AROUND)) {
+                throw new Refused("order", MANY_WAITING);
+            }
+        }
         var priced = storefront.priced(cart, area.pin(), Map.of());
         var total = priced.page().total();
         if (priced.lines().isEmpty() || !same(form.total(), total.door())) {
@@ -241,11 +264,11 @@ class Checkout {
             throw new IllegalStateException("A cart with things to order has a day they arrive");
         }
 
-        boolean confirmed = session != null && session.phone().equals(phone);
         Orders.Order order;
         try {
             order = orders.place(new Orders.NewOrder(key, owner, session == null ? null : session.customer(),
-                    phone.number(), to, priced.lines(), priced.items(), priced.delivery(), arrives));
+                    phone.number(), to, priced.lines(), priced.items(), priced.delivery(), arrives,
+                    confirmed ? null : from.asker(), confirmed ? null : from.wide()));
         } catch (Holds.Short s) {
             var named = priced.lines().stream().filter(l -> l.variant() == s.variant()).findFirst()
                     .map(l -> named(l.name(), l.colour(), l.size())).orElse("one of your things");

@@ -60,8 +60,9 @@ class WatchTests {
         Caught.listen();
         Caught.take();
         Caught.left();
-        // only what each test makes: no problems, nothing that waits to be sent, and the disk not looked at
+        // only what each test makes: no problems, no codes, nothing that waits to be sent, and the disk not looked at
         jdbc.sql("delete from problem").update();
+        jdbc.sql("delete from phone_code").update();
         jdbc.sql("update outbox_message set failed_at = now() where sent_at is null and failed_at is null").update();
         watch.diskLookedAt(Instant.now());
         long id = jdbc.sql("insert into staff (name, email) values ('Watch owner', :email) returning id")
@@ -298,6 +299,27 @@ class WatchTests {
         assertThat(waiting.place()).isEqualTo("Sending texts and emails");
         assertThat(waiting.sample()).startsWith("The oldest has waited since ").doesNotContain("9800000008");
         assertThat(mails()).singleElement().satisfies(m -> assertThat(m.body()).contains("Noticed at "));
+    }
+
+    @Test
+    void manyCodesInAnHourAreAProblem() {
+        jdbc.sql("""
+                insert into phone_code (phone, hash, asker, until)
+                select '+910000000000', 'flood', 'flood', now() + interval '10 minutes' from generate_series(1, 399)
+                """).update();
+        watch.look();
+        assertThat(watch.open()).isEmpty();
+
+        jdbc.sql("insert into phone_code (phone, hash, asker, until) values ('+910000000001', 'flood', 'flood', now())")
+                .update();
+        watch.look();
+        var busy = only();
+        assertThat(busy.kind()).isEqualTo(Kind.CHECK);
+        assertThat(busy.what()).isEqualTo("Many codes were asked for in the last hour");
+        assertThat(busy.place()).isEqualTo("Codes by text and email");
+        assertThat(busy.sample()).startsWith("400 codes went out in the hour before ").contains("tell whoever looks"
+                + " after the server.").doesNotContain("9100000000");
+        assertThat(mails()).singleElement().satisfies(m -> assertThat(m.body()).contains("Many codes were asked for"));
     }
 
     @Test

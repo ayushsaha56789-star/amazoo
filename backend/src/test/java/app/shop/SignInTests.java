@@ -24,6 +24,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -160,13 +161,27 @@ class SignInTests {
         refused(browser.ask(phone), WAIT + "23 hours.");
         assertThat(inbox(phone)).hasSize(8);
 
-        // every code that was sent still works, and signing in starts the count again
+        // every code that was sent still works, but signing in does not make the day any shorter
+        read(browser.signIn(phone, code(phone)));
+        refused(browser.ask(phone), WAIT + "23 hours.");
+    }
+
+    @Test
+    void signingInStartsTheWaitsAgain() {
+        var phone = phone();
+        var browser = new Browser();
+        assertThat(read(browser.ask(phone)).get("again").asInt()).isEqualTo(30);
+        refused(browser.ask(phone), WAIT);
         read(browser.signIn(phone, code(phone)));
         assertThat(read(browser.ask(phone)).get("again").asInt()).isEqualTo(30);
     }
 
+    // The tests of the limits of the hour start without the codes of the other tests, and what they do is undone.
+
     @Test
+    @Transactional
     void oneNetworkGetsFiftyCodesAnHour() {
+        noCodesYet();
         var office = new Browser("203.0.113.7");
         for (int i = 0; i < 50; i++) {
             read(office.ask(phone()));
@@ -180,19 +195,35 @@ class SignInTests {
     }
 
     @Test
+    @Transactional
+    void aBrowserCannotSayItIsTheLaptop() {
+        // where a request came from is said by the server in front of the shop, never by the browser
+        noCodesYet();
+        var office = new Browser("192.0.2.44");
+        office.says.put("Forwarded", "for=127.0.0.1");
+        office.says.put("X-Forwarded-For", "127.0.0.1");
+        for (int i = 0; i < 50; i++) {
+            read(office.ask(phone()));
+        }
+        var phone = phone();
+        refused(office.ask(phone), "Many codes were asked for from your network. Please try again in an hour.");
+        assertThat(inbox(phone)).isEmpty();
+    }
+
+    @Test
+    @Transactional
     void theWholeShopSendsAtMostFiveHundredCodesAnHour() {
+        noCodesYet();
         jdbc.sql("""
                 insert into phone_code (phone, hash, asker, until)
                 select '+910000000000', 'flood', 'flood', now() + interval '10 minutes' from generate_series(1, 500)
                 """).update();
         var phone = phone();
-        try {
-            refused(new Browser().ask(phone), "Codes cannot be sent right now. Please try again in a few minutes.");
-            assertThat(inbox(phone)).isEmpty();
-        } finally {
-            jdbc.sql("delete from phone_code where asker = 'flood'").update();
-        }
-        read(new Browser().ask(phone));
+        refused(new Browser("198.51.100.30").ask(phone), "Codes cannot be sent right now. Please try again in a few"
+                + " minutes.");
+        assertThat(inbox(phone)).isEmpty();
+        jdbc.sql("delete from phone_code where asker = 'flood'").update();
+        read(new Browser("198.51.100.30").ask(phone));
     }
 
     @Test
@@ -370,11 +401,12 @@ class SignInTests {
 
     /**
      * A browser of its own: it sends the cookies it was given, keeps those it gets, and drops those it is told to
-     * forget. "address" is the network it asks from.
+     * forget. "address" is the network it asks from, and "says" the headers it adds to each request.
      */
     private final class Browser {
 
         private final Map<String, Cookie> cookies = new LinkedHashMap<>();
+        private final Map<String, String> says = new LinkedHashMap<>();
         private final String address;
 
         Browser() {
@@ -388,6 +420,9 @@ class SignInTests {
         MvcTestResult send(MockMvcTester.MockMvcRequestBuilder request) {
             for (var cookie : cookies.values()) {
                 request = request.cookie(cookie);
+            }
+            for (var said : says.entrySet()) {
+                request = request.header(said.getKey(), said.getValue());
             }
             var answer = request.with(r -> {
                 r.setRemoteAddr(address);
@@ -464,6 +499,10 @@ class SignInTests {
     private List<JsonNode> inbox(String phone) {
         var texts = read(mvc.get().uri("/api/shop/test-inbox").param("phone", phone).exchange()).get("texts");
         return texts.valueStream().toList();
+    }
+
+    private void noCodesYet() {
+        jdbc.sql("delete from phone_code").update();
     }
 
     /** Moves the codes of a phone back in time, as if "seconds" had gone by. */

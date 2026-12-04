@@ -1,9 +1,14 @@
 package app.shop.watch;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import app.shop.ShopTest;
 import app.shop.settings.Settings;
@@ -94,6 +99,19 @@ class PageErrorsTests {
     }
 
     @Test
+    void everyPageOfTheShopIsOnTheListOfTheServer() throws IOException {
+        // the shop and the server are built apart, so the server has a list of its own
+        var routes = Path.of("../frontend/projects/shop/src/app/app.routes.ts");
+        assumeTrue(Files.exists(routes), "the files of the shop are not here");
+        var pages = Pattern.compile("path: '([^']*)'").matcher(Files.readString(routes)).results()
+                .map(path -> "/" + path.group(1)).toList();
+        assertThat(pages).isNotEmpty();
+        assertThat(Noticed.PAGES).containsAll(pages);
+        // "/" also stands for the pages found another way, such as a department
+        assertThat(pages).containsAll(Noticed.PAGES.stream().filter(page -> !page.equals("/")).toList());
+    }
+
+    @Test
     void onlyWhatFitsIsTakenOfWhatAPageTold() {
         var page = Noticed.page("TypeError: x is not a function", "/p/:slug", String.join("\n", MAIN,
                 "https://amazoo.example/main-QSB2SOWM.js:1:2", "/main.js:1:2", CHUNK, "/chunk-34NZG23U.mjs:3:120",
@@ -110,7 +128,8 @@ class PageErrorsTests {
                 .isEqualTo("Error NG0203 in a page");
         assertThat(Noticed.page("NotAllowedError", "/", null, false, Instant.EPOCH).what())
                 .isEqualTo("NotAllowedError in a page");
-        for (var words : new String[] {"Call 98000 00000 now: Error", "TypeErrors: x", "typeError: x", "Error!", ""}) {
+        for (var words : new String[] {"Call 98000 00000 now: Error", "TypeErrors: x", "typeError: x", "Error!", "",
+                "PayTheFineNowError: x", "ShopClosedError"}) {
             assertThat(Noticed.page(words, "/", null, false, Instant.EPOCH).what()).isEqualTo("An error in a page");
         }
         var nothing = Noticed.page(null, null, null, true, Instant.EPOCH);
@@ -118,12 +137,12 @@ class PageErrorsTests {
         assertThat(nothing.place()).isEqualTo("A page, while the server made it");
         assertThat(nothing.sample()).isEqualTo("The page gave no words.");
         // the pattern of a page of the shop, never its address
-        for (var route : new String[] {"/", "/**", "/orders/:number", "/your-orders", "/p/:slug"}) {
+        for (var route : new String[] {"/", "/**", "/orders/:number", "/complaints/new", "/p/:slug"}) {
             assertThat(Noticed.page("Error", route, null, false, Instant.EPOCH).place())
                     .isEqualTo("Page " + route + ", in a shopper's browser");
         }
         for (var route : new String[] {"/p/chai-mug-2", "https://amazoo.example/p/x", "/orders/AZ-2026-00042",
-                "/search?q=ravi", "p/:slug", "/p/:slug/", "/Cart", ""}) {
+                "/search?q=ravi", "p/:slug", "/p/:slug/", "/Cart", "", "/your-orders", "/call-us-now/:to-pay"}) {
             assertThat(Noticed.page("Error", route, null, false, Instant.EPOCH).place())
                     .isEqualTo("A page, in a shopper's browser");
         }
