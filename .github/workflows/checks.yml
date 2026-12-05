@@ -87,3 +87,15 @@ jobs:
         if: failure()
         shell: bash
         run: echo "::error title=Image::$(tail -n 30 build.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+
+  backups:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: A backup made, sent away and brought back to life
+        shell: bash
+        # in a container with what the server has (bash, age, rclone); the test's own containers run next to it
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/repo:ro" docker:cli \
+            sh -c 'apk add -q bash age rclone coreutils findutils flock && bash /repo/infra/server/backup/test.sh'
