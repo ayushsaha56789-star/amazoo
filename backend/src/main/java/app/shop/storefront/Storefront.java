@@ -28,6 +28,7 @@ import app.shop.media.MediaStore;
 import app.shop.media.Photo;
 import app.shop.media.Video;
 import app.shop.orders.Orders;
+import app.shop.payments.Payments;
 import app.shop.platform.NotFound;
 import app.shop.price.Prices;
 import app.shop.search.Ask;
@@ -82,6 +83,7 @@ class Storefront {
     private final Carts carts;
     private final Wishes wishes;
     private final Orders orders;
+    private final Payments payments;
 
     /**
      * A cart with its prices, and the things of it that an order would take now: "lines", which cost "items" and
@@ -91,7 +93,7 @@ class Storefront {
             @Nullable LocalDate arrivesOn) {}
 
     Storefront(Catalogue catalogue, Prices prices, Stock stock, Delivery delivery, MediaStore media, Settings settings,
-            Search search, Carts carts, Wishes wishes, Orders orders) {
+            Search search, Carts carts, Wishes wishes, Orders orders, Payments payments) {
         this.catalogue = catalogue;
         this.prices = prices;
         this.stock = stock;
@@ -102,13 +104,14 @@ class Storefront {
         this.carts = carts;
         this.wishes = wishes;
         this.orders = orders;
+        this.payments = payments;
     }
 
     ShopInfo shop(@Nullable String pin) {
         return new ShopInfo(settings.shopName(), text(settings.deliveryCharge()), text(settings.freeDeliveryFrom()),
                 text(settings.cashLimit()), settings.mostOfOne(), place(delivery.areaOrHome(pin)),
                 catalogue.departments().stream().map(Storefront::department).toList(), settings.searchExamples(),
-                !videos(null, 0, pin).reels().isEmpty());
+                !videos(null, 0, pin).reels().isEmpty(), payments.on());
     }
 
     Place place(String pin) {

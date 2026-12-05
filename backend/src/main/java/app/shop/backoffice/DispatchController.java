@@ -40,9 +40,11 @@ class DispatchController {
     /**
      * One line of the list: who, where, how much, and how far it is. "refusals" counts the parcels of other orders to
      * the same mobile number that were refused at the door; "call" says that the shopper is called before it is packed.
+     * "paidOnline" says that the order was paid online: the courier collects nothing at the door.
      */
     record DispatchRow(String number, Orders.Status status, Instant confirmedAt, String name, String city, String pin,
-            String phone, int things, String total, LocalDate arrivesOn, int refusals, boolean call) {}
+            String phone, int things, String total, LocalDate arrivesOn, int refusals, boolean call,
+            boolean paidOnline) {}
 
     record DispatchList(List<DispatchRow> rows, int total, int page, int pages, List<StepCount> counts) {}
 
@@ -75,13 +77,14 @@ class DispatchController {
      * One order, with all that is needed to pack it and to send it. "invoice" is the number of its invoice, made when
      * it was packed; with it come its invoice and the label of its parcel, to print. "cameBack" is there once its
      * parcel was not delivered, "others" when parcels of other orders to its mobile number came back, and "call" when
-     * so many of those were refused that the shopper is called before it is packed.
+     * so many of those were refused that the shopper is called before it is packed. "paidOnline" says that it was paid
+     * online: the courier collects nothing at the door, and when it is cancelled or not delivered, the money goes back.
      */
     record DispatchOrder(String number, Orders.Status status, String phone, ShipTo address, List<DispatchLine> lines,
             String items, String delivery, String total, LocalDate arrivesOn, List<DispatchStep> steps,
             @Nullable Handed parcel, @Nullable String cancelledBy, @Nullable String cancelReason,
             @Nullable String invoice, @Nullable ParcelBack cameBack, @Nullable OtherParcels others,
-            @Nullable CallFirst call) {}
+            @Nullable CallFirst call, boolean paidOnline) {}
 
     /** The courier and the number of the parcel; "link" follows it on the courier's website. */
     record HandOver(

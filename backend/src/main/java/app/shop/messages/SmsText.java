@@ -29,10 +29,16 @@ public enum SmsText {
             + " minutes. Nobody from {shop} will ever ask you for it."),
     ORDER_PLACED("order", "Order placed", "{shop}: order {order} is placed. It arrives by {day}. Please pay {amount} in"
             + " cash when it comes."),
+    ORDER_PAID("order", "Order placed and paid", "{shop}: order {order} is placed and paid: {amount}. It arrives by"
+            + " {day}, and there is nothing to pay when it comes."),
     ORDER_SHIPPED("order", "Order on its way", "{shop}: order {order} is on its way with {courier}, parcel number"
             + " {parcel}. Please pay {amount} in cash when it comes."),
+    ORDER_SHIPPED_PAID("order", "Paid order on its way", "{shop}: order {order} is on its way with {courier}, parcel"
+            + " number {parcel}. It is paid: there is nothing to pay when it comes."),
     ORDER_OUT("order", "Out for delivery", "{shop}: order {order} is out for delivery today. Please keep {amount} ready"
             + " in cash."),
+    ORDER_OUT_PAID("order", "Paid order out for delivery", "{shop}: order {order} is out for delivery today. It is"
+            + " paid: there is nothing to pay."),
     ORDER_DELIVERED("order", "Delivered", "{shop}: order {order} was delivered. Thank you for shopping with us!"),
     NOT_DELIVERED_REFUSED("order", "Not delivered: refused", "{shop}: order {order} was not delivered: the courier says"
             + " it was refused at the door. It comes back to us, and there is nothing to pay."),
@@ -42,10 +48,18 @@ public enum SmsText {
             + " courier could not find the address. It comes back to us, and there is nothing to pay."),
     NOT_DELIVERED("order", "Not delivered", "{shop}: order {order} could not be delivered. It comes back to us, and"
             + " there is nothing to pay."),
+    NOT_DELIVERED_PAID("order", "Paid order not delivered", "{shop}: order {order} could not be delivered. The reason"
+            + " is on the page of your order. It comes back to us, and the {amount} you paid goes back to how you paid,"
+            + " within 5 to 7 working days."),
     CANCELLED_AS_ASKED("order", "Cancelled by the shopper", "{shop}: order {order} is cancelled, as you asked. There is"
             + " nothing to pay."),
+    CANCELLED_AS_ASKED_PAID("order", "Paid order cancelled by the shopper", "{shop}: order {order} is cancelled, as"
+            + " you asked. The {amount} you paid goes back to how you paid, within 5 to 7 working days."),
     CANCELLED_BY_US("order", "Cancelled by the shop", "{shop}: we are sorry, we had to cancel order {order}. The reason"
             + " is on the page of your order. There is nothing to pay."),
+    CANCELLED_BY_US_PAID("order", "Paid order cancelled by the shop", "{shop}: we are sorry, we had to cancel order"
+            + " {order}. The reason is on the page of your order. The {amount} you paid goes back to how you paid, within"
+            + " 5 to 7 working days."),
     RETURN_ASKED("order", "Return asked for", "{shop}: we have your return of order {order}: {things}. We text you when"
             + " a courier comes to collect it. When it is back with us and checked, we send {amount} to your {account}."),
     RETURN_STOPPED("order", "Return stopped", "{shop}: your return of order {order} is stopped, as you asked. You keep"
@@ -58,6 +72,8 @@ public enum SmsText {
             + " The reason is on the page of your order."),
     REFUND_SENT("order", "Money sent back", "{shop}: we sent {amount} to your {account} for your return of order"
             + " {order}. The bank's reference is {reference}."),
+    MONEY_BACK("order", "Payment sent back", "{shop}: we could not use your payment of {amount} for order {order}. It"
+            + " goes back to how you paid, within 5 to 7 working days. The page of your order says why."),
     BACK_IN_STOCK("back-in-stock", "Back in stock", "Good news from {shop}: {thing} can be bought again. This is the one"
             + " message you asked for."),
     COMPLAINT_MADE("complaint", "Complaint made", "{shop}: we have your complaint {complaint}. A person answers you"

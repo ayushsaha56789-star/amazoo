@@ -10,9 +10,9 @@ import app.shop.orders.Orders.Status;
 import app.shop.platform.Rupees;
 
 /**
- * The label on a parcel, 4 by 6 inches: the shop and "Cash on delivery" at the top; who takes it, where, with the PIN
- * code large and the phone; the cash to collect in a box; the order and its invoice; and at the foot where the parcel
- * goes back when it cannot be delivered.
+ * The label on a parcel, 4 by 6 inches: the shop and "Cash on delivery" at the top, or "Prepaid" when the order was paid
+ * online; who takes it, where, with the PIN code large and the phone; the cash to collect in a box, or that there is
+ * nothing to collect; the order and its invoice; and at the foot where the parcel goes back when it cannot be delivered.
  */
 final class LabelPaper {
 
@@ -45,7 +45,7 @@ final class LabelPaper {
 
         // the shop, and how the parcel is paid
         sheet.text(sheet.bold, 15, left, y - 14, shop);
-        var paid = "CASH ON DELIVERY";
+        var paid = order.paid() ? "PREPAID" : "CASH ON DELIVERY";
         float band = sheet.width(sheet.bold, 8.5f, paid) + 12;
         sheet.fill(right - band, y - 18, band, 16, 0);
         sheet.ink(1);
@@ -80,13 +80,13 @@ final class LabelPaper {
         y -= 10;
         sheet.line(left, y, right, y, 1.2f, 0);
 
-        // the cash the courier collects
+        // the cash the courier collects: none, when the order was paid online
         y -= 52;
         sheet.frame(left, y, right - left, 44, 1.6f);
-        sheet.text(sheet.bold, 9, left + 8, y + 28, "CASH TO COLLECT");
+        sheet.text(sheet.bold, 9, left + 8, y + 28, order.paid() ? "NOTHING TO COLLECT" : "CASH TO COLLECT");
         int things = order.lines().stream().mapToInt(l -> l.quantity()).sum();
         grey(8.5f, y + 12, things == 1 ? "1 thing" : things + " things", left + 8);
-        sheet.right(sheet.bold, 24, right - 8, y + 13, Rupees.of(order.total()));
+        sheet.right(sheet.bold, 24, right - 8, y + 13, order.paid() ? "PAID" : Rupees.of(order.total()));
 
         // the order and its invoice
         y -= 20;

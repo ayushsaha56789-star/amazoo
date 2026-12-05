@@ -18,6 +18,7 @@ import app.shop.orders.Invoices.Seller;
 import app.shop.orders.Invoices.Split;
 import app.shop.orders.Invoices.Totals;
 import app.shop.orders.Orders.Order;
+import app.shop.orders.Orders.Pay;
 import app.shop.platform.Rupees;
 
 import org.jspecify.annotations.Nullable;
@@ -85,7 +86,10 @@ final class InvoicePaper {
         this.columns = columns(doc.split(), right - left);
     }
 
-    /** What an invoice says. Cancelled, it has the stamp, and a note that says why nothing is to be paid. */
+    /**
+     * What an invoice says. Cancelled, it has the stamp, and a note that says why nothing is to be paid, or that the
+     * money paid online goes back.
+     */
     static Doc of(Bill bill) {
         var invoice = bill.invoice();
         var order = bill.order();
@@ -95,7 +99,7 @@ final class InvoicePaper {
                 new Fact("Order date", day(placed)));
         var beside = new ArrayList<Fact>();
         beside.add(new Fact("Place of supply", bill.placeOfSupply()));
-        beside.add(new Fact("Paid by", "Cash on delivery"));
+        beside.add(new Fact("Paid by", order.pay() == Pay.ONLINE ? "Online payment" : "Cash on delivery"));
         if (invoice.taxed()) {
             beside.add(new Fact("Tax payable on reverse charge", "No"));
         }
@@ -103,8 +107,10 @@ final class InvoicePaper {
         var cancelled = invoice.cancelledAt();
         if (cancelled != null) {
             notes.add("This invoice was cancelled on " + day(cancelled) + (order.status().undelivered()
-                    ? ": the parcel was not delivered and came back to the shop, and nothing is to be paid."
-                    : ": the order was cancelled before it left the shop, and nothing is to be paid."));
+                    ? ": the parcel was not delivered and came back to the shop"
+                    : ": the order was cancelled before it left the shop")
+                    + (order.paid() ? ", and the money paid for it goes back to how it was paid."
+                            : ", and nothing is to be paid."));
         }
         if (invoice.taxed()) {
             notes.add("The prices include GST.");

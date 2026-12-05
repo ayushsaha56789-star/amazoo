@@ -21,6 +21,7 @@ import app.shop.platform.Refused;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.event.EventListener;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -32,9 +33,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  * Paying orders online. Each try to pay an order is a link at the gateway, which the shopper pays on the gateway's own
  * page; a new try cancels the one before. Whatever tells the shop of a payment (the shopper's page, the gateway's own
  * message, or the shop asking every minute) only makes the shop ask the gateway, and what the gateway says is taken
- * once: the first money for an order that waits confirms it. Money for an order that no longer waits, or a second time,
- * goes back by itself, to where it came from. No call to the gateway is made while the database waits, so the methods
- * that call it are called outside a transaction.
+ * once: the first money for an order that waits confirms it, as does money that comes within an hour after it lapsed,
+ * while its things are still there (see Orders.paid). Other money, such as a second payment, goes back by itself, to
+ * where it came from, and so does what was paid for an order that is cancelled or not delivered. No call to the
+ * gateway is made while the database waits, so the methods that call it are called outside a transaction.
  */
 @Service
 public class Payments {
@@ -71,7 +73,7 @@ public class Payments {
     public record Started(URI url, Instant until) {}
 
     /** How paying an order stands, as its shopper sees it. */
-    public enum Standing {
+    public enum PayStanding {
         /** No try yet, or the last one ended unpaid: the shopper may try again while the order waits. */
         NOT_PAID,
         /** A link is open: the shopper may be paying right now. */
@@ -83,7 +85,7 @@ public class Payments {
     }
 
     /** How paying an order stands, with the link while one is open. */
-    public record Paying(Standing standing, @Nullable URI url, @Nullable Instant until) {}
+    public record Paying(PayStanding standing, @Nullable URI url, @Nullable Instant until) {}
 
     /**
      * A try to pay an order, as the table keeps it. "askAt" is when the shop asks the gateway about it next; for a
@@ -165,7 +167,7 @@ public class Payments {
             if (busy) {
                 throw new Refused("pay", NOT_NOW);
             }
-            return jdbc.sql("""
+            var tried = jdbc.sql("""
                     insert into pay_link (order_id, try, gateway, amount, expires_at)
                     select :order, coalesce(max(try), 0) + 1, :gateway, :amount, now() + make_interval(mins => :minutes)
                       from pay_link where order_id = :order
@@ -179,6 +181,10 @@ public class Payments {
                     .param("tries", TRIES)
                     .query((rs, n) -> new Attempt(rs.getLong("id"), rs.getInt("try"), instant(rs, "expires_at")))
                     .optional();
+            // the order keeps its things while the shopper pays, and a little longer; refused when it may not wait so
+            // long, or is not to be paid online: then nothing is written down, and the gateway is not asked
+            tried.ifPresent(a -> orders.waitFor(number, a.expires().plus(GRACE)));
+            return tried;
         });
         var made = Objects.requireNonNull(attempt).orElseThrow(() -> new Refused("pay", TOO_OFTEN));
         Gateway.Made link;
@@ -228,16 +234,16 @@ public class Payments {
             }
         }
         if (paid(order.id())) {
-            return new Paying(Standing.PAID, null, null);
+            return new Paying(PayStanding.PAID, null, null);
         }
         boolean back = jdbc.sql("select exists (select from pay_in where order_id = :order and not kept)")
                 .param("order", order.id()).query(Boolean.class).single();
         if (back) {
-            return new Paying(Standing.GOING_BACK, null, null);
+            return new Paying(PayStanding.GOING_BACK, null, null);
         }
         return tries(order.id(), "open").stream().filter(t -> t.url() != null).findFirst()
-                .map(t -> new Paying(Standing.PAYING, URI.create(Objects.requireNonNull(t.url())), t.expires()))
-                .orElse(new Paying(Standing.NOT_PAID, null, null));
+                .map(t -> new Paying(PayStanding.PAYING, URI.create(Objects.requireNonNull(t.url())), t.expires()))
+                .orElse(new Paying(PayStanding.NOT_PAID, null, null));
     }
 
     /**
@@ -253,30 +259,56 @@ public class Payments {
         tx.executeWithoutResult(status -> {
             var order = orders.withNumber(number).orElseThrow(() -> none(number));
             // one at a time for a payment, so that two together cannot send back more than came
-            var paidIn = jdbc.sql("""
-                    select id, method, amount from pay_in
-                     where order_id = :order and kept
-                       for update
-                    """)
-                    .param("order", order.id())
-                    .query((rs, n) -> new PaidIn(rs.getLong("id"), rs.getString("method"), rs.getBigDecimal("amount")))
-                    .optional()
-                    .orElseThrow(() -> new Refused("amount", NOT_ONLINE));
+            var paidIn = kept(order.id()).orElseThrow(() -> new Refused("amount", NOT_ONLINE));
             // asked only now, each in a statement of its own: so they see what one who held the lock just wrote down
             if (returnId != null && jdbc.sql("select exists (select from refund where return_id = :return)")
                     .param("return", returnId).query(Boolean.class).single()) {
                 return;
             }
-            var sentBack = jdbc.sql("""
-                    select coalesce(sum(amount), 0) from refund where pay_in_id = :paidIn and status <> 'failed'
-                    """)
-                    .param("paidIn", paidIn.id())
-                    .query(BigDecimal.class).single();
-            if (amount.compareTo(paidIn.amount().subtract(sentBack)) > 0) {
+            if (amount.compareTo(paidIn.amount().subtract(sentBack(paidIn.id()))) > 0) {
                 throw new Refused("amount", TOO_MUCH);
             }
             back(order.id(), paidIn.id(), paidIn.method(), amount, returnId, staff);
         });
+    }
+
+    /**
+     * An order paid online was cancelled, or not delivered: all that was paid for it and not sent back yet goes back to
+     * where it came from, within the transaction that cancelled it. The shopper's text says so already.
+     */
+    @EventListener
+    void refundDue(Orders.RefundDue due) {
+        tx.executeWithoutResult(status -> {
+            var order = orders.withNumber(due.number()).orElseThrow(() -> none(due.number()));
+            kept(order.id()).ifPresent(paidIn -> {
+                var left = paidIn.amount().subtract(sentBack(paidIn.id()));
+                if (left.signum() > 0) {
+                    back(order.id(), paidIn.id(), paidIn.method(), left, null, null);
+                }
+            });
+        });
+    }
+
+    /** The money that was kept for an order, locked, so that two together cannot send back more than came. */
+    private Optional<PaidIn> kept(long order) {
+        return jdbc.sql("""
+                select id, method, amount from pay_in
+                 where order_id = :order and kept
+                   for update
+                """)
+                .param("order", order)
+                .query((rs, n) -> new PaidIn(rs.getLong("id"), rs.getString("method"), rs.getBigDecimal("amount")))
+                .optional();
+    }
+
+    /**
+     * What goes back, or went back, of money that was kept, with what is on its way. Asked in a statement of its own,
+     * after the lock: so it sees what one who held the lock just wrote down.
+     */
+    private BigDecimal sentBack(long paidIn) {
+        return jdbc.sql("select coalesce(sum(amount), 0) from refund where pay_in_id = :paidIn and status <> 'failed'")
+                .param("paidIn", paidIn)
+                .query(BigDecimal.class).single();
     }
 
     /** The gateway's name, as the tables keep it: razorpay or pretend; none when paying online is not set up. */
@@ -321,12 +353,7 @@ public class Payments {
             // one at a time for a payment, as when money is given back
             var came = jdbc.sql("select amount from pay_in where id = :paidIn for update")
                     .param("paidIn", paidIn).query(BigDecimal.class).single();
-            var sentBack = jdbc.sql("""
-                    select coalesce(sum(amount), 0) from refund where pay_in_id = :paidIn and status <> 'failed'
-                    """)
-                    .param("paidIn", paidIn)
-                    .query(BigDecimal.class).single();
-            if (amount.compareTo(came.subtract(sentBack)) > 0) {
+            if (amount.compareTo(came.subtract(sentBack(paidIn))) > 0) {
                 throw new Refused("refund", TOO_MUCH);
             }
             var returnId = (Number) failed.get("return_id");
@@ -541,9 +568,9 @@ public class Payments {
     }
 
     /**
-     * Takes money the gateway has for an order, once: the first money for an order that waits, of its whole amount,
-     * confirms it; any other goes back whole. False when it could not be taken just now: it is taken when the link is
-     * asked about again.
+     * Takes money the gateway has for an order, once: the first money for the order, of its whole amount, confirms it
+     * when Orders.paid says it can; any other goes back whole, and the shopper is told. False when it could not be
+     * taken just now: it is taken when the link is asked about again.
      */
     private boolean take(Try link, Gateway.Taken payment) {
         try {
@@ -556,8 +583,9 @@ public class Payments {
                     return;
                 }
                 var order = orders.withNumber(link.number()).orElseThrow(() -> none(link.number()));
-                boolean keep = !paid(link.order()) && order.status() == Orders.Status.WAITING && order.open()
-                        && payment.amount().compareTo(order.total()) == 0;
+                // asked last, as it confirms the order
+                boolean keep = !paid(link.order()) && payment.amount().compareTo(order.total()) == 0
+                        && orders.paid(link.number());
                 long paidIn = jdbc.sql("""
                         insert into pay_in (order_id, link_id, gateway, payment, method, amount, paid_at, kept)
                         values (:order, :link, :gateway, :payment, :method, :amount, :at, :kept)
@@ -572,18 +600,11 @@ public class Payments {
                         .param("at", OffsetDateTime.ofInstant(payment.at(), java.time.ZoneOffset.UTC))
                         .param("kept", keep)
                         .query(Long.class).single();
-                if (keep) {
-                    orders.confirm(link.number());
-                    // paid: nothing is due at the door
-                    jdbc.sql("""
-                            update payment set method = 'online', status = 'paid', changed_at = now()
-                             where order_id = :order
-                            """)
-                            .param("order", link.order()).update();
-                } else {
-                    log.info("Payments: money for order {} goes back: the order no longer waited, or was paid already",
+                if (!keep) {
+                    log.info("Payments: money for order {} goes back: the order could not take it, or was paid already",
                             order.shown());
                     back(link.order(), paidIn, payment.method(), payment.amount(), null, null);
+                    orders.moneyBack(link.number(), payment.amount());
                 }
             });
             return true;

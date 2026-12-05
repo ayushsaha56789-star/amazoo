@@ -2,6 +2,7 @@ package app.shop.storefront;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -31,6 +32,7 @@ import app.shop.orders.CreditNotes;
 import app.shop.orders.Invoices;
 import app.shop.orders.Orders;
 import app.shop.orders.Returns;
+import app.shop.payments.Payments;
 import app.shop.platform.NotFound;
 import app.shop.platform.Refused;
 import app.shop.platform.Rupees;
@@ -43,13 +45,15 @@ import app.shop.storefront.Views.Picture;
 import app.shop.storefront.Views.Stand;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The checkout: one page with the address, the day it arrives, cash on delivery and one button. "Place order" holds
+ * The checkout: one page with the address, the day it arrives, how it is paid and one button. "Place order" holds
  * the things for 15 minutes; a guest confirms the order with the code texted to their phone, and a signed-in shopper,
- * whose number was confirmed when they signed in, does not need one.
+ * whose number was confirmed when they signed in, does not need one. An order paid online is confirmed by its money
+ * instead, paid on the gateway's page once the code was typed; a guest's order then joins the account of its number.
  */
 @Service
 class Checkout {
@@ -60,6 +64,8 @@ class Checkout {
     static final int WAITING_FROM_AROUND = 10;
     static final String MANY_WAITING = "Several orders from your network wait for their code. Please type the code of"
             + " one of them, sign in first, or try again in 15 minutes.";
+    static final String MANY_UNPAID = "Several orders from your network wait for their payment or their code. Please"
+            + " finish one of them first, or try again a little later.";
     private static final int LONG_TEXT = 200;
     /**
      * A guest's browser shows an order until 30 days after it was delivered, cancelled or came back, as a computer
@@ -78,25 +84,28 @@ class Checkout {
     /**
      * The checkout page. "cart" is priced for the PIN code, with the day it arrives. "phone" is the account's number,
      * for a signed-in shopper, who needs no code. "address" is where their latest order went, to start from. "city"
-     * and "state" are guessed from the PIN code that was asked for.
+     * and "state" are guessed from the PIN code that was asked for. "online" says that the order may be paid online
+     * now, as well as in cash at the door.
      */
     record CheckoutPage(CartPage cart, @Nullable String phone, @Nullable AddressForm address, @Nullable String city,
-            @Nullable String state, List<String> states) {}
+            @Nullable String state, List<String> states, boolean online) {}
 
     /**
      * "Place order". "key" is new for every checkout and the same when the order is sent again, so that it is placed
      * once. "version" is of the cart and "total" what the page showed: when either changed, the shopper looks again.
+     * "pay" is how the order is paid: in cash at the door when it is left out.
      */
     record PlaceOrder(@Nullable UUID key, @Nullable Integer version, @Nullable String total, @Nullable String phone,
             @Nullable String name, @Nullable String house, @Nullable String area, @Nullable String city,
-            @Nullable String state, @Nullable String pin) {}
+            @Nullable String state, @Nullable String pin, Orders.@Nullable Pay pay) {}
 
     /**
      * An order that was placed. While it is WAITING, a code is on its way to "phone", another can be asked for after
-     * "again" seconds, and the things are held until "until".
+     * "again" seconds, and the things are held until "until". One that is paid online ("pay") waits for its money
+     * instead, once "checked" says that its code was typed, or that the shopper was signed in with its number.
      */
     record Placed(String number, Orders.Status status, String phone, int again, Instant until, Money total,
-            Arrival arrival) {}
+            Arrival arrival, Orders.Pay pay, boolean checked) {}
 
     /**
      * One thing of an order. "returnDays" are the days after delivery it may be sent back, as the page of its product
@@ -152,13 +161,16 @@ class Checkout {
      * empty for one that was never confirmed. "canCancel" says the shopper may still cancel it. A delivered order can
      * be sent back until "returnBy", when "canReturn" says so; "returning" is its return. "invoice" is the number of
      * its invoice, made when it was packed, to download. "notDelivered" says why the courier could not deliver it, when
-     * it could not: then "track" goes as far as the parcel went, and ends with it coming back.
+     * it could not: then "track" goes as far as the parcel went, and ends with it coming back. "payment" says how it
+     * is paid, in words; "pay" is the same for the page, "paid" says that its money came online (also when it goes
+     * back since), and "checked" that its code was typed, or the shopper was signed in with its number.
      */
     record OrderPage(String number, Orders.Status status, Instant placedAt, @Nullable Instant until, String phone,
             AddressForm address, List<OrderLine> lines, Money total, Arrival arrival, String payment,
             List<TrackStep> track, @Nullable Parcel parcel, @Nullable CancelNote cancelled, boolean canCancel,
             @Nullable LocalDate returnBy, boolean canReturn, @Nullable ReturnNote returning,
-            @Nullable String invoice, Orders.@Nullable Undelivered notDelivered) {}
+            @Nullable String invoice, Orders.@Nullable Undelivered notDelivered, Orders.Pay pay, boolean paid,
+            boolean checked) {}
 
     private static final List<Orders.Status> WAY = List.of(Orders.Status.CONFIRMED, Orders.Status.PACKED,
             Orders.Status.SHIPPED, Orders.Status.OUT, Orders.Status.DELIVERED);
@@ -177,11 +189,12 @@ class Checkout {
     private final Invoices invoices;
     private final CreditNotes creditNotes;
     private final Networks networks;
+    private final Payments payments;
     private final Clock clock;
 
     Checkout(Storefront storefront, Carts carts, Orders orders, Delivery delivery, Codes codes, Customers customers,
             Settings settings, Returns returns, Invoices invoices, CreditNotes creditNotes, Networks networks,
-            Clock clock) {
+            Payments payments, Clock clock) {
         this.storefront = storefront;
         this.carts = carts;
         this.orders = orders;
@@ -193,6 +206,7 @@ class Checkout {
         this.invoices = invoices;
         this.creditNotes = creditNotes;
         this.networks = networks;
+        this.payments = payments;
         this.clock = clock;
     }
 
@@ -209,12 +223,13 @@ class Checkout {
                 holding(who));
         return new CheckoutPage(priced.page(), session == null ? null : session.phone().shown(),
                 last.map(Checkout::form).orElse(null), asked == null ? null : asked.place(),
-                asked == null ? null : States.guess(asked.pin()).orElse(null), States.ALL);
+                asked == null ? null : States.guess(asked.pin()).orElse(null), States.ALL, payments.on());
     }
 
     /**
      * Places the order of the cart, once for one key. Its things are held for 15 minutes; a guest gets a code by text,
-     * and a signed-in shopper's order is confirmed at once. "address" is where the request came from.
+     * and a signed-in shopper's order is confirmed at once. One paid online waits for its money instead: a guest gets
+     * the code all the same, and pays once it is typed. "address" is where the request came from.
      */
     @Transactional
     Placed place(UUID owner, @Nullable Session session, PlaceOrder form, String address) {
@@ -227,7 +242,12 @@ class Checkout {
         if (known.isPresent()) {
             // the same order again, such as after a double tap: the text went with the first one
             var order = known.get();
-            return placed(order, order.open() ? codes.untilNextForOrder(new Phone(order.phone())) : Duration.ZERO);
+            return placed(order, order.open() && !order.checked()
+                    ? codes.untilNextForOrder(new Phone(order.phone())) : Duration.ZERO);
+        }
+        boolean online = form.pay() == Orders.Pay.ONLINE;
+        if (online && !payments.on()) {
+            throw new Refused("pay", Payments.NOT_NOW);
         }
 
         var phone = form.phone() == null || form.phone().isBlank()
@@ -241,21 +261,24 @@ class Checkout {
         if (form.version() == null || form.version() != cart.version()) {
             throw new Refused("cart", "Your cart changed in the meantime. Please look at it again.");
         }
-        boolean confirmed = session != null && session.phone().equals(phone);
+        // the number of a signed-in shopper is theirs: it needs no code
+        boolean checked = session != null && session.phone().equals(phone);
+        // an order paid online waits for its money, also when it needs no code
+        boolean waits = online || !checked;
         var from = networks.of(address);
-        if (!confirmed) {
+        if (waits) {
             orders.lockWaiting(phone.number(), from.wide());
         }
         // an order placed before and not confirmed is this one's draft: what it holds can go into this one
         orders.drop(owner);
-        if (!confirmed) {
+        if (waits) {
             // and so is one placed for the same phone from another cart. Nobody holds the things of the shop with
             // orders that are never confirmed: a phone has one that waits, and a network a few.
             orders.dropPhone(phone.number());
             var waiting = orders.waiting(from.asker(), from.wide());
             if (!from.laptop()
                     && (waiting.here() >= WAITING_FROM_ONE_PLACE || waiting.around() >= WAITING_FROM_AROUND)) {
-                throw new Refused("order", MANY_WAITING);
+                throw new Refused("order", online ? MANY_UNPAID : MANY_WAITING);
             }
         }
         var priced = storefront.priced(cart, area.pin(), Map.of());
@@ -272,7 +295,7 @@ class Checkout {
         if (priced.lines().isEmpty()) {
             throw new Refused("cart", "Nothing in your cart can be ordered right now. Please look at it again.");
         }
-        if (total.overCashLimit()) {
+        if (!online && total.overCashLimit()) {
             throw new Refused("total", "Cash orders go up to " + Rupees.of(settings.cashLimit())
                     + ". Take something out, or save it for later.");
         }
@@ -289,25 +312,33 @@ class Checkout {
         try {
             order = orders.place(new Orders.NewOrder(key, owner, session == null ? null : session.customer(),
                     phone.number(), to, priced.lines(), priced.items(), priced.delivery(), arrives,
-                    confirmed ? null : from.asker(), confirmed ? null : from.wide()));
+                    waits ? from.asker() : null, waits ? from.wide() : null,
+                    online ? Orders.Pay.ONLINE : Orders.Pay.CASH, checked));
         } catch (Holds.Short s) {
             var named = priced.lines().stream().filter(l -> l.variant() == s.variant()).findFirst()
                     .map(l -> named(l.name(), l.colour(), l.size())).orElse("one of your things");
             throw new Refused("cart", quicker(named, s.left()));
         }
-        if (confirmed) {
+        if (!waits) {
             return placed(confirm(order, owner), Duration.ZERO);
+        }
+        if (checked) {
+            // paid online by a signed-in shopper: on to paying, without a code
+            return placed(order, Duration.ZERO);
         }
         return placed(order, codes.sendForOrder(phone, address).again());
     }
 
-    /** A new code for an order that waits; while another may not be sent yet, the last one is to be used. */
+    /**
+     * A new code for an order that waits; while another may not be sent yet, the last one is to be used. An order paid
+     * online whose code was typed needs none.
+     */
     Placed code(Who who, String number, String address) {
         var order = mine(who, number);
         if (!order.status().confirmed() && !order.open()) {
             throw new Refused("code", Orders.LATE);
         }
-        return placed(order, again(order, address));
+        return placed(order, order.checked() ? Duration.ZERO : again(order, address));
     }
 
     /**
@@ -339,14 +370,62 @@ class Checkout {
     @Transactional
     Orders.Order confirm(Orders.Order order, @Nullable UUID cart) {
         var done = orders.confirm(order.number());
+        bought(done, cart);
+        return done;
+    }
+
+    /**
+     * The code of an order paid online was right: the order is the shopper's, and its money may confirm it now. Asked
+     * again, nothing more happens.
+     */
+    Orders.Order checked(Orders.Order order) {
+        return orders.checked(order.number());
+    }
+
+    /**
+     * The money of an order paid online confirmed it: as for an order whose code was right, its things leave the cart
+     * they came from, and a guest's order joins the account of its number. In the transaction that took the money.
+     */
+    @EventListener
+    void paidOnline(Orders.PaidOnline paid) {
+        bought(orders.withNumber(paid.number()).orElseThrow(), null);
+    }
+
+    private void bought(Orders.Order done, @Nullable UUID cart) {
         var bought = new HashMap<Long, Integer>();
         done.lines().forEach(l -> bought.merge(l.variant(), l.quantity(), Integer::sum));
-        carts.bought(cart == null ? order.owner() : cart,
-                UUID.nameUUIDFromBytes(("order:" + order.number()).getBytes(StandardCharsets.US_ASCII)), bought);
+        carts.bought(cart == null ? done.owner() : cart,
+                UUID.nameUUIDFromBytes(("order:" + done.number()).getBytes(StandardCharsets.US_ASCII)), bought);
         if (done.customer() == null) {
             customers.find(new Phone(done.phone())).ifPresent(c -> orders.join(done.phone(), c.id()));
         }
-        return done;
+    }
+
+    /**
+     * Where the shopper pays their order online: the page of the payment gateway, which sends them back to the page
+     * of the order in the "shop" after. Only for an order paid online that waits, once its code was typed.
+     */
+    Payments.Started pay(Who who, String number, URI shop) {
+        var order = paidOnline(mine(who, number));
+        if (order.paid()) {
+            throw new Refused("pay", Payments.PAID);
+        }
+        if (!order.checked()) {
+            throw new Refused("code", Orders.CODE_FIRST);
+        }
+        return payments.start(order.number(), shop.resolve("/orders/" + order.shown()));
+    }
+
+    /** How paying the shopper's order online stands, such as after the gateway sent them back. */
+    Payments.Paying paying(Who who, String number) {
+        return payments.standing(paidOnline(mine(who, number)).number());
+    }
+
+    private static Orders.Order paidOnline(Orders.Order order) {
+        if (order.pay() != Orders.Pay.ONLINE) {
+            throw new Refused("pay", Orders.AT_THE_DOOR);
+        }
+        return order;
     }
 
     /**
@@ -389,7 +468,7 @@ class Checkout {
         return new Placed(order.shown(), order.status(), new Phone(order.phone()).shown(),
                 (int) Math.min(seconds, Integer.MAX_VALUE), order.until(),
                 new Money(text(order.items()), text(order.delivery()), text(order.total())),
-                storefront.arrival(order.arrivesOn()));
+                storefront.arrival(order.arrivesOn()), order.pay(), order.checked());
     }
 
     OrderPage page(Orders.Order order) {
@@ -423,11 +502,21 @@ class Checkout {
         return new OrderPage(order.shown(), order.status(), order.placedAt(),
                 order.status() == Orders.Status.WAITING ? order.until() : null, new Phone(order.phone()).shown(),
                 form(order.address()), lines, new Money(text(order.items()), text(order.delivery()), text(order.total())),
-                storefront.arrival(order.arrivesOn()), "Cash on delivery", track(order), parcel(order),
+                storefront.arrival(order.arrivesOn()), payment(order), track(order), parcel(order),
                 note(order), order.status().cancellable(), returns.lastDay(order),
                 back == null && returns.inTime(order), back == null ? null : note(back, credit),
                 invoice == null ? null : invoice.number(),
-                order.cameBack() == null ? null : order.cameBack().reason());
+                order.cameBack() == null ? null : order.cameBack().reason(), order.pay(), order.paid(),
+                order.checked());
+    }
+
+    /** How an order is paid, in words. */
+    private static String payment(Orders.Order order) {
+        if (order.pay() == Orders.Pay.CASH) {
+            return "Cash on delivery";
+        }
+        return order.paid() ? "Paid online" : order.status() == Orders.Status.WAITING ? "Online, not paid yet"
+                : "Online, not paid";
     }
 
     /** The shopper cancels their order, while it is still in the shop. */

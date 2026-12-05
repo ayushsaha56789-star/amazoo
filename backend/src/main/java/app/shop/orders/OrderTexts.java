@@ -1,5 +1,6 @@
 package app.shop.orders;
 
+import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Objects;
@@ -18,7 +19,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * The texts a shopper gets as an order goes on: placed, on its way, out for delivery, delivered, not delivered or
- * cancelled; and as a return goes on. Their words are those of the list of texts ({@link SmsText}), as they are
+ * cancelled; and as a return goes on. Those of an order paid online say that nothing is to be paid at the door, and
+ * that the money goes back when it is cancelled or not delivered; money it could not take goes back with a text too. Their words are those of the list of texts ({@link SmsText}), as they are
  * registered. Each goes by email too when the account has an email address, and the email may say more than a text
  * can: the link to follow a parcel, or why the shop cancelled. Where the money of a return goes is only ever said
  * masked. What the staff wrote about a parcel that was not delivered is never sent: only why, as the courier says.
@@ -35,16 +37,30 @@ class OrderTexts {
     }
 
     void placed(Order o) {
+        if (o.paid()) {
+            send(o, SmsText.ORDER_PAID.with("order", o.shown(), "amount", Rupees.of(o.total()),
+                    "day", DAY.format(o.arrivesOn())), null);
+            return;
+        }
         send(o, SmsText.ORDER_PLACED.with("order", o.shown(), "day", DAY.format(o.arrivesOn()),
                 "amount", Rupees.of(o.total())), null);
     }
 
     void shipped(Order o, Shipment s) {
+        if (o.paid()) {
+            send(o, SmsText.ORDER_SHIPPED_PAID.with("order", o.shown(), "courier", s.courier(), "parcel", s.tracking()),
+                    follow(s.link()));
+            return;
+        }
         send(o, SmsText.ORDER_SHIPPED.with("order", o.shown(), "courier", s.courier(), "parcel", s.tracking(),
                 "amount", Rupees.of(o.total())), follow(s.link()));
     }
 
     void out(Order o) {
+        if (o.paid()) {
+            send(o, SmsText.ORDER_OUT_PAID.with("order", o.shown()), null);
+            return;
+        }
         send(o, SmsText.ORDER_OUT.with("order", o.shown(), "amount", Rupees.of(o.total())), null);
     }
 
@@ -53,6 +69,10 @@ class OrderTexts {
     }
 
     void notDelivered(Order o, Undelivered reason) {
+        if (o.paid()) {
+            send(o, SmsText.NOT_DELIVERED_PAID.with("order", o.shown(), "amount", Rupees.of(o.total())), null);
+            return;
+        }
         var text = switch (reason) {
             case REFUSED -> SmsText.NOT_DELIVERED_REFUSED;
             case AWAY -> SmsText.NOT_DELIVERED_AWAY;
@@ -63,11 +83,25 @@ class OrderTexts {
     }
 
     void cancelled(Order o, By by, String reason) {
+        if (o.paid()) {
+            var amount = Rupees.of(o.total());
+            if (by == By.SHOPPER) {
+                send(o, SmsText.CANCELLED_AS_ASKED_PAID.with("order", o.shown(), "amount", amount), null);
+            } else {
+                send(o, SmsText.CANCELLED_BY_US_PAID.with("order", o.shown(), "amount", amount), why(reason));
+            }
+            return;
+        }
         if (by == By.SHOPPER) {
             send(o, SmsText.CANCELLED_AS_ASKED.with("order", o.shown()), null);
             return;
         }
         send(o, SmsText.CANCELLED_BY_US.with("order", o.shown()), why(reason));
+    }
+
+    /** Money paid online that the order could not take, such as money that came too late or twice, goes back. */
+    void moneyBack(Order o, BigDecimal amount) {
+        send(o, SmsText.MONEY_BACK.with("amount", Rupees.of(amount), "order", o.shown()), null);
     }
 
     void returnAsked(Order o, Return r) {

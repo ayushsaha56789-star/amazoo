@@ -1444,6 +1444,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shop/orders/{number}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["pay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/orders/{number}/paying": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["paying"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop/orders/{number}/return": {
         parameters: {
             query?: never;
@@ -2070,6 +2102,7 @@ export interface components {
             address?: components["schemas"]["AddressForm"];
             cart: components["schemas"]["CartPage"];
             city?: string;
+            online: boolean;
             phone?: string;
             state?: string;
             states: string[];
@@ -2311,6 +2344,7 @@ export interface components {
             lines: components["schemas"]["DispatchLine"][];
             number: string;
             others?: components["schemas"]["OtherParcels"];
+            paidOnline: boolean;
             parcel?: components["schemas"]["Handed"];
             phone: string;
             /** @enum {string} */
@@ -2327,6 +2361,7 @@ export interface components {
             confirmedAt: string;
             name: string;
             number: string;
+            paidOnline: boolean;
             phone: string;
             pin: string;
             /** Format: int32 */
@@ -2610,12 +2645,16 @@ export interface components {
             canCancel: boolean;
             cancelled?: components["schemas"]["CancelNote"];
             canReturn: boolean;
+            checked: boolean;
             invoice?: string;
             lines: components["schemas"]["OrderLine"][];
             /** @enum {string} */
             notDelivered?: "REFUSED" | "AWAY" | "ADDRESS" | "OTHER";
             number: string;
+            paid: boolean;
             parcel?: components["schemas"]["Parcel"];
+            /** @enum {string} */
+            pay: "CASH" | "ONLINE";
             payment: string;
             phone: string;
             /** Format: date-time */
@@ -2682,6 +2721,14 @@ export interface components {
             /** @enum {string} */
             to: "UPI" | "BANK";
             upi?: string;
+        };
+        Paying: {
+            /** @enum {string} */
+            standing: "NOT_PAID" | "PAYING" | "PAID" | "GOING_BACK";
+            /** Format: date-time */
+            until?: string;
+            /** Format: uri */
+            url?: string;
         };
         PaymentList: {
             /** Format: int32 */
@@ -2760,7 +2807,10 @@ export interface components {
             /** Format: int32 */
             again: number;
             arrival: components["schemas"]["Arrival"];
+            checked: boolean;
             number: string;
+            /** @enum {string} */
+            pay: "CASH" | "ONLINE";
             phone: string;
             /** @enum {string} */
             status: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "RETURNING" | "BACK" | "CANCELLED" | "LAPSED";
@@ -2775,6 +2825,8 @@ export interface components {
             /** Format: uuid */
             key?: string;
             name?: string;
+            /** @enum {string} */
+            pay?: "CASH" | "ONLINE";
             phone?: string;
             pin?: string;
             state?: string;
@@ -3113,6 +3165,7 @@ export interface components {
             /** Format: int32 */
             mostOfOne: number;
             name: string;
+            online: boolean;
             place: components["schemas"]["Place"];
         };
         Shopper: {
@@ -3127,6 +3180,12 @@ export interface components {
         };
         Spares: {
             codes: string[];
+        };
+        Started: {
+            /** Format: date-time */
+            until: string;
+            /** Format: uri */
+            url: string;
         };
         StateText: {
             state: string;
@@ -3451,6 +3510,7 @@ export type Parcel = components['schemas']['Parcel'];
 export type ParcelBack = components['schemas']['ParcelBack'];
 export type Password = components['schemas']['Password'];
 export type PayeeDetails = components['schemas']['PayeeDetails'];
+export type Paying = components['schemas']['Paying'];
 export type PaymentList = components['schemas']['PaymentList'];
 export type PaymentRow = components['schemas']['PaymentRow'];
 export type PaymentsDone = components['schemas']['PaymentsDone'];
@@ -3502,6 +3562,7 @@ export type ShopInfo = components['schemas']['ShopInfo'];
 export type Shopper = components['schemas']['Shopper'];
 export type SignOut = components['schemas']['SignOut'];
 export type Spares = components['schemas']['Spares'];
+export type Started = components['schemas']['Started'];
 export type StateText = components['schemas']['StateText'];
 export type StepCount = components['schemas']['StepCount'];
 export type StockList = components['schemas']['StockList'];
@@ -6103,6 +6164,50 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": string;
+                };
+            };
+        };
+    };
+    pay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Started"];
+                };
+            };
+        };
+    };
+    paying: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Paying"];
                 };
             };
         };

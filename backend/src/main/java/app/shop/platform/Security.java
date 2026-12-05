@@ -33,8 +33,8 @@ class Security {
                         .requestMatchers(HttpMethod.POST, "/api/shop/sign-in/code", "/api/shop/sign-in", "/api/shop/sign-out")
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/shop/orders", "/api/shop/orders/*/code",
-                                "/api/shop/orders/*/confirm", "/api/shop/orders/*/cancel", "/api/shop/orders/*/return",
-                                "/api/shop/orders/*/return/withdraw")
+                                "/api/shop/orders/*/confirm", "/api/shop/orders/*/pay", "/api/shop/orders/*/cancel",
+                                "/api/shop/orders/*/return", "/api/shop/orders/*/return/withdraw")
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/shop/complaints", "/api/shop/complaints/*/messages")
                         .permitAll()
@@ -44,20 +44,20 @@ class Security {
                         .permitAll()
                         .anyRequest().denyAll())
                 // A missed search, and a failure a page tells of, belong to no account. A change of the cart, the
-                // wishlist or the alerts, signing in or out, placing, confirming or cancelling an order, sending things
-                // back, making a complaint or writing to it, adding or removing an email address, and deleting an
-                // account, is JSON, which a browser only sends to another website after asking that website first, and
-                // we never say yes; a form or plain text is turned away unread (415). The cookies of shoppers are
-                // SameSite=Lax besides. So no other website can do any of it in somebody's name, nor sign somebody in
-                // to an account of its own choosing.
+                // wishlist or the alerts, signing in or out, placing, confirming, paying for or cancelling an order,
+                // sending things back, making a complaint or writing to it, adding or removing an email address, and
+                // deleting an account, is JSON, which a browser only sends to another website after asking that website
+                // first, and we never say yes; a form or plain text is turned away unread (415). The cookies of shoppers
+                // are SameSite=Lax besides. So no other website can do any of it in somebody's name, nor sign somebody
+                // in to an account of its own choosing.
                 .csrf(c -> c.ignoringRequestMatchers("/api/shop/missed", "/api/shop/cart/*", "/api/shop/wishlist/*",
                         "/api/shop/cart/*/to-wishlist", "/api/shop/wishlist/*/to-cart", "/api/shop/alerts/*",
                         "/api/shop/sign-in/code", "/api/shop/sign-in", "/api/shop/sign-out", "/api/shop/orders",
-                        "/api/shop/orders/*/code", "/api/shop/orders/*/confirm", "/api/shop/orders/*/cancel",
-                        "/api/shop/orders/*/return", "/api/shop/orders/*/return/withdraw", "/api/shop/complaints",
-                        "/api/shop/complaints/*/messages", "/api/shop/email/code", "/api/shop/email",
-                        "/api/shop/email/remove", "/api/shop/account/delete/code", "/api/shop/account/delete",
-                        "/api/shop/page-error"))
+                        "/api/shop/orders/*/code", "/api/shop/orders/*/confirm", "/api/shop/orders/*/pay",
+                        "/api/shop/orders/*/cancel", "/api/shop/orders/*/return", "/api/shop/orders/*/return/withdraw",
+                        "/api/shop/complaints", "/api/shop/complaints/*/messages", "/api/shop/email/code",
+                        "/api/shop/email", "/api/shop/email/remove", "/api/shop/account/delete/code",
+                        "/api/shop/account/delete", "/api/shop/page-error"))
                 .headers(h -> h.contentSecurityPolicy(c -> c.policyDirectives("default-src 'none'; frame-ancestors 'none'")))
                 .requestCache(c -> c.disable())
                 .build();

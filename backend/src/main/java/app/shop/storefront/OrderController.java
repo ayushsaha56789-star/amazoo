@@ -10,6 +10,7 @@ import app.shop.customer.Codes;
 import app.shop.customer.Phone;
 import app.shop.orders.Orders;
 import app.shop.papers.Papers;
+import app.shop.payments.Payments;
 import app.shop.platform.Refused;
 import app.shop.storefront.Checkout.CheckoutPage;
 import app.shop.storefront.Checkout.OrderPage;
@@ -28,10 +29,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
  * The checkout and the orders of the browser that asks. An order is placed with one button, and a guest confirms it
- * with the code texted to their phone.
+ * with the code texted to their phone. An order paid online is confirmed by its money, once its code was typed.
  */
 @RestController
 @RequestMapping("/api/shop")
@@ -74,14 +76,15 @@ class OrderController {
     }
 
     /**
-     * The code from the text confirms the order. A wrong code counts as a try even though the answer is no; a second
-     * press after a right one finds the order confirmed.
+     * The code from the text confirms the order; of an order paid online, it says that the number is the shopper's
+     * own, and the order can be paid. A wrong code counts as a try even though the answer is no; a second press after
+     * a right one finds the order confirmed, or checked.
      */
     @PostMapping("/orders/{number}/confirm")
     Placed confirm(@PathVariable String number, @RequestBody OrderCode typed, HttpServletRequest request) {
         var who = who(request);
         var order = checkout.mine(who, number);
-        if (!order.status().confirmed()) {
+        if (!typed(order)) {
             if (!order.open()) {
                 throw new Refused("code", Orders.LATE);
             }
@@ -89,14 +92,30 @@ class OrderController {
                 codes.useForOrder(new Phone(order.phone()), typed.code());
             } catch (Refused wrong) {
                 var now = checkout.mine(who, number);
-                if (!now.status().confirmed()) {
+                if (!typed(now)) {
                     throw wrong;
                 }
                 return checkout.placed(now, Duration.ZERO);
             }
-            order = checkout.confirm(order, who.owner());
+            order = order.pay() == Orders.Pay.ONLINE ? checkout.checked(order) : checkout.confirm(order, who.owner());
         }
         return checkout.placed(order, Duration.ZERO);
+    }
+
+    /**
+     * Where the shopper pays their order online, once its code was typed: the page of the payment gateway, which
+     * sends them back to the page of the order. JSON ({}), as with cancelling. Asked again while a payment is open,
+     * the same page comes back.
+     */
+    @PostMapping(path = "/orders/{number}/pay", consumes = MediaType.APPLICATION_JSON_VALUE)
+    Payments.Started pay(@PathVariable String number, HttpServletRequest request) {
+        return checkout.pay(who(request), number, ServletUriComponentsBuilder.fromCurrentContextPath().build().toUri());
+    }
+
+    /** How paying the shopper's order online stands, such as when the gateway sent them back. */
+    @GetMapping("/orders/{number}/paying")
+    Payments.Paying paying(@PathVariable String number, HttpServletRequest request) {
+        return checkout.paying(who(request), number);
     }
 
     /**
@@ -149,6 +168,11 @@ class OrderController {
     @PostMapping(path = "/orders/{number}/return/withdraw", consumes = MediaType.APPLICATION_JSON_VALUE)
     OrderPage withdraw(@PathVariable String number, HttpServletRequest request) {
         return checkout.keep(who(request), number);
+    }
+
+    /** Whether the code of an order was typed: a cash order is confirmed then, and one paid online checked. */
+    private static boolean typed(Orders.Order order) {
+        return order.pay() == Orders.Pay.ONLINE ? order.checked() : order.status().confirmed();
     }
 
     private Who who(HttpServletRequest request) {

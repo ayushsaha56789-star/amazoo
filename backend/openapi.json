@@ -548,6 +548,9 @@
           "city" : {
             "type" : "string"
           },
+          "online" : {
+            "type" : "boolean"
+          },
           "phone" : {
             "type" : "string"
           },
@@ -561,7 +564,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "cart", "states" ],
+        "required" : [ "cart", "online", "states" ],
         "type" : "object"
       },
       "Chip" : {
@@ -1212,6 +1215,9 @@
           "others" : {
             "$ref" : "#/components/schemas/OtherParcels"
           },
+          "paidOnline" : {
+            "type" : "boolean"
+          },
           "parcel" : {
             "$ref" : "#/components/schemas/Handed"
           },
@@ -1232,7 +1238,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "address", "arrivesOn", "delivery", "items", "lines", "number", "phone", "status", "steps", "total" ],
+        "required" : [ "address", "arrivesOn", "delivery", "items", "lines", "number", "paidOnline", "phone", "status", "steps", "total" ],
         "type" : "object"
       },
       "DispatchRow" : {
@@ -1257,6 +1263,9 @@
           "number" : {
             "type" : "string"
           },
+          "paidOnline" : {
+            "type" : "boolean"
+          },
           "phone" : {
             "type" : "string"
           },
@@ -1279,7 +1288,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "arrivesOn", "call", "city", "confirmedAt", "name", "number", "phone", "pin", "refusals", "status", "things", "total" ],
+        "required" : [ "arrivesOn", "call", "city", "confirmedAt", "name", "number", "paidOnline", "phone", "pin", "refusals", "status", "things", "total" ],
         "type" : "object"
       },
       "DispatchStep" : {
@@ -2081,6 +2090,9 @@
           "cancelled" : {
             "$ref" : "#/components/schemas/CancelNote"
           },
+          "checked" : {
+            "type" : "boolean"
+          },
           "invoice" : {
             "type" : "string"
           },
@@ -2097,8 +2109,15 @@
           "number" : {
             "type" : "string"
           },
+          "paid" : {
+            "type" : "boolean"
+          },
           "parcel" : {
             "$ref" : "#/components/schemas/Parcel"
+          },
+          "pay" : {
+            "enum" : [ "CASH", "ONLINE" ],
+            "type" : "string"
           },
           "payment" : {
             "type" : "string"
@@ -2135,7 +2154,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "address", "arrival", "canCancel", "canReturn", "lines", "number", "payment", "phone", "placedAt", "status", "total", "track" ],
+        "required" : [ "address", "arrival", "canCancel", "canReturn", "checked", "lines", "number", "paid", "pay", "payment", "phone", "placedAt", "status", "total", "track" ],
         "type" : "object"
       },
       "OtherParcels" : {
@@ -2284,6 +2303,24 @@
           }
         },
         "required" : [ "back", "sentTo", "to" ],
+        "type" : "object"
+      },
+      "Paying" : {
+        "properties" : {
+          "standing" : {
+            "enum" : [ "NOT_PAID", "PAYING", "PAID", "GOING_BACK" ],
+            "type" : "string"
+          },
+          "until" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "url" : {
+            "format" : "uri",
+            "type" : "string"
+          }
+        },
+        "required" : [ "standing" ],
         "type" : "object"
       },
       "PaymentList" : {
@@ -2535,6 +2572,10 @@
           "name" : {
             "type" : "string"
           },
+          "pay" : {
+            "enum" : [ "CASH", "ONLINE" ],
+            "type" : "string"
+          },
           "phone" : {
             "type" : "string"
           },
@@ -2563,7 +2604,14 @@
           "arrival" : {
             "$ref" : "#/components/schemas/Arrival"
           },
+          "checked" : {
+            "type" : "boolean"
+          },
           "number" : {
+            "type" : "string"
+          },
+          "pay" : {
+            "enum" : [ "CASH", "ONLINE" ],
             "type" : "string"
           },
           "phone" : {
@@ -2581,7 +2629,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "again", "arrival", "number", "phone", "status", "total", "until" ],
+        "required" : [ "again", "arrival", "checked", "number", "pay", "phone", "status", "total", "until" ],
         "type" : "object"
       },
       "PricePoint" : {
@@ -3588,11 +3636,14 @@
           "name" : {
             "type" : "string"
           },
+          "online" : {
+            "type" : "boolean"
+          },
           "place" : {
             "$ref" : "#/components/schemas/Place"
           }
         },
-        "required" : [ "cashLimit", "deliveryCharge", "departments", "examples", "films", "freeFrom", "mostOfOne", "name", "place" ],
+        "required" : [ "cashLimit", "deliveryCharge", "departments", "examples", "films", "freeFrom", "mostOfOne", "name", "online", "place" ],
         "type" : "object"
       },
       "Shopper" : {
@@ -3634,6 +3685,20 @@
           }
         },
         "required" : [ "codes" ],
+        "type" : "object"
+      },
+      "Started" : {
+        "properties" : {
+          "until" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "url" : {
+            "format" : "uri",
+            "type" : "string"
+          }
+        },
+        "required" : [ "until", "url" ],
         "type" : "object"
       },
       "StateText" : {
@@ -7590,6 +7655,58 @@
                 "schema" : {
                   "format" : "byte",
                   "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "order-controller" ]
+      }
+    },
+    "/api/shop/orders/{number}/pay" : {
+      "post" : {
+        "operationId" : "pay",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Started"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "order-controller" ]
+      }
+    },
+    "/api/shop/orders/{number}/paying" : {
+      "get" : {
+        "operationId" : "paying",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Paying"
                 }
               }
             },

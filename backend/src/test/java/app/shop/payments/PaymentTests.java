@@ -21,6 +21,8 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.LockSupport;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import jakarta.servlet.http.Cookie;
 
@@ -55,6 +57,7 @@ import tools.jackson.databind.json.JsonMapper;
 class PaymentTests {
 
     private static final String MUG = "chai-mug-320-ml";
+    private static final Pattern ORDER_CODE = Pattern.compile("(\\d{6}) is your .+ code to confirm your order\\..*");
     private static final Map<String, String> ADDRESS = Map.of("name", "Asha Rao", "house", "Flat 12, Lake View",
             "area", "Near the post office, MG Road", "city", "Bengaluru", "state", "Karnataka", "pin", "560001");
 
@@ -93,7 +96,7 @@ class PaymentTests {
             long number = place(mug, 2);
             var back = back(number);
             assertThat(payments.on()).isTrue();
-            assertThat(payments.standing(number).standing()).isEqualTo(Payments.Standing.NOT_PAID);
+            assertThat(payments.standing(number).standing()).isEqualTo(Payments.PayStanding.NOT_PAID);
 
             var asked = Instant.now();
             var started = payments.start(number, back);
@@ -104,7 +107,7 @@ class PaymentTests {
             // a second tap on "Pay": the same link
             assertThat(payments.start(number, back)).isEqualTo(started);
             var paying = payments.standing(number);
-            assertThat(paying.standing()).isEqualTo(Payments.Standing.PAYING);
+            assertThat(paying.standing()).isEqualTo(Payments.PayStanding.PAYING);
             assertThat(paying.url()).isEqualTo(started.url());
             assertThat(orders.withNumber(number).orElseThrow().status()).isEqualTo(Orders.Status.WAITING);
 
@@ -121,7 +124,7 @@ class PaymentTests {
 
             // the shopper's page asks again a few seconds later
             later(number);
-            assertThat(payments.standing(number).standing()).isEqualTo(Payments.Standing.PAID);
+            assertThat(payments.standing(number).standing()).isEqualTo(Payments.PayStanding.PAID);
             var order = orders.withNumber(number).orElseThrow();
             assertThat(order.status()).isEqualTo(Orders.Status.CONFIRMED);
             // sold: the two stay off the shelf
@@ -144,19 +147,20 @@ class PaymentTests {
             int before = left(mug);
             long number = place(mug, 1);
             var link = link(payments.start(number, back(number)));
-            // its 15 minutes end while the shopper is still on the gateway's page
-            jdbc.sql("update orders set until = now() - interval '1 second' where number = :n")
+            // its time ends while the shopper is still on the gateway's page, and the money comes over an hour later:
+            // too late to confirm it
+            jdbc.sql("update orders set until = now() - interval '61 minutes' where number = :n")
                     .param("n", number).update();
             orders.lapse();
             assertThat(left(mug)).isEqualTo(before);
             refused(() -> payments.start(number, back(number)), Payments.NOT_WAITING);
             assertThat(pretend().pay(link)).isTrue();
 
-            assertThat(payments.standing(number).standing()).isEqualTo(Payments.Standing.GOING_BACK);
+            assertThat(payments.standing(number).standing()).isEqualTo(Payments.PayStanding.GOING_BACK);
             var order = orders.withNumber(number).orElseThrow();
             assertThat(order.status()).isEqualTo(Orders.Status.LAPSED);
             assertThat(left(mug)).isEqualTo(before);
-            assertThat(payment(order.id())).isEqualTo("cash void");
+            assertThat(payment(order.id())).isEqualTo("online void");
             assertThat(refunds(order.id())).containsExactly("pending");
 
             payments.sweep(soon());
@@ -173,7 +177,7 @@ class PaymentTests {
             // the next sweep sends nothing more
             payments.sweep(soon());
             assertThat(refunds(order.id())).containsExactly("sent");
-            assertThat(payments.standing(number).standing()).isEqualTo(Payments.Standing.GOING_BACK);
+            assertThat(payments.standing(number).standing()).isEqualTo(Payments.PayStanding.GOING_BACK);
         });
     }
 
@@ -195,7 +199,7 @@ class PaymentTests {
             assertThat(pretend().payAnyway(first)).isTrue();
             assertThat(pretend().pay(second)).isTrue();
 
-            assertThat(payments.standing(number).standing()).isEqualTo(Payments.Standing.PAID);
+            assertThat(payments.standing(number).standing()).isEqualTo(Payments.PayStanding.PAID);
             var order = orders.withNumber(number).orElseThrow();
             assertThat(order.status()).isEqualTo(Orders.Status.CONFIRMED);
             assertThat(refunds(order.id())).isEmpty();
@@ -208,7 +212,7 @@ class PaymentTests {
             assertThat(jdbc.sql("select kept from pay_in where order_id = :order order by id")
                     .param("order", order.id()).query(Boolean.class).list()).containsExactlyInAnyOrder(true, false);
             assertThat(refunds(order.id())).containsExactly("sent");
-            assertThat(payments.standing(number).standing()).isEqualTo(Payments.Standing.PAID);
+            assertThat(payments.standing(number).standing()).isEqualTo(Payments.PayStanding.PAID);
             assertThat(payment(order.id())).isEqualTo("online paid");
 
             // the same message again is taken once: the link is not asked about again
@@ -248,7 +252,7 @@ class PaymentTests {
                     .param("order", order.id()).query(Integer.class).single()).isEqualTo(2);
 
             // an order to pay at the door: nothing of it goes back through the gateway
-            long cash = place(mug, 1);
+            long cash = placeCash(mug, 1);
             refused(() -> payments.giveBack(cash, new BigDecimal("10.00"), null, null), Payments.NOT_ONLINE);
             assertThatThrownBy(() -> payments.giveBack(1, new BigDecimal("10.00"), null, null))
                     .isInstanceOf(NotFound.class);
@@ -274,7 +278,7 @@ class PaymentTests {
 
                 // the gateway took the money, and then cannot be reached: the order waits for the next ask
                 pretend().down(true);
-                assertThat(payments.standing(number).standing()).isEqualTo(Payments.Standing.PAYING);
+                assertThat(payments.standing(number).standing()).isEqualTo(Payments.PayStanding.PAYING);
                 payments.sweep(soon());
                 assertThat(orders.withNumber(number).orElseThrow().status()).isEqualTo(Orders.Status.WAITING);
 
@@ -283,7 +287,7 @@ class PaymentTests {
                 jdbc.sql("update pay_link set ask_at = now() where link = :link").param("link", link).update();
                 payments.sweep(soon());
                 assertThat(orders.withNumber(number).orElseThrow().status()).isEqualTo(Orders.Status.CONFIRMED);
-                assertThat(payments.standing(number).standing()).isEqualTo(Payments.Standing.PAID);
+                assertThat(payments.standing(number).standing()).isEqualTo(Payments.PayStanding.PAID);
                 assertThat(refunds(order.id())).isEmpty();
             } finally {
                 pretend().down(false);
@@ -617,20 +621,46 @@ class PaymentTests {
         return (Pretend) gateway;
     }
 
-    /** Places an order of a thing from a browser of its own, as a guest, and gives its number. */
+    /**
+     * Places an order of a thing from a browser of its own, as a guest, to be paid online, and types the code texted to
+     * its number, as money confirms an order only once its number was checked: gives the order's number.
+     */
     private long place(long variant, int quantity) {
         var browser = new Browser();
+        var phone = phone();
+        var shown = placed(browser, variant, quantity, phone, "ONLINE");
+        assertThat(read(browser.confirm(shown, code(phone))).get("checked").asBoolean()).isTrue();
+        return Long.parseLong(shown.replace("-", ""));
+    }
+
+    /** Places an order of a thing from a browser of its own, as a guest, to be paid in cash at the door. */
+    private long placeCash(long variant, int quantity) {
+        return Long.parseLong(placed(new Browser(), variant, quantity, phone(), "CASH").replace("-", ""));
+    }
+
+    /** "Place order" for this many of a thing, paid as "pay" says: the order waits. Gives its number as shown. */
+    private String placed(Browser browser, long variant, int quantity, String phone, String pay) {
         browser.put(variant, quantity);
-        var placed = read(browser.place(form(browser.cart(), phone())));
+        var form = form(browser.cart(), phone);
+        form.put("pay", pay);
+        var placed = read(browser.place(form));
         assertThat(placed.get("status").asString()).isEqualTo("WAITING");
-        return Long.parseLong(placed.get("number").asString().replace("-", ""));
+        return placed.get("number").asString();
+    }
+
+    /** The newest code to confirm an order that was texted to a phone, from the laptop's test inbox. */
+    private String code(String phone) {
+        return read(mvc.get().uri("/api/shop/test-inbox").param("phone", phone).exchange()).get("texts")
+                .valueStream().map(text -> ORDER_CODE.matcher(text.get("body").asString())).filter(Matcher::matches)
+                .findFirst().map(m -> m.group(1))
+                .orElseThrow(() -> new AssertionError("No code came to " + phone + "."));
     }
 
     /** Pays an order on the pretend gateway, as its shopper does, and sees it paid. */
     private void payOnline(long number) {
         var link = link(payments.start(number, back(number)));
         assertThat(pretend().pay(link)).isTrue();
-        assertThat(payments.standing(number).standing()).isEqualTo(Payments.Standing.PAID);
+        assertThat(payments.standing(number).standing()).isEqualTo(Payments.PayStanding.PAID);
     }
 
     /** The shop's page the gateway sends the shopper back to. */
@@ -845,6 +875,11 @@ class PaymentTests {
         MvcTestResult place(Map<String, @Nullable Object> form) {
             return send(mvc.post().uri("/api/shop/orders").contentType(MediaType.APPLICATION_JSON)
                     .content(json.writeValueAsString(form)));
+        }
+
+        MvcTestResult confirm(String shown, String code) {
+            return send(mvc.post().uri("/api/shop/orders/" + shown + "/confirm")
+                    .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(Map.of("code", code))));
         }
     }
 }

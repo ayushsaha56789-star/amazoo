@@ -248,7 +248,7 @@ class DispatchDesk {
         var confirmed = o.confirmedAt() == null ? o.placedAt() : o.confirmedAt();
         return new DispatchRow(o.shown(), o.status(), confirmed, o.address().name(), o.address().city(),
                 o.address().pin(), o.phone(), things, Phrases.rupees(o.total()), o.arrivesOn(), before.refused(),
-                o.status() == Status.CONFIRMED && call != null && call.due());
+                o.status() == Status.CONFIRMED && call != null && call.due(), o.paid());
     }
 
     private DispatchOrder view(Order o) {
@@ -270,7 +270,7 @@ class DispatchDesk {
                 invoices.of(o.id()).map(Invoices.Invoice::number).orElse(null),
                 b == null ? null : new ParcelBack(b.reason(), b.words(), b.saidAt(), b.checkedAt(), b.fine(), b.damage()),
                 others.back() == 0 ? null : new OtherParcels(others.back(), others.refused()),
-                call == null ? null : new CallFirst(call.saidYes()));
+                call == null ? null : new CallFirst(call.saidYes()), o.paid());
     }
 
     private static String tidy(String text) {
