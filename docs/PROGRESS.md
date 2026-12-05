@@ -11,12 +11,12 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | 2 | Cart, wishlist, account | 11 of 11 | 100 % | 1 | built, waits for you |
 | 3 | Checkout with cash on delivery | 9 of 9 | 100 % | 0 | finished |
 | 4 | After the order | 10 of 10 | 100 % | 2 | built, waits for you |
-| 5 | Get ready | 5 of 9 | 55 % | 7 | in work |
+| 5 | Get ready | 6 of 9 | 66 % | 7 | in work |
 | 6 | Launch small, cash on delivery only | 0 of 3 | 0 % | 2 | not started |
 | 7 | Online payment | 0 of 4 | 0 % | 1 | not started |
 | 8 | Grow | 0 of 8 | 0 % | 1 | not started |
 | 9 | Other sellers | 0 of 5 | 0 % | 1 | not started |
-|  | **Whole project** | 65 of 90 | **72 %** | 20 |  |
+|  | **Whole project** | 66 of 90 | **73 %** | 20 |  |
 <!-- table:end -->
 
 ## Phase 0: Design and foundation
@@ -115,14 +115,14 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 - [x] Error alerts
 - [x] Security check
 - [x] Load test
-- [ ] Check for people who use a keyboard or a screen reader
+- [x] Check for people who use a keyboard or a screen reader
 - [x] Legal pages
 - [ ] Real SMS texts in place of the test inbox
 - [ ] Real emails in place of the test mailbox
-- [ ] **(you)** SMS registration finished
+- [ ] **(you)** SMS registration finished, with the text for a data leak too (a sample is in docs/if-data-leaks.md)
 - [ ] **(you)** Sign-up with an email-sending service
 - [ ] **(you)** Courier contract signed
-- [ ] **(you)** Answers of the accountant and the lawyer
+- [ ] **(you)** Answers of the accountant and the lawyer (the lawyer's questions are marked "To check with the lawyer" in docs/personal-data.md and docs/if-data-leaks.md)
 - [ ] **(you)** A grievance officer (the person who answers complaints; the law asks for the name and contacts on the website)
 - [ ] **(you)** Domain name (the shop's web address; emails are sent from it)
 - [ ] **(you)** A place to keep the backups away from the server (such as Backblaze B2), and a backup key for each owner (see docs/backups.md)
