@@ -1,6 +1,8 @@
 package app.shop.customer;
 
 import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -72,6 +74,22 @@ public class Sessions {
                     .update();
         }
         return found.map(Found::session);
+    }
+
+    /** A browser an account is signed in on, for the copy of its shopper's data. Never its token. */
+    public record Device(Instant since, Instant lastUsed, Instant until) {}
+
+    /** The browsers an account is signed in on now, the first first. */
+    public List<Device> of(long customer) {
+        return jdbc.sql("""
+                select created_at, seen_at, until from customer_session
+                where customer_id = :customer and until > now()
+                order by created_at, hash
+                """)
+                .param("customer", customer)
+                .query((rs, n) -> new Device(rs.getTimestamp("created_at").toInstant(),
+                        rs.getTimestamp("seen_at").toInstant(), rs.getTimestamp("until").toInstant()))
+                .list();
     }
 
     /** Signs one browser out. */

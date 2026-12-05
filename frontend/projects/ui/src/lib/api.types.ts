@@ -948,6 +948,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shop/account/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["data"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/account/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["deleting"];
+        put?: never;
+        post: operations["delete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/account/delete/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["deleteCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop/alerts": {
         parameters: {
             query?: never;
@@ -2083,6 +2131,13 @@ export interface components {
             body: string;
             fromShop: boolean;
         };
+        DeleteTry: {
+            code?: string;
+        };
+        Deleting: {
+            notYet?: string;
+            stays: string[];
+        };
         Department: {
             name: string;
             slug: string;
@@ -2189,6 +2244,10 @@ export interface components {
             email: string;
             name: string;
             password: string;
+        };
+        Gone: {
+            /** Format: int32 */
+            kept: number;
         };
         Handed: {
             /** Format: date-time */
@@ -3152,6 +3211,8 @@ export type ComplaintPage = components['schemas']['ComplaintPage'];
 export type ComplaintReply = components['schemas']['ComplaintReply'];
 export type ComplaintRow = components['schemas']['ComplaintRow'];
 export type ComplaintSaid = components['schemas']['ComplaintSaid'];
+export type DeleteTry = components['schemas']['DeleteTry'];
+export type Deleting = components['schemas']['Deleting'];
 export type Department = components['schemas']['Department'];
 export type DepartmentRow = components['schemas']['DepartmentRow'];
 export type DepartmentText = components['schemas']['DepartmentText'];
@@ -3166,6 +3227,7 @@ export type EmailCodeSent = components['schemas']['EmailCodeSent'];
 export type EmailTry = components['schemas']['EmailTry'];
 export type Filter = components['schemas']['Filter'];
 export type First = components['schemas']['First'];
+export type Gone = components['schemas']['Gone'];
 export type Handed = components['schemas']['Handed'];
 export type HandOver = components['schemas']['HandOver'];
 export type Help = components['schemas']['Help'];
@@ -5056,6 +5118,90 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ShopInfo"];
+                };
+            };
+        };
+    };
+    data: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    deleting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Deleting"];
+                };
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteTry"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Gone"];
+                };
+            };
+        };
+    };
+    deleteCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CodeSent"];
                 };
             };
         };

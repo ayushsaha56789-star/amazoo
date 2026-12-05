@@ -15,7 +15,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Who changed what, and when. Written in the same transaction as the change itself, so the log never tells of a change
- * that did not happen. Nothing in it can be changed or taken away afterwards, not even by the server.
+ * that did not happen. Nothing in it can be changed afterwards, not even by the server, and nothing taken away before
+ * it is a year old: then it goes, as the privacy page says.
  */
 @Service
 public class ActivityLog {
@@ -49,6 +50,11 @@ public class ActivityLog {
 
     public void write(String subject, long subjectId, String sentence, List<Change> changes) {
         write(Person.now().orElse(null), subject, subjectId, sentence, changes);
+    }
+
+    /** Takes away what is more than a year old. The database refuses to take away anything younger. */
+    public int tidy() {
+        return jdbc.sql("delete from audit_log where at < now() - interval '1 year'").update();
     }
 
     /** The newest first. Every filter may be left out; "before" is the id of the last entry already shown. */

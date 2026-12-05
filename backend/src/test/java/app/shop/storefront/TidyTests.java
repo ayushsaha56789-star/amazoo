@@ -65,6 +65,33 @@ class TidyTests {
         }
     }
 
+    /**
+     * An account that was deleted, and is here again as an older backup was brought back, goes again within the hour.
+     * One that got the same number in the database after the deletion is somebody else's, and stays.
+     */
+    @Test
+    void aDeletedAccountThatAnOlderBackupBroughtBackGoesAgain() {
+        var back = customers.signIn(Phone.of("9876077002"));
+        var newer = customers.signIn(Phone.of("9876077003"));
+        // the test runs in one transaction: now() is the same moment throughout
+        erased(back.id(), "now() + interval '1 minute'");
+        erased(newer.id(), "now() - interval '1 day'");
+        keep(back.owner(), "1 day");
+
+        tidy.tidy();
+
+        assertThat(jdbc.sql("select id from customer where id in (:ids)").param("ids", List.of(back.id(), newer.id()))
+                .query(Long.class).list()).containsExactly(newer.id());
+        assertThat(carts.has(back.owner())).isFalse();
+        assertThat(wishes.has(back.owner())).isFalse();
+        assertThat(customers.back()).isEmpty();
+    }
+
+    private void erased(long customer, String at) {
+        jdbc.sql("insert into erased_account (customer_id, erased_at) values (:c, " + at + ")").param("c", customer)
+                .update();
+    }
+
     /** A cart and a wishlist for "owner", last changed "ago". */
     private void keep(UUID owner, String ago) {
         for (var list : List.of("cart", "wishlist")) {

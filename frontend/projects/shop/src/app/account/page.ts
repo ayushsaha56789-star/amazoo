@@ -22,6 +22,7 @@ import { Refused } from '../core/api';
 import { Pages } from '../core/pages';
 import { Shop } from '../core/shop';
 import { inWords, pick, sixDigits, ten } from '../core/typed';
+import { DataBox } from './data';
 import { EmailBox } from './email';
 
 /** A code works for 10 minutes; one asked for a moment ago is still good when the number comes again. */
@@ -29,12 +30,12 @@ const GOOD_FOR = 9 * 60_000;
 
 /**
  * Signing in with a code texted to the phone: the number, then the code, which the phone offers to fill in by itself.
- * Signed in, the page is the account: an email address if the shopper wants one, the texts they asked for, and signing
- * out.
+ * Signed in, the page is the account: an email address if the shopper wants one, the texts they asked for, a copy of
+ * what the shop keeps about them or deleting the account, and signing out.
  */
 @Component({
   selector: 'shop-account',
-  imports: [RouterLink, Icon, AlertList, EmailBox],
+  imports: [RouterLink, Icon, AlertList, EmailBox, DataBox],
   template: `
     <div class="in page">
       <h1 #heading class="d" tabindex="-1">{{ title() }}</h1>
@@ -56,6 +57,7 @@ const GOOD_FOR = 9 * 60_000;
         </div>
         <shop-email />
         <shop-alert-list />
+        <shop-data />
         <section class="out" animate.enter="rise">
           <button class="btn" type="button" [disabled]="busy()" (click)="signOut(false)">Sign out</button>
           <div>

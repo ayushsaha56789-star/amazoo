@@ -96,6 +96,45 @@ public class Alerts {
     }
 
     /**
+     * An alert as the shop keeps it, for the copy of a shopper's data: what it is about ("name" is empty for a product
+     * the shop took away), the words they agreed to, and when it was asked for, sent or stopped.
+     */
+    public record Kept(String name, String colour, String size, String wording, Instant asked, @Nullable Instant sent,
+            @Nullable Instant stopped) {}
+
+    /** Every alert of an account, oldest first, also those that were sent or stopped. */
+    public List<Kept> everyOf(long customer) {
+        record Row(long variant, String wording, Instant asked, @Nullable Instant sent, @Nullable Instant stopped) {}
+        var rows = jdbc.sql("""
+                select variant_id, wording, asked_at, sent_at, stopped_at from alert_request
+                where customer_id = :customer
+                order by asked_at, id
+                """)
+                .param("customer", customer)
+                .query((rs, n) -> {
+                    var sent = rs.getTimestamp("sent_at");
+                    var stopped = rs.getTimestamp("stopped_at");
+                    return new Row(rs.getLong("variant_id"), rs.getString("wording"),
+                            rs.getTimestamp("asked_at").toInstant(), sent == null ? null : sent.toInstant(),
+                            stopped == null ? null : stopped.toInstant());
+                })
+                .list();
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        var kinds = new HashMap<Long, Product>();
+        catalogue.products(List.copyOf(catalogue.productsOf(rows.stream().map(Row::variant).distinct().toList())))
+                .forEach(p -> p.variants().forEach(v -> kinds.put(v.id(), p)));
+        return rows.stream().map(r -> {
+            var product = kinds.get(r.variant());
+            var kind = product == null ? null
+                    : product.variants().stream().filter(v -> v.id() == r.variant()).findFirst().orElse(null);
+            return new Kept(product == null ? "" : product.name(), kind == null ? "" : kind.colour(),
+                    kind == null ? "" : kind.size(), r.wording(), r.asked(), r.sent(), r.stopped());
+        }).toList();
+    }
+
+    /**
      * What a shopper agrees to, word for word: one text to the number of the account, about one thing that is on sale
      * and sold out, and one email when the account has an email address. The address itself is not in the words.
      */

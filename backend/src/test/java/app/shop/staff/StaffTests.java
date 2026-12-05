@@ -73,6 +73,9 @@ class StaffTests {
     Outbox outbox;
 
     @Autowired
+    ActivityLog activityLog;
+
+    @Autowired
     @Qualifier("requestMappingHandlerMapping")
     RequestMappingHandlerMapping handlers;
 
@@ -529,6 +532,31 @@ class StaffTests {
         assertThat(me.get("stage").asString()).isEqualTo("IN");
         assertThat(me.get("name").asString()).isEqualTo("Sample owner");
         assertThat(me.get("roles")).extracting(JsonNode::asString).containsExactly("OWNER");
+    }
+
+    /** What staff did is kept for a year, as the privacy page says, and then goes: a younger line stays as it was. */
+    @Test
+    void theLogGoesAfterAYear() {
+        long old = line("400 days");
+        long young = line("364 days");
+        assertThatThrownBy(() -> jdbc.sql("delete from audit_log where id = :id").param("id", young).update())
+                .isInstanceOf(DataAccessException.class).hasMessageContaining("The log can only grow");
+        assertThatThrownBy(() -> jdbc.sql("update audit_log set sentence = 'Another line.' where id = :id")
+                .param("id", old).update()).isInstanceOf(DataAccessException.class)
+                .hasMessageContaining("The log can only grow");
+
+        assertThat(activityLog.tidy()).isPositive();
+
+        assertThat(jdbc.sql("select id from audit_log where id in (:ids)").param("ids", List.of(old, young))
+                .query(Long.class).list()).containsExactly(young);
+    }
+
+    /** A line of the log written "ago". */
+    private long line(String ago) {
+        return jdbc.sql("""
+                insert into audit_log (staff_name, subject, subject_id, sentence, at)
+                values ('Test', 'staff', 0, 'A line.', now() - cast(:ago as interval)) returning id
+                """).param("ago", ago).query(Long.class).single();
     }
 
     @Test

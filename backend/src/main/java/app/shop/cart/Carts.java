@@ -71,6 +71,11 @@ public class Carts {
                 .update();
     }
 
+    /** Forgets a cart with its lines, such as that of an account its shopper deletes. */
+    public void forget(UUID owner) {
+        jdbc.sql("delete from cart where owner = :o").param("o", owner).update();
+    }
+
     public Cart of(UUID owner) {
         int version = jdbc.sql("select version from cart where owner = :o").param("o", owner).query(Integer.class)
                 .optional().orElse(0);

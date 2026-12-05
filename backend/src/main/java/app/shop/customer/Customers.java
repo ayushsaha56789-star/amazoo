@@ -1,5 +1,7 @@
 package app.shop.customer;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
@@ -116,6 +118,63 @@ public class Customers implements Outbox.Addresses {
                 .param("customer", customer)
                 .param("email", email)
                 .update();
+    }
+
+    /** What a shopper agreed to, word for word, and when. */
+    public record Consent(String purpose, String wording, Instant given) {}
+
+    /**
+     * What the shop keeps with an account itself, for the copy of its shopper's data: the number, the email address and
+     * when it was confirmed, when the account was made and last signed in to, and what the shopper agreed to.
+     */
+    public record About(String phone, @Nullable String email, @Nullable Instant emailConfirmed, Instant made,
+            Instant lastSignIn, List<Consent> agreed) {}
+
+    public About about(long customer) {
+        var agreed = jdbc.sql("""
+                select purpose, wording, given_at from consent where customer_id = :customer order by given_at, id
+                """)
+                .param("customer", customer)
+                .query((rs, n) -> new Consent(rs.getString("purpose"), rs.getString("wording"),
+                        rs.getTimestamp("given_at").toInstant()))
+                .list();
+        return jdbc.sql("select phone, email, email_at, created_at, seen_at from customer where id = :customer")
+                .param("customer", customer)
+                .query((rs, n) -> {
+                    var confirmed = rs.getTimestamp("email_at");
+                    return new About(rs.getString("phone"), rs.getString("email"),
+                            confirmed == null ? null : confirmed.toInstant(), rs.getTimestamp("created_at").toInstant(),
+                            rs.getTimestamp("seen_at").toInstant(), agreed);
+                })
+                .single();
+    }
+
+    /**
+     * Deletes an account with what is kept for it alone: what its shopper agreed to, the browsers it is signed in on,
+     * its alerts and its complaints. Its orders must be set apart first, for the law (see the orders module). Its number
+     * in the database goes on the list of deleted accounts.
+     */
+    @Transactional
+    public void forget(long customer) {
+        jdbc.sql("delete from customer where id = :customer").param("customer", customer).update();
+        jdbc.sql("""
+                insert into erased_account (customer_id) values (:customer)
+                on conflict (customer_id) do update set erased_at = now()
+                """)
+                .param("customer", customer)
+                .update();
+    }
+
+    /** The accounts on the list of deleted ones that are here again, as an older backup was brought back. */
+    public List<Customer> back() {
+        return jdbc.sql("""
+                select c.id, c.phone, c.owner from customer c
+                join erased_account e on e.customer_id = c.id and c.created_at < e.erased_at
+                order by c.id
+                """)
+                .query((rs, n) -> new Customer(rs.getLong("id"), new Phone(rs.getString("phone")),
+                        rs.getObject("owner", UUID.class)))
+                .list();
     }
 
     /** An email address as typed, without spaces around it and in small letters. Refused when it cannot be one. */

@@ -1,0 +1,95 @@
+# What the shop keeps about people
+
+Where every piece of personal data of the shop lives, why, how long it stays, and what happens to it when a shopper
+downloads a copy or deletes their account. For the owner, and for whoever looks after the server. The privacy page of the
+shop (/privacy) says the same to shoppers in their words: when one of the two changes, change the other too.
+
+The law that asks for all this is the Digital Personal Data Protection Act 2023 with its Rules of 2025 (the DPDP law).
+Points marked **to check with the lawyer** are the shop's best reading of it, not yet a lawyer's.
+
+## Shoppers
+
+| What | Where in the database | Why | How long |
+| --- | --- | --- | --- |
+| Mobile number | `customer.phone` | Signing in with a code, texts about orders, the courier's call | Until the account is deleted |
+| Email address, if they add one | `customer.email` | A copy of every text, the full copy of a complaint | Until they remove it, or delete the account |
+| What they agreed to, word for word, and the day | `consent` | To show that they said yes | While the account lives |
+| The browsers signed in | `customer_session`: only a hash of the cookie | Staying signed in | 90 days after the last visit, or until they sign out |
+| Name, address and number of each order | `orders`, with `order_item`, `shipment`, `payment`, `cash_collection`, `invoice`, `parcel_back` | Delivering, the invoice, the tax law | About 8 years: 6 years after the yearly tax return of its year is due. An order never confirmed with its code: 30 days |
+| UPI ID or bank account, for a return | `return_request.upi`, `account`, `ifsc`, `holder` | Sending the money back | Until the return is closed. Then only a hidden form stays, such as "bank account ending 1234", in `return_request.sent_to` and `refund.sent_to` |
+| Complaints and their messages | `complaint`, `complaint_message` | Putting things right | While the account lives |
+| "Tell me when it is back" | `alert_request`, with the number | The text when it is back | While the account lives |
+| Cart and wishlist | `cart`, `cart_line`, `wishlist`, `wish`: under the random number of the browser, not the person | Keeping them | Of a guest: 30 days after the last change. Of an account: while it lives |
+| The texts and emails sent | `outbox_message`: number or address, and the words | Sending them, and showing staff that they went | 7 days |
+| The codes texted | `phone_code`: only a hash of the code | Signing in, adding an email address, deleting an account | 1 day |
+| Where a code or an order was asked from | `phone_code.asker` and `wide`, `orders.asker` and `wide`, `code_refusal`: hashes made with a secret of the server, which cannot be turned back into an internet address | Stopping anyone who asks again and again | Codes: 1 day. Refused codes: 1 hour. Orders: while they wait for their code |
+| Networks that start carts, search for missing things, or tell of a failure in a page | Only in the memory of the server, as the same hashes | The same | 1 hour; failures in pages 1 day |
+| Accounts deleted | `erased_account`: the old number of the account and the time, nothing else | Deleting them again after the shop is brought back from an older backup | For good: it names nobody, only a number that belongs to no account any more |
+
+Nothing else: no age, no gender, no internet addresses in logs, no adverts, no other company's trackers. The browser
+keeps four small notes of its own, which the privacy page lists: signed in, the cart's random number, the PIN code, and
+light or dark.
+
+**Searches** (`search_log`) keep only the words that found nothing, with no person or browser attached: not personal
+data.
+
+## Staff
+
+| What | Where | How long |
+| --- | --- | --- |
+| Name, email address, password (only a hash), the secret of the phone app (locked with `SHOP_STAFF_KEY`) | `staff` | While they work here; "Switch off" on the Staff page ends their access at once |
+| What each person did, such as packing an order or answering a complaint | `audit_log`: it can only grow, nobody can change a line | 1 year, then it goes by itself |
+| Wrong sign-ins | `staff_try` | 1 day, or 7 days after a wait |
+
+## Who else sees it
+
+- The courier: name, address and number of an order.
+- The company that sends the texts, and the one that sends the emails: the number or address, and the words.
+- The company whose computers run the shop and keep the backups: the backups are locked with a key only the shop has.
+- The police, a court or another authority, only when the law requires it.
+
+## The backups
+
+A backup is a copy of the whole database, locked, kept for **up to 13 months**: see [backups.md](backups.md). A backup is
+never used to bring one account back. When the whole shop is brought back from an older backup, the accounts deleted
+since then come back too, for a moment: the server deletes them again within the hour, using `erased_account`.
+
+## A copy for the shopper
+
+On their account page, under "What we keep about you", a shopper downloads a file such as
+`amazoo-your-data-2026-12-05.json`. It holds what the shop shows them: their account and what they agreed to, the
+browsers signed in, their orders, their complaints with the answers, their alerts, wishlist and cart, and
+the texts and emails of the last 7 days (with the codes in them hidden). Its "alsoKept" lines say what else the shop
+keeps, which is not in the file: the activity log, the codes for a day, and the backups. Hashes and the browser's random
+number are never in it.
+
+## Deleting an account
+
+A shopper deletes their account themselves, on the page "Delete your account" (/account/delete), reached from their
+account page and the privacy page. Staff cannot do it for them: if somebody asks by complaint, point them to that page.
+
+1. Not yet while an order is on its way, a return is not over, or a complaint is open. The page says which, and the
+   account can be deleted once it is over.
+2. A code is texted to the number, the same as for signing in, and with the same limits. Only the person with the phone
+   can delete the account, not somebody who only has a browser that is signed in.
+3. When the code is right, at once:
+   - **Goes**: the account with the number and the email address, what they agreed to, every browser signed in (they
+     are all signed out), complaints, alerts, cart, wishlist, and the texts and emails to the number.
+   - **Stays, for the law only**: the orders, with their invoices, returns, refunds and cash. They are set apart: no
+     longer tied to the account or to any browser, and the shop shows them to nobody any more, not even to somebody who
+     gets the same number later. Staff can still look them up, for the law. The words the shopper wrote in a return go.
+     Each order gets a line in its log: "Its shopper deleted their account: the order is kept for the law only".
+   - **Stays its time**: the codes (1 day, so that deleting cannot undo the limits on them), the activity log (1 year)
+     and the backups (up to 13 months).
+4. The same number can make a new account at any time. It starts empty.
+
+**To check with the lawyer**: that keeping the orders of a deleted account set apart for about 8 years is what the tax
+law asks and the DPDP law allows; and the words of the privacy page.
+
+## Other requests
+
+Shoppers may also ask to have what is kept put right or filled in, name a person who may use their rights for them, or
+complain. They write from their account ("Write to us"): a person answers within 48 hours, and it is done within one
+month. The grievance officer, named on the Help page, sees to every such complaint.
+
+If personal data is ever seen by somebody who should not see it, follow [if-data-leaks.md](if-data-leaks.md).

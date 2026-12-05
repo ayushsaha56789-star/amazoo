@@ -9,12 +9,14 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import app.shop.platform.NotFound;
@@ -56,6 +58,13 @@ public class Orders {
     public static final int LISTED = 50;
 
     /** Said to a shopper who wants to cancel an order that has left the shop. */
+    /** Why an account cannot be deleted yet. */
+    public static final String STILL_COMING = "An order of yours is on its way. You can delete your account once it is"
+            + " delivered, or cancelled.";
+
+    /** The steps of an order on its way to the shopper. */
+    private static final Set<Status> COMING = EnumSet.of(Status.CONFIRMED, Status.PACKED, Status.SHIPPED, Status.OUT);
+
     public static final String LEFT = "Your order has left our shop, so it cannot be cancelled now. You can refuse the"
             + " parcel at the door: you pay nothing.";
 
@@ -275,11 +284,28 @@ public class Orders {
                 .list());
     }
 
+    /**
+     * Every order of an account, oldest first, also one that was never confirmed, and those its number confirmed as a
+     * guest since it last signed in: for the copy of what the shop keeps about its shopper.
+     */
+    public List<Order> allOf(long customer, String phone) {
+        return complete(jdbc.sql("""
+                select *, status = 'waiting' and until > now() as open from orders
+                where customer_id = :c
+                   or customer_id is null and phone = :p and confirmed_at is not null and hidden_at is null
+                order by placed_at, id
+                """)
+                .param("c", customer)
+                .param("p", phone)
+                .query((rs, n) -> order(rs))
+                .list());
+    }
+
     /** The confirmed orders placed from one cart, such as a guest's, newest first. */
     public List<Order> ofCart(UUID owner) {
         return complete(jdbc.sql("""
                 select *, false as open from orders
-                where owner = :o and confirmed_at is not null
+                where owner = :o and confirmed_at is not null and hidden_at is null
                 order by placed_at desc, id desc
                 limit :most
                 """)
@@ -292,13 +318,13 @@ public class Orders {
     /**
      * The orders a phone confirmed as a guest join the account of that phone, so that they are there wherever it
      * signs in. An order placed while signed in stays with its account, even when it went to another number, such as
-     * a gift. Says how many joined.
+     * a gift. Orders kept only for the law never join: their account was deleted. Says how many joined.
      */
     @Transactional
     public int join(String phone, long customer) {
         return jdbc.sql("""
                 update orders set customer_id = :c
-                where phone = :p and customer_id is null and confirmed_at is not null
+                where phone = :p and customer_id is null and confirmed_at is not null and hidden_at is null
                 """)
                 .param("c", customer)
                 .param("p", phone)
@@ -359,6 +385,46 @@ public class Orders {
                 .query((rs, n) -> head(rs))
                 .list()
                 .forEach(this::end);
+    }
+
+    /** Whether an order of an account, or one its number confirmed as a guest, is still on its way to the shopper. */
+    public boolean onItsWay(long customer, String phone) {
+        return jdbc.sql("""
+                select exists (
+                  select 1 from orders
+                  where (customer_id = :c or customer_id is null and phone = :p) and hidden_at is null
+                    and status in ('confirmed', 'packed', 'shipped', 'out')
+                )
+                """)
+                .param("c", customer)
+                .param("p", phone)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /**
+     * The orders of an account that is deleted, and those its number placed as a guest, are kept only for the law from
+     * now on: they belong to no account or cart any more, and the shop never shows them again, not even to somebody
+     * who gets the same mobile number later. Those that wait for their code lapse first. Refused while one of them is
+     * on its way, such as one that was confirmed at this very moment. Says which orders are kept.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<Long> hide(long customer, UUID owner, String phone) {
+        drop(owner);
+        dropPhone(phone);
+        var hidden = jdbc.sql("""
+                update orders set customer_id = null, owner = gen_random_uuid(), hidden_at = now()
+                where (customer_id = :c or customer_id is null and phone = :p) and hidden_at is null
+                returning id, status
+                """)
+                .param("c", customer)
+                .param("p", phone)
+                .query((rs, n) -> Map.entry(rs.getLong("id"), status(rs.getString("status"))))
+                .list();
+        if (hidden.stream().anyMatch(h -> COMING.contains(h.getValue()))) {
+            throw new Refused("account", STILL_COMING);
+        }
+        return hidden.stream().map(Map.Entry::getKey).toList();
     }
 
     /** How many orders wait for their code from a network ("asker"), and from the networks around it ("wide"). */
@@ -680,7 +746,7 @@ public class Orders {
         jdbc.sql("""
                 select l.id, count(*) as back, count(*) filter (where b.reason = 'refused') as refused
                 from orders l
-                join orders o on o.phone = l.phone and o.id <> l.id
+                join orders o on o.phone = l.phone and o.id <> l.id and o.hidden_at is null
                 join parcel_back b on b.order_id = o.id
                 where l.id in (:ids)
                 group by l.id
@@ -760,6 +826,24 @@ public class Orders {
                 .list();
         due.forEach(this::end);
         return due.size();
+    }
+
+    /**
+     * Orders that were never confirmed go 30 days after they were placed, as the privacy page says: nothing was sold,
+     * so the law asks to keep nothing of them. Says how many went.
+     */
+    @Transactional
+    public int tidy() {
+        return jdbc.sql("""
+                delete from orders o
+                where status = 'lapsed' and confirmed_at is null and placed_at < now() - interval '30 days'
+                  and not exists (select 1 from invoice where order_id = o.id)
+                  and not exists (select 1 from refund where order_id = o.id)
+                  and not exists (select 1 from cash_collection where order_id = o.id)
+                  and not exists (select 1 from cash_closing where order_id = o.id)
+                  and not exists (select 1 from complaint where order_id = o.id)
+                """)
+                .update();
     }
 
     /** As a shopper reads it out: 123-456-789. */

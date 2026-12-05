@@ -186,6 +186,25 @@ public class Complaints {
         return withNumber(number).filter(c -> c.customer() == customer);
     }
 
+    /** Every complaint of a shopper, oldest first, with everything that was written: for the copy of their data. */
+    public List<Complaint> everyOf(long customer) {
+        return jdbc.sql("select id from complaint where customer_id = :c order by made_at, id")
+                .param("c", customer)
+                .query(Long.class)
+                .list()
+                .stream()
+                .map(this::withId)
+                .toList();
+    }
+
+    /** Whether a complaint of a shopper is not closed yet. */
+    public boolean open(long customer) {
+        return jdbc.sql("select exists (select 1 from complaint where customer_id = :c and closed_at is null)")
+                .param("c", customer)
+                .query(Boolean.class)
+                .single();
+    }
+
     /** The shopper writes to their complaint, while it is open. Nobody is texted: the staff see it in their list. */
     @Transactional
     public Complaint write(long customer, int number, @Nullable String words) {

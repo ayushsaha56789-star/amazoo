@@ -73,6 +73,11 @@ public class Wishes {
                 .update();
     }
 
+    /** Forgets a wishlist with what is on it, such as that of an account its shopper deletes. */
+    public void forget(UUID owner) {
+        jdbc.sql("delete from wishlist where owner = :o").param("o", owner).update();
+    }
+
     public Wishlist of(UUID owner) {
         int version = jdbc.sql("select version from wishlist where owner = :o").param("o", owner)
                 .query(Integer.class).optional().orElse(0);

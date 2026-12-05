@@ -110,7 +110,7 @@ class ComplaintController {
     }
 
     /** The shop speaks as one: who of the staff wrote an answer stays in the admin. */
-    private static ComplaintPage page(Complaint c) {
+    static ComplaintPage page(Complaint c) {
         var messages = c.messages().stream().map(m -> new ComplaintSaid(m.fromShop(), m.body(), m.at())).toList();
         return new ComplaintPage(c.shown(), c.about(), order(c), c.state(), c.madeAt(), c.answerBy(), c.resolveBy(),
                 c.answeredAt(), c.closedAt(), messages);

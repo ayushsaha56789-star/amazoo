@@ -232,6 +232,14 @@ public class Outbox {
                 .list();
     }
 
+    /**
+     * Forgets the texts and emails to the person with a phone number, sent or not, when they delete their account. What
+     * is still waiting is never sent.
+     */
+    public void forget(String phone) {
+        jdbc.sql("delete from outbox_message where phone = :phone").param("phone", phone).update();
+    }
+
     /** How sending goes, for the owner. */
     public Report report() {
         var counts = jdbc.sql("""

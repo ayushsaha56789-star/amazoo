@@ -349,9 +349,20 @@ class Checkout {
      */
     List<OrderPage> orders(Who who) {
         var session = who.session();
-        var list = session != null ? orders.ofCustomer(session.customer())
+        return pages(session != null ? orders.ofCustomer(session.customer())
                 : who.owner() != null ? orders.ofCart(who.owner()).stream().filter(this::guestSees).toList()
-                : List.<Orders.Order>of();
+                : List.of());
+    }
+
+    /**
+     * Every order of a signed-in shopper, oldest first, also those that were never confirmed: for the copy of what the
+     * shop keeps about them. Each is just as its own page shows it.
+     */
+    List<OrderPage> every(Session session) {
+        return pages(orders.allOf(session.customer(), session.phone().number()));
+    }
+
+    private List<OrderPage> pages(List<Orders.Order> list) {
         if (list.isEmpty()) {
             return List.of();
         }

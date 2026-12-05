@@ -76,7 +76,10 @@ test('privacy says what is kept, why, for how long, and how to have it shown or 
   await expect(page.getByRole('region', { name: 'Who else sees it' })).toContainText('We never sell what we keep');
   const rights = page.getByRole('region', { name: 'Your rights' });
   await expect(rights).toContainText('To have it deleted, except what the law asks us to keep.');
+  await expect(rights.getByRole('link', { name: 'download it in Your account' })).toHaveAttribute('href', '/account');
+  await expect(rights.getByRole('link', { name: 'delete your account' })).toHaveAttribute('href', '/account/delete');
   await expect(rights.getByRole('link', { name: 'write to us' })).toHaveAttribute('href', '/complaints/new');
+  await expect(page.getByRole('region', { name: 'How long we keep it' })).toContainText('up to 13 months');
   await expect(page.getByRole('region', { name: 'If something leaks' })).toContainText('we tell you without delay');
   // the grievance officer as the owner wrote them, or that they come before the shop opens
   await expect(page.getByRole('region', { name: 'Questions and complaints' })).toContainText(

@@ -353,6 +353,33 @@ class OrderTests {
         });
     }
 
+    /** An order that was never confirmed goes 30 days after it was placed, as the privacy page says. */
+    @Test
+    void anOrderThatWasNeverConfirmedGoesAfter30Days() {
+        long mug = variant(MUG, null);
+        keeping(List.of(mug), () -> {
+            var numbers = new ArrayList<Long>();
+            for (var ago : List.of("31 days", "29 days")) {
+                var browser = new Browser();
+                browser.put(mug, 1);
+                long number = digits(read(browser.place(form(browser.cart(), phone()))).get("number").asString());
+                jdbc.sql("update orders set until = now() - interval '1 second' where number = :n")
+                        .param("n", number).update();
+                while (orders.lapse() > 0) {
+                    // until none waits
+                }
+                jdbc.sql("update orders set placed_at = now() - cast(:ago as interval) where number = :n")
+                        .param("ago", ago).param("n", number).update();
+                numbers.add(number);
+            }
+
+            assertThat(orders.tidy()).isPositive();
+
+            assertThat(jdbc.sql("select number from orders where number in (:n)").param("n", numbers)
+                    .query(Long.class).list()).containsExactly(numbers.get(1));
+        });
+    }
+
     @Test
     void placingAgainReplacesTheOrderThatWaits() {
         long mug = variant(MUG, null);

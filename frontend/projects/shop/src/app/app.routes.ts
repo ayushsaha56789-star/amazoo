@@ -159,6 +159,11 @@ export const routes: Routes = [
     title: accountTitle,
   },
   {
+    path: 'account/delete',
+    loadComponent: () => import('./account/delete').then((m) => m.DeleteScreen),
+    title: titled('Delete your account'),
+  },
+  {
     path: 'help',
     loadComponent: () => import('./pages/help').then((m) => m.HelpScreen),
     resolve: { help },

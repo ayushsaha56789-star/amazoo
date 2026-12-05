@@ -328,6 +328,47 @@ public class Returns {
         return byOrder;
     }
 
+    /** Why an account cannot be deleted yet. */
+    public static final String STILL_OPEN = "A return of yours is not over yet. You can delete your account once its"
+            + " money is sent, or the return has ended.";
+
+    /**
+     * Whether a return of an account's orders, or of those its number confirmed as a guest, is not over yet: the
+     * courier may still collect it, or its money is still due.
+     */
+    public boolean open(long customer, String phone) {
+        return jdbc.sql("""
+                select exists (
+                  select 1 from return_request r join orders o on o.id = r.order_id
+                  where r.closed_at is null
+                    and (o.customer_id = :c or o.customer_id is null and o.phone = :p and o.hidden_at is null)
+                )
+                """)
+                .param("c", customer)
+                .param("p", phone)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /**
+     * The returns of these orders, now kept only for the law, keep what the law asks: the things, the money and where
+     * it went, such as "UPI ID as***@okaxis" (the whole number went when the return ended). The words their shopper
+     * wrote go. Refused while one of them is not over yet, such as one asked for at this very moment.
+     */
+    @Transactional
+    public void forget(Collection<Long> orderIds) {
+        if (orderIds.isEmpty()) {
+            return;
+        }
+        var open = jdbc.sql("update return_request set words = '' where order_id in (:ids) returning closed_at is null")
+                .param("ids", orderIds)
+                .query(Boolean.class)
+                .list();
+        if (open.contains(true)) {
+            throw new Refused("account", STILL_OPEN);
+        }
+    }
+
     /** The return of the order with this number: the one that counts, or else the last one its shopper withdrew. */
     public Optional<Return> ofNumber(long number) {
         return jdbc.sql(READ + """

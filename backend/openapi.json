@@ -1015,6 +1015,29 @@
         "required" : [ "at", "body", "fromShop" ],
         "type" : "object"
       },
+      "DeleteTry" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "Deleting" : {
+        "properties" : {
+          "notYet" : {
+            "type" : "string"
+          },
+          "stays" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "stays" ],
+        "type" : "object"
+      },
       "Department" : {
         "properties" : {
           "name" : {
@@ -1318,6 +1341,16 @@
           }
         },
         "required" : [ "code", "email", "name", "password" ],
+        "type" : "object"
+      },
+      "Gone" : {
+        "properties" : {
+          "kept" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "kept" ],
         "type" : "object"
       },
       "HandOver" : {
@@ -6435,6 +6468,87 @@
           }
         },
         "tags" : [ "storefront-controller" ]
+      }
+    },
+    "/api/shop/account/data" : {
+      "get" : {
+        "operationId" : "data",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/shop/account/delete" : {
+      "get" : {
+        "operationId" : "deleting",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Deleting"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      },
+      "post" : {
+        "operationId" : "delete",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeleteTry"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Gone"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "account-controller" ]
+      }
+    },
+    "/api/shop/account/delete/code" : {
+      "post" : {
+        "operationId" : "deleteCode",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CodeSent"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "account-controller" ]
       }
     },
     "/api/shop/alerts" : {

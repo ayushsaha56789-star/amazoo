@@ -93,7 +93,8 @@ import { call } from './words';
             Orders and their invoices: about 8 years. The tax law asks us to keep them for 6 years after the yearly
             return of their year is due.
           </li>
-          <li>Your account: until you ask us to delete it.</li>
+          <li>An order that was never confirmed with its code: 30 days.</li>
+          <li>Your account: until you delete it.</li>
           <li>Being signed in: 90 days after you last used the shop on a device, then you sign in again.</li>
           <li>The texts and emails we sent you: 7 days.</li>
           <li>The codes we text you: 1 day.</li>
@@ -102,8 +103,16 @@ import { call } from './words';
           <li>Where your browser told us that a page went wrong: 1 day.</li>
           <li>Your cart and wishlist before you sign in: 30 days after you last changed them.</li>
           <li>The record of what happens on our computers: 1 year.</li>
+          <li>
+            The copies of the whole shop we make in case something breaks: up to 13 months, locked. They are never used
+            to bring one account back: if the whole shop is ever brought back from an older copy, the accounts deleted
+            since then are deleted again.
+          </li>
         </ul>
-        <p>When you delete your account, we delete what is kept for it, except what the law asks us to keep.</p>
+        <p>
+          When you delete your account, we delete what is kept for it at once, except what the law asks us to keep: your
+          orders, set apart, so that the shop shows them to nobody any more.
+        </p>
       </section>
 
       <section class="panel" aria-labelledby="others">
@@ -159,19 +168,27 @@ import { call } from './words';
       <section class="panel" aria-labelledby="rights">
         <h2 class="h" id="rights">Your rights</h2>
         <ul>
-          <li>To see what we keep about you, and have a copy of it.</li>
+          <li>
+            To see what we keep about you, and have a copy of it. You can
+            <a class="lk" routerLink="/account">download it in Your account</a> at any time.
+          </li>
           <li>To have it put right, or filled in, when it is wrong or missing.</li>
-          <li>To have it deleted, except what the law asks us to keep.</li>
+          <li>
+            To have it deleted, except what the law asks us to keep. You can
+            <a class="lk" routerLink="/account/delete">delete your account</a> yourself at any time, once nothing of it is
+            on its way.
+          </li>
           <li>
             To take back your yes, as easily as you gave it: stop the texts you asked for, remove your email address in
-            <a class="lk" routerLink="/account">Your account</a>, or have your account deleted.
+            <a class="lk" routerLink="/account">Your account</a>, or delete your account.
           </li>
           <li>To name a person who may use these rights for you, if you die or cannot use them.</li>
           <li>To complain, to us first, and then to the Data Protection Board of India.</li>
         </ul>
         <p>
-          To use any of them, please <a class="lk" routerLink="/complaints/new">write to us</a> from your account, and say
-          what you would like. A person answers within 48 hours, and we do it within one month.
+          A copy and deleting your account you can have yourself, at once. For anything else, please
+          <a class="lk" routerLink="/complaints/new">write to us</a> from your account, and say what you would like. A
+          person answers within 48 hours, and we do it within one month.
         </p>
       </section>
 
@@ -233,7 +250,7 @@ export class PrivacyScreen {
   readonly help = input.required<Help>();
 
   /** The day these words last changed, as the page says it. */
-  protected readonly CHANGED = '4 December 2026';
+  protected readonly CHANGED = '5 December 2026';
 
   protected readonly call = call;
 }

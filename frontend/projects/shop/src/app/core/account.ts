@@ -10,7 +10,17 @@ import {
   signal,
   TransferState,
 } from '@angular/core';
-import type { AccountEmail, CodeSent, EmailCodeSent, Shopper, TestInbox, TestMailbox, Welcome } from 'ui';
+import type {
+  AccountEmail,
+  CodeSent,
+  Deleting,
+  EmailCodeSent,
+  Gone,
+  Shopper,
+  TestInbox,
+  TestMailbox,
+  Welcome,
+} from 'ui';
 
 import { API_BASE, Refused } from './api';
 import { Lists } from './lists';
@@ -140,6 +150,43 @@ export class Account {
     return this.ask(`/api/shop/test-mailbox?${new URLSearchParams({ email })}`);
   }
 
+  /** A copy of what the shop keeps about the shopper, as a file to save, with the name to save it as. */
+  async yourData(): Promise<{ name: string; file: Blob }> {
+    const response = await this.send('/api/shop/account/data');
+    const name = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1];
+    return { name: name ?? 'your-data.json', file: await response.blob() };
+  }
+
+  /** What deleting the account does now: what is still under way, if something is, and what the shop keeps anyway. */
+  deleting(): Promise<Deleting> {
+    return this.ask('/api/shop/account/delete');
+  }
+
+  /** Texts the code that deletes the account. Another can be asked for after "again" seconds. */
+  deleteCode(): Promise<CodeSent> {
+    return this.ask('/api/shop/account/delete/code', {});
+  }
+
+  /**
+   * Deletes the account when the code is right. This browser is a new guest after it, with nothing, and so is every
+   * other browser of the account; the other tabs hear of it.
+   */
+  async delete(code: string): Promise<Gone> {
+    await this.lists.hold();
+    let gone: Gone;
+    try {
+      gone = await this.ask<Gone>('/api/shop/account/delete', { code });
+    } catch (e) {
+      this.lists.release();
+      throw e;
+    }
+    this.me.set({ notice: '', emailNotice: '', testInbox: false, ...this.me(), phone: undefined, email: undefined });
+    this.lists.restart();
+    this.tabs?.postMessage('out');
+    void this.load();
+    return gone;
+  }
+
   private emailIs(now: AccountEmail): void {
     const me = this.me();
     if (me) this.me.set({ ...me, email: now.email });
@@ -153,6 +200,11 @@ export class Account {
   }
 
   private async ask<T>(path: string, body?: unknown): Promise<T> {
+    return (await this.send(path, body)).json();
+  }
+
+  /** Sends to the server; an answer that is no yes comes back as a Refused, in words for the shopper. */
+  private async send(path: string, body?: unknown): Promise<Response> {
     let response: Response;
     try {
       response = await fetch(this.base + path, {
@@ -165,7 +217,7 @@ export class Account {
     } catch {
       throw new Refused(0, 'We cannot reach the shop. Check your connection and try again.');
     }
-    if (response.ok) return response.json();
+    if (response.ok) return response;
     const problem: { detail?: string } = await response.json().catch(() => ({}));
     throw new Refused(response.status, problem.detail ?? 'That did not work. Please try again.');
   }
