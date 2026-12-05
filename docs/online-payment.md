@@ -17,14 +17,27 @@ online is turned on. For the owners, and for whoever looks after the server.
 
 ## How a shopper pays
 
-1. The shop makes a link at Razorpay for the order's total. It works for 20 minutes.
-2. The shopper pays on Razorpay's page, and Razorpay sends them back to the shop's page, which says "paid" as soon as
-   Razorpay has the money.
-3. A shopper who taps "Pay" again gets the same link while it has more than 2 minutes left. Otherwise the shop
+1. At the checkout the shopper chooses **Pay online now** or **Cash on delivery**. Cash on delivery goes up to the
+   shop's cash limit (₹5,000): an order over it is paid online. The cart says so too.
+2. A shopper who is not signed in types the code that the shop texts to their number, as for cash. Then the shop makes
+   a link at Razorpay for the order's total, and takes the shopper to Razorpay's page. The link works for 20 minutes,
+   and the shop keeps the order's things for the shopper 5 minutes longer.
+3. The shopper pays there, and Razorpay sends them back to the order's own page in the shop. That page asks how the
+   payment went, and shows the order as placed and paid as soon as Razorpay has the money. The order's text says that
+   there is nothing to pay at the door, the invoice says "Online payment", and the parcel's label says "PREPAID"
+   with no cash to collect.
+4. A shopper who comes back without paying, with the browser's Back button or after the bank said no, sees on the
+   order's page that it is not paid yet, with the button **Go on paying**. The order is never placed twice.
+5. A shopper who taps "Pay" again gets the same link while it has more than 2 minutes left. Otherwise the shop
    cancels the old link at Razorpay first, and makes a new one. So an order can be paid on one link only.
-4. An order can be tried 50 times at most. After that the shopper places it again.
+6. An order can be tried 50 times at most. After that the shopper places it again. An order that is not paid in time
+   is not placed, and its things go back on the shelf.
 
 A payment that fails, such as when the bank says no, moves no money: the shopper can try again on the same link.
+
+An order paid online can be cancelled while it is still in the shop, like any other: its money goes back by itself,
+and so does the money of a parcel that could not be delivered. A shopper whose parcels were refused at the door twice
+is called before packing, but not for an order that is paid online.
 
 ## Money that goes back by itself
 
@@ -144,5 +157,6 @@ button matches a day.
 
 ## What comes next
 
-- Paying online at the checkout and on the order's page, the texts for orders paid online, and refunds by themselves
-  for orders paid online that are cancelled, not delivered or sent back.
+- Things sent back from an order paid online: their money goes back to how it was paid, so the return form asks for no
+  UPI id or bank account, and each refund gets its credit note when it is sent.
+- Razorpay's live keys, once the owners have signed up and Razorpay has checked the shop (see above).

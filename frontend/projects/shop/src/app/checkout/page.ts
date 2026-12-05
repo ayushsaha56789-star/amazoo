@@ -14,7 +14,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   type CartLine,
   type CheckoutPage,
@@ -33,6 +33,7 @@ import { Refused } from '../core/api';
 import { Cart } from '../core/cart';
 import { newKey } from '../core/lists';
 import { Orders, Wrong } from '../core/orders';
+import { goPay, wentToPay } from '../core/paying';
 import { Pin } from '../core/pin';
 import { inWords, pick, sixDigits, ten } from '../core/typed';
 
@@ -68,14 +69,16 @@ const LATE = 'The 15 minutes are over. Please place the order again.';
 type Said = Partial<Record<Box | 'code', string>>;
 
 /**
- * The checkout: where the parcel goes, cash on delivery, and the phone. One button places the order; a guest then
- * confirms it with the code texted to the phone, while the things are held for 15 minutes. What was typed stays when
+ * The checkout: where the parcel goes, how it is paid, and the phone. One button places the order; a guest then
+ * confirms it with the code texted to the phone, while the things are held for 15 minutes. An order paid online is
+ * paid next, on the page of the payment company, which sends the shopper back to the order's page. What was typed stays when
  * something fails, and the cart, the prices and the stock are asked for afresh whenever they may have changed. Only the
  * browser asks: the page from the server waits for it.
  */
 @Component({
   selector: 'shop-checkout',
   imports: [RouterLink, Icon, Photo, Rupees],
+  host: { '(window:pageshow)': 'shownAgain($event)' },
   template: `
     <div class="in page">
       <h1 #heading class="d" tabindex="-1">{{ step() === 'done' ? 'Thank you' : 'Checkout' }}</h1>
@@ -107,7 +110,11 @@ type Said = Partial<Record<Box | 'code', string>>;
             }
             {{ a.city }}, {{ a.state }} {{ sixDigits(a.pin) }}
           </address>
-          <p>Pay <b>{{ o.total.door | rupees }}</b> in cash when the parcel comes.</p>
+          @if (o.pay === 'ONLINE') {
+            <p>Paid <b>{{ o.total.door | rupees }}</b> online. There is nothing to pay when the parcel comes.</p>
+          } @else {
+            <p>Pay <b>{{ o.total.door | rupees }}</b> in cash when the parcel comes.</p>
+          }
           @if (!account.signedIn()) {
             <div class="offer">
               <p>
@@ -124,6 +131,11 @@ type Said = Partial<Record<Box | 'code', string>>;
             <a class="btn" [routerLink]="['/orders', o.number]">See your order</a>
           </div>
         </section>
+      } @else if (step() === 'pay') {
+        <div class="panel lone" role="status" animate.enter="rise">
+          <p class="h">Taking you to the page of our payment company…</p>
+          <p class="m">We keep your things for you while you pay.</p>
+        </div>
       } @else if (!p.cart.lines.length) {
         <div class="panel lone" animate.enter="rise">
           <p class="h">Your cart is empty.</p>
@@ -143,7 +155,11 @@ type Said = Partial<Record<Box | 'code', string>>;
           } @else {
             <form class="panel step" novalidate aria-labelledby="confirm" animate.enter="rise" (submit)="$event.preventDefault(); confirm()">
               <h2 class="h" id="confirm">Confirm your order</h2>
-              <p>We texted a code to <b>{{ o.phone }}</b>. Type it here, and your order is placed.</p>
+              @if (o.pay === 'ONLINE') {
+                <p>We texted a code to <b>{{ o.phone }}</b>. Type it here, and then you pay.</p>
+              } @else {
+                <p>We texted a code to <b>{{ o.phone }}</b>. Type it here, and your order is placed.</p>
+              }
               <p class="m">We keep your things for you for {{ held() }} more.</p>
               <div class="field">
                 <label class="l" for="to-code">The code from the text</label>
@@ -161,7 +177,7 @@ type Said = Partial<Record<Box | 'code', string>>;
                 />
               </div>
               <p class="err said" id="to-code-said" role="status">{{ said().code }}</p>
-              <button class="btn p wide">Confirm order</button>
+              <button class="btn p wide">{{ o.pay === 'ONLINE' ? 'Confirm and pay' : 'Confirm order' }}</button>
               <p class="again">
                 @if (wait(); as left) {
                   <span class="m">You can ask for a new code in {{ left }}.</span>
@@ -308,13 +324,43 @@ type Said = Partial<Record<Box | 'code', string>>;
 
             <section class="panel" aria-labelledby="pay" animate.enter="rise">
               <h2 class="h" id="pay">How you pay</h2>
-              <div class="cash">
-                <span class="mark" aria-hidden="true"><ui-icon name="tick" /></span>
-                <p>
-                  <b>Cash on delivery</b><br />
-                  <span class="m">Pay {{ t.door | rupees }} in cash when the parcel comes. Nothing is paid now.</span>
-                </p>
-              </div>
+              @if (p.online) {
+                <div class="ways" role="radiogroup" aria-labelledby="pay">
+                  <label class="way" [class.on]="online()">
+                    <input id="pay-online" type="radio" name="pay" [checked]="online()" (change)="choose('ONLINE')" />
+                    <span>
+                      <b>Pay online now</b><br />
+                      <span class="m">UPI, cards, net banking or wallets, on the page of our payment company.</span>
+                    </span>
+                  </label>
+                  <label class="way" [class.on]="!online()" [class.off]="t.overCashLimit">
+                    <input
+                      id="pay-cash"
+                      type="radio"
+                      name="pay"
+                      [checked]="!online()"
+                      [disabled]="t.overCashLimit"
+                      (change)="choose('CASH')"
+                    />
+                    <span>
+                      <b>Cash on delivery</b><br />
+                      @if (t.overCashLimit) {
+                        <span class="m">Cash on delivery goes up to {{ t.cashLimit | rupees }}, so you pay this order online.</span>
+                      } @else {
+                        <span class="m">Pay {{ t.door | rupees }} in cash when the parcel comes. Nothing is paid now.</span>
+                      }
+                    </span>
+                  </label>
+                </div>
+              } @else {
+                <div class="cash">
+                  <span class="mark" aria-hidden="true"><ui-icon name="tick" /></span>
+                  <p>
+                    <b>Cash on delivery</b><br />
+                    <span class="m">Pay {{ t.door | rupees }} in cash when the parcel comes. Nothing is paid now.</span>
+                  </p>
+                </div>
+              }
             </section>
 
             <section class="panel" aria-labelledby="phone" animate.enter="rise">
@@ -392,25 +438,37 @@ type Said = Partial<Record<Box | 'code', string>>;
                 <dd>{{ isZero(t.delivery) ? 'Free' : (t.delivery | rupees) }}</dd>
               </div>
               <div class="door">
-                <dt>To pay in cash</dt>
+                <dt>{{ online() ? 'To pay now' : 'To pay in cash' }}</dt>
                 <dd>{{ t.door | rupees }}</dd>
               </div>
             </dl>
             <div class="said" role="status">
-              @if (t.overCashLimit) {
+              @if (t.overCashLimit && !p.online) {
                 <p class="warn">Cash orders go up to {{ t.cashLimit | rupees }}. Take something out, or save it for later.</p>
               } @else if (problem(); as w) {
                 <p class="warn">{{ w }}</p>
               }
             </div>
-            @if (look() || t.overCashLimit) {
+            @if (look() || (t.overCashLimit && !p.online)) {
               <button class="btn s" type="button" (click)="cart.open.set(true)">Look at your cart</button>
             }
-            <button class="btn p wide" form="checkout" [disabled]="cart.saving() || isZero(t.items) || t.overCashLimit">
+            <button
+              class="btn p wide"
+              form="checkout"
+              [disabled]="cart.saving() || isZero(t.items) || (t.overCashLimit && !p.online)"
+            >
               {{ busy() ? 'Placing your order…' : 'Place order' }}
             </button>
             <p class="m small">
-              {{ p.phone && !other() ? 'Your order is placed at once.' : 'Next, you type the code we text you.' }}
+              @if (online()) {
+                {{
+                  p.phone && !other()
+                    ? 'Next, you pay on the page of our payment company.'
+                    : 'Next, you type the code we text you, and then you pay on the page of our payment company.'
+                }}
+              } @else {
+                {{ p.phone && !other() ? 'Your order is placed at once.' : 'Next, you type the code we text you.' }}
+              }
             </p>
             <p class="m small">
               Placing the order means you agree to our <a class="lk" routerLink="/terms">terms of use</a>.
@@ -514,6 +572,33 @@ type Said = Partial<Record<Box | 'code', string>>;
     }
     .cash p {
       margin: 0;
+    }
+    .ways {
+      display: grid;
+      gap: 8px;
+    }
+    .way {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 12px;
+      border: 1px solid var(--bold);
+      border-radius: var(--radius);
+      cursor: pointer;
+    }
+    .way.on {
+      padding: 11px;
+      border: 2px solid var(--acc);
+    }
+    .way.off {
+      cursor: default;
+    }
+    .way input {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      margin: 2px 0 0;
+      accent-color: var(--acc);
     }
     .mark {
       flex: none;
@@ -738,6 +823,7 @@ type Said = Partial<Record<Box | 'code', string>>;
 })
 export class CheckoutScreen {
   private readonly orders = inject(Orders);
+  private readonly router = inject(Router);
   protected readonly account = inject(Account);
   protected readonly cart = inject(Cart);
   private readonly pin = inject(Pin);
@@ -749,12 +835,15 @@ export class CheckoutScreen {
   protected readonly isZero = isZero;
   protected readonly sixDigits = sixDigits;
 
-  protected readonly step = signal<'form' | 'code' | 'done'>('form');
+  /** The boxes, the code, on the way to the payment company, or the thanks. */
+  protected readonly step = signal<'form' | 'code' | 'pay' | 'done'>('form');
   /** The cart priced for the PIN code, with what the account knows. Null until the server said. */
   protected readonly page = signal<CheckoutPage | null>(null);
   protected readonly typed = signal<Typed>(EMPTY);
   /** A shopper who signed in sends the order to another number, which gets a code. */
   protected readonly other = signal(false);
+  /** How the shopper chose to pay, where the shop takes money online. */
+  protected readonly how = signal<'CASH' | 'ONLINE'>('CASH');
   /** What is wrong with a box, said under it. */
   protected readonly said = signal<Said>({});
   /** What is wrong with the cart or the total, said next to the button. */
@@ -793,6 +882,12 @@ export class CheckoutScreen {
 
   protected readonly needsPhone = computed(() => !this.page()?.phone || this.other());
 
+  /** The order is paid online: as the shopper chose, or as it is over the cash limit. Only where the shop can. */
+  protected readonly online = computed(() => {
+    const page = this.page();
+    return !!page?.online && (this.how() === 'ONLINE' || page.cart.total.overCashLimit);
+  });
+
   /** When the things arrive, once the PIN code that is typed has been checked. */
   protected readonly arrives = computed(() => {
     const cart = this.page()?.cart;
@@ -816,6 +911,12 @@ export class CheckoutScreen {
   constructor() {
     inject(DestroyRef).onDestroy(() => this.stop());
     if (!this.browser) return;
+    // back from paying an order with the browser's Back button: the order's page checks the payment
+    const went = wentToPay();
+    if (went) {
+      void this.router.navigate(['/orders', went], { replaceUrl: true });
+      return;
+    }
     void this.start();
     // the cart changed meanwhile, in the drawer or in another tab: the page shows what is true now
     effect(() => {
@@ -858,6 +959,11 @@ export class CheckoutScreen {
     if (six && six !== this.asked) void this.load(six);
   }
 
+  protected choose(how: 'CASH' | 'ONLINE'): void {
+    this.how.set(how);
+    this.keep(this.typed());
+  }
+
   protected useOther(other: boolean): void {
     this.other.set(other);
     this.keep(this.typed());
@@ -894,6 +1000,7 @@ export class CheckoutScreen {
         city: t.city,
         state: t.state,
         phone: this.needsPhone() ? t.phone : undefined,
+        pay: this.online() ? 'ONLINE' : 'CASH',
       });
       // the next press is another order, which takes the place of this one
       this.key = newKey();
@@ -1064,9 +1171,13 @@ export class CheckoutScreen {
     return wrong;
   }
 
-  /** An answer about the order: on to the code, or done. */
+  /** An answer about the order: on to the code, on to paying, or done. */
   private got(placed: Placed): void {
     this.placed.set(placed);
+    if (placed.pay === 'ONLINE' && placed.status === 'WAITING' && placed.checked) {
+      void this.toPay(placed);
+      return;
+    }
     if (placed.status !== 'WAITING' && placed.status !== 'LAPSED') {
       this.finish(placed);
       return;
@@ -1081,6 +1192,34 @@ export class CheckoutScreen {
     this.tick();
     this.toBox('code');
     void this.readInbox();
+  }
+
+  /**
+   * On to the page of the payment company, which sends the shopper back to the order's page. When it cannot be had,
+   * the order's page says so, with its button to pay.
+   */
+  private async toPay(placed: Placed): Promise<void> {
+    this.step.set('pay');
+    this.stop();
+    this.forget();
+    try {
+      const started = await this.orders.pay(placed.number);
+      goPay(this.document, placed.number, started.url);
+    } catch (e) {
+      const said = e instanceof Refused ? e.message : 'That did not work. Please try again.';
+      void this.router.navigate(['/orders', placed.number], { state: { said } });
+    }
+  }
+
+  /**
+   * The browser showed this page again as it was, such as with its Back button from paying: on the way to pay, the
+   * order's page checks the payment instead.
+   */
+  protected shownAgain(event: Event): void {
+    const placed = this.placed();
+    if ((event as PageTransitionEvent).persisted && this.step() === 'pay' && placed) {
+      void this.router.navigate(['/orders', placed.number], { replaceUrl: true });
+    }
   }
 
   private finish(placed: Placed): void {
@@ -1108,6 +1247,10 @@ export class CheckoutScreen {
       // what is true now, with what changed said next to the button
       this.problem.set(said);
       this.look.set(true);
+      void this.load();
+    } else if (box === 'pay') {
+      // paying online stopped working meanwhile: the page shows the ways that work now
+      this.problem.set(said);
       void this.load();
     } else if (isBox(box) && (box !== 'phone' || this.needsPhone())) {
       this.said.update((all) => ({ ...all, [box]: said }));
@@ -1154,7 +1297,7 @@ export class CheckoutScreen {
     this.typed.set(typed);
     if (!this.browser) return;
     try {
-      sessionStorage.setItem(KEPT, JSON.stringify({ ...typed, other: this.other() }));
+      sessionStorage.setItem(KEPT, JSON.stringify({ ...typed, other: this.other(), pay: this.how() }));
     } catch {
       // a private window may keep nothing: it stays on the page
     }
@@ -1169,6 +1312,7 @@ export class CheckoutScreen {
       for (const box of BOXES) if (typeof read[box] === 'string') typed[box] = read[box];
       this.typed.set(typed);
       this.other.set(read['other'] === true);
+      this.how.set(read['pay'] === 'ONLINE' ? 'ONLINE' : 'CASH');
     } catch {
       // nothing kept, or something else than this page kept there
     }

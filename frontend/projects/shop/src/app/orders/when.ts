@@ -15,6 +15,11 @@ export function placedOn(at: string, now = new Date()): string {
   }).format(day);
 }
 
+/** "4:35 pm", in India. */
+export function timeOf(at: string): string {
+  return new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: INDIA }).format(new Date(at));
+}
+
 /** Today, as the server writes a day: 2026-12-03. */
 export function today(now = new Date()): string {
   const parts = new Intl.DateTimeFormat('en-GB', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: INDIA })

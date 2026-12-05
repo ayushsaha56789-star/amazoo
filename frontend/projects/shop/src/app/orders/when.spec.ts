@@ -1,6 +1,6 @@
 import type { OrderLine } from 'ui';
 
-import { arrives, counted, onDay, placedOn, things, today } from './when';
+import { arrives, counted, onDay, placedOn, things, timeOf, today } from './when';
 
 const line = (name: string, quantity: number): OrderLine => ({
   slug: 'x',
@@ -34,6 +34,11 @@ describe('the days of an order', () => {
     expect(arrives('2026-12-05', now)).toBe('Arrives');
     expect(arrives('2026-12-03', now)).toBe('Arrives');
     expect(arrives('2026-12-02', now)).toBe('Due');
+  });
+
+  it('says a time as it is in India, wherever the browser is', () => {
+    expect(timeOf('2026-12-05T11:05:00Z')).toBe('4:35 pm');
+    expect(timeOf('2026-12-05T18:30:00Z')).toBe('12:00 am');
   });
 
   it('names the last day to send things back with its weekday, the same day everywhere', () => {

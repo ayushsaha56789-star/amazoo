@@ -60,7 +60,11 @@ import { STEP_NAMES, STEPS } from './steps';
               </span>
               <span class="m">
                 {{ r.things === 1 ? '1 thing' : r.things + ' things' }} ·
-                {{ r.status === 'RETURNING' || r.status === 'BACK' ? 'not delivered' : r.total + ' in cash' }}
+                {{
+                  r.status === 'RETURNING' || r.status === 'BACK'
+                    ? 'not delivered'
+                    : r.total + (r.paidOnline ? ' paid online' : ' in cash')
+                }}
               </span>
               <span class="m small">Confirmed {{ when(r.confirmedAt) }}</span>
             </li>

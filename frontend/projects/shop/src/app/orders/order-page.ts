@@ -1,22 +1,35 @@
-import { isPlatformBrowser } from '@angular/common';
-import { Component, computed, effect, inject, input, PLATFORM_ID, signal, untracked } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { Icon, isZero, type OrderLine, type OrderPage, Photo, Rupees, type Shopper } from 'ui';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { Component, computed, DestroyRef, effect, inject, input, PLATFORM_ID, signal, untracked } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { Icon, isZero, type OrderLine, type OrderPage, type Paying, Photo, Rupees, type Shopper } from 'ui';
 
 import { Account } from '../core/account';
 import { Refused } from '../core/api';
 import { Orders } from '../core/orders';
+import { backFromPaying, goPay } from '../core/paying';
 import { SendBack } from './send-back';
-import { arrives, counted, placedOn } from './when';
+import { arrives, counted, placedOn, timeOf } from './when';
 
 /**
- * One order, as a bill: what was ordered, each at the price it was ordered at, where it goes, and what is paid in cash
- * at the door. The amount is the one the cart and the checkout said. Only the browser asks: the page from the server
- * waits for it.
+ * While a payment may be under way, the page asks how it stands this many times every 3 seconds, which is as often as
+ * the server asks the payment company, and then this many times every 30 seconds: 2 minutes, then 20 more.
+ */
+const QUICK = 40;
+const SLOW = 40;
+
+/** Said when the shopper came back from paying, and no payment is under way any more. */
+const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can pay again.';
+
+/**
+ * One order, as a bill: what was ordered, each at the price it was ordered at, where it goes, and how it is paid: in
+ * cash at the door, or online. The amount is the one the cart and the checkout said. An order paid online that waits
+ * for its money is paid from here, and the page the shopper comes back to from paying checks the payment until it
+ * hears. Only the browser asks: the page from the server waits for it.
  */
 @Component({
   selector: 'shop-order',
   imports: [RouterLink, Icon, Photo, Rupees, SendBack],
+  host: { '(window:pageshow)': 'shownAgain($event)' },
   template: `
     <div class="in page">
       <a class="lk back" routerLink="/orders"><ui-icon name="back" />Your orders</a>
@@ -61,25 +74,80 @@ import { arrives, counted, placedOn } from './when';
                   } @else {
                     <p>You cancelled this order.</p>
                   }
-                  <p class="m">There is nothing to pay.</p>
+                  @if (o.paid) {
+                    <p class="m">The {{ t.door | rupees }} you paid goes back to how you paid, within 5 to 7 working days.</p>
+                  } @else {
+                    <p class="m">There is nothing to pay.</p>
+                  }
                 }
                 @case ('RETURNING') {
                   <h2 class="h" id="state">Not delivered</h2>
                   <p>{{ undelivered(o) }}</p>
-                  <p class="m">It comes back to us, and there is nothing to pay.</p>
+                  @if (o.paid) {
+                    <p class="m">
+                      It comes back to us, and the {{ t.door | rupees }} you paid goes back to how you paid, within 5 to
+                      7 working days.
+                    </p>
+                  } @else {
+                    <p class="m">It comes back to us, and there is nothing to pay.</p>
+                  }
                 }
                 @case ('DELIVERED') {
                   <h2 class="h when" id="state"><ui-icon name="tick" /><span>Delivered</span></h2>
                   <p class="m">Placed {{ placedOn(o.placedAt) }}. Thank you for shopping with us!</p>
                 }
                 @case ('WAITING') {
-                  <h2 class="h" id="state">Not placed yet</h2>
-                  <p>It waits for the code we texted to <b>{{ o.phone }}</b>. Type the code at the checkout to place it.</p>
-                  <a class="btn" routerLink="/checkout">Back to the checkout</a>
+                  @if (o.pay === 'ONLINE' && o.checked) {
+                    <h2 class="h" id="state">Not paid yet</h2>
+                    @if (checking()) {
+                      <p class="wait" role="status">Checking your payment with the bank…</p>
+                      <p class="m">Did you not pay? You can go on paying.</p>
+                      <button class="btn" type="button" (click)="pay(o)" [disabled]="busy()">Go on paying</button>
+                    } @else {
+                      @if (late()) {
+                        <p role="status">
+                          We have not heard from the bank yet. If money was taken, this page shows your order as paid
+                          within a few minutes.
+                        </p>
+                      }
+                      <p>
+                        Pay {{ t.door | rupees }} online to place this order.
+                        @if (o.until; as u) {
+                          We keep your things for you until {{ timeOf(u) }}.
+                        }
+                      </p>
+                      <button class="btn p" type="button" (click)="pay(o)" [disabled]="busy()">
+                        @if (busy()) {
+                          Taking you to pay…
+                        } @else if (paying()?.standing === 'PAYING') {
+                          Go on paying
+                        } @else {
+                          Pay {{ t.door | rupees }}
+                        }
+                      </button>
+                    }
+                  } @else {
+                    <h2 class="h" id="state">Not placed yet</h2>
+                    @if (o.pay === 'ONLINE') {
+                      <p>It waits for the code we texted to <b>{{ o.phone }}</b>. Type the code at the checkout, and then you pay.</p>
+                    } @else {
+                      <p>It waits for the code we texted to <b>{{ o.phone }}</b>. Type the code at the checkout to place it.</p>
+                    }
+                    <a class="btn" routerLink="/checkout">Back to the checkout</a>
+                  }
                 }
                 @case ('LAPSED') {
                   <h2 class="h" id="state">Not placed</h2>
-                  <p>The code was not typed within 15 minutes, so this order was not placed. Nothing is paid.</p>
+                  @if (o.pay === 'ONLINE' && o.checked) {
+                    <p>It was not paid in time, so this order was not placed.</p>
+                    @if (paying()?.standing === 'GOING_BACK') {
+                      <p class="m">The money you paid came too late. It goes back to how you paid, within 5 to 7 working days.</p>
+                    } @else {
+                      <p class="m">Nothing is paid.</p>
+                    }
+                  } @else {
+                    <p>The code was not typed within 15 minutes, so this order was not placed. Nothing is paid.</p>
+                  }
                   <a class="btn" routerLink="/cart">Go to your cart</a>
                 }
                 @default {
@@ -91,7 +159,14 @@ import { arrives, counted, placedOn } from './when';
                       <span>{{ arrives(o.arrival.date) }} {{ o.arrival.label }}</span>
                     }
                   </h2>
-                  <p class="m">Placed {{ placedOn(o.placedAt) }}. Pay {{ t.door | rupees }} in cash when the parcel comes.</p>
+                  @if (o.paid) {
+                    <p class="m">
+                      Placed {{ placedOn(o.placedAt) }}. Paid {{ t.door | rupees }} online: there is nothing to pay when
+                      the parcel comes.
+                    </p>
+                  } @else {
+                    <p class="m">Placed {{ placedOn(o.placedAt) }}. Pay {{ t.door | rupees }} in cash when the parcel comes.</p>
+                  }
                 }
               }
               @if (o.track.length) {
@@ -116,7 +191,7 @@ import { arrives, counted, placedOn } from './when';
               @if (o.canCancel) {
                 @if (asking()) {
                   <div class="ask" role="group" aria-label="Cancel this order?">
-                    <p>Cancel this order? You pay nothing.</p>
+                    <p>{{ o.paid ? 'Cancel this order? Your money goes back to how you paid.' : 'Cancel this order? You pay nothing.' }}</p>
                     <button class="btn" type="button" (click)="cancel()" [disabled]="busy()">Yes, cancel it</button>
                     <button class="btn p" type="button" (click)="asking.set(false)">No, keep it</button>
                   </div>
@@ -182,11 +257,22 @@ import { arrives, counted, placedOn } from './when';
                 <dd>{{ isZero(t.delivery) ? 'Free' : (t.delivery | rupees) }}</dd>
               </div>
               <div class="door">
-                @if (o.status === 'CANCELLED' || o.status === 'RETURNING' || o.status === 'BACK') {
-                  <dt>To pay</dt>
-                  <dd>Nothing</dd>
+                @if (o.status === 'CANCELLED' || o.status === 'RETURNING' || o.status === 'BACK' || o.status === 'LAPSED') {
+                  @if (o.paid) {
+                    <dt>Goes back to you</dt>
+                    <dd>{{ t.door | rupees }}</dd>
+                  } @else {
+                    <dt>To pay</dt>
+                    <dd>Nothing</dd>
+                  }
+                } @else if (o.paid) {
+                  <dt>Paid online</dt>
+                  <dd>{{ t.door | rupees }}</dd>
                 } @else if (o.status === 'DELIVERED') {
                   <dt>Paid in cash</dt>
+                  <dd>{{ t.door | rupees }}</dd>
+                } @else if (o.pay === 'ONLINE') {
+                  <dt>To pay online</dt>
                   <dd>{{ t.door | rupees }}</dd>
                 } @else {
                   <dt>To pay in cash</dt>
@@ -195,7 +281,9 @@ import { arrives, counted, placedOn } from './when';
               </div>
             </dl>
             <p class="cash">
-              <span class="mark" aria-hidden="true"><ui-icon name="tick" /></span>
+              @if (o.pay === 'CASH' || o.paid) {
+                <span class="mark" aria-hidden="true"><ui-icon name="tick" /></span>
+              }
               <span>{{ o.payment }}</span>
             </p>
             @if (o.invoice) {
@@ -456,6 +544,8 @@ export class OrderScreen {
 
   protected readonly account = inject(Account);
   private readonly orders = inject(Orders);
+  private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
 
   /** Null until the server has said. */
   protected readonly order = signal<OrderPage | null>(null);
@@ -466,6 +556,13 @@ export class OrderScreen {
   protected readonly asking = signal(false);
   protected readonly busy = signal(false);
   protected readonly said = signal('');
+
+  /** How paying an order paid online stands, while it waits for its money or lapsed: null until the server said. */
+  protected readonly paying = signal<Paying | null>(null);
+  /** Back from the page of the payment company: the page checks the payment, for 2 minutes at most. */
+  protected readonly checking = signal(false);
+  /** Nothing was heard of the payment in those 2 minutes. */
+  protected readonly late = signal(false);
   protected readonly STEPS: Readonly<Record<string, string>> = {
     CONFIRMED: 'Confirmed',
     PACKED: 'Packed',
@@ -477,6 +574,7 @@ export class OrderScreen {
 
   protected readonly isZero = isZero;
   protected readonly placedOn = placedOn;
+  protected readonly timeOf = timeOf;
 
   /** Why the parcel was not delivered, as the courier says it. */
   protected undelivered(o: OrderPage): string {
@@ -495,15 +593,33 @@ export class OrderScreen {
 
   /** Each load is its own: an answer to an older question does not overwrite a newer one. */
   private asked = 0;
+  /** The next question about paying. */
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  /** The order that was asked for again once its money came: not again, whatever the answer. */
+  private reloaded = '';
 
   constructor() {
+    const destroyed = inject(DestroyRef);
     if (!isPlatformBrowser(inject(PLATFORM_ID))) return;
+    // no question is asked any more, and no answer is shown
+    destroyed.onDestroy(() => {
+      ++this.asked;
+      clearTimeout(this.timer);
+    });
+    // the checkout could not take the shopper to pay, and says why here
+    const state = this.router.currentNavigation()?.extras.state as { said?: unknown } | undefined;
+    let carried = typeof state?.said === 'string' ? state.said : '';
     // another order in the address is another page
     effect(() => {
-      this.number();
+      const number = this.number();
       untracked(() => {
         this.order.set(null);
         this.missing.set(false);
+        this.said.set(carried);
+        carried = '';
+        this.paying.set(null);
+        this.late.set(false);
+        this.checking.set(backFromPaying(number));
         void this.load();
       });
     });
@@ -524,8 +640,11 @@ export class OrderScreen {
       if (mine !== this.asked) return;
       this.missing.set(false);
       this.order.set(order);
+      void this.watch(order, mine);
     } catch (e) {
       if (mine !== this.asked) return;
+      // nothing is checked any more: the page shows the order as it was, with its button to pay
+      this.checking.set(false);
       if (e instanceof Refused && e.status === 404) {
         // not this browser's, or not this account's any more
         this.order.set(null);
@@ -534,6 +653,84 @@ export class OrderScreen {
         this.failed.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
       }
     }
+  }
+
+  /**
+   * How paying stands, for an order paid online that waits for its money, or lapsed. While a payment may be under way,
+   * the page asks again, and once the money came, it shows the order as it is now.
+   */
+  private async watch(order: OrderPage, mine: number): Promise<void> {
+    clearTimeout(this.timer);
+    const waits =
+      order.pay === 'ONLINE' && order.checked && !order.paid && (order.status === 'WAITING' || order.status === 'LAPSED');
+    if (!waits) {
+      this.paying.set(null);
+      this.checking.set(false);
+      this.late.set(false);
+      return;
+    }
+    const back = this.checking();
+    for (let asked = 1; ; asked++) {
+      let paying: Paying;
+      try {
+        paying = await this.orders.paying(order.number);
+      } catch {
+        // the page shows the order as it is, with its button to pay
+        if (mine === this.asked) this.checking.set(false);
+        return;
+      }
+      if (mine !== this.asked) return;
+      this.paying.set(paying);
+      if (paying.standing === 'PAID') {
+        this.checking.set(false);
+        if (this.reloaded !== order.number) {
+          this.reloaded = order.number;
+          void this.load();
+        }
+        return;
+      }
+      if (paying.standing !== 'PAYING') {
+        // no payment is under way any more: the one the shopper came back from did not go through
+        if (back && paying.standing === 'NOT_PAID') this.said.set(NOT_THROUGH);
+        this.checking.set(false);
+        this.late.set(false);
+        return;
+      }
+      if (asked === QUICK && back) {
+        this.checking.set(false);
+        this.late.set(true);
+      }
+      if (asked >= QUICK + SLOW) return;
+      await new Promise<void>((done) => (this.timer = setTimeout(done, asked < QUICK ? 3_000 : 30_000)));
+      if (mine !== this.asked) return;
+    }
+  }
+
+  /** On to the page of the payment company, which sends the shopper back here. */
+  protected async pay(o: OrderPage): Promise<void> {
+    this.busy.set(true);
+    this.said.set('');
+    try {
+      const started = await this.orders.pay(o.number);
+      // the tab goes there: the button stays as it is meanwhile
+      goPay(this.document, o.number, started.url);
+    } catch (e) {
+      this.busy.set(false);
+      this.said.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+      void this.load();
+    }
+  }
+
+  /**
+   * The browser showed this page again as it was, such as with its Back button from the page of the payment company:
+   * the order is asked for afresh, and checked when the shopper went to pay it.
+   */
+  protected shownAgain(event: Event): void {
+    if (!(event as PageTransitionEvent).persisted) return;
+    this.busy.set(false);
+    this.late.set(false);
+    if (backFromPaying(this.number())) this.checking.set(true);
+    void this.load();
   }
 
   /** Cancels the order; when it has left the shop meanwhile, says so and shows it as it is now. */

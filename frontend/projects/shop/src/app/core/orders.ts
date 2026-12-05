@@ -1,5 +1,5 @@
 import { inject, Service } from '@angular/core';
-import type { CheckoutPage, OrderPage, Placed, PlaceOrder, ReturnAsk } from 'ui';
+import type { CheckoutPage, OrderPage, Paying, Placed, PlaceOrder, ReturnAsk, Started } from 'ui';
 
 import { API_BASE, Refused } from './api';
 
@@ -17,7 +17,7 @@ export class Wrong extends Refused {
 }
 
 /**
- * Placing an order, and the code that confirms it. Nothing is kept: the stock, the prices and the holds may have
+ * Placing an order, the code that confirms it, and paying it online. Nothing is kept: the stock, the prices and the holds may have
  * changed since the last answer, so every question goes to the server. Only the browser asks.
  */
 @Service()
@@ -41,6 +41,19 @@ export class Orders {
 
   confirm(number: string, code: string): Promise<Placed> {
     return this.ask(`/api/shop/orders/${number}/confirm`, { code });
+  }
+
+  /**
+   * Where an order paid online is paid: the page of the payment company, which sends the shopper back to the order.
+   * Asked again while a payment is open, the same page comes back.
+   */
+  pay(number: string): Promise<Started> {
+    return this.ask(`/api/shop/orders/${number}/pay`, {});
+  }
+
+  /** How paying an order online stands: the server asks the payment company first, at most once in a few seconds. */
+  paying(number: string): Promise<Paying> {
+    return this.ask(`/api/shop/orders/${number}/paying`);
   }
 
   /** Cancels an order that is still in the shop; asked twice, it stays cancelled. */

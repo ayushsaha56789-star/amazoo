@@ -244,7 +244,7 @@ test('the things wait 15 minutes for the code, and then the order can be placed 
   }
 });
 
-test('cash orders go up to ₹5,000', async ({ page, browser }) => {
+test('cash orders go up to ₹5,000, and an order over that is paid online', async ({ page, browser }) => {
   const desk = await stockDesk(browser);
   const umbrella = await desk.find(UMBRELLA, 'Yellow');
   await desk.close();
@@ -252,21 +252,31 @@ test('cash orders go up to ₹5,000', async ({ page, browser }) => {
   await open(page, '/');
   await putInCart(page, umbrella.variant, 9);
   await open(page, '/checkout');
-  await expect(yours(page)).toContainText(/To pay in cash\s*₹5,391/);
-  await expect(
-    yours(page).getByText('Cash orders go up to ₹5,000. Take something out, or save it for later.'),
-  ).toBeVisible();
-  await expect(placeOrder(page)).toBeDisabled();
+  // a laptop takes money online, with the pretend gateway: an order over the cash limit is paid online
+  const cash = page.getByRole('radio', { name: /^Cash on delivery/ });
+  await expect(cash).toBeDisabled();
+  await expect(cash).toHaveAccessibleName(/Cash on delivery goes up to ₹5,000, so you pay this order online\.$/);
+  await expect(page.getByRole('radio', { name: /^Pay online now/ })).toBeChecked();
+  await expect(yours(page)).toContainText(/To pay now\s*₹5,391/);
+  await expect(page.getByText('Cash orders go up to ₹5,000. Take something out, or save it for later.')).toBeHidden();
+  await expect(placeOrder(page)).toBeEnabled();
   await usableByEverybody(page);
 
-  // one less, and it can be ordered
-  await yours(page).getByRole('button', { name: 'Look at your cart' }).click();
+  // the cart says so too, and goes on to the checkout
+  await cartTab(page).click();
   const cart = page.getByRole('dialog', { name: 'Cart' });
+  await expect(cart).toContainText(/To pay online\s*₹5,391/);
+  await expect(cart.getByText('Cash on delivery goes up to ₹5,000: you pay this order online.')).toBeVisible();
+  await expect(cart.getByRole('button', { name: 'Go to checkout' })).toBeEnabled();
+
+  // one less, and it can be paid in cash again
   await cart.getByRole('button', { name: 'One less' }).click();
   await expect(cart).toContainText(/To pay in cash\s*₹4,792/);
+  await expect(cart.getByText('Cash on delivery goes up to ₹5,000: you pay this order online.')).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(cart).toBeHidden();
+  await expect(cash).toBeEnabled();
+  await expect(cash).toBeChecked();
   await expect(yours(page)).toContainText(/To pay in cash\s*₹4,792/);
-  await expect(page.getByText('Cash orders go up to ₹5,000. Take something out, or save it for later.')).toBeHidden();
   await expect(placeOrder(page)).toBeEnabled();
 });

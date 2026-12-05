@@ -3,9 +3,13 @@ import { Router } from '@angular/router';
 import { Icon, isZero, Rupees } from 'ui';
 
 import { Cart } from '../core/cart';
+import { Shop } from '../core/shop';
 import { paise } from './money';
 
-/** What the cart comes to, paid in cash at the door, and how far it is to free delivery. */
+/**
+ * What the cart comes to, paid in cash at the door, and how far it is to free delivery. Over the cash limit it is paid
+ * online, where the shop takes money online; elsewhere, something has to come out first.
+ */
 @Component({
   selector: 'shop-cart-total',
   imports: [Icon, Rupees],
@@ -38,7 +42,7 @@ import { paise } from './money';
             <dd>{{ isZero(t.delivery) ? 'Free' : (t.delivery | rupees) }}</dd>
           </div>
           <div class="door">
-            <dt>To pay in cash</dt>
+            <dt>{{ t.overCashLimit && online() ? 'To pay online' : 'To pay in cash' }}</dt>
             <dd>{{ t.door | rupees }}</dd>
           </div>
         </dl>
@@ -46,9 +50,18 @@ import { paise } from './money';
           <p class="m">Arrives <b>{{ a.label }}</b> in {{ page.place.name }} {{ page.place.pin }}</p>
         }
         @if (t.overCashLimit) {
-          <p class="warn">Cash orders go up to {{ t.cashLimit | rupees }}. Please take something out to order.</p>
+          @if (online()) {
+            <p class="m">Cash on delivery goes up to {{ t.cashLimit | rupees }}: you pay this order online.</p>
+          } @else {
+            <p class="warn">Cash orders go up to {{ t.cashLimit | rupees }}. Please take something out to order.</p>
+          }
         }
-        <button class="btn p go" type="button" [disabled]="isZero(t.items) || t.overCashLimit" (click)="checkout()">
+        <button
+          class="btn p go"
+          type="button"
+          [disabled]="isZero(t.items) || (t.overCashLimit && !online())"
+          (click)="checkout()"
+        >
           Go to checkout
         </button>
       </div>
@@ -135,7 +148,11 @@ import { paise } from './money';
 export class Total {
   protected readonly cart = inject(Cart);
   private readonly router = inject(Router);
+  private readonly shop = inject(Shop);
   protected readonly isZero = isZero;
+
+  /** Whether the shop takes money online just now. */
+  protected readonly online = computed(() => !!this.shop.info()?.online);
 
   /** How many things the amount is for: a thing that sold out stays in the cart, but is not paid for. */
   protected readonly counted = computed(() =>

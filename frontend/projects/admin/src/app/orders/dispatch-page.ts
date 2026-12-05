@@ -196,7 +196,7 @@ const FIELDS = ['courier', 'tracking', 'link', 'reason', 'words', 'fine', 'damag
             }
             @case ('OUT') {
               <button class="btn p" type="button" [disabled]="busy()" (click)="move('delivered')">
-                Delivered, cash collected
+                {{ o.paidOnline ? 'Delivered' : 'Delivered, cash collected' }}
               </button>
             }
             @case ('RETURNING') {
@@ -391,8 +391,13 @@ export class DispatchPage {
     return `/api/admin/orders/${encodeURIComponent(number)}/${which}`;
   }
 
-  /** What the courier collects at the door, or why nothing. */
+  /** What the courier collects at the door, or why nothing; paid online, what goes back to the shopper. */
   protected due(o: DispatchOrder): string {
+    if (o.paidOnline) {
+      return o.status === 'CANCELLED' || o.status === 'RETURNING' || o.status === 'BACK'
+        ? `paid online, and the ${o.total} goes back to the shopper`
+        : `${o.total} paid online, so there is nothing to collect`;
+    }
     if (o.status === 'CANCELLED') return 'no cash to collect';
     return o.status === 'RETURNING' || o.status === 'BACK'
       ? 'not delivered, so there is no cash to collect'

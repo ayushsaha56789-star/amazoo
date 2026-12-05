@@ -32,7 +32,12 @@ import { call, deliveryCost } from './words';
         <details class="panel">
           <summary>How do I pay?</summary>
           <p>
-            In cash, to the courier, when the parcel comes.
+            @if (i?.online) {
+              Online when you order, with UPI, a card, net banking or a wallet, on the page of our payment company; or
+              in cash, to the courier, when the parcel comes.
+            } @else {
+              In cash, to the courier, when the parcel comes.
+            }
             @if (i) {
               Cash on delivery is for orders up to {{ i.cashLimit | rupees }}.
             }

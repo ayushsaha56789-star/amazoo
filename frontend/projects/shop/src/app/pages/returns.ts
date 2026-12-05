@@ -44,7 +44,12 @@ import { deliveryLine } from './words';
         <h2 class="h" id="paying">Paying</h2>
         <ul>
           <li>
-            In cash, to the courier, when the parcel comes. Nothing is paid when you order.
+            @if (i?.online) {
+              Online when you order, on the page of our payment company, or in cash, to the courier, when the parcel
+              comes.
+            } @else {
+              In cash, to the courier, when the parcel comes. Nothing is paid when you order.
+            }
             @if (i) {
               Cash on delivery is for orders up to {{ i.cashLimit | rupees }}.
             }

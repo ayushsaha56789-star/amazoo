@@ -75,7 +75,11 @@ import { Shop } from '../core/shop';
             why, and there is nothing to pay.
           </li>
           <li>
-            You pay in cash when the parcel comes.
+            @if (i?.online) {
+              You pay online when you order, on the page of our payment company, or in cash when the parcel comes.
+            } @else {
+              You pay in cash when the parcel comes.
+            }
             @if (i) {
               Cash on delivery is for orders up to {{ i.cashLimit | rupees }}.
             }
