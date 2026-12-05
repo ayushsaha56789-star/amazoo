@@ -1,0 +1,16 @@
+# The nightly backup of the shop, started by amazoo-backup.timer. install.sh puts it in place. See docs/backups.md.
+#   what it said:   journalctl -u amazoo-backup -n 100
+#   one more now:   sudo systemctl start amazoo-backup.service
+[Unit]
+Description=Backup of the Amazoo shop
+Requires=docker.service
+Wants=network-online.target
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash @BACKUP_FOLDER@/backup.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+TimeoutStartSec=6h
