@@ -30,6 +30,12 @@ export const MENU: readonly Place[] = [
   },
   { path: 'cash', label: 'Cash', work: 'MONEY', load: () => import('../cash/cash-page').then((m) => m.CashPage) },
   {
+    path: 'payments',
+    label: 'Online payments',
+    work: 'MONEY',
+    load: () => import('../payments/payments-page').then((m) => m.PaymentsPage),
+  },
+  {
     path: 'complaints',
     label: 'Complaints',
     work: 'ANSWERS',

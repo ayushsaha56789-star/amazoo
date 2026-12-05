@@ -6,12 +6,21 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.locks.LockSupport;
 
 import jakarta.servlet.http.Cookie;
 
@@ -19,6 +28,8 @@ import app.shop.ShopTest;
 import app.shop.orders.Orders;
 import app.shop.platform.NotFound;
 import app.shop.platform.Refused;
+import app.shop.staff.Role;
+import app.shop.staff.SignedIn;
 import app.shop.stock.Stock;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -70,6 +81,9 @@ class PaymentTests {
 
     @Autowired
     PlatformTransactionManager transactions;
+
+    @Autowired
+    DailyMatch match;
 
     @Test
     void moneyOnlineConfirmsTheOrderThatWaits() {
@@ -302,6 +316,141 @@ class PaymentTests {
     }
 
     @Test
+    void twoAskingAtOnceSendBackNoMoreThanCame() {
+        long mug = variant(MUG);
+        keeping(List.of(mug), () -> {
+            long number = place(mug, 2);
+            payOnline(number);
+            var order = orders.withNumber(number).orElseThrow();
+            var most = order.total().subtract(new BigDecimal("1.00"));
+            var pool = Executors.newFixedThreadPool(2);
+            var tries = new ArrayList<Future<?>>();
+            try {
+                // the payment is held, so that both start before either has written anything down
+                new TransactionTemplate(transactions).executeWithoutResult(status -> {
+                    jdbc.sql("select id from pay_in where order_id = :order for update").param("order", order.id())
+                            .query(Long.class).list();
+                    for (int i = 0; i < 2; i++) {
+                        tries.add(pool.submit(() -> payments.giveBack(number, most, null, null)));
+                    }
+                    waitingForTheLock(2);
+                });
+                // let go: one sends it back, and the other then sees that and is refused
+                var refused = 0;
+                for (var one : tries) {
+                    try {
+                        one.get(30, TimeUnit.SECONDS);
+                    } catch (ExecutionException e) {
+                        assertThat(e.getCause()).isInstanceOf(Refused.class).hasMessage(Payments.TOO_MUCH);
+                        refused++;
+                    }
+                }
+                assertThat(refused).isOne();
+                assertThat(refunds(order.id())).containsExactly("pending");
+            } catch (InterruptedException | TimeoutException e) {
+                throw new AssertionError(e);
+            } finally {
+                pool.shutdownNow();
+            }
+            payments.sweep(soon());
+            assertThat(refunds(order.id())).containsExactly("sent");
+        });
+    }
+
+    @Test
+    void aRefundTheGatewaySaysNoToWaitsAndIsTriedAgainEveryHour() {
+        long mug = variant(MUG);
+        keeping(List.of(mug), () -> {
+            long number = place(mug, 1);
+            payOnline(number);
+            var order = orders.withNumber(number).orElseThrow();
+            try {
+                pretend().refuse("The balance is too low for this refund.");
+                payments.giveBack(number, new BigDecimal("10.00"), null, null);
+                payments.sweep(soon());
+                // it waits, with the gateway's reason for a person to see
+                assertThat(refunds(order.id())).containsExactly("pending");
+                var waiting = refundIds(order.id()).getFirst();
+                assertThat(stuck(waiting)).hasValueSatisfying(stuck -> {
+                    assertThat(stuck.failed()).isFalse();
+                    assertThat(stuck.trouble()).isEqualTo("The balance is too low for this refund.");
+                    assertThat(stuck.number()).isEqualTo(number);
+                    assertThat(stuck.amount()).isEqualByComparingTo("10.00");
+                });
+                // and is not sent again within the hour, also once the gateway would take it
+                pretend().refuse(null);
+                payments.sweep(soon());
+                assertThat(refunds(order.id())).containsExactly("pending");
+
+                // an hour later it goes, with the same number of the shop's
+                var reference = reference(waiting);
+                hourLater(waiting);
+                payments.sweep(soon());
+                assertThat(refunds(order.id())).containsExactly("sent");
+                assertThat(reference(waiting)).isEqualTo(reference);
+                assertThat(stuck(waiting)).isEmpty();
+                assertThat(jdbc.sql("select trouble is null from refund where id = :id").param("id", waiting)
+                        .query(Boolean.class).single()).isTrue();
+            } finally {
+                pretend().refuse(null);
+            }
+        });
+    }
+
+    @Test
+    void aRefundStillRefusedAfterThreeDaysHasFailedAndIsSentAgainOnce() {
+        long mug = variant(MUG);
+        keeping(List.of(mug), () -> {
+            long number = place(mug, 1);
+            payOnline(number);
+            var order = orders.withNumber(number).orElseThrow();
+            long staff = SignedIn.account(SignedIn.as(jdbc, Role.MONEY));
+            try {
+                pretend().refuse("This payment cannot be refunded just now.");
+                payments.giveBack(number, new BigDecimal("20.00"), null, null);
+                var first = refundIds(order.id()).getFirst();
+                jdbc.sql("update refund set made_at = made_at - interval '4 days' where id = :id").param("id", first)
+                        .update();
+                payments.sweep(soon());
+                assertThat(refunds(order.id())).containsExactly("failed");
+                assertThat(stuck(first)).hasValueSatisfying(stuck -> {
+                    assertThat(stuck.failed()).isTrue();
+                    assertThat(stuck.trouble()).isEqualTo("This payment cannot be refunded just now.");
+                });
+                // what failed does not count: it can still go back
+                assertThat(jdbc.sql("""
+                        select coalesce(sum(amount), 0) from refund where order_id = :order and status <> 'failed'
+                        """).param("order", order.id()).query(BigDecimal.class).single()).isZero();
+
+                pretend().refuse(null);
+                var again = payments.again(first, staff);
+                assertThat(again.id()).isNotEqualTo(first);
+                assertThat(again.failed()).isFalse();
+                assertThat(again.trouble()).isNull();
+                assertThat(again.amount()).isEqualByComparingTo("20.00");
+                assertThat(again.reference()).isNotEqualTo(reference(first)).matches("R[A-Z0-9]{15}");
+                assertThat(again.orderId()).isEqualTo(order.id());
+                assertThat(stuck(first)).isEmpty();
+                assertThat(jdbc.sql("select replaced_by from refund where id = :id").param("id", first)
+                        .query(Long.class).single()).isEqualTo(again.id());
+                assertThat(jdbc.sql("select made_by from refund where id = :id").param("id", again.id())
+                        .query(Long.class).single()).isEqualTo(staff);
+
+                // once only, and only what failed
+                refused(() -> payments.again(first, staff), Payments.SENT_AGAIN);
+                refused(() -> payments.again(again.id(), staff), Payments.NOT_FAILED);
+                assertThatThrownBy(() -> payments.again(Long.MAX_VALUE, staff)).isInstanceOf(NotFound.class)
+                        .hasMessage(Payments.NO_REFUND);
+
+                payments.sweep(soon());
+                assertThat(refunds(order.id())).containsExactly("failed", "sent");
+            } finally {
+                pretend().refuse(null);
+            }
+        });
+    }
+
+    @Test
     void theGatewaysDoorsAreTheirOwn() throws Exception {
         // Razorpay's door is shut while the shop pretends
         var hook = mvc.post().uri("/api/shop/payments/razorpay").contentType(MediaType.APPLICATION_JSON)
@@ -316,6 +465,135 @@ class PaymentTests {
         var gone = mvc.get().uri("/api/shop/payments/pretend/plink_pretendNOSUCHLINK00").exchange();
         assertThat(gone).hasStatus(HttpStatus.NOT_FOUND);
         assertThat(gone.getResponse().getContentAsString()).contains("No such payment");
+    }
+
+    @Test
+    void theDayIsMatchedWithTheGatewayAndWhatDiffersWaitsForAPerson() {
+        long mug = variant(MUG);
+        long staff = SignedIn.account(SignedIn.as(jdbc, Role.MONEY));
+        keeping(List.of(mug), () -> {
+            // paid online: one as it should be, one the gateway forgets, and one the shop has of another amount
+            long fine = place(mug, 1);
+            long forgotten = place(mug, 1);
+            long other = place(mug, 1);
+            for (var number : List.of(fine, forgotten, other)) {
+                payOnline(number);
+            }
+            var finePayment = paidOn(fine);
+            var forgottenPayment = paidOn(forgotten);
+            var otherPayment = paidOn(other);
+            // and one the shop never had: paid on a link made by hand on the gateway's own website
+            var stranger = paidByHand(new BigDecimal("123.00"));
+            var day = LocalDate.ofInstant(paidAt(forgottenPayment), DailyMatch.INDIA);
+            var today = day.plusDays(1);
+            var amountPutRight = new boolean[1];
+            Long refund = null;
+            try {
+                pretend().forget(forgottenPayment);
+                jdbc.sql("update pay_in set amount = amount - 1 where payment = :payment")
+                        .param("payment", otherPayment).update();
+
+                var first = match.match(day, today);
+                assertThat(first.day()).isEqualTo(day);
+                assertThat(first.gateway()).isEqualTo("pretend");
+                assertThat(first.open()).isGreaterThanOrEqualTo(3);
+                assertThat(differences(finePayment)).isZero();
+                var notThere = opened(forgottenPayment).orElseThrow();
+                assertThat(notThere.kind()).isEqualTo(DailyMatch.Mismatch.NOT_THERE);
+                assertThat(notThere.refund()).isFalse();
+                assertThat(notThere.day()).isEqualTo(day);
+                assertThat(notThere.number()).isEqualTo(forgotten);
+                assertThat(notThere.shop()).isEqualByComparingTo(total(forgotten));
+                assertThat(notThere.theirs()).isNull();
+                var amount = opened(otherPayment).orElseThrow();
+                assertThat(amount.kind()).isEqualTo(DailyMatch.Mismatch.AMOUNT);
+                assertThat(amount.number()).isEqualTo(other);
+                assertThat(amount.shop()).isEqualByComparingTo(total(other).subtract(BigDecimal.ONE));
+                assertThat(amount.theirs()).isEqualByComparingTo(total(other));
+                var notHere = opened(stranger).orElseThrow();
+                assertThat(notHere.kind()).isEqualTo(DailyMatch.Mismatch.NOT_HERE);
+                assertThat(notHere.orderId()).isNull();
+                assertThat(notHere.number()).isNull();
+                assertThat(notHere.shop()).isNull();
+                assertThat(notHere.theirs()).isEqualByComparingTo("123.00");
+                // the day, as the page shows it, with what is still open
+                assertThat(match.days(day, day)).filteredOn(matched -> matched.gateway().equals("pretend"))
+                        .singleElement().satisfies(matched -> assertThat(matched.open()).isGreaterThanOrEqualTo(3));
+
+                // matched again: a difference that is gone closes by itself, and one still there stays open, the same
+                jdbc.sql("update pay_in set amount = amount + 1 where payment = :payment")
+                        .param("payment", otherPayment).update();
+                amountPutRight[0] = true;
+                var second = match.match(day, today);
+                assertThat(standing(otherPayment)).isEqualTo("amount closed: " + DailyMatch.GONE);
+                assertThat(opened(forgottenPayment).orElseThrow().id()).isEqualTo(notThere.id());
+                assertThat(opened(stranger).orElseThrow().id()).isEqualTo(notHere.id());
+
+                // a person closes one, with the reason; it stays closed when the day is matched again
+                refused(() -> match.close(notHere.id(), " \n ", staff), "Please write why.");
+                var closed = match.close(notHere.id(), "  Paid on a link made by hand\n on the gateway's website. ", staff);
+                assertThat(closed.id()).isEqualTo(notHere.id());
+                var why = "not_here closed by " + staff + ": Paid on a link made by hand on the gateway's website.";
+                assertThat(standing(stranger)).isEqualTo(why);
+                refused(() -> match.close(notHere.id(), "Again.", staff), DailyMatch.CLOSED);
+                assertThatThrownBy(() -> match.close(Long.MAX_VALUE, "Nothing.", staff)).isInstanceOf(NotFound.class)
+                        .hasMessage(DailyMatch.NO_SUCH);
+                // the gateway pays money into the bank, less its fees
+                pretend().settle(new BigDecimal("100.00"), new BigDecimal("2.36"), paidAt(forgottenPayment));
+                var third = match.match(day, today);
+                assertThat(standing(stranger)).isEqualTo(why);
+                assertThat(opened(forgottenPayment)).isPresent();
+                assertThat(third.settled().subtract(second.settled())).isEqualByComparingTo("100.00");
+                assertThat(third.fees().subtract(second.fees())).isEqualByComparingTo("2.36");
+                match.close(notThere.id(), "The gateway lost it: its support was asked.", staff);
+                assertThat(opened(forgottenPayment)).isEmpty();
+
+                // a refund the shop has of another amount than the gateway
+                long order = orders.withNumber(fine).orElseThrow().id();
+                payments.giveBack(fine, new BigDecimal("10.00"), null, null);
+                payments.sweep(soon());
+                assertThat(refunds(order)).containsExactly("sent");
+                refund = refundIds(order).getFirst();
+                var sent = jdbc.sql("select gateway_refund from refund where id = :id").param("id", refund)
+                        .query(String.class).single();
+                jdbc.sql("update refund set amount = amount - 1 where id = :id").param("id", refund).update();
+                match.match(day, today);
+                var differs = opened(sent).orElseThrow();
+                assertThat(differs.refund()).isTrue();
+                assertThat(differs.kind()).isEqualTo(DailyMatch.Mismatch.AMOUNT);
+                assertThat(differs.number()).isEqualTo(fine);
+                assertThat(differs.shop()).isEqualByComparingTo("9.00");
+                assertThat(differs.theirs()).isEqualByComparingTo("10.00");
+                jdbc.sql("update refund set amount = amount + 1 where id = :id").param("id", refund).update();
+                refund = null;
+                match.match(day, today);
+                assertThat(standing(sent)).isEqualTo("amount closed: " + DailyMatch.GONE);
+
+                // only a day that is over, of the last year, and never while the gateway cannot be asked
+                refused(() -> match.match(today, today), DailyMatch.NOT_OVER);
+                refused(() -> match.match(day.minusYears(1).minusDays(1), day), DailyMatch.TOO_OLD);
+                pretend().down(true);
+                try {
+                    assertThatThrownBy(() -> match.match(day, today)).isInstanceOf(Refused.class)
+                            .hasMessageStartingWith("The gateway could not be asked just now.");
+                } finally {
+                    pretend().down(false);
+                }
+                // the database never waits for the gateway
+                assertThatThrownBy(() -> new TransactionTemplate(transactions)
+                        .executeWithoutResult(status -> match.match(day, today)))
+                        .isInstanceOf(IllegalStateException.class);
+            } finally {
+                pretend().forget(stranger);
+                if (!amountPutRight[0]) {
+                    jdbc.sql("update pay_in set amount = amount + 1 where payment = :payment")
+                            .param("payment", otherPayment).update();
+                }
+                if (refund != null) {
+                    jdbc.sql("update refund set amount = amount + 1 where id = :id").param("id", refund).update();
+                }
+            }
+        });
     }
 
     /**
@@ -399,6 +677,95 @@ class PaymentTests {
     private String payment(long order) {
         return jdbc.sql("select method || ' ' || status from payment where order_id = :order")
                 .param("order", order).query(String.class).single();
+    }
+
+    /** Waits until so many wait for a lock on a payment. */
+    private void waitingForTheLock(int many) {
+        var until = Instant.now().plusSeconds(20);
+        while (true) {
+            // within a transaction the database keeps telling what it told first of the others, unless asked anew
+            jdbc.sql("select pg_stat_clear_snapshot()").query((rs, n) -> n).list();
+            if (jdbc.sql("""
+                    select count(*) from pg_stat_activity
+                     where wait_event_type = 'Lock' and query like '%from pay_in%for update%'
+                    """).query(Integer.class).single() >= many) {
+                return;
+            }
+            if (Instant.now().isAfter(until)) {
+                throw new AssertionError("Nobody waits for the payment");
+            }
+            LockSupport.parkNanos(10_000_000);
+        }
+    }
+
+    private List<Long> refundIds(long order) {
+        return jdbc.sql("select id from refund where order_id = :order order by id")
+                .param("order", order).query(Long.class).list();
+    }
+
+    private String reference(long refund) {
+        return jdbc.sql("select reference from refund where id = :id").param("id", refund).query(String.class).single();
+    }
+
+    /** A refund as the page of refunds that need a person shows it, if it is there. */
+    private java.util.Optional<Payments.Stuck> stuck(long refund) {
+        return payments.stuck(10_000).stream().filter(stuck -> stuck.id() == refund).findFirst();
+    }
+
+    /** As if an hour went by since the shop last tried to send a refund. */
+    private void hourLater(long refund) {
+        jdbc.sql("update refund set asked_at = asked_at - interval '61 minutes' where id = :id").param("id", refund)
+                .update();
+    }
+
+    /** The gateway's number of the money that came for an order. */
+    private String paidOn(long number) {
+        return jdbc.sql("select i.payment from pay_in i join orders o on o.id = i.order_id where o.number = :number")
+                .param("number", number).query(String.class).single();
+    }
+
+    /** When the gateway took a payment. */
+    private Instant paidAt(String payment) {
+        return jdbc.sql("select paid_at from pay_in where payment = :payment").param("payment", payment)
+                .query(OffsetDateTime.class).single().toInstant();
+    }
+
+    /** Money paid on a link a person made on the gateway's own website, which the shop never had: its number. */
+    private String paidByHand(BigDecimal amount) {
+        try {
+            var made = pretend().make(new Gateway.NewLink("000000001-1-ABCDEF", "000-000-001", amount,
+                    "A link made on the gateway's website", "Asha Rao", "+919800000001", soon(),
+                    URI.create("http://localhost:4200/")));
+            assertThat(pretend().pay(made.link())).isTrue();
+            return pretend().link(made.link()).orElseThrow().payments().getFirst().payment();
+        } catch (Gateway.Trouble e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private BigDecimal total(long number) {
+        return orders.withNumber(number).orElseThrow().total();
+    }
+
+    /** The open difference of a payment or refund, as the page shows it, if there is one. */
+    private java.util.Optional<DailyMatch.Difference> opened(String what) {
+        return match.open(10_000).stream().filter(difference -> difference.what().equals(what)).findFirst();
+    }
+
+    /** How many differences were ever found of a payment or refund. */
+    private int differences(String what) {
+        return jdbc.sql("select count(*) from pay_difference where what = :what").param("what", what)
+                .query(Integer.class).single();
+    }
+
+    /** How the difference of a payment or refund stands: "amount open", "not_here closed by 12: ...". */
+    private String standing(String what) {
+        return jdbc.sql("""
+                select kind || ' ' || case when closed_at is null then 'open'
+                                           when closed_by is null then 'closed: ' || reason
+                                           else 'closed by ' || closed_by || ': ' || reason end
+                  from pay_difference where what = :what
+                """).param("what", what).query(String.class).single();
     }
 
     private int left(long variant) {

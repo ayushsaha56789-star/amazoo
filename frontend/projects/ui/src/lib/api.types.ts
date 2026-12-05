@@ -29,7 +29,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["close_1"];
+        post: operations["close_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -109,7 +109,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["close"];
+        post: operations["close_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -366,6 +366,70 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["shipped"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/payments/days/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["match"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/payments/differences/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/payments/refunds/{id}/again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["again"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2041,6 +2105,9 @@ export interface components {
             width: number;
             widths: number[];
         };
+        CloseDifference: {
+            reason: string;
+        };
         CloseText: {
             reason: string;
         };
@@ -2405,6 +2472,38 @@ export interface components {
             /** Format: int64 */
             subjectId: number;
         };
+        MatchDifference: {
+            /** Format: date */
+            day: string;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "NOT_HERE" | "NOT_THERE" | "AMOUNT";
+            number?: string;
+            refund: boolean;
+            said: string;
+            shop?: string;
+            shown: string;
+            theirs?: string;
+            what: string;
+        };
+        MatchedDay: {
+            /** Format: date */
+            day: string;
+            fees: string;
+            /** Format: date-time */
+            matchedAt: string;
+            /** Format: int32 */
+            open: number;
+            paid: string;
+            /** Format: int32 */
+            payments: number;
+            refunded: string;
+            /** Format: int32 */
+            refunds: number;
+            settled: string;
+            shown: string;
+        };
         Me: {
             email?: string;
             first: boolean;
@@ -2607,6 +2706,18 @@ export interface components {
             paidOn: string;
             parcels: components["schemas"]["PaidRow"][];
             reference: string;
+        };
+        PaymentsDone: {
+            page: components["schemas"]["PaymentsView"];
+            said: string;
+        };
+        PaymentsView: {
+            days: components["schemas"]["MatchedDay"][];
+            differences: components["schemas"]["MatchDifference"][];
+            gateway: string;
+            more: boolean;
+            on: boolean;
+            refunds: components["schemas"]["StuckRefund"][];
         };
         PaymentText: {
             amount: string;
@@ -3055,6 +3166,17 @@ export interface components {
             /** Format: int32 */
             left: number;
         };
+        StuckRefund: {
+            amount: string;
+            failed: boolean;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            madeAt: string;
+            number: string;
+            reference: string;
+            trouble?: string;
+        };
         TagText: {
             kind: string;
             value: string;
@@ -3256,6 +3378,7 @@ export type CheckoutPage = components['schemas']['CheckoutPage'];
 export type Chip = components['schemas']['Chip'];
 export type Choice = components['schemas']['Choice'];
 export type Clip = components['schemas']['Clip'];
+export type CloseDifference = components['schemas']['CloseDifference'];
 export type CloseText = components['schemas']['CloseText'];
 export type Code = components['schemas']['Code'];
 export type CodeAsk = components['schemas']['CodeAsk'];
@@ -3302,6 +3425,8 @@ export type LabelText = components['schemas']['LabelText'];
 export type Link = components['schemas']['Link'];
 export type Lists = components['schemas']['Lists'];
 export type LogEntry = components['schemas']['LogEntry'];
+export type MatchDifference = components['schemas']['MatchDifference'];
+export type MatchedDay = components['schemas']['MatchedDay'];
 export type Me = components['schemas']['Me'];
 export type Member = components['schemas']['Member'];
 export type Missed = components['schemas']['Missed'];
@@ -3328,6 +3453,8 @@ export type Password = components['schemas']['Password'];
 export type PayeeDetails = components['schemas']['PayeeDetails'];
 export type PaymentList = components['schemas']['PaymentList'];
 export type PaymentRow = components['schemas']['PaymentRow'];
+export type PaymentsDone = components['schemas']['PaymentsDone'];
+export type PaymentsView = components['schemas']['PaymentsView'];
 export type PaymentText = components['schemas']['PaymentText'];
 export type Phone = components['schemas']['Phone'];
 export type PhotoRow = components['schemas']['PhotoRow'];
@@ -3380,6 +3507,7 @@ export type StepCount = components['schemas']['StepCount'];
 export type StockList = components['schemas']['StockList'];
 export type StockRow = components['schemas']['StockRow'];
 export type StockText = components['schemas']['StockText'];
+export type StuckRefund = components['schemas']['StuckRefund'];
 export type TagText = components['schemas']['TagText'];
 export type TaxText = components['schemas']['TaxText'];
 export type TestInbox = components['schemas']['TestInbox'];
@@ -3431,7 +3559,7 @@ export interface operations {
             };
         };
     };
-    close_1: {
+    close_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -3575,7 +3703,7 @@ export interface operations {
             };
         };
     };
-    close: {
+    close_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -4046,6 +4174,96 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DispatchOrder"];
+                };
+            };
+        };
+    };
+    view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PaymentsView"];
+                };
+            };
+        };
+    };
+    match: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PaymentsDone"];
+                };
+            };
+        };
+    };
+    close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseDifference"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PaymentsDone"];
+                };
+            };
+        };
+    };
+    again: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PaymentsDone"];
                 };
             };
         };

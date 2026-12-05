@@ -40,6 +40,12 @@ interface Gateway {
     Optional<Sent> askRefund(String payment, String reference) throws Trouble;
 
     /**
+     * What the gateway did between two times, by its own clock: the payments that brought money, the refunds that did
+     * not fail, and what it paid into the shop's bank. For the daily match.
+     */
+    Day day(Instant from, Instant to) throws Trouble;
+
+    /**
      * A link to make: "reference" is the shop's own number of it, unique; "about" is what the gateway's page shows;
      * "back" is where the shopper comes back to.
      */
@@ -82,6 +88,15 @@ interface Gateway {
 
     /** A refund as the gateway has it: its number there, and how it stands. */
     record Sent(String refund, Sending sending) {}
+
+    /** A refund the gateway made: its number there, the payment it sends money of, the amount, how it stands, and when. */
+    record Gave(String refund, String payment, BigDecimal amount, Sending sending, Instant at) {}
+
+    /** Money the gateway paid into the shop's bank: what came, and the fees with their tax that it kept back. */
+    record Settled(String settlement, BigDecimal amount, BigDecimal fees, Instant at) {}
+
+    /** What the gateway did between two times. */
+    record Day(List<Taken> payments, List<Gave> refunds, List<Settled> settlements) {}
 
     /** Rupees with paise as the gateway counts them: in paise. */
     static long paise(BigDecimal rupees) {
@@ -154,6 +169,11 @@ interface Gateway {
 
         @Override
         public Optional<Sent> askRefund(String payment, String reference) throws Trouble {
+            throw off();
+        }
+
+        @Override
+        public Day day(Instant from, Instant to) throws Trouble {
             throw off();
         }
     }

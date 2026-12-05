@@ -658,7 +658,7 @@ class StaffTests {
         if (path.matches("/api/admin/returns(/.*)?")) {
             return Set.of(Role.OWNER, Role.PACKING, Role.MONEY);
         }
-        if (path.matches("/api/admin/cash(/.*)?")) {
+        if (path.matches("/api/admin/(cash|payments)(/.*)?")) {
             return Set.of(Role.OWNER, Role.MONEY);
         }
         if (path.matches("/api/admin/complaints(/.*)?")) {

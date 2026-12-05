@@ -108,6 +108,10 @@ spring:
   config:
     activate:
       on-profile: local
+  flyway:
+    # several chats build the shop at once, each with migrations of its own: the laptop's database, which keeps its
+    # data, takes one with a lower number that comes after a higher one, instead of refusing to start
+    out-of-order: true
 
 server:
   address: 127.0.0.1

@@ -117,10 +117,32 @@ paid without money.
 - Each link and each refund is taken up by one at a time, also when the shop runs on several servers, so that
   nothing is sent twice.
 
+## The daily match
+
+- **Every morning at 6:30** (Indian time) the shop matches the day before with Razorpay: every payment Razorpay took,
+  every refund it gave back, and what it paid into the bank that day, less its fees, next to what the shop has. A day
+  of the week before that was not matched, such as when the server was off, is matched with it.
+- **What differs** waits for a person: a payment or refund that only Razorpay has, one that only the shop has, or one
+  of another amount. Matched again, a difference that is gone closes by itself; one that a person closed stays closed.
+- **A refund Razorpay says no to** waits, and is tried again every hour with the same number, so that it never goes
+  twice. Once it is 3 days old it has failed, and a person can send it again, as a new refund in its place.
+
+### The page "Online payments" on the admin website
+
+For who looks after the money, and the owners. It shows:
+
+- whether paying online is on, and through which gateway;
+- the differences to look into, the oldest first. Each is closed with the reason, which is kept with it and written in
+  the log of its order, for the accountant;
+- the refunds that need a person: one that failed, with the button "Send again", and one that waits while Razorpay
+  says no, with Razorpay's reason;
+- the days of the last 30 that were matched: payments, refunds, what came into the bank, fees and the differences
+  open. A day of the last year can be matched again with the button "Match this day", such as after a late refund.
+
+With the pretend gateway nothing is matched by itself, since it forgets everything when the server stops: there the
+button matches a day.
+
 ## What comes next
 
-- The daily match with Razorpay: what it took, gave back and paid into the bank on each day, next to what the shop
-  has, with any difference for a person to look into; and a page on the admin website for payments and refunds, with
-  a button to send a failed refund again.
 - Paying online at the checkout and on the order's page, the texts for orders paid online, and refunds by themselves
   for orders paid online that are cancelled, not delivered or sent back.

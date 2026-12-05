@@ -51,6 +51,9 @@ public class Payments {
     public static final String TOO_OFTEN = "This order was tried too often. Please place it again.";
     public static final String NOT_ONLINE = "This order was not paid online.";
     public static final String TOO_MUCH = "That is more than was paid online and not sent back yet.";
+    public static final String NO_REFUND = "There is no such refund.";
+    public static final String NOT_FAILED = "Only a refund that failed can be sent again.";
+    public static final String SENT_AGAIN = "This refund was sent again already.";
 
     /** At most this many tries to pay one order. */
     static final int TRIES = 50;
@@ -92,8 +95,16 @@ public class Payments {
     /** A new try, before the gateway has its link. */
     private record Attempt(long id, int attempt, Instant expires) {}
 
-    /** Money of an order that was paid online, and how much of it was not sent back yet. */
-    private record PaidIn(long id, String method, BigDecimal rest) {}
+    /** Money of an order that was paid online: how it was paid, and how much came. */
+    private record PaidIn(long id, String method, BigDecimal amount) {}
+
+    /**
+     * A refund to where the money came from that needs a person: one that failed and was not sent again, or one that
+     * waits while the gateway says no, with the gateway's reason ("trouble"). "returnId" is the return it is for, if
+     * any.
+     */
+    public record Stuck(long id, long orderId, long number, BigDecimal amount, String reference, boolean failed,
+            @Nullable String trouble, Instant madeAt, @Nullable Long returnId) {}
 
     /**
      * A refund to where the money came from, as the table keeps it: "refund" is the gateway's number of it once it
@@ -243,31 +254,89 @@ public class Payments {
             var order = orders.withNumber(number).orElseThrow(() -> none(number));
             // one at a time for a payment, so that two together cannot send back more than came
             var paidIn = jdbc.sql("""
-                    select i.id, i.method,
-                           i.amount - coalesce((select sum(r.amount) from refund r
-                                                 where r.pay_in_id = i.id and r.status <> 'failed'), 0) as rest
-                      from pay_in i
-                     where i.order_id = :order and i.kept
-                       for update of i
+                    select id, method, amount from pay_in
+                     where order_id = :order and kept
+                       for update
                     """)
                     .param("order", order.id())
-                    .query((rs, n) -> new PaidIn(rs.getLong("id"), rs.getString("method"), rs.getBigDecimal("rest")))
+                    .query((rs, n) -> new PaidIn(rs.getLong("id"), rs.getString("method"), rs.getBigDecimal("amount")))
                     .optional()
                     .orElseThrow(() -> new Refused("amount", NOT_ONLINE));
+            // asked only now, each in a statement of its own: so they see what one who held the lock just wrote down
             if (returnId != null && jdbc.sql("select exists (select from refund where return_id = :return)")
                     .param("return", returnId).query(Boolean.class).single()) {
                 return;
             }
-            if (amount.compareTo(paidIn.rest()) > 0) {
+            var sentBack = jdbc.sql("""
+                    select coalesce(sum(amount), 0) from refund where pay_in_id = :paidIn and status <> 'failed'
+                    """)
+                    .param("paidIn", paidIn.id())
+                    .query(BigDecimal.class).single();
+            if (amount.compareTo(paidIn.amount().subtract(sentBack)) > 0) {
                 throw new Refused("amount", TOO_MUCH);
             }
             back(order.id(), paidIn.id(), paidIn.method(), amount, returnId, staff);
         });
     }
 
-    /** The gateway's name, as the tables keep it. */
-    String gateway() {
+    /** The gateway's name, as the tables keep it: razorpay or pretend; none when paying online is not set up. */
+    public String gateway() {
         return gateway.name();
+    }
+
+    /** The refunds that need a person, the oldest first: at most "most". */
+    public List<Stuck> stuck(int most) {
+        return jdbc.sql(STUCK + """
+                 where r.method = 'source'
+                   and (r.status = 'failed' and r.replaced_by is null or r.status = 'pending' and r.trouble is not null)
+                 order by r.made_at, r.id
+                 limit :most
+                """)
+                .param("most", most)
+                .query(Payments::stuck).list();
+    }
+
+    /**
+     * Sends a refund that failed again: a new refund of the same money to the same place, for the same return, with a
+     * number of its own, which counts in the failed one's place. Never more than came and did not go back yet. The
+     * shop sends it within a minute. Gives the new refund. "staff" is who asked. Joins the caller's transaction.
+     */
+    public Stuck again(long refund, long staff) {
+        return Objects.requireNonNull(tx.execute(status -> {
+            var failed = jdbc.sql("""
+                    select order_id, return_id, amount, status, replaced_by, pay_in_id, sent_to
+                      from refund where id = :id
+                       for update
+                    """)
+                    .param("id", refund)
+                    .query().listOfRows().stream().findFirst().orElseThrow(() -> new NotFound(NO_REFUND));
+            if (!"failed".equals(failed.get("status")) || failed.get("pay_in_id") == null) {
+                throw new Refused("refund", NOT_FAILED);
+            }
+            if (failed.get("replaced_by") != null) {
+                throw new Refused("refund", SENT_AGAIN);
+            }
+            long paidIn = ((Number) Objects.requireNonNull(failed.get("pay_in_id"))).longValue();
+            var amount = (BigDecimal) Objects.requireNonNull(failed.get("amount"));
+            // one at a time for a payment, as when money is given back
+            var came = jdbc.sql("select amount from pay_in where id = :paidIn for update")
+                    .param("paidIn", paidIn).query(BigDecimal.class).single();
+            var sentBack = jdbc.sql("""
+                    select coalesce(sum(amount), 0) from refund where pay_in_id = :paidIn and status <> 'failed'
+                    """)
+                    .param("paidIn", paidIn)
+                    .query(BigDecimal.class).single();
+            if (amount.compareTo(came.subtract(sentBack)) > 0) {
+                throw new Refused("refund", TOO_MUCH);
+            }
+            var returnId = (Number) failed.get("return_id");
+            long made = back(((Number) Objects.requireNonNull(failed.get("order_id"))).longValue(), paidIn,
+                    (String) Objects.requireNonNull(failed.get("sent_to")), amount,
+                    returnId == null ? null : returnId.longValue(), staff);
+            jdbc.sql("update refund set replaced_by = :made where id = :id").param("made", made).param("id", refund)
+                    .update();
+            return jdbc.sql(STUCK + " where r.id = :id").param("id", made).query(Payments::stuck).single();
+        }));
     }
 
     /**
@@ -526,27 +595,42 @@ public class Payments {
         }
     }
 
-    /** Writes down money to go back to where it came from: it is sent by the next sweep. */
-    private void back(long order, long paidIn, String method, BigDecimal amount, @Nullable Long returnId,
+    /**
+     * Writes down money to go back to where it came from, "to" as how it was paid: it is sent by the next sweep. Gives
+     * its id.
+     */
+    private long back(long order, long paidIn, String to, BigDecimal amount, @Nullable Long returnId,
             @Nullable Long staff) {
-        jdbc.sql("""
+        return jdbc.sql("""
                 insert into refund (order_id, return_id, amount, method, sent_to, reference, made_by, status, pay_in_id)
                 values (:order, :return, :amount, 'source', :to, :reference, :staff, 'pending', :paidIn)
+                returning id
                 """)
                 .param("order", order)
                 .param("return", returnId)
                 .param("amount", amount)
-                .param("to", method)
+                .param("to", to)
                 .param("reference", "R" + fresh(15))
                 .param("staff", staff)
                 .param("paidIn", paidIn)
-                .update();
+                .query(Long.class).single();
+    }
+
+    private static final String STUCK = """
+            select r.id, r.order_id, o.number, r.amount, r.reference, r.status, r.trouble, r.made_at, r.return_id
+              from refund r join orders o on o.id = r.order_id
+            """;
+
+    private static Stuck stuck(ResultSet rs, int n) throws SQLException {
+        return new Stuck(rs.getLong("id"), rs.getLong("order_id"), rs.getLong("number"), rs.getBigDecimal("amount"),
+                rs.getString("reference"), "failed".equals(rs.getString("status")), rs.getString("trouble"),
+                rs.getObject("made_at", OffsetDateTime.class).toInstant(), rs.getObject("return_id", Long.class));
     }
 
     /**
-     * Sends money that is to go back, or asks how it stands: at once at first, then once an hour until it went. Each
-     * refund is taken up by one only, so that no two send it at the same moment; and the gateway sends nothing twice
-     * for the shop's own number of a refund.
+     * Sends money that is to go back, or asks how it stands: at once at first, then once an hour until it went, and once
+     * an hour too while the gateway says no. Each refund is taken up by one only, so that no two send it at the same
+     * moment; and the gateway sends nothing twice for the shop's own number of a refund.
      */
     private void sendBack(Instant until) {
         while (Instant.now().isBefore(until)) {
@@ -556,8 +640,8 @@ public class Payments {
                         from refund r join pay_in i on i.id = r.pay_in_id
                        where r.status = 'pending' and i.gateway = :gateway
                          and (r.asked_at is null
-                              or r.asked_at < now() - case when r.gateway_refund is null then interval '1 minute'
-                                                           else interval '1 hour' end)
+                              or r.asked_at < now() - case when r.gateway_refund is null and r.trouble is null
+                                                           then interval '1 minute' else interval '1 hour' end)
                        order by r.id
                        limit :most
                          for update of r skip locked
@@ -608,9 +692,17 @@ public class Payments {
         } catch (Gateway.Trouble e) {
             log.warn("Payments: refund {} could not go: {}", refund.reference(), e.getMessage());
             if (e.status() == 400 || e.status() == 404) {
-                // the gateway said no for good, such as for money that went back whole already: a person looks
+                // the gateway said no: for a while, such as when the shop's balance there is too low for the moment, or
+                // for good, such as for money that went back whole already. Its reason is kept for a person to see, and
+                // the refund is tried again once an hour, with the same number of the shop's, until it is 3 days old:
+                // then it has failed, and a person looks into it
                 var why = e.getMessage() == null || e.getMessage().isBlank() ? "The gateway said no." : e.getMessage();
-                jdbc.sql("update refund set status = 'failed', trouble = :why where id = :id and status = 'pending'")
+                jdbc.sql("""
+                        update refund set trouble = :why,
+                                          status = case when made_at < now() - interval '3 days' then 'failed'
+                                                        else status end
+                         where id = :id and status = 'pending'
+                        """)
                         .param("why", why).param("id", refund.id()).update();
                 return true;
             }

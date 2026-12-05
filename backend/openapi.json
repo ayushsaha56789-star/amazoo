@@ -652,6 +652,17 @@
         "required" : [ "caption", "height", "id", "poster", "seconds", "width", "widths" ],
         "type" : "object"
       },
+      "CloseDifference" : {
+        "properties" : {
+          "reason" : {
+            "maxLength" : 300,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "reason" ],
+        "type" : "object"
+      },
       "CloseText" : {
         "properties" : {
           "reason" : {
@@ -1691,6 +1702,86 @@
         "required" : [ "at", "changes", "id", "sentence", "staffName", "subject", "subjectId" ],
         "type" : "object"
       },
+      "MatchDifference" : {
+        "properties" : {
+          "day" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "kind" : {
+            "enum" : [ "NOT_HERE", "NOT_THERE", "AMOUNT" ],
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "refund" : {
+            "type" : "boolean"
+          },
+          "said" : {
+            "type" : "string"
+          },
+          "shop" : {
+            "type" : "string"
+          },
+          "shown" : {
+            "type" : "string"
+          },
+          "theirs" : {
+            "type" : "string"
+          },
+          "what" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "day", "id", "kind", "refund", "said", "shown", "what" ],
+        "type" : "object"
+      },
+      "MatchedDay" : {
+        "properties" : {
+          "day" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "fees" : {
+            "type" : "string"
+          },
+          "matchedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "open" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "paid" : {
+            "type" : "string"
+          },
+          "payments" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "refunded" : {
+            "type" : "string"
+          },
+          "refunds" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "settled" : {
+            "type" : "string"
+          },
+          "shown" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "day", "fees", "matchedAt", "open", "paid", "payments", "refunded", "refunds", "settled", "shown" ],
+        "type" : "object"
+      },
       "Me" : {
         "properties" : {
           "email" : {
@@ -2289,6 +2380,51 @@
           }
         },
         "required" : [ "amount", "courier", "paidOn", "parcels", "reference" ],
+        "type" : "object"
+      },
+      "PaymentsDone" : {
+        "properties" : {
+          "page" : {
+            "$ref" : "#/components/schemas/PaymentsView"
+          },
+          "said" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "page", "said" ],
+        "type" : "object"
+      },
+      "PaymentsView" : {
+        "properties" : {
+          "days" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MatchedDay"
+            },
+            "type" : "array"
+          },
+          "differences" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MatchDifference"
+            },
+            "type" : "array"
+          },
+          "gateway" : {
+            "type" : "string"
+          },
+          "more" : {
+            "type" : "boolean"
+          },
+          "on" : {
+            "type" : "boolean"
+          },
+          "refunds" : {
+            "items" : {
+              "$ref" : "#/components/schemas/StuckRefund"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "days", "differences", "gateway", "more", "on", "refunds" ],
         "type" : "object"
       },
       "Phone" : {
@@ -3602,6 +3738,35 @@
         "required" : [ "left" ],
         "type" : "object"
       },
+      "StuckRefund" : {
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "failed" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "madeAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "reference" : {
+            "type" : "string"
+          },
+          "trouble" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "failed", "id", "madeAt", "number", "reference" ],
+        "type" : "object"
+      },
       "TagText" : {
         "properties" : {
           "kind" : {
@@ -4201,7 +4366,7 @@
     },
     "/api/admin/cash/parcels/{number}/close" : {
       "post" : {
-        "operationId" : "close_1",
+        "operationId" : "close_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "number",
@@ -4424,7 +4589,7 @@
     },
     "/api/admin/complaints/{number}/close" : {
       "post" : {
-        "operationId" : "close",
+        "operationId" : "close_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "number",
@@ -5037,6 +5202,114 @@
           }
         },
         "tags" : [ "dispatch-controller" ]
+      }
+    },
+    "/api/admin/payments" : {
+      "get" : {
+        "operationId" : "view",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentsView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "payments-controller" ]
+      }
+    },
+    "/api/admin/payments/days/{day}" : {
+      "post" : {
+        "operationId" : "match",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "day",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentsDone"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "payments-controller" ]
+      }
+    },
+    "/api/admin/payments/differences/{id}/close" : {
+      "post" : {
+        "operationId" : "close",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CloseDifference"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentsDone"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "payments-controller" ]
+      }
+    },
+    "/api/admin/payments/refunds/{id}/again" : {
+      "post" : {
+        "operationId" : "again",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaymentsDone"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "payments-controller" ]
       }
     },
     "/api/admin/prices/{variant}" : {

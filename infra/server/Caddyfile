@@ -7,7 +7,8 @@
 	header_up -X-Forwarded-Ssl
 }
 
-# The private test website: only people with the test password see it, and search engines are asked to stay away.
+# The private test website: only people with the test password see it (basic_auth, in each website below), and
+# search engines are asked to stay away.
 (private) {
 	encode zstd gzip
 	header {
@@ -15,13 +16,22 @@
 		X-Robots-Tag "noindex, nofollow"
 		-Server
 	}
-	basic_auth {
-		{$TEST_USER} {$TEST_PASSWORD_HASH}
-	}
 }
 
 {$SHOP_ADDRESS} {
 	import private
+	# Razorpay tells the shop by itself how a payment went, and knows no password: its messages come through without
+	# one, but only sent (POST) to their own address. The shop turns away every message without Razorpay's signature,
+	# and believes none by itself: one only makes the shop ask Razorpay at once (docs/online-payment.md).
+	@locked {
+		not {
+			method POST
+			path /api/shop/payments/razorpay
+		}
+	}
+	basic_auth @locked {
+		{$TEST_USER} {$TEST_PASSWORD_HASH}
+	}
 	# shoppers only send a few words
 	request_body {
 		max_size 64KB
@@ -50,6 +60,9 @@
 
 {$ADMIN_ADDRESS} {
 	import private
+	basic_auth {
+		{$TEST_USER} {$TEST_PASSWORD_HASH}
+	}
 	# the admin runs only its own files, and no script written inside its page: so a script that somebody got into the
 	# words of a page does not run (the same as in infra/local/start.mjs; the shop's own is in its server.ts)
 	header {

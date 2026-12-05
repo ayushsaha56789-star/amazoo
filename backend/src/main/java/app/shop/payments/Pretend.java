@@ -9,6 +9,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import org.jspecify.annotations.Nullable;
 
 /**
  * A gateway that only pretends, for a laptop and the test website: its page is on this server, and a button there
@@ -32,9 +35,12 @@ final class Pretend implements Gateway {
     }
 
     private final Map<String, Link> links = new ConcurrentHashMap<>();
-    private final Map<String, Sent> refunds = new ConcurrentHashMap<>();
+    /** The refunds it made, by the shop's own number of each. */
+    private final Map<String, Gave> refunds = new ConcurrentHashMap<>();
+    private final List<Settled> settlements = new CopyOnWriteArrayList<>();
     private final SecureRandom random = new SecureRandom();
     private volatile boolean down;
+    private volatile @Nullable String refusing;
 
     @Override
     public String name() {
@@ -72,13 +78,29 @@ final class Pretend implements Gateway {
     @Override
     public Sent refund(String payment, BigDecimal amount, String reference) throws Trouble {
         unlessDown();
-        return refunds.computeIfAbsent(reference, key -> new Sent("rfnd_pretend" + fresh(14), Sending.SENT));
+        var no = refusing;
+        if (no != null) {
+            throw new Trouble(400, no);
+        }
+        var gave = refunds.computeIfAbsent(reference,
+                key -> new Gave("rfnd_pretend" + fresh(14), payment, amount, Sending.SENT, Instant.now()));
+        return new Sent(gave.refund(), gave.sending());
     }
 
     @Override
     public Optional<Sent> askRefund(String payment, String reference) throws Trouble {
         unlessDown();
-        return Optional.ofNullable(refunds.get(reference));
+        return Optional.ofNullable(refunds.get(reference)).map(gave -> new Sent(gave.refund(), gave.sending()));
+    }
+
+    @Override
+    public Day day(Instant from, Instant to) throws Trouble {
+        unlessDown();
+        var paid = links.values().stream().flatMap(link -> link.payments().stream())
+                .filter(payment -> payment.captured() && within(payment.at(), from, to)).toList();
+        var gave = refunds.values().stream().filter(refund -> within(refund.at(), from, to)).toList();
+        var settled = settlements.stream().filter(settlement -> within(settlement.at(), from, to)).toList();
+        return new Day(paid, gave, settled);
     }
 
     /** A link, as its page shows it. */
@@ -109,6 +131,22 @@ final class Pretend implements Gateway {
         this.down = down;
     }
 
+    /** Says no to every new refund, with this reason, as when the shop's balance is too low: only for the tests. */
+    void refuse(@Nullable String why) {
+        this.refusing = why;
+    }
+
+    /** "Pays" money into the shop's bank, less its fees: only for the tests. */
+    void settle(BigDecimal amount, BigDecimal fees, Instant at) {
+        settlements.add(new Settled("setl_pretend" + fresh(14), amount, fees, at));
+    }
+
+    /** Forgets a payment, as if it had never come: only for the tests. */
+    void forget(String payment) {
+        links.replaceAll((key, now) -> now.with(now.state(),
+                now.payments().stream().filter(taken -> !taken.payment().equals(payment)).toList()));
+    }
+
     private boolean take(String id, boolean captured, boolean anyway) {
         var done = new boolean[1];
         links.computeIfPresent(id, (key, now) -> {
@@ -121,6 +159,10 @@ final class Pretend implements Gateway {
             return now.with(captured ? State.PAID : now.state(), paid);
         });
         return done[0];
+    }
+
+    private static boolean within(Instant at, Instant from, Instant to) {
+        return !at.isBefore(from) && at.isBefore(to);
     }
 
     private void unlessDown() throws Trouble {

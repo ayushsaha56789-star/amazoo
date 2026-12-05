@@ -247,7 +247,8 @@ public class Returns {
                    r.asked_at, r.received_at, r.closed_at, f.reference, s.name as made_by, f.made_at
             from return_request r
             join orders o on o.id = r.order_id
-            left join refund f on f.return_id = r.id
+            -- the refund that did not fail: a return has one at most, and a failed one sent again has two
+            left join refund f on f.return_id = r.id and f.status <> 'failed'
             left join staff s on s.id = f.made_by
             """;
 

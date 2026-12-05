@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -44,7 +45,13 @@ final class Razorpay implements Gateway {
     /** How long Razorpay may take to answer. */
     static final Duration ANSWER_WITHIN = Duration.ofSeconds(20);
 
-    /** A number Razorpay gives: plink_..., pay_..., rfnd_... */
+    /** How many Razorpay gives on one page of a list: at most 100. */
+    private static final int PAGE = 100;
+
+    /** At most this many of a kind on a day: with more, the match says so rather than count a part. */
+    private static final int MOST = 100_000;
+
+    /** A number Razorpay gives: plink_..., pay_..., rfnd_..., setl_... */
     private static final Pattern NUMBER = Pattern.compile("[A-Za-z0-9_]{1,64}");
     private static final Pattern THIS_COMPUTER = Pattern.compile("https?://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:\\d+)?",
             Pattern.CASE_INSENSITIVE);
@@ -115,8 +122,11 @@ final class Razorpay implements Gateway {
             }
             var method = text(payment, "method");
             var at = payment.path("created_at").asLong(0);
+            // money that came, also when it went back since: a payment sent back whole says "refunded"
+            var status = text(payment, "status");
+            var came = "captured".equals(status) || "refunded".equals(status);
             taken.add(new Taken(id, method == null || method.isBlank() ? "online" : method,
-                    Gateway.rupees(payment.path("amount").asLong(0)), "captured".equals(text(payment, "status")),
+                    Gateway.rupees(payment.path("amount").asLong(0)), came,
                     at > 0 ? Instant.ofEpochSecond(at) : Instant.now()));
         }
         return new Asked(state, taken);
@@ -155,6 +165,77 @@ final class Razorpay implements Gateway {
             }
         }
         return Optional.empty();
+    }
+
+    @Override
+    public Day day(Instant from, Instant to) throws Trouble {
+        var payments = new ArrayList<Taken>();
+        for (var payment : all("v1/payments", from, to)) {
+            var id = text(payment, "id");
+            var at = at(payment);
+            // only money that came: not a payment that failed, nor one still on its way; one sent back later did come
+            if (id == null || !NUMBER.matcher(id).matches() || at == null || !payment.path("captured").asBoolean(false)) {
+                continue;
+            }
+            var method = text(payment, "method");
+            payments.add(new Taken(id, method == null || method.isBlank() ? "online" : method,
+                    Gateway.rupees(payment.path("amount").asLong(0)), true, at));
+        }
+        var refunds = new ArrayList<Gave>();
+        for (var refund : all("v1/refunds", from, to)) {
+            var id = text(refund, "id");
+            var payment = text(refund, "payment_id");
+            var at = at(refund);
+            // one without its own number is not one: the match goes on with the others
+            if (id == null || !NUMBER.matcher(id).matches() || payment == null || !NUMBER.matcher(payment).matches()
+                    || at == null) {
+                continue;
+            }
+            var sent = sent(refund);
+            if (sent.sending() != Sending.FAILED) {
+                refunds.add(new Gave(sent.refund(), payment, Gateway.rupees(refund.path("amount").asLong(0)),
+                        sent.sending(), at));
+            }
+        }
+        var settlements = new ArrayList<Settled>();
+        for (var settlement : all("v1/settlements", from, to)) {
+            var id = text(settlement, "id");
+            var at = at(settlement);
+            // only money that reached the bank
+            if (id == null || !NUMBER.matcher(id).matches() || at == null
+                    || !"processed".equals(text(settlement, "status"))) {
+                continue;
+            }
+            settlements.add(new Settled(id, Gateway.rupees(settlement.path("amount").asLong(0)),
+                    Gateway.rupees(settlement.path("fees").asLong(0)), at));
+        }
+        return new Day(payments, refunds, settlements);
+    }
+
+    /** Everything of a list Razorpay made between two times, page after page. */
+    private List<JsonNode> all(String list, Instant from, Instant to) throws Trouble {
+        var items = new ArrayList<JsonNode>();
+        for (int skip = 0;; skip += PAGE) {
+            var answer = send("GET", list + "?from=" + from.getEpochSecond() + "&to=" + to.getEpochSecond() + "&count="
+                    + PAGE + "&skip=" + skip, null, null);
+            int found = 0;
+            for (var item : answer.path("items")) {
+                items.add(item);
+                found++;
+            }
+            if (found < PAGE) {
+                return items;
+            }
+            if (items.size() >= MOST) {
+                throw new Trouble("Razorpay has more than " + MOST + " of them: too many to match.");
+            }
+        }
+    }
+
+    /** When Razorpay made something, by its own clock. */
+    private static @Nullable Instant at(JsonNode node) {
+        long at = node.path("created_at").asLong(0);
+        return at > 0 ? Instant.ofEpochSecond(at) : null;
     }
 
     /** Whether Razorpay signed what it sent: the HMAC-SHA256 of the body with the webhook's secret, in hex. */

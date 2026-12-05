@@ -197,6 +197,88 @@ class RazorpayTests {
     }
 
     @Test
+    void aPaymentSentBackSinceDidComeOnTheLink() throws Exception {
+        answers.put("GET /v1/payment_links/plink_EXAMPLE0003", new Answer(200, """
+                {"id":"plink_EXAMPLE0003","status":"paid","payments":[
+                  {"payment_id":"pay_EXAMPLE0003","method":"upi","amount":54700,"status":"refunded","created_at":1764930000}
+                ]}"""));
+        var asked = razorpay.ask("plink_EXAMPLE0003");
+        assertThat(asked.state()).isEqualTo(Gateway.State.PAID);
+        assertThat(asked.payments()).singleElement().satisfies(paid -> {
+            assertThat(paid.payment()).isEqualTo("pay_EXAMPLE0003");
+            assertThat(paid.captured()).isTrue();
+        });
+    }
+
+    @Test
+    void theDaysListsAreReadPageAfterPage() throws Exception {
+        var from = Instant.parse("2026-12-03T17:30:00Z");
+        var to = Instant.parse("2026-12-04T19:30:00Z");
+        var times = "?from=" + from.getEpochSecond() + "&to=" + to.getEpochSecond() + "&count=100&skip=";
+        long at = from.getEpochSecond() + 3600;
+        var full = new StringBuilder("{\"count\":100,\"items\":[");
+        for (int i = 0; i < 100; i++) {
+            full.append(i == 0 ? "" : ",")
+                    .append("{\"id\":\"pay_EXAMPLE%04d\",\"method\":\"upi\",\"amount\":10000,\"status\":\"captured\","
+                            .formatted(i))
+                    .append("\"captured\":true,\"created_at\":").append(at + i).append('}');
+        }
+        answers.put("GET /v1/payments" + times + "0", new Answer(200, full.append("]}").toString()));
+        // a page of fewer than 100 is the last
+        answers.put("GET /v1/payments" + times + "100", new Answer(200, """
+                {"count":6,"items":[
+                  {"id":"pay_EXAMPLE0100","method":"card","amount":54700,"status":"refunded","captured":true,"created_at":%1$d},
+                  {"id":"pay_EXAMPLE0101","method":"card","amount":54700,"status":"failed","captured":false,"created_at":%1$d},
+                  {"id":"pay_EXAMPLE0102","method":"upi","amount":54700,"status":"authorized","captured":false,"created_at":%1$d},
+                  {"id":"../../v1/x","method":"upi","amount":54700,"status":"captured","captured":true,"created_at":%1$d},
+                  {"id":"pay_EXAMPLE0103","amount":20000,"status":"captured","captured":true,"created_at":%1$d},
+                  {"id":"pay_EXAMPLE0104","method":"upi","amount":20000,"status":"captured","captured":true}
+                ]}""".formatted(at)));
+        answers.put("GET /v1/refunds" + times + "0", new Answer(200, """
+                {"count":5,"items":[
+                  {"id":"rfnd_EXAMPLE0001","payment_id":"pay_EXAMPLE0100","amount":54700,"status":"processed","created_at":%1$d},
+                  {"id":"rfnd_EXAMPLE0002","payment_id":"pay_EXAMPLE0007","amount":2500,"status":"pending","created_at":%1$d},
+                  {"id":"rfnd_EXAMPLE0003","payment_id":"pay_EXAMPLE0008","amount":2500,"status":"failed","created_at":%1$d},
+                  {"payment_id":"pay_EXAMPLE0009","amount":2500,"status":"processed","created_at":%1$d},
+                  {"id":"rfnd_EXAMPLE0005","payment_id":"../x","amount":2500,"status":"processed","created_at":%1$d}
+                ]}""".formatted(at)));
+        answers.put("GET /v1/settlements" + times + "0", new Answer(200, """
+                {"count":2,"items":[
+                  {"id":"setl_EXAMPLE0001","amount":980000,"fees":20000,"status":"processed","created_at":%1$d},
+                  {"id":"setl_EXAMPLE0002","amount":50000,"fees":1000,"status":"created","created_at":%1$d}
+                ]}""".formatted(at)));
+
+        var day = razorpay.day(from, to);
+        // only money that came, also when it went back since
+        assertThat(day.payments()).hasSize(102);
+        assertThat(day.payments().getFirst()).isEqualTo(new Gateway.Taken("pay_EXAMPLE0000", "upi",
+                new BigDecimal("100.00"), true, Instant.ofEpochSecond(at)));
+        assertThat(day.payments()).extracting(Gateway.Taken::payment)
+                .contains("pay_EXAMPLE0099", "pay_EXAMPLE0100", "pay_EXAMPLE0103")
+                .doesNotContain("pay_EXAMPLE0101", "pay_EXAMPLE0102", "pay_EXAMPLE0104", "../../v1/x");
+        assertThat(day.payments().get(100)).isEqualTo(new Gateway.Taken("pay_EXAMPLE0100", "card",
+                new BigDecimal("547.00"), true, Instant.ofEpochSecond(at)));
+        assertThat(day.payments().getLast().method()).isEqualTo("online");
+        // a refund that failed gave nothing back, and one without its numbers is left out
+        assertThat(day.refunds()).containsExactly(
+                new Gateway.Gave("rfnd_EXAMPLE0001", "pay_EXAMPLE0100", new BigDecimal("547.00"), Gateway.Sending.SENT,
+                        Instant.ofEpochSecond(at)),
+                new Gateway.Gave("rfnd_EXAMPLE0002", "pay_EXAMPLE0007", new BigDecimal("25.00"),
+                        Gateway.Sending.PENDING, Instant.ofEpochSecond(at)));
+        // only money that reached the bank
+        assertThat(day.settlements()).containsExactly(new Gateway.Settled("setl_EXAMPLE0001",
+                new BigDecimal("9800.00"), new BigDecimal("200.00"), Instant.ofEpochSecond(at)));
+        assertThat(came).extracting(Came::request).containsExactly("GET /v1/payments" + times + "0",
+                "GET /v1/payments" + times + "100", "GET /v1/refunds" + times + "0",
+                "GET /v1/settlements" + times + "0");
+
+        // a list it cannot read is no match at all
+        answers.put("GET /v1/settlements" + times + "0", new Answer(502, "{}"));
+        assertThatThrownBy(() -> razorpay.day(from, to)).isInstanceOf(Gateway.Trouble.class)
+                .satisfies(e -> assertThat(((Gateway.Trouble) e).status()).isEqualTo(502));
+    }
+
+    @Test
     void whatRazorpayTellsIsBelievedOnlyWhenSigned() {
         var payments = mock(Payments.class);
         var mvc = hooks(razorpay(HOOK_SECRET), HOOK_SECRET, payments);
