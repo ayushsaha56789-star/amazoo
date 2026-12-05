@@ -5,7 +5,10 @@ import {
   writeResponseToNodeResponse,
 } from '@angular/ssr/node';
 import express from 'express';
+import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
+
+import { policy, withNonce } from './page-nonce';
 
 const files = join(import.meta.dirname, '../browser');
 /** The name of a built file changes with what is in it, so it can be kept for a year. */
@@ -35,12 +38,23 @@ app.use(
   }),
 );
 
-// a page holds the delivery day of one person, so nothing in between may keep it
+// a page holds the delivery day of one person, so nothing in between may keep it; and its scripts run only with the
+// nonce of this one answer (page-nonce.ts)
 app.use((req, res, next) => {
   res.set('Cache-Control', 'private, no-cache');
   angular
     .handle(req)
-    .then((page) => (page ? writeResponseToNodeResponse(page, res) : next()))
+    .then(async (page) => {
+      if (!page) return next();
+      const nonce = randomBytes(16).toString('base64');
+      res.set('Content-Security-Policy', policy(nonce));
+      if (!page.headers.get('content-type')?.startsWith('text/html')) return writeResponseToNodeResponse(page, res);
+      const headers = new Headers(page.headers);
+      headers.delete('content-length');
+      const html = withNonce(await page.text(), nonce);
+      const { status, statusText } = page;
+      return writeResponseToNodeResponse(new Response(html, { status, statusText, headers }), res);
+    })
     .catch(next);
 });
 

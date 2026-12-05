@@ -50,10 +50,13 @@
 
 {$ADMIN_ADDRESS} {
 	import private
+	# the admin runs only its own files, and no script written inside its page: so a script that somebody got into the
+	# words of a page does not run (the same as in infra/local/start.mjs; the shop's own is in its server.ts)
 	header {
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		Referrer-Policy no-referrer
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	}
 	# the staff send photos and films of products (spring.servlet.multipart); the server keeps smaller limits for the
 	# rest (BodyLimit)

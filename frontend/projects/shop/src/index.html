@@ -13,6 +13,8 @@
     <script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.style.colorScheme=t}catch(e){}</script>
   </head>
   <body>
-    <shop-root></shop-root>
+    <!-- the build gives each script and style of the page this nonce, and the server gives every answer its own nonce
+         in its place: a script without it does not run (page-nonce.ts) -->
+    <shop-root ngCspNonce="PAGE_NONCE"></shop-root>
   </body>
 </html>

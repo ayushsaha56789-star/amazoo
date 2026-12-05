@@ -203,6 +203,20 @@ const TYPES = {
   '.json': 'application/json',
 };
 
+/**
+ * What the admin may load and run: only its own files, as on the server (infra/server/Caddyfile). It has no script
+ * written inside its page, so a script that somebody got into the words of a page does not run.
+ */
+const ADMIN_POLICY = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
 /** A website made of files. Addresses that are no file get the first page. */
 function filesOf(folder) {
   return (req, res) => {
@@ -215,6 +229,7 @@ function filesOf(folder) {
       'cache-control': /-[A-Z0-9]{8}\.\w+$/.test(file) ? 'public, max-age=31536000, immutable' : 'no-cache',
       'x-content-type-options': 'nosniff',
       'x-frame-options': 'DENY',
+      'content-security-policy': ADMIN_POLICY,
     });
     createReadStream(file).pipe(res);
   };

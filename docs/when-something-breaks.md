@@ -146,6 +146,14 @@ Whoever types codes knows the password. So when such a wait begins, the person a
 - **Pages tell the server** at `POST /api/shop/page-error`, which anyone may use without signing in. That is why it
   takes so little, and so few (see above). Only a request from inside the shop's own server may say that a failure
   happened while the server made the page.
+- **Pages run only their own scripts.** The shop and the admin tell the browser what a page may load and run (the
+  header `Content-Security-Policy`): only the shop's own files, and in the shop also the scripts that the build wrote
+  into the page, which carry a new code (a nonce) with every answer. A script that somebody got into the words of a
+  page, such as the name of a product or an address, therefore does not run. The rules are in
+  `frontend/projects/shop/src/page-nonce.ts` for the shop, and in `infra/server/Caddyfile` and `infra/local/start.mjs`
+  for the admin, which keeps no script inside its page at all. If a page stays empty or a button does nothing after a
+  change, the browser's console (F12) says "Refused to …" and names the rule that stopped it; the browser tests fail
+  the same way.
 - **The limits against misuse** are in the code: `NEW_FROM_ONE_PLACE`, `NEW_FROM_AROUND` and `NEW_IN_ALL` in
   `backend/src/main/java/app/shop/storefront/Shoppers.java`; `MISSED_FROM_ONE_PLACE`, `MISSED_FROM_AROUND` and
   `MISSED_IN_ALL` in `StorefrontController.java` next to it; `FROM_SHOPPERS` and `FROM_STAFF` in

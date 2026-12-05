@@ -23,6 +23,11 @@ public class Settings {
 
     private final JdbcClient jdbc;
     private final Clock clock;
+    /** Marks the request that changes settings, until its change is saved or undone. */
+    private final Object changing = new Object();
+    private final Object lock = new Object();
+    /** How many changes were saved or undone: values read before one of them are not kept after it. */
+    private long done;
     private volatile @Nullable Snapshot snapshot;
 
     private record Snapshot(Map<String, String> values, Instant until) {}
@@ -96,8 +101,9 @@ public class Settings {
     }
 
     /**
-     * Changes settings that exist. This server reads them again at once, and again when the change is saved or undone,
-     * so that no request keeps the old values, or values that were never saved, for long.
+     * Changes settings that exist. From then on the request that changes them reads them from the database, its change
+     * included, and keeps them for nobody else. The other requests go on with the values saved before, and read them
+     * again as soon as the change is saved or undone.
      */
     @Transactional
     public void change(Map<String, String> changed) {
@@ -108,13 +114,16 @@ public class Settings {
                 throw new IllegalArgumentException("There is no setting " + key);
             }
         });
-        snapshot = null;
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                snapshot = null;
-            }
-        });
+        if (!TransactionSynchronizationManager.hasResource(changing)) {
+            TransactionSynchronizationManager.bindResource(changing, Boolean.TRUE);
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    TransactionSynchronizationManager.unbindResourceIfPossible(changing);
+                    forget();
+                }
+            });
+        }
     }
 
     /** Sentences the home page offers to try. */
@@ -135,16 +144,40 @@ public class Settings {
     }
 
     private Map<String, String> values() {
-        var s = snapshot;
-        var now = clock.instant();
-        if (s == null || now.isAfter(s.until)) {
-            var read = new HashMap<String, String>();
-            jdbc.sql("select key, value from shop_setting").query(rs -> {
-                read.put(rs.getString("key"), rs.getString("value"));
-            });
-            s = new Snapshot(Map.copyOf(read), now.plus(FRESH));
-            snapshot = s;
+        if (TransactionSynchronizationManager.hasResource(changing)) {
+            return read();
         }
-        return s.values;
+        var s = snapshot;
+        if (s != null && !clock.instant().isAfter(s.until)) {
+            return s.values;
+        }
+        long before;
+        synchronized (lock) {
+            before = done;
+        }
+        var values = read();
+        var until = clock.instant().plus(FRESH);
+        synchronized (lock) {
+            // a change saved or undone meanwhile may have come after the reading, so the next request reads again
+            if (done == before) {
+                snapshot = new Snapshot(values, until);
+            }
+        }
+        return values;
+    }
+
+    private Map<String, String> read() {
+        var read = new HashMap<String, String>();
+        jdbc.sql("select key, value from shop_setting").query(rs -> {
+            read.put(rs.getString("key"), rs.getString("value"));
+        });
+        return Map.copyOf(read);
+    }
+
+    private void forget() {
+        synchronized (lock) {
+            done++;
+            snapshot = null;
+        }
     }
 }

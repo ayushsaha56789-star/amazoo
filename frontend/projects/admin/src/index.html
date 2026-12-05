@@ -9,8 +9,9 @@
     <meta name="theme-color" content="#f7f3ec" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0e1116" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
-    <!-- light or dark, as chosen on this device, before the first paint -->
-    <script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.style.colorScheme=t}catch(e){}</script>
+    <!-- light or dark, as chosen on this device, before the first paint; a file of its own, as the admin runs no
+         script written inside its page (Content-Security-Policy) -->
+    <script src="theme.js"></script>
   </head>
   <body>
     <admin-root></admin-root>
