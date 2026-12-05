@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Meta } from '@angular/platform-browser';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { type Colour, Icon, isZero, Messages, type ProductPage, Rupees } from 'ui';
 
 import { TellMe } from '../alerts/tell-me';
@@ -26,13 +26,14 @@ import { Missing } from '../pages/missing';
 import { Heart } from '../wishlist/heart';
 import { Chart } from './chart';
 import { Gallery } from './gallery';
+import { Moving } from './moving';
 import { PinBox } from './pin-box';
 
 const TODAY = makeStateKey<string>('today');
 
 @Component({
   selector: 'shop-product',
-  imports: [RouterLink, Icon, Rupees, Missing, Chart, Gallery, PinBox, Counter, Heart, TellMe],
+  imports: [Icon, Rupees, Missing, Chart, Gallery, Moving, PinBox, Counter, Heart, TellMe],
   templateUrl: './product.html',
   styleUrl: './product.css',
 })

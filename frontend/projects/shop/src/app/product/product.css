@@ -17,26 +17,12 @@
   position: sticky;
   top: calc(var(--head) + 16px + env(safe-area-inset-top, 0px));
 }
-.watch {
-  position: absolute;
-  z-index: 2;
-  left: 12px;
-  bottom: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 18px 0 14px;
-  border-radius: var(--round);
-  background: #fff;
-  color: #0a0a0a;
-  font-weight: 600;
-  text-decoration: none;
-  box-shadow: 0 6px 20px -6px rgb(0 0 0 / 0.3);
-}
-.watch:focus-visible {
-  outline-color: #0a0a0a;
-  box-shadow: 0 0 0 6px #fff;
+/* the photos and the video side by side, both as high: the photo is 1 wide for 0.96 high, the video 9 for 16 */
+.pic.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.54fr);
+  gap: 12px;
+  align-items: start;
 }
 .info {
   display: grid;
@@ -174,12 +160,15 @@
 }
 
 @media (hover: hover) {
-  .watch:hover {
-    background: #e8e8e8;
-  }
   .sw button:hover,
   .sz button:hover:not([aria-pressed='true']) {
     background: var(--s3);
+  }
+}
+/* on a wide screen the photos and the video get more room, so that the photo stays big */
+@media (min-width: 1024px) {
+  .prod.two {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
   }
 }
 @media (max-width: 640px) {
@@ -190,5 +179,11 @@
   .pic {
     position: relative;
     top: 0;
+  }
+  /* on a phone the photo is a little higher than wide, so that the video next to it is not too small */
+  .pic.two {
+    --shape-phone: 1 / 1.05;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.59fr);
+    gap: 8px;
   }
 }

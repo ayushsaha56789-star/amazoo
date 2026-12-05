@@ -1,16 +1,13 @@
 @if (page(); as p) {
   <div class="in">
     <a class="back" href="/" (click)="back($event)"><ui-icon name="back" />Back to the shop</a>
-    <div class="prod">
-      <div class="pic">
+    <div class="prod" [class.two]="p.videos.length > 0">
+      <div class="pic" [class.two]="p.videos.length > 0">
         @if (chosen(); as c) {
-          <shop-gallery [colour]="c" [turned]="turned()">
-            @if (p.videos[0]; as film) {
-              <a class="watch" [routerLink]="['/videos', p.slug]">
-                <ui-icon name="start" />Watch it move<span class="unseen">, video of {{ film.seconds }} seconds</span>
-              </a>
-            }
-          </shop-gallery>
+          <shop-gallery [colour]="c" [turned]="turned()" />
+        }
+        @if (p.videos[0]; as film) {
+          <shop-moving [clip]="film" [slug]="p.slug" [name]="p.name" />
         }
       </div>
       <div class="info">

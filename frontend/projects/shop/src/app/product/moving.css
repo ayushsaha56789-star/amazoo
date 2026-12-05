@@ -1,0 +1,69 @@
+:host {
+  position: relative;
+  display: block;
+  container-type: inline-size;
+}
+/* 9 wide for 16 high, and never higher than the photo next to it */
+.frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  max-height: 72svh;
+  border-radius: var(--radius-l);
+  overflow: hidden;
+  background: var(--s3);
+  cursor: pointer;
+}
+.ib {
+  position: absolute;
+  z-index: 1;
+  right: 10px;
+  top: 10px;
+  background: #fff;
+  color: #0a0a0a;
+}
+.watch {
+  position: absolute;
+  z-index: 1;
+  left: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px 0 14px;
+  border-radius: var(--round);
+  background: #fff;
+  color: #0a0a0a;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: 0 6px 20px -6px rgb(0 0 0 / 0.3);
+}
+.ib:focus-visible,
+.watch:focus-visible {
+  outline-color: #0a0a0a;
+  box-shadow: 0 0 0 6px #fff;
+}
+/* a narrow video keeps only the sign of its link: the words are still there for those who listen */
+@container (max-width: 199px) {
+  .watch {
+    width: 48px;
+    padding: 0;
+    justify-content: center;
+  }
+  .say {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (hover: hover) {
+  .ib:hover,
+  .watch:hover {
+    background: #e8e8e8;
+  }
+}

@@ -88,6 +88,6 @@
 }
 @media (max-width: 640px) {
   .field {
-    aspect-ratio: 1 / 0.8;
+    aspect-ratio: var(--shape-phone, 1 / 0.8);
   }
 }

@@ -29,7 +29,6 @@ import { calm, type Colour, Photo } from 'ui';
           </div>
         }
       </div>
-      <ng-content />
     </div>
     @if (colour().pictures.length > 1) {
       <div class="thumbs" role="group" aria-label="Choose a photo">
