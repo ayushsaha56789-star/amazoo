@@ -91,7 +91,7 @@ class ShopDetailsDesk {
             }
         }
         if (!Invoices.PREFIX.matcher(prefix).matches()) {
-            throw new Refused("invoicePrefix", "Please write 1 to 4 capital letters or digits, such as AZ.");
+            throw new Refused("invoicePrefix", "Please write 1 to 3 capital letters or digits, such as AZ.");
         }
         var before = details();
         var changes = new ArrayList<Change>();

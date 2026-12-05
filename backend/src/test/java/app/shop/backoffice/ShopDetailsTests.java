@@ -105,9 +105,12 @@ class ShopDetailsTests {
         assertThat(owner.refused(PUT, "/shop-details", details("Zq Traders", " \n ", KARNATAKA, "AZ"), "address"))
                 .startsWith("A tax invoice gives the address of the seller");
         assertThat(owner.refused(PUT, "/shop-details", details("", "", "", "AZ/1"), "invoicePrefix"))
-                .isEqualTo("Please write 1 to 4 capital letters or digits, such as AZ.");
+                .isEqualTo("Please write 1 to 3 capital letters or digits, such as AZ.");
         assertThat(owner.refused(PUT, "/shop-details", details("", "", "", ""), "invoicePrefix"))
-                .isEqualTo("Please write 1 to 4 capital letters or digits, such as AZ.");
+                .isEqualTo("Please write 1 to 3 capital letters or digits, such as AZ.");
+        // four would make a number of 17 letters: ABCD/26-27/000001
+        assertThat(owner.refused(PUT, "/shop-details", details("", "", "", "ABCD"), "invoicePrefix"))
+                .isEqualTo("Please write 1 to 3 capital letters or digits, such as AZ.");
 
         // without a GSTIN the invoices name the shop, so nothing else is needed
         var plain = owner.put("/shop-details", details("", "", "", "AZ"));

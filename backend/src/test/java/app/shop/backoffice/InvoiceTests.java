@@ -53,7 +53,7 @@ class InvoiceTests {
 
     private static final String MUG = "chai-mug-320-ml";
     private static final Pattern ORDER_CODE = Pattern.compile("(\\d{6}) is your .+ code to confirm your order\\..*");
-    private static final Pattern NUMBER = Pattern.compile("AZ/(\\d{2}-\\d{2})/(\\d{6})");
+    private static final Pattern NUMBER = Pattern.compile("([A-Z0-9]{1,3})/(\\d{2}-\\d{2})/(\\d{6})");
     private static final String KARNATAKA = "29ABCDE1234F1Z5";
 
     @Autowired
@@ -103,8 +103,9 @@ class InvoiceTests {
             var b = NUMBER.matcher(two);
             assertThat(a.matches()).as(one).isTrue();
             assertThat(b.matches()).as(two).isTrue();
-            assertThat(a.group(1)).isEqualTo(Invoices.year(Instant.now()));
-            assertThat(Integer.parseInt(b.group(2))).isEqualTo(Integer.parseInt(a.group(2)) + 1);
+            assertThat(a.group(1)).isEqualTo("AZ");
+            assertThat(a.group(2)).isEqualTo(Invoices.year(Instant.now()));
+            assertThat(Integer.parseInt(b.group(3))).isEqualTo(Integer.parseInt(a.group(3)) + 1);
             assertThat(packer.get("/orders/" + first).get("invoice").asString()).isEqualTo(one);
 
             // the shopper sees it on the order and in the list, and downloads it
@@ -238,9 +239,12 @@ class InvoiceTests {
             assertThat(packer.refused(HttpMethod.GET, "/orders/" + cancelled + "/label", null, "step"))
                     .isEqualTo("This order was cancelled, so its parcel is not sent.");
 
-            // the next one takes the next number, with the seller of its own day
+            // the next one takes the next number, with the seller of its own day; the longest start of a number
+            // still makes one of the 16 letters the law allows, and the numbers of the year go on
+            settings.change(Map.of("invoice.prefix", "ABC"));
             var next = shopper.buy(mug, 1, phone(), "Karnataka");
             var after = packer.post("/orders/" + next + "/packed", Map.of()).get("invoice").asString();
+            assertThat(after).startsWith("ABC/").hasSize(16);
             assertThat(serial(after)).isEqualTo(serial(made) + 1);
             assertThat(text(shopper.file(shopper.invoice(next)))).contains("Second Name Traders");
         }));
@@ -311,7 +315,7 @@ class InvoiceTests {
     private static int serial(String number) {
         var m = NUMBER.matcher(number);
         assertThat(m.matches()).as(number).isTrue();
-        return Integer.parseInt(m.group(2));
+        return Integer.parseInt(m.group(3));
     }
 
     private static String text(byte[] pdf) {

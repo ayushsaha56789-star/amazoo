@@ -81,9 +81,9 @@ const API = '/api/admin/shop-details';
           <admin-field
             label="Invoice numbers start with"
             name="invoicePrefix"
-            hint="1 to 4 capital letters or digits, such as AZ for AZ/26-27/000001. Change it only with your accountant, best on 1 April, when a new financial year starts."
+            hint="1 to 3 capital letters or digits, such as AZ for AZ/26-27/000001. Change it only with your accountant, best on 1 April, when a new financial year starts."
             [value]="d.invoicePrefix"
-            [maxlength]="4"
+            [maxlength]="3"
             [plain]="true"
             [error]="form.at('invoicePrefix')"
           />

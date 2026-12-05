@@ -44,8 +44,11 @@ import org.springframework.stereotype.Service;
 @Service
 public class Invoices {
 
-    /** The start of every invoice number: one to four capital letters or digits, so that a number has at most 16. */
-    public static final Pattern PREFIX = Pattern.compile("[A-Z0-9]{1,4}");
+    /**
+     * The start of every invoice number: one to three capital letters or digits, so that a number has at most the 16
+     * letters the law allows: ABC/26-27/000001.
+     */
+    public static final Pattern PREFIX = Pattern.compile("[A-Z0-9]{1,3}");
 
     /** A GSTIN: the two digits of the state, then 13 capital letters and digits. */
     public static final Pattern GSTIN = Pattern.compile("[0-9]{2}[0-9A-Z]{13}");
@@ -118,7 +121,7 @@ public class Invoices {
     public record Bill(Invoice invoice, Order order, Split split, String placeOfSupply, List<Row> rows, Totals totals) {}
 
     /** The HSN code and GST rate a thing had when its order was packed. */
-    private record Tax(String hsn, @Nullable BigDecimal rate) {}
+    record Tax(String hsn, @Nullable BigDecimal rate) {}
 
     private final JdbcClient jdbc;
     private final Settings settings;
@@ -236,33 +239,68 @@ public class Invoices {
     }
 
     private Bill bill(Invoice invoice, Order order) {
-        var taxes = jdbc.sql("select hsn, gst_rate from order_item where order_id = :order order by position")
-                .param("order", order.id())
-                .query((rs, n) -> new Tax(rs.getString("hsn"), rs.getBigDecimal("gst_rate")))
-                .list();
-        var state = order.address().state();
-        var code = States.gstCode(state);
-        var split = split(invoice.seller(), code.orElse(null));
+        var taxes = taxes(order.id());
+        var split = splitFor(invoice.seller(), order);
         var rows = new ArrayList<Row>();
-        @Nullable BigDecimal highest = null;
         for (int i = 0; i < order.lines().size(); i++) {
             var line = order.lines().get(i);
-            var tax = i < taxes.size() ? taxes.get(i) : new Tax("", null);
-            var detail = String.join(", ", Stream.of(line.colour(), line.size())
-                    .filter(s -> !s.isEmpty()).toList());
+            var tax = tax(taxes, i);
             var amount = line.price().multiply(BigDecimal.valueOf(line.quantity()));
-            rows.add(row(split, line.name(), detail, tax.hsn(), line.quantity(), line.price(), amount, tax.rate()));
+            rows.add(row(split, line.name(), detail(line), tax.hsn(), line.quantity(), line.price(), amount, tax.rate()));
+        }
+        if (order.delivery().signum() > 0) {
+            rows.add(row(split, "Delivery", "", "", 1, order.delivery(), order.delivery(), highest(taxes)));
+        }
+        return new Bill(invoice, order, split, placeOfSupply(order), List.copyOf(rows), totals(rows));
+    }
+
+    /** The HSN code and GST rate of each thing of an order, in its order, as they were when its invoice was made. */
+    List<Tax> taxes(long orderId) {
+        return jdbc.sql("select hsn, gst_rate from order_item where order_id = :order order by position")
+                .param("order", orderId)
+                .query((rs, n) -> new Tax(rs.getString("hsn"), rs.getBigDecimal("gst_rate")))
+                .list();
+    }
+
+    /** The tax of the thing at this place of an order. */
+    static Tax tax(List<Tax> taxes, int position) {
+        return position < taxes.size() ? taxes.get(position) : new Tax("", null);
+    }
+
+    /**
+     * The highest GST rate of the things of an order, at which its delivery is taxed as part of their supply; null when
+     * none has one.
+     */
+    static @Nullable BigDecimal highest(List<Tax> taxes) {
+        @Nullable BigDecimal highest = null;
+        for (var tax : taxes) {
             if (tax.rate() != null && (highest == null || tax.rate().compareTo(highest) > 0)) {
                 highest = tax.rate();
             }
         }
-        if (order.delivery().signum() > 0) {
-            rows.add(row(split, "Delivery", "", "", 1, order.delivery(), order.delivery(), highest));
-        }
-        var totals = new Totals(sum(rows, Row::taxable), sum(rows, Row::central), sum(rows, Row::state),
+        return highest;
+    }
+
+    /** A thing's colour and size, as "Red, M"; empty when it has neither. */
+    static String detail(Orders.Line line) {
+        return String.join(", ", Stream.of(line.colour(), line.size()).filter(s -> !s.isEmpty()).toList());
+    }
+
+    /** How the tax of an order from this seller is split, by the state its parcel goes to. */
+    static Split splitFor(Seller seller, Order order) {
+        return split(seller, States.gstCode(order.address().state()).orElse(null));
+    }
+
+    /** Where an order's parcel goes, as a paper of tax names it: "Karnataka (29)". */
+    static String placeOfSupply(Order order) {
+        var state = order.address().state();
+        return States.gstCode(state).map(c -> state + " (" + c + ")").orElse(state);
+    }
+
+    /** The sums of these rows. */
+    static Totals totals(List<Row> rows) {
+        return new Totals(sum(rows, Row::taxable), sum(rows, Row::central), sum(rows, Row::state),
                 sum(rows, Row::integrated), sum(rows, Row::amount));
-        return new Bill(invoice, order, split, code.map(c -> state + " (" + c + ")").orElse(state), List.copyOf(rows),
-                totals);
     }
 
     /** How the tax of a parcel from this seller to a state with this GST code is split. */

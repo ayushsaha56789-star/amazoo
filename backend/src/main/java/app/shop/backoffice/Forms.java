@@ -167,7 +167,7 @@ final class Forms {
             @NotNull @Size(max = 300, message = "At most 300 letters.") String address,
             @NotNull @Size(max = 30, message = "A GSTIN has 15 letters and digits.") String gstin,
             @NotNull @Size(max = 300, message = "At most 300 letters.") String returnAddress,
-            @NotNull @Size(max = 10, message = "Please write 1 to 4 capital letters or digits, such as AZ.") String invoicePrefix) {}
+            @NotNull @Size(max = 10, message = "Please write 1 to 3 capital letters or digits, such as AZ.") String invoicePrefix) {}
 
     /**
      * How shoppers reach a person, as the help page shows it: customer care, and the grievance officer that the
