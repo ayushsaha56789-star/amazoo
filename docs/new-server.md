@@ -177,6 +177,9 @@ sudo bash /srv/amazoo/infra/server/setup-vps.sh --check
 Each line starts with `ok` or `NO`, and the last one says `All is well.` or how many things to look at. A `NO` line
 says what is wrong, and where to look.
 
+Before the shop opens, a load test shows how fast the server answers many shoppers at once: "On the server" in
+[load-test.md](load-test.md).
+
 ## IPv6
 
 Many phones in India reach the shop over IPv6. Two things must work.
