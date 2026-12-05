@@ -111,6 +111,9 @@ class ShopDetailsTests {
         // four would make a number of 17 letters: ABCD/26-27/000001
         assertThat(owner.refused(PUT, "/shop-details", details("", "", "", "ABCD"), "invoicePrefix"))
                 .isEqualTo("Please write 1 to 3 capital letters or digits, such as AZ.");
+        // the credit notes have that one: an invoice and a credit note never share a number
+        assertThat(owner.refused(PUT, "/shop-details", details("", "", "", " cn "), "invoicePrefix"))
+                .isEqualTo("Credit notes start with CN, so invoices may not. Please write other letters, such as AZ.");
 
         // without a GSTIN the invoices name the shop, so nothing else is needed
         var plain = owner.put("/shop-details", details("", "", "", "AZ"));

@@ -157,6 +157,24 @@
         "required" : [ "fine" ],
         "type" : "object"
       },
+      "CallAnswer" : {
+        "properties" : {
+          "yes" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "yes" ],
+        "type" : "object"
+      },
+      "CallFirst" : {
+        "properties" : {
+          "saidYes" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "CancelNote" : {
         "properties" : {
           "at" : {
@@ -1150,6 +1168,9 @@
             "format" : "date",
             "type" : "string"
           },
+          "call" : {
+            "$ref" : "#/components/schemas/CallFirst"
+          },
           "cameBack" : {
             "$ref" : "#/components/schemas/ParcelBack"
           },
@@ -1209,6 +1230,9 @@
             "format" : "date",
             "type" : "string"
           },
+          "call" : {
+            "type" : "boolean"
+          },
           "city" : {
             "type" : "string"
           },
@@ -1244,7 +1268,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "arrivesOn", "city", "confirmedAt", "name", "number", "phone", "pin", "refusals", "status", "things", "total" ],
+        "required" : [ "arrivesOn", "call", "city", "confirmedAt", "name", "number", "phone", "pin", "refusals", "status", "things", "total" ],
         "type" : "object"
       },
       "DispatchStep" : {
@@ -2939,6 +2963,9 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "creditNote" : {
+            "type" : "string"
+          },
           "delivery" : {
             "type" : "string"
           },
@@ -3047,6 +3074,9 @@
         "properties" : {
           "canWithdraw" : {
             "type" : "boolean"
+          },
+          "creditNote" : {
+            "type" : "string"
           },
           "money" : {
             "type" : "string"
@@ -4733,6 +4763,42 @@
         "tags" : [ "dispatch-controller" ]
       }
     },
+    "/api/admin/orders/{number}/call" : {
+      "post" : {
+        "operationId" : "call",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CallAnswer"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DispatchOrder"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "dispatch-controller" ]
+      }
+    },
     "/api/admin/orders/{number}/cancel" : {
       "post" : {
         "operationId" : "cancel_1",
@@ -5726,6 +5792,33 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ReturnCase"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "returns-controller" ]
+      }
+    },
+    "/api/admin/returns/{number}/credit-note" : {
+      "get" : {
+        "operationId" : "creditNote_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/pdf" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
                 }
               }
             },
@@ -7170,6 +7263,33 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/Placed"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "order-controller" ]
+      }
+    },
+    "/api/shop/orders/{number}/credit-note" : {
+      "get" : {
+        "operationId" : "creditNote",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "number",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/pdf" : {
+                "schema" : {
+                  "format" : "byte",
+                  "type" : "string"
                 }
               }
             },

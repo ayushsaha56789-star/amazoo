@@ -7,15 +7,18 @@ import app.shop.backoffice.DispatchController.DispatchLine;
 import app.shop.backoffice.DispatchController.HandOver;
 import app.shop.backoffice.DispatchController.Handed;
 import app.shop.backoffice.DispatchController.ShipTo;
+import app.shop.backoffice.DispatchDesk.Paper;
 import app.shop.backoffice.ReturnsController.PayeeDetails;
 import app.shop.backoffice.ReturnsController.ReturnCase;
 import app.shop.backoffice.ReturnsController.ReturnCount;
 import app.shop.backoffice.ReturnsController.ReturnList;
 import app.shop.backoffice.ReturnsController.ReturnRow;
+import app.shop.orders.CreditNotes;
 import app.shop.orders.Orders;
 import app.shop.orders.Returns;
 import app.shop.orders.Returns.Return;
 import app.shop.orders.Returns.Went;
+import app.shop.papers.Papers;
 import app.shop.platform.NotFound;
 import app.shop.platform.Refused;
 import app.shop.staff.ActivityLog;
@@ -24,7 +27,10 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** The steps of a return. A step that moved it is written to the activity log of its order, and so is a look at where its money goes. */
+/**
+ * The steps of a return. A step that moved it is written to the activity log of its order, and so is a look at where its
+ * money goes. Once its money is sent, a return has its credit note, to print.
+ */
 @Service
 class ReturnsDesk {
 
@@ -33,11 +39,15 @@ class ReturnsDesk {
 
     private final Returns returns;
     private final Orders orders;
+    private final CreditNotes creditNotes;
+    private final Papers papers;
     private final ActivityLog log;
 
-    ReturnsDesk(Returns returns, Orders orders, ActivityLog log) {
+    ReturnsDesk(Returns returns, Orders orders, CreditNotes creditNotes, Papers papers, ActivityLog log) {
         this.returns = returns;
         this.orders = orders;
+        this.creditNotes = creditNotes;
+        this.papers = papers;
         this.log = log;
     }
 
@@ -55,6 +65,14 @@ class ReturnsDesk {
     ReturnCase one(String number) {
         var r = returns.ofNumber(number(number)).orElseThrow(() -> new NotFound(MISSING));
         return view(r, orders.withNumber(r.number()).orElseThrow());
+    }
+
+    /** The credit note of a return, made when its money was sent: it lowers the invoice of its order. */
+    Paper creditNote(String number) {
+        var r = returns.ofNumber(number(number)).orElseThrow(() -> new NotFound(MISSING));
+        var note = creditNotes.note(r, orders.withNumber(r.number()).orElseThrow()).orElseThrow(
+                () -> new NotFound("This return has no credit note yet. It gets one when its money is sent."));
+        return new Paper("credit-note-" + note.note().fileName() + ".pdf", papers.creditNote(note));
     }
 
     @Transactional
@@ -133,11 +151,11 @@ class ReturnsDesk {
         }
     }
 
-    private static ReturnCase view(Went went) {
+    private ReturnCase view(Went went) {
         return view(went.back(), went.order());
     }
 
-    private static ReturnCase view(Return r, Orders.Order o) {
+    private ReturnCase view(Return r, Orders.Order o) {
         var a = r.from();
         var things = r.items().stream().map(i -> {
             var l = o.lines().get(i.position());
@@ -152,7 +170,8 @@ class ReturnsDesk {
                 o.delivery().signum() > 0 ? Phrases.rupees(o.delivery()) : null, r.refundTo(), r.sentTo(),
                 p == null ? null : new Handed(p.courier(), p.tracking(), p.link(), p.at()),
                 r.refusedBecause().isEmpty() ? null : r.refusedBecause(), f == null ? null : f.reference(),
-                f == null ? null : f.by(), f == null ? null : f.at(), r.askedAt(), r.receivedAt(), r.closedAt());
+                f == null ? null : f.by(), f == null ? null : f.at(), r.askedAt(), r.receivedAt(), r.closedAt(),
+                creditNotes.of(r.id()).map(CreditNotes.CreditNote::number).orElse(null));
     }
 
     private static String tidy(String text) {

@@ -255,13 +255,15 @@ public class Returns {
     private final Orders orders;
     private final Stock stock;
     private final OrderTexts texts;
+    private final CreditNotes creditNotes;
     private final Clock clock;
 
-    Returns(JdbcClient jdbc, Orders orders, Stock stock, OrderTexts texts, Clock clock) {
+    Returns(JdbcClient jdbc, Orders orders, Stock stock, OrderTexts texts, CreditNotes creditNotes, Clock clock) {
         this.jdbc = jdbc;
         this.orders = orders;
         this.stock = stock;
         this.texts = texts;
+        this.creditNotes = creditNotes;
         this.clock = clock;
     }
 
@@ -577,7 +579,8 @@ public class Returns {
 
     /**
      * The money was sent, with this reference of the bank (UTR); who sent it is "staff". From now on only the masked
-     * account is kept. "reference" comes tidied: capitals, no spaces.
+     * account is kept. "reference" comes tidied: capitals, no spaces. The return gets its credit note in the same
+     * transaction, when its order has an invoice.
      */
     @Transactional
     public Went refund(long number, String reference, long staff) {
@@ -613,6 +616,8 @@ public class Returns {
                 .update();
         close(r, State.REFUNDED, "");
         var now = read(r.id());
+        // Whatever else closes a return as refunded, such as money given back online, makes its credit note too.
+        creditNotes.issue(now, order);
         texts.refunded(order, now);
         return new Went(now, order, true);
     }

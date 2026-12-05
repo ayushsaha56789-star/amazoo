@@ -11,18 +11,22 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
 
+import app.shop.orders.CreditNotes.Note;
 import app.shop.orders.Invoices.Bill;
 import app.shop.orders.Invoices.Row;
+import app.shop.orders.Invoices.Seller;
 import app.shop.orders.Invoices.Split;
+import app.shop.orders.Invoices.Totals;
+import app.shop.orders.Orders.Order;
 import app.shop.platform.Rupees;
 
 import org.jspecify.annotations.Nullable;
 
 /**
- * An invoice on A4 pages. At the top the shop and the seller, their names as large as each other, and the number and
- * the days; then who it is billed and delivered to, the place of supply and how it is paid; then a row for each thing
- * and one for the delivery, with the tax of each; then the sums and the total in words. A long order goes on over more
- * pages, each with the heads of the columns again and its number at the foot.
+ * An invoice or a credit note on A4 pages. At the top the shop and the seller, their names as large as each other, and
+ * the number and the days; then whom it is for, the place of supply and the other facts of it; then a row for each
+ * thing and one for the delivery, with the tax of each; then the sums and the total in words. A long one goes on over
+ * more pages, each with the heads of the columns again and its number at the foot.
  */
 final class InvoicePaper {
 
@@ -44,20 +48,94 @@ final class InvoicePaper {
     /** A row and its place in the list; the delivery has none. */
     private record Numbered(int place, Row row) {}
 
+    /** A fact of a paper, as "Invoice number" and "AZ/26-27/000001". */
+    record Fact(String name, String value) {}
+
+    /** A word in red under the facts, such as CANCELLED, and the words under it. */
+    record Stamp(String word, String under) {}
+
+    /**
+     * What a paper says, in the words of its layout: its title and number; the seller as it names them; the order,
+     * whose address it is for, under the words "to"; the facts under its title and those beside the address; its rows,
+     * of which the first "things" are numbered; their sums; and the notes at its foot.
+     */
+    record Doc(String title, String number, Seller seller, Order order, Split split, List<Fact> facts,
+            @Nullable Stamp stamp, String to, List<Fact> beside, List<Row> rows, int things, Totals totals,
+            List<String> notes) {
+
+        /** With the GST in each price: in its columns and its sums. */
+        boolean taxed() {
+            return split != Split.NONE;
+        }
+    }
+
     private final Sheet sheet;
-    private final Bill bill;
+    private final Doc doc;
     private final String shop;
     private final float left = MARGIN;
     private final float right;
     private final List<Column> columns;
     private float y;
 
-    InvoicePaper(Sheet sheet, Bill bill, String shop) {
+    InvoicePaper(Sheet sheet, Doc doc, String shop) {
         this.sheet = sheet;
-        this.bill = bill;
+        this.doc = doc;
         this.shop = shop;
         this.right = sheet.width() - MARGIN;
-        this.columns = columns(bill.split(), right - left);
+        this.columns = columns(doc.split(), right - left);
+    }
+
+    /** What an invoice says. Cancelled, it has the stamp, and a note that says why nothing is to be paid. */
+    static Doc of(Bill bill) {
+        var invoice = bill.invoice();
+        var order = bill.order();
+        var placed = order.confirmedAt() == null ? order.placedAt() : order.confirmedAt();
+        var facts = List.of(new Fact("Invoice number", invoice.number()),
+                new Fact("Invoice date", day(invoice.issuedAt())), new Fact("Order number", order.shown()),
+                new Fact("Order date", day(placed)));
+        var beside = new ArrayList<Fact>();
+        beside.add(new Fact("Place of supply", bill.placeOfSupply()));
+        beside.add(new Fact("Paid by", "Cash on delivery"));
+        if (invoice.taxed()) {
+            beside.add(new Fact("Tax payable on reverse charge", "No"));
+        }
+        var notes = new ArrayList<String>();
+        var cancelled = invoice.cancelledAt();
+        if (cancelled != null) {
+            notes.add("This invoice was cancelled on " + day(cancelled) + (order.status().undelivered()
+                    ? ": the parcel was not delivered and came back to the shop, and nothing is to be paid."
+                    : ": the order was cancelled before it left the shop, and nothing is to be paid."));
+        }
+        if (invoice.taxed()) {
+            notes.add("The prices include GST.");
+        }
+        notes.add("This invoice is made by computer and needs no signature.");
+        return new Doc(title(bill), invoice.number(), invoice.seller(), order, bill.split(), facts,
+                cancelled == null ? null : new Stamp("CANCELLED", "on " + day(cancelled)), "Billed and delivered to",
+                List.copyOf(beside), bill.rows(), order.lines().size(), bill.totals(), List.copyOf(notes));
+    }
+
+    /**
+     * What a credit note says: the invoice it lowers, with its number and day, as the law asks, and the things that came
+     * back taxed as the invoice taxed them.
+     */
+    static Doc of(Note note) {
+        var credit = note.note();
+        var invoice = note.invoice();
+        var order = note.order();
+        var facts = List.of(new Fact("Credit note number", credit.number()),
+                new Fact("Credit note date", day(credit.issuedAt())), new Fact("Invoice number", invoice.number()),
+                new Fact("Invoice date", day(invoice.issuedAt())), new Fact("Order number", order.shown()));
+        var beside = List.of(new Fact("Place of supply", note.placeOfSupply()), new Fact("Reason", "Goods returned"));
+        var notes = new ArrayList<String>();
+        notes.add("This credit note lowers invoice " + invoice.number() + " by the things that came back"
+                + (note.back().delivery().signum() > 0 ? " and the delivery charge given back with them." : "."));
+        if (note.split() != Split.NONE) {
+            notes.add("The prices include GST.");
+        }
+        notes.add("This credit note is made by computer and needs no signature.");
+        return new Doc("Credit note", credit.number(), credit.seller(), order, note.split(), facts, null, "Issued to",
+                beside, note.rows(), note.things(), note.totals(), List.copyOf(notes));
     }
 
     void write() throws IOException {
@@ -71,7 +149,7 @@ final class InvoicePaper {
     }
 
     /** "Tax invoice", or "Invoice" when the seller has no GSTIN. */
-    static String title(Bill bill) {
+    private static String title(Bill bill) {
         return bill.invoice().taxed() ? "Tax invoice" : "Invoice";
     }
 
@@ -91,8 +169,7 @@ final class InvoicePaper {
     }
 
     private void head() throws IOException {
-        var invoice = bill.invoice();
-        var seller = invoice.seller();
+        var seller = doc.seller();
         float top = y;
 
         // the shop and the seller, as large as each other
@@ -115,23 +192,20 @@ final class InvoicePaper {
 
         // what it is, and its number and days
         float side = top - 16;
-        sheet.right(sheet.bold, 16, right, side, title(bill));
+        sheet.right(sheet.bold, 16, right, side, doc.title());
         side -= 6;
-        var order = bill.order();
-        var placed = order.confirmedAt() == null ? order.placedAt() : order.confirmedAt();
-        for (var pair : List.of(List.of("Invoice number", invoice.number()), List.of("Invoice date", day(invoice.issuedAt())),
-                List.of("Order number", order.shown()), List.of("Order date", day(placed)))) {
+        for (var fact : doc.facts()) {
             side -= 13;
-            grey(8.5f, right - 175, side, pair.get(0));
-            sheet.right(sheet.regular, 9, right, side, pair.get(1));
+            grey(8.5f, right - 175, side, fact.name());
+            sheet.right(sheet.regular, 9, right, side, fact.value());
         }
-        var cancelled = invoice.cancelledAt();
-        if (cancelled != null) {
+        var stamp = doc.stamp();
+        if (stamp != null) {
             side -= 20;
             sheet.ink(0.75f, 0.08f, 0.08f);
-            sheet.right(sheet.bold, 14, right, side, "CANCELLED");
+            sheet.right(sheet.bold, 14, right, side, stamp.word());
             side -= 12;
-            sheet.right(sheet.regular, 8.5f, right, side, "on " + day(cancelled));
+            sheet.right(sheet.regular, 8.5f, right, side, stamp.under());
             sheet.ink(0);
         }
         y = Math.min(at, side) - 12;
@@ -139,12 +213,12 @@ final class InvoicePaper {
     }
 
     private void parties() throws IOException {
-        var order = bill.order();
+        var order = doc.order();
         var a = order.address();
         float top = y - 4;
 
         float at = top - 10;
-        grey(7.5f, left, at, "Billed and delivered to");
+        grey(7.5f, left, at, doc.to());
         at -= 13;
         for (var line : sheet.wrap(sheet.bold, 10, a.name(), 250)) {
             sheet.text(sheet.bold, 10, left, at, line);
@@ -167,16 +241,10 @@ final class InvoicePaper {
 
         float x = left + 290;
         float side = top - 10;
-        var facts = new ArrayList<List<String>>();
-        facts.add(List.of("Place of supply", bill.placeOfSupply()));
-        facts.add(List.of("Paid by", "Cash on delivery"));
-        if (bill.invoice().taxed()) {
-            facts.add(List.of("Tax payable on reverse charge", "No"));
-        }
-        for (var fact : facts) {
-            grey(7.5f, x, side, fact.get(0));
+        for (var fact : doc.beside()) {
+            grey(7.5f, x, side, fact.name());
             side -= 13;
-            sheet.text(sheet.regular, 9.5f, x, side, fact.get(1));
+            sheet.text(sheet.regular, 9.5f, x, side, fact.value());
             side -= 17;
         }
         y = Math.min(at, side) - 4;
@@ -185,8 +253,8 @@ final class InvoicePaper {
     /** The things come first, numbered, and the delivery after them. */
     private void table() throws IOException {
         heads();
-        var rows = bill.rows();
-        int things = bill.order().lines().size();
+        var rows = doc.rows();
+        int things = doc.things();
         for (int i = 0; i < rows.size(); i++) {
             row(new Numbered(i < things ? i + 1 : 0, rows.get(i)));
         }
@@ -254,12 +322,12 @@ final class InvoicePaper {
 
     /** The sums, the total in words and the notes, on a new page when they do not fit on this one. */
     private void sums() throws IOException {
-        var t = bill.totals();
+        var t = doc.totals();
         var lines = new ArrayList<List<String>>();
-        var taxes = bill.split().taxes();
-        if (bill.invoice().taxed()) {
+        var taxes = doc.split().taxes();
+        if (doc.taxed()) {
             lines.add(List.of("Taxable value", money(t.taxable())));
-            if (bill.split() == Split.INTEGRATED) {
+            if (doc.split() == Split.INTEGRATED) {
                 lines.add(List.of(taxes.get(0), money(t.integrated())));
             } else {
                 lines.add(List.of(taxes.get(0), money(t.central())));
@@ -298,19 +366,8 @@ final class InvoicePaper {
     }
 
     private List<String> notes() throws IOException {
-        var notes = new ArrayList<String>();
-        var cancelled = bill.invoice().cancelledAt();
-        if (cancelled != null) {
-            notes.add("This invoice was cancelled on " + day(cancelled) + (bill.order().status().undelivered()
-                    ? ": the parcel was not delivered and came back to the shop, and nothing is to be paid."
-                    : ": the order was cancelled before it left the shop, and nothing is to be paid."));
-        }
-        if (bill.invoice().taxed()) {
-            notes.add("The prices include GST.");
-        }
-        notes.add("This invoice is made by computer and needs no signature.");
         var wrapped = new ArrayList<String>();
-        for (var note : notes) {
+        for (var note : doc.notes()) {
             wrapped.addAll(sheet.wrap(sheet.regular, 8, note, right - left));
         }
         return wrapped;
@@ -320,8 +377,8 @@ final class InvoicePaper {
     private void more() throws IOException {
         sheet.page();
         y = sheet.height() - MARGIN;
-        grey(8, left, y - 8, shop + " · " + title(bill) + " " + bill.invoice().number() + " · Order "
-                + bill.order().shown() + ", continued");
+        grey(8, left, y - 8, shop + " · " + doc.title() + " " + doc.number() + " · Order " + doc.order().shown()
+                + ", continued");
         y -= 18;
         heads();
     }

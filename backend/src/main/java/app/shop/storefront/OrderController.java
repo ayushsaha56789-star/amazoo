@@ -120,6 +120,13 @@ class OrderController {
         return Papers.download("invoice-" + bill.invoice().fileName() + ".pdf", papers.invoice(bill));
     }
 
+    /** The credit note of the return of the shopper's order as a PDF, once its money was sent. */
+    @GetMapping(path = "/orders/{number}/credit-note", produces = MediaType.APPLICATION_PDF_VALUE)
+    ResponseEntity<byte[]> creditNote(@PathVariable String number, HttpServletRequest request) {
+        var note = checkout.creditNote(who(request), number);
+        return Papers.download("credit-note-" + note.note().fileName() + ".pdf", papers.creditNote(note));
+    }
+
     /**
      * The shopper cancels their order while it is still in the shop. The request is JSON ({}), so that no other website
      * can cancel it; pressed twice, the order stays cancelled.

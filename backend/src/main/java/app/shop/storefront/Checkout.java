@@ -27,6 +27,7 @@ import app.shop.customer.Sessions.Session;
 import app.shop.delivery.Area;
 import app.shop.delivery.Delivery;
 import app.shop.delivery.States;
+import app.shop.orders.CreditNotes;
 import app.shop.orders.Invoices;
 import app.shop.orders.Orders;
 import app.shop.orders.Returns;
@@ -123,11 +124,13 @@ class Checkout {
     /**
      * A return, as its shopper sees it: what comes back, why, the money and where it goes (masked), the courier who
      * collects it, the steps from asked to the money sent, and why it was refused when it was. canWithdraw says the
-     * shopper may still stop it.
+     * shopper may still stop it. "creditNote" is the number of its credit note, made when the money was sent, to
+     * download.
      */
     record ReturnNote(Returns.State step, List<ReturnPick> things, Returns.@Nullable Reason reason, String words,
             String money, String sentTo, @Nullable Parcel pickup, List<ReturnStep> track,
-            @Nullable String refusedBecause, @Nullable String reference, boolean canWithdraw) {}
+            @Nullable String refusedBecause, @Nullable String reference, boolean canWithdraw,
+            @Nullable String creditNote) {}
 
     /**
      * What a shopper sends back, why if they like, and where the money goes: a UPI ID, or a bank account typed twice,
@@ -172,11 +175,13 @@ class Checkout {
     private final Settings settings;
     private final Returns returns;
     private final Invoices invoices;
+    private final CreditNotes creditNotes;
     private final Networks networks;
     private final Clock clock;
 
     Checkout(Storefront storefront, Carts carts, Orders orders, Delivery delivery, Codes codes, Customers customers,
-            Settings settings, Returns returns, Invoices invoices, Networks networks, Clock clock) {
+            Settings settings, Returns returns, Invoices invoices, CreditNotes creditNotes, Networks networks,
+            Clock clock) {
         this.storefront = storefront;
         this.carts = carts;
         this.orders = orders;
@@ -186,6 +191,7 @@ class Checkout {
         this.settings = settings;
         this.returns = returns;
         this.invoices = invoices;
+        this.creditNotes = creditNotes;
         this.networks = networks;
         this.clock = clock;
     }
@@ -371,7 +377,11 @@ class Checkout {
         var ids = list.stream().map(Orders.Order::id).toList();
         var backs = returns.counting(ids);
         var papers = invoices.of(ids);
-        return list.stream().map(o -> page(o, pictures, backs.get(o.id()), papers.get(o.id()))).toList();
+        var credits = creditNotes.of(backs.values().stream().map(Returns.Return::id).toList());
+        return list.stream().map(o -> {
+            var back = backs.get(o.id());
+            return page(o, pictures, back, papers.get(o.id()), back == null ? null : credits.get(back.id()));
+        }).toList();
     }
 
     Placed placed(Orders.Order order, Duration again) {
@@ -383,8 +393,9 @@ class Checkout {
     }
 
     OrderPage page(Orders.Order order) {
-        return page(order, storefront.pictures(order.lines().stream().map(Orders.Line::variant).toList()),
-                returns.counting(List.of(order.id())).get(order.id()), invoices.of(order.id()).orElse(null));
+        var back = returns.counting(List.of(order.id())).get(order.id());
+        return page(order, storefront.pictures(order.lines().stream().map(Orders.Line::variant).toList()), back,
+                invoices.of(order.id()).orElse(null), back == null ? null : creditNotes.of(back.id()).orElse(null));
     }
 
     /** The invoice of the shopper's order, once it was packed. */
@@ -393,8 +404,17 @@ class Checkout {
                 "This order has no invoice yet. It gets one when it is packed, and then it is here to download."));
     }
 
+    /** The credit note of the return of the shopper's order, once its money was sent. */
+    CreditNotes.Note creditNote(Who who, String number) {
+        var order = mine(who, number);
+        var back = returns.counting(List.of(order.id())).get(order.id());
+        return (back == null ? Optional.<CreditNotes.Note>empty() : creditNotes.note(back, order))
+                .orElseThrow(() -> new NotFound("This order has no credit note. A return gets one when its money is"
+                        + " sent, and then it is here to download."));
+    }
+
     private OrderPage page(Orders.Order order, Map<Long, Picture> pictures, Returns.@Nullable Return back,
-            Invoices.@Nullable Invoice invoice) {
+            Invoices.@Nullable Invoice invoice, CreditNotes.@Nullable CreditNote credit) {
         var lines = order.lines().stream()
                 .map(l -> new OrderLine(l.slug(), l.name(), l.colour(), l.size(), pictures.get(l.variant()),
                         l.quantity(), text(l.price()), text(l.price().multiply(BigDecimal.valueOf(l.quantity()))),
@@ -405,7 +425,7 @@ class Checkout {
                 form(order.address()), lines, new Money(text(order.items()), text(order.delivery()), text(order.total())),
                 storefront.arrival(order.arrivesOn()), "Cash on delivery", track(order), parcel(order),
                 note(order), order.status().cancellable(), returns.lastDay(order),
-                back == null && returns.inTime(order), back == null ? null : note(back),
+                back == null && returns.inTime(order), back == null ? null : note(back, credit),
                 invoice == null ? null : invoice.number(),
                 order.cameBack() == null ? null : order.cameBack().reason());
     }
@@ -471,7 +491,7 @@ class Checkout {
         return s == null ? null : new Parcel(s.courier(), s.tracking(), s.link(), s.handedAt());
     }
 
-    private static ReturnNote note(Returns.Return r) {
+    private static ReturnNote note(Returns.Return r, CreditNotes.@Nullable CreditNote credit) {
         var p = r.pickup();
         var f = r.refund();
         var track = List.of(new ReturnStep(Returns.State.ASKED, true, r.askedAt()),
@@ -482,7 +502,7 @@ class Checkout {
                 r.reason(), r.words(), text(r.back()), r.sentTo(),
                 p == null ? null : new Parcel(p.courier(), p.tracking(), p.link(), p.at()), track,
                 r.refusedBecause().isEmpty() ? null : r.refusedBecause(), f == null ? null : f.reference(),
-                r.state() == Returns.State.ASKED);
+                r.state() == Returns.State.ASKED, credit == null ? null : credit.number());
     }
 
     private static @Nullable CancelNote note(Orders.Order order) {

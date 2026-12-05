@@ -54,6 +54,9 @@ import { STEP_NAMES, STEPS } from './steps';
                 @if (r.refusals) {
                   <span class="flag">{{ r.refusals === 1 ? '1 parcel' : r.refusals + ' parcels' }} refused before</span>
                 }
+                @if (r.call) {
+                  <span class="flag">Call before packing</span>
+                }
               </span>
               <span class="m">
                 {{ r.things === 1 ? '1 thing' : r.things + ' things' }} ·

@@ -3,6 +3,7 @@ package app.shop.papers;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 
+import app.shop.orders.CreditNotes.Note;
 import app.shop.orders.Invoices.Bill;
 import app.shop.orders.Invoices.Invoice;
 import app.shop.orders.Orders.Order;
@@ -17,7 +18,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
-/** Writes the papers of an order as PDF: its invoice, and the label of its parcel. */
+/** Writes the papers of an order as PDF: its invoice, the label of its parcel, and the credit note of its return. */
 @Service
 public class Papers {
 
@@ -33,10 +34,18 @@ public class Papers {
 
     /** The invoice, on A4 pages. */
     public byte[] invoice(Bill bill) {
+        return a4(InvoicePaper.of(bill));
+    }
+
+    /** The credit note of a return, on A4 pages, laid out as the invoice it lowers. */
+    public byte[] creditNote(Note note) {
+        return a4(InvoicePaper.of(note));
+    }
+
+    private byte[] a4(InvoicePaper.Doc doc) {
         var shop = settings.shopName();
-        try (var sheet = new Sheet(PDRectangle.A4, regular, bold,
-                InvoicePaper.title(bill) + " " + bill.invoice().number(), shop)) {
-            new InvoicePaper(sheet, bill, shop).write();
+        try (var sheet = new Sheet(PDRectangle.A4, regular, bold, doc.title() + " " + doc.number(), shop)) {
+            new InvoicePaper(sheet, doc, shop).write();
             return sheet.done();
         } catch (IOException e) {
             throw new UncheckedIOException(e);

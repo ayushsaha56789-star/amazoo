@@ -18,6 +18,17 @@ products need the same two fields, from the accountant, before they go on sale.
 - An HSN code has 4, 6 or 8 digits. The suggestions below use 4, which is what a business with a turnover up to ₹5 crore
   prints; above ₹5 crore it is 6. The longer codes are in the last column.
 
+## Credit notes for returns
+
+- **Every return gets a credit note** when its money is sent back (the owner's choice), if its order has an invoice. It
+  lowers that invoice by what came back, as section 34 of the CGST Act and rule 53 ask.
+- Its number has a series of its own, with no gaps, starting again every financial year: **CN/26-27/000001**. That is
+  why the invoice numbers may not start with CN.
+- It lists what came back as the invoice listed it: each thing at the price paid, with the HSN code and GST rate it had
+  when the order was packed, and the delivery charge when that was given back too, taxed as the invoice taxed it. It
+  names the seller as they were on the day it was made.
+- The shopper downloads it on their order's page, and the staff on the return's page in the admin.
+
 ## The suggestions
 
 | Product | HSN | GST | Why | To check |
@@ -42,6 +53,12 @@ products need the same two fields, from the accountant, before they go on sale.
 3. The plant with its pot: one supply or two?
 4. Anything the shop prints on its invoices that should be different (see a sample invoice in the admin, on a packed
    order).
+5. Credit notes: are they right as they are (see one in the admin, on a return whose money was sent)? Before the GSTIN
+   is written, the invoices are bills without tax: should a return of such an order get a credit note too, as now, or
+   another paper?
+6. Section 34 allows a credit note only until 30 November after the end of the financial year, or the yearly return if
+   that is filed earlier. Returns here end within 7 days of delivery, so this should never be near; is anything else
+   needed in the GST returns (GSTR-1) for them?
 
 When the answers are in, change the two fields on each product's page in the admin. The activity log keeps who changed
 what and when.

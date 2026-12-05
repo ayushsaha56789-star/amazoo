@@ -9,11 +9,12 @@ import { STEP_NAMES, UNDELIVERED } from './steps';
 type Next = 'packed' | 'shipped' | 'out' | 'delivered';
 
 /** The boxes of the forms below that the server may say something about, each under its box. */
-const FIELDS = ['courier', 'tracking', 'link', 'reason', 'words', 'fine', 'damage'];
+const FIELDS = ['courier', 'tracking', 'link', 'reason', 'words', 'fine', 'damage', 'yes'];
 
 /**
  * One order: what to pack, where it goes, and the one button for its next step. A parcel the courier could not hand
- * over comes back: the staff say why, and check it when it is back.
+ * over comes back: the staff say why, and check it when it is back. Once 2 parcels to its mobile number were refused
+ * at the door, the shopper is called before it is packed: a yes lets it be packed, a no cancels it.
  */
 @Component({
   selector: 'admin-dispatch-page',
@@ -31,6 +32,9 @@ const FIELDS = ['courier', 'tracking', 'link', 'reason', 'words', 'fine', 'damag
         <p class="state"><b>{{ names[o.status] }}</b> · {{ due(o) }}</p>
         @if (o.others; as x) {
           <p class="warn"><b>Please note:</b> {{ before(x) }}</p>
+        }
+        @if (o.call?.saidYes; as yes) {
+          <p>The shopper said yes on the phone · {{ when(yes) }}</p>
         }
 
         @if (o.cameBack; as b) {
@@ -114,7 +118,42 @@ const FIELDS = ['courier', 'tracking', 'link', 'reason', 'words', 'fine', 'damag
         <section class="panel act" aria-label="Next step">
           @switch (o.status) {
             @case ('CONFIRMED') {
-              <button class="btn p" type="button" [disabled]="busy()" (click)="move('packed')">Mark as packed</button>
+              @if (callDue(o)) {
+                <form class="grid" novalidate (submit)="called($event)">
+                  <p>
+                    <b>Call before packing.</b> Parcels to this mobile number were refused at the door before, so
+                    please call the shopper at {{ o.phone }} first. Pack it only if they still want it.
+                  </p>
+                  <fieldset class="whys">
+                    <legend class="l">What did the shopper say?</legend>
+                    <label class="tick">
+                      <input
+                        type="radio"
+                        name="answer"
+                        value="yes"
+                        [attr.aria-invalid]="w['yes'] ? true : null"
+                        aria-describedby="answer-said"
+                      />
+                      <span>Yes, they want it: it may be packed</span>
+                    </label>
+                    <label class="tick">
+                      <input
+                        type="radio"
+                        name="answer"
+                        value="no"
+                        [attr.aria-invalid]="w['yes'] ? true : null"
+                        aria-describedby="answer-said"
+                      />
+                      <span>No, they do not want it: cancel it, and they get a text</span>
+                    </label>
+                  </fieldset>
+                  <p class="err said" id="answer-said">{{ w['yes'] }}</p>
+                  <button class="btn p" [disabled]="busy()">Save what they said</button>
+                  <p class="m small">No answer? Try again later: the order waits here until they answer.</p>
+                </form>
+              } @else {
+                <button class="btn p" type="button" [disabled]="busy()" (click)="move('packed')">Mark as packed</button>
+              }
             }
             @case ('PACKED') {
               <form class="grid" novalidate (submit)="ship($event)">
@@ -354,6 +393,7 @@ export class DispatchPage {
 
   /** What the courier collects at the door, or why nothing. */
   protected due(o: DispatchOrder): string {
+    if (o.status === 'CANCELLED') return 'no cash to collect';
     return o.status === 'RETURNING' || o.status === 'BACK'
       ? 'not delivered, so there is no cash to collect'
       : `${o.total} to collect in cash`;
@@ -369,6 +409,11 @@ export class DispatchPage {
     if (!x.refused) return `${x.back} other parcels for this mobile number came back: they were not delivered.`;
     if (x.refused === x.back) return `${x.back} other parcels for this mobile number came back: all were refused at the door.`;
     return `${x.back} other parcels for this mobile number came back, ${x.refused} of them refused at the door.`;
+  }
+
+  /** Whether the shopper is to be called before it is packed, and has not said yes yet. */
+  protected callDue(o: DispatchOrder): boolean {
+    return o.status === 'CONFIRMED' && !!o.call && !o.call.saidYes;
   }
 
   /** "1 of 2 things back on the shelf." */
@@ -390,6 +435,13 @@ export class DispatchPage {
   protected ship(event: Event): Promise<void> {
     const value = this.values(event);
     return this.send('/shipped', { courier: value('courier'), tracking: value('tracking'), link: value('link') || null });
+  }
+
+  /** What the shopper said on the phone: a yes lets it be packed, a no cancels it. */
+  protected called(event: Event): Promise<void> {
+    event.preventDefault();
+    const chosen = (event.target as HTMLFormElement).querySelector<HTMLInputElement>('input[name="answer"]:checked');
+    return this.send('/call', { yes: chosen ? chosen.value === 'yes' : null });
   }
 
   protected cancel(event: Event): Promise<void> {

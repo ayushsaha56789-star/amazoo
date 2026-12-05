@@ -13,10 +13,12 @@ import app.shop.backoffice.DispatchController.HandOver;
 import app.shop.backoffice.DispatchController.Handed;
 import app.shop.backoffice.DispatchController.ShipTo;
 import app.shop.orders.Returns;
+import app.shop.papers.Papers;
 import app.shop.staff.Person;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,7 +31,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Returns, for who takes them back and who sends their money: have the parcel collected, check it, take it back or
  * refuse it, and send the money. A step pressed twice is taken once; a step back or one skipped is refused. Where the
- * money goes is shown masked; all of it only to who sends the money, and that is written to the log.
+ * money goes is shown masked; all of it only to who sends the money, and that is written to the log. Once the money is
+ * sent, the return has a credit note, which lowers the invoice of its order.
  */
 @RestController
 @RequestMapping("/api/admin/returns")
@@ -48,13 +51,14 @@ class ReturnsController {
      * One return, with all that is needed to have it collected, to check it and to send its money. "things" are what
      * comes back; "amount" what they cost, "delivery" the delivery charge that goes back too, and "back" both.
      * "deliveryCharged" is what the order paid for delivery, when it paid any. "sentTo" says where the money goes,
-     * masked.
+     * masked. "creditNote" is the number of its credit note, made when the money was sent.
      */
     record ReturnCase(String number, Returns.State step, String phone, ShipTo address, List<DispatchLine> things,
             Returns.@Nullable Reason reason, String words, String amount, String delivery, String back,
             @Nullable String deliveryCharged, Returns.RefundTo refundTo, String sentTo, @Nullable Handed pickup,
             @Nullable String refusedBecause, @Nullable String reference, @Nullable String refundedBy,
-            @Nullable Instant refundedAt, Instant askedAt, @Nullable Instant receivedAt, @Nullable Instant closedAt) {}
+            @Nullable Instant refundedAt, Instant askedAt, @Nullable Instant receivedAt, @Nullable Instant closedAt,
+            @Nullable String creditNote) {}
 
     /** "deliveryBack" gives the delivery charge back too, when the mistake was the shop's. */
     record ReceivedForm(boolean deliveryBack) {}
@@ -88,6 +92,13 @@ class ReturnsController {
     @GetMapping("/{number}")
     ReturnCase one(@PathVariable String number) {
         return desk.one(number);
+    }
+
+    /** The credit note of a return whose money was sent, as a PDF. */
+    @GetMapping(path = "/{number}/credit-note", produces = MediaType.APPLICATION_PDF_VALUE)
+    ResponseEntity<byte[]> creditNote(@PathVariable String number) {
+        var paper = desk.creditNote(number);
+        return Papers.download(paper.name(), paper.pdf());
     }
 
     @PostMapping("/{number}/pickup")

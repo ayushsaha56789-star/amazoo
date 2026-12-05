@@ -178,4 +178,76 @@ test.describe('parcels that come back', () => {
       if (mug) await restock(browser, mug);
     }
   });
+
+  test('after 2 parcels to a number were refused, the shop calls before it packs the next', async ({ page, browser }) => {
+    // four orders, two of them sent and refused: longer than most tests
+    test.slow();
+    const phone = newNumber();
+    const shop = await shopper(browser);
+    let mug = 0;
+    try {
+      const numbers: string[] = [];
+      for (let i = 0; i < 4; i++) {
+        const variant = await addMug(shop.page);
+        mug ||= variant;
+        await open(shop.page, '/checkout');
+        numbers.push(await order(shop.page, phone));
+      }
+      const [first, second, third, fourth] = numbers;
+
+      // both refused at the door; after the first, the next needs no call yet
+      await asSampleOwner(page);
+      for (const number of [first, second]) {
+        await send(page, number);
+        await because(page, 'Refused at the door').check();
+        await notDelivered(page).click();
+        await expect(state(page)).toHaveText(/^Coming back/);
+      }
+
+      // the list says to call first
+      await page.goto(`${ADMIN}/orders`);
+      await page.getByRole('searchbox').fill(third);
+      await page.getByRole('button', { name: 'Find', exact: true }).click();
+      const row = page.getByRole('list', { name: 'Orders' }).getByRole('listitem').filter({ hasText: third });
+      await expect(row).toContainText('2 parcels refused before');
+      await expect(row).toContainText('Call before packing');
+      await fine(page);
+
+      // no packing before the call: nothing chosen is said under the choice, then the shopper says yes
+      await row.getByRole('link', { name: third, exact: true }).click();
+      await expect(page.getByText(/so please call the shopper at .+ first\. Pack it only if they still want it\./)).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Mark as packed' })).toHaveCount(0);
+      const save = page.getByRole('button', { name: 'Save what they said' });
+      const yes = page.getByRole('radio', { name: 'Yes, they want it: it may be packed' });
+      await save.click();
+      await expect(page.getByText('Please say what the shopper said.')).toBeVisible();
+      await expect(yes).toBeFocused();
+      await fine(page);
+      await yes.check();
+      await save.click();
+      await expect(page.getByText(/^The shopper said yes on the phone · /)).toBeVisible();
+      await page.getByRole('button', { name: 'Mark as packed' }).click();
+      await expect(state(page)).toHaveText(/^Packed/);
+      await fine(page);
+
+      // a no cancels the order, and its shopper reads why
+      await page.goto(`${ADMIN}/orders/${fourth}`);
+      await page.getByRole('radio', { name: 'No, they do not want it: cancel it, and they get a text' }).check();
+      await save.click();
+      await expect(state(page)).toHaveText(/^Cancelled · no cash to collect$/);
+      await expect(
+        page.getByText('Cancelled by the shop: You told us on the phone that you no longer want this order.'),
+      ).toBeVisible();
+      await expect(save).toHaveCount(0);
+      await fine(page);
+
+      await open(shop.page, `/orders/${fourth}`);
+      await expect(
+        shop.page.getByText('We are sorry, we had to cancel this order. You told us on the phone that you no longer want this order.'),
+      ).toBeVisible();
+    } finally {
+      await shop.close();
+      if (mug) await restock(browser, mug);
+    }
+  });
 });

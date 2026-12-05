@@ -39,10 +39,10 @@ class DispatchController {
 
     /**
      * One line of the list: who, where, how much, and how far it is. "refusals" counts the parcels of other orders to
-     * the same mobile number that were refused at the door.
+     * the same mobile number that were refused at the door; "call" says that the shopper is called before it is packed.
      */
     record DispatchRow(String number, Orders.Status status, Instant confirmedAt, String name, String city, String pin,
-            String phone, int things, String total, LocalDate arrivesOn, int refusals) {}
+            String phone, int things, String total, LocalDate arrivesOn, int refusals, boolean call) {}
 
     record DispatchList(List<DispatchRow> rows, int total, int page, int pages, List<StepCount> counts) {}
 
@@ -66,20 +66,31 @@ class DispatchController {
     record OtherParcels(int back, int refused) {}
 
     /**
+     * The call before packing, for an order whose mobile number had 2 parcels or more refused at the door: "saidYes"
+     * is when the shopper said yes on the phone, and null until they did. Until then it is not packed.
+     */
+    record CallFirst(@Nullable Instant saidYes) {}
+
+    /**
      * One order, with all that is needed to pack it and to send it. "invoice" is the number of its invoice, made when
      * it was packed; with it come its invoice and the label of its parcel, to print. "cameBack" is there once its
-     * parcel was not delivered, and "others" when parcels of other orders to its mobile number came back.
+     * parcel was not delivered, "others" when parcels of other orders to its mobile number came back, and "call" when
+     * so many of those were refused that the shopper is called before it is packed.
      */
     record DispatchOrder(String number, Orders.Status status, String phone, ShipTo address, List<DispatchLine> lines,
             String items, String delivery, String total, LocalDate arrivesOn, List<DispatchStep> steps,
             @Nullable Handed parcel, @Nullable String cancelledBy, @Nullable String cancelReason,
-            @Nullable String invoice, @Nullable ParcelBack cameBack, @Nullable OtherParcels others) {}
+            @Nullable String invoice, @Nullable ParcelBack cameBack, @Nullable OtherParcels others,
+            @Nullable CallFirst call) {}
 
     /** The courier and the number of the parcel; "link" follows it on the courier's website. */
     record HandOver(
             @NotBlank(message = "Please write the courier.") @Size(max = 60, message = "Please keep this under 60 letters.") String courier,
             @NotBlank(message = "Please write the number of the parcel.") @Size(max = 40, message = "This number is too long.") String tracking,
             @Nullable @Size(max = 300, message = "This link is too long.") String link) {}
+
+    /** What the shopper said when the shop called before packing: yes, pack it; or no, cancel it. */
+    record CallAnswer(@NotNull(message = "Please say what the shopper said.") Boolean yes) {}
 
     /** Why the shop cancels: the shopper reads it in a text. */
     record CancelText(
@@ -153,6 +164,16 @@ class DispatchController {
     @PostMapping("/{number}/cancel")
     DispatchOrder cancel(@PathVariable String number, @Valid @RequestBody CancelText text) {
         return desk.cancel(number, text.reason());
+    }
+
+    /**
+     * The shop called the shopper before packing, as it does once parcels to their mobile number were refused at the
+     * door twice: on a yes the order may be packed, on a no it is cancelled, and the shopper gets a text.
+     */
+    @PostMapping("/{number}/call")
+    DispatchOrder call(@PathVariable String number, @Valid @RequestBody CallAnswer answer,
+            @AuthenticationPrincipal Person person) {
+        return desk.called(number, answer.yes(), person.id());
     }
 
     /** The courier could not deliver the parcel, such as refused at the door: it comes back, and nothing is to be paid. */

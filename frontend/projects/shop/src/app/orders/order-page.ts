@@ -203,6 +203,11 @@ import { arrives, counted, placedOn } from './when';
                 <ui-icon name="download" />Download the invoice (PDF)
               </a>
             }
+            @if (o.returning?.creditNote) {
+              <a class="lk file" [href]="creditNoteFile(o.number)" download>
+                <ui-icon name="download" />Download the credit note of your return (PDF)
+              </a>
+            }
             @if (o.status !== 'WAITING' && o.status !== 'LAPSED') {
               <a class="lk file" routerLink="/complaints/new" [queryParams]="{ order: o.number }">
                 <ui-icon name="talk" />Something wrong? Make a complaint
@@ -556,6 +561,11 @@ export class OrderScreen {
   /** The invoice of the order as a PDF: the server sends it as a file to save, made when the order was packed. */
   protected invoiceFile(number: string): string {
     return `/api/shop/orders/${encodeURIComponent(number)}/invoice`;
+  }
+
+  /** The credit note of its return as a PDF, made when the money was sent: it lowers the invoice by what came back. */
+  protected creditNoteFile(number: string): string {
+    return `/api/shop/orders/${encodeURIComponent(number)}/credit-note`;
   }
 
   /** The colour and size the product page opens with. */

@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+
 import type { Browser, Page } from '@playwright/test';
 
 import { ADMIN, asSampleOwner } from './admin';
@@ -24,6 +26,18 @@ async function deliver(staff: Page, number: string): Promise<void> {
 }
 
 const sentence = (page: Page) => page.locator('.total');
+
+/** Presses a link that downloads a paper, checks that what comes is a PDF, and says the name it is saved with. */
+async function saved(page: Page, link: string): Promise<string> {
+  const coming = page.waitForEvent('download');
+  await page.getByRole('link', { name: link }).click();
+  const file = await coming;
+  const bytes = await readFile(await file.path());
+  expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+  return file.suggestedFilename();
+}
+
+const aCreditNote = /^credit-note-CN-\d\d-\d\d-\d{6}\.pdf$/;
 
 /**
  * A guest signs in with the number of the order first, as its page asks, and is back at the order: a browser that
@@ -104,10 +118,14 @@ test('a shopper sends a thing back, and the shop collects it, checks it and send
     await expect(staff.getByText('Refunded', { exact: true })).toBeVisible();
     // the money is sent: the whole UPI ID is gone from the page, and from the shop
     await expect(staff.locator('body')).not.toContainText('asha.rao@okaxis');
+    // and the return has its credit note, which lowers the invoice by what came back
+    await expect(staff.getByText(/Credit note CN\/\d\d-\d\d\/\d{6}, made when the money was sent\./)).toBeVisible();
+    expect(await saved(staff, 'Download the credit note (PDF)')).toMatch(aCreditNote);
 
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Your money is sent back' })).toBeVisible();
     await expect(page.getByText('We sent ₹298 to your UPI ID as***@okaxis.')).toBeVisible();
+    expect(await saved(page, 'Download the credit note of your return (PDF)')).toMatch(aCreditNote);
   } finally {
     await admin.close();
     await restock(browser, mug);

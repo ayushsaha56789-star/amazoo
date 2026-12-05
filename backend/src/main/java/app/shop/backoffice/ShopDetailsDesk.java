@@ -11,6 +11,7 @@ import app.shop.backoffice.Forms.ShopDetails;
 import app.shop.backoffice.Forms.ShopDetailsText;
 import app.shop.catalogue.Catalogue;
 import app.shop.delivery.States;
+import app.shop.orders.CreditNotes;
 import app.shop.orders.Invoices;
 import app.shop.platform.Refused;
 import app.shop.settings.Settings;
@@ -92,6 +93,10 @@ class ShopDetailsDesk {
         }
         if (!Invoices.PREFIX.matcher(prefix).matches()) {
             throw new Refused("invoicePrefix", "Please write 1 to 3 capital letters or digits, such as AZ.");
+        }
+        if (prefix.equals(CreditNotes.PREFIX)) {
+            throw new Refused("invoicePrefix", "Credit notes start with " + CreditNotes.PREFIX + ", so invoices may not."
+                    + " Please write other letters, such as AZ.");
         }
         var before = details();
         var changes = new ArrayList<Change>();

@@ -15,7 +15,7 @@ Points marked **to check with the lawyer** are the shop's best reading of it, no
 | Email address, if they add one | `customer.email` | A copy of every text, the full copy of a complaint | Until they remove it, or delete the account |
 | What they agreed to, word for word, and the day | `consent` | To show that they said yes | While the account lives |
 | The browsers signed in | `customer_session`: only a hash of the cookie | Staying signed in | 90 days after the last visit, or until they sign out |
-| Name, address and number of each order | `orders`, with `order_item`, `shipment`, `payment`, `cash_collection`, `invoice`, `parcel_back` | Delivering, the invoice, the tax law | About 8 years: 6 years after the yearly tax return of its year is due. An order never confirmed with its code: 30 days |
+| Name, address and number of each order | `orders`, with `order_item`, `shipment`, `payment`, `cash_collection`, `invoice`, `credit_note`, `parcel_back`, `order_call` | Delivering (with the call before packing, once parcels to the number were refused at the door), the invoice and the credit note of a return, the tax law | About 8 years: 6 years after the yearly tax return of its year is due. An order never confirmed with its code: 30 days |
 | UPI ID or bank account, for a return | `return_request.upi`, `account`, `ifsc`, `holder` | Sending the money back | Until the return is closed. Then only a hidden form stays, such as "bank account ending 1234", in `return_request.sent_to` and `refund.sent_to` |
 | Complaints and their messages | `complaint`, `complaint_message` | Putting things right | While the account lives |
 | "Tell me when it is back" | `alert_request`, with the number | The text when it is back | While the account lives |
@@ -75,7 +75,7 @@ account page and the privacy page. Staff cannot do it for them: if somebody asks
 3. When the code is right, at once:
    - **Goes**: the account with the number and the email address, what they agreed to, every browser signed in (they
      are all signed out), complaints, alerts, cart, wishlist, and the texts and emails to the number.
-   - **Stays, for the law only**: the orders, with their invoices, returns, refunds and cash. They are set apart: no
+   - **Stays, for the law only**: the orders, with their invoices, returns, refunds, credit notes and cash. They are set apart: no
      longer tied to the account or to any browser, and the shop shows them to nobody any more, not even to somebody who
      gets the same number later. Staff can still look them up, for the law. The words the shopper wrote in a return go.
      Each order gets a line in its log: "Its shopper deleted their account: the order is kept for the law only".

@@ -36,7 +36,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Parcels the courier could not deliver: refused at the door, nobody there, or an address not found. The parcel comes
  * back, nothing is to be paid, and the shopper is told why; once it is back, who packs checks it, and what is fine can
- * be bought again. The next order of a mobile number whose parcels came back stands out.
+ * be bought again. The next order of a mobile number whose parcels came back stands out; once 2 of them were refused at
+ * the door, the shop calls the shopper before it packs the next, and packs it only on a yes.
  */
 @ShopTest
 class ParcelsBackTests {
@@ -239,6 +240,81 @@ class ParcelsBackTests {
             assertThat(checked.get("cameBack").get("damage").asString()).isEmpty();
             assertThat(packer.refused(HttpMethod.POST, path + "/not-delivered", Map.of("reason", "AWAY"), "step"))
                     .isEqualTo("This order was not delivered, and is back in the shop.");
+        });
+    }
+
+    @Test
+    void afterTwoParcelsRefusedAtTheDoorTheShopCallsFirstAndPacksOnlyOnAYes() {
+        long mug = mug();
+        keeping(mug, () -> {
+            var phone = phone();
+            var shopper = new Browser();
+            var owner = Admin.owner(mvc, json, jdbc);
+            var packer = owner.with(Role.PACKING);
+            var first = shopper.buy(mug, 1, phone);
+            var second = shopper.buy(mug, 1, phone);
+            var third = shopper.buy(mug, 1, phone);
+            var fourth = shopper.buy(mug, 1, phone);
+
+            // one refused parcel: the next stands out, but needs no call
+            send(packer, first);
+            packer.post("/orders/" + first + "/not-delivered", Map.of("reason", "REFUSED"));
+            assertThat(packer.get("/orders?q=" + second).get("rows").get(0).get("call").asBoolean()).isFalse();
+            assertThat(none(packer.get("/orders/" + second).get("call"))).isTrue();
+            assertThat(packer.refused(HttpMethod.POST, "/orders/" + second + "/call", Map.of("yes", true), "call"))
+                    .isEqualTo("This order needs no call: it may be packed as it is.");
+            send(packer, second);
+            packer.post("/orders/" + second + "/not-delivered", Map.of("reason", "REFUSED"));
+
+            // two: the next is not packed before the shopper says yes on the phone
+            var path = "/orders/" + third;
+            var row = packer.get("/orders?q=" + third).get("rows").get(0);
+            assertThat(row.get("refusals").asInt()).isEqualTo(2);
+            assertThat(row.get("call").asBoolean()).isTrue();
+            assertThat(none(packer.get(path).get("call").get("saidYes"))).isTrue();
+            assertThat(packer.refused(HttpMethod.POST, path + "/packed", Map.of(), "call")).isEqualTo("Please call the"
+                    + " shopper first: parcels to this mobile number were refused at the door before. Pack it only"
+                    + " when they say yes.");
+            assertThat(packer.refused(HttpMethod.POST, path + "/call", Map.of(), "yes"))
+                    .isEqualTo("Please say what the shopper said.");
+            assertThat(owner.with(Role.PRODUCTS).send(HttpMethod.POST, path + "/call", Map.of("yes", true)))
+                    .hasStatus(HttpStatus.FORBIDDEN);
+
+            // a yes: it may be packed; said twice, taken once
+            var yes = packer.post(path + "/call", Map.of("yes", true));
+            assertThat(yes.get("status").asString()).isEqualTo("CONFIRMED");
+            var saidYes = yes.get("call").get("saidYes");
+            assertThat(none(saidYes)).isFalse();
+            assertThat(packer.post(path + "/call", Map.of("yes", true)).get("call").get("saidYes")).isEqualTo(saidYes);
+            assertThat(packer.get("/orders?q=" + third).get("rows").get(0).get("call").asBoolean()).isFalse();
+            // a no after the yes is not taken: to cancel it now, the shop writes why
+            assertThat(packer.refused(HttpMethod.POST, path + "/call", Map.of("yes", false), "call"))
+                    .isEqualTo("This order no longer waits for the call. To cancel it, write why.");
+            assertThat(packer.post(path + "/packed", Map.of()).get("status").asString()).isEqualTo("PACKED");
+            assertThat(packer.get(path).get("call").get("saidYes")).isEqualTo(saidYes);
+
+            // a no: the order is cancelled, what it sold can be bought again, and the shopper gets a text
+            int told = texts(phone).size();
+            int before = stock.left(List.of(mug)).get(mug);
+            var no = packer.post("/orders/" + fourth + "/call", Map.of("yes", false));
+            assertThat(no.get("status").asString()).isEqualTo("CANCELLED");
+            assertThat(no.get("cancelledBy").asString()).isEqualTo("The shop");
+            assertThat(no.get("cancelReason").asString())
+                    .isEqualTo("You told us on the phone that you no longer want this order.");
+            assertThat(stock.left(List.of(mug)).get(mug)).isEqualTo(before + 1);
+            assertThat(texts(phone)).hasSize(told + 1);
+            assertThat(texts(phone).getFirst()).contains("we had to cancel order " + fourth + ".");
+            // pressed twice: nothing more
+            assertThat(packer.post("/orders/" + fourth + "/call", Map.of("yes", false)).get("status").asString())
+                    .isEqualTo("CANCELLED");
+            assertThat(texts(phone)).hasSize(told + 1);
+
+            assertThat(Admin.each(owner.get("/log?subject=order&id=" + id(third))).map(e -> e.get("sentence")
+                    .asString())).contains("Called the shopper of order " + third + ": they said yes, so it may be"
+                            + " packed.");
+            assertThat(Admin.each(owner.get("/log?subject=order&id=" + id(fourth))).map(e -> e.get("sentence")
+                    .asString())).contains("Called the shopper of order " + fourth + ": they said no, so it was"
+                            + " cancelled.");
         });
     }
 

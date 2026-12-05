@@ -57,7 +57,6 @@ public class Orders {
     /** How many orders a shopper's list shows: the newest. */
     public static final int LISTED = 50;
 
-    /** Said to a shopper who wants to cancel an order that has left the shop. */
     /** Why an account cannot be deleted yet. */
     public static final String STILL_COMING = "An order of yours is on its way. You can delete your account once it is"
             + " delivered, or cancelled.";
@@ -65,6 +64,17 @@ public class Orders {
     /** The steps of an order on its way to the shopper. */
     private static final Set<Status> COMING = EnumSet.of(Status.CONFIRMED, Status.PACKED, Status.SHIPPED, Status.OUT);
 
+    /**
+     * Once this many parcels to a mobile number were refused at the door, the shop calls the shopper before it packs
+     * their next order, and packs it only when they say yes on the phone; a no cancels it.
+     */
+    public static final int CALL_AFTER = 2;
+
+    /** Why an order is not packed before the call. */
+    static final String CALL_FIRST = "Please call the shopper first: parcels to this mobile number were refused at"
+            + " the door before. Pack it only when they say yes.";
+
+    /** Said to a shopper who wants to cancel an order that has left the shop. */
     public static final String LEFT = "Your order has left our shop, so it cannot be cancelled now. You can refuse the"
             + " parcel at the door: you pay nothing.";
 
@@ -150,6 +160,18 @@ public class Orders {
     public record Refusals(int back, int refused) {
 
         public static final Refusals NONE = new Refusals(0, 0);
+    }
+
+    /**
+     * The call before packing of an order whose mobile number had CALL_AFTER parcels or more refused at the door:
+     * "saidYes" is when the shopper said yes on the phone, and null until they did.
+     */
+    public record Call(@Nullable Instant saidYes) {
+
+        /** Not packed until the shopper says yes. */
+        public boolean due() {
+            return saidYes == null;
+        }
     }
 
     /** The parcel with the courier: the courier, their number for it, and the page where it can be followed. */
@@ -543,8 +565,35 @@ public class Orders {
             return unmoved(number);
         }
         allowed(head, Status.PACKED, Status.CONFIRMED);
+        var call = calls(List.of(head.id())).get(head.id());
+        if (call != null && call.due()) {
+            throw new Refused("call", CALL_FIRST);
+        }
         invoices.issue(head.id());
         move(head, Status.PACKED);
+        return new Moved(withNumber(number).orElseThrow(), true);
+    }
+
+    /**
+     * The shopper of an order that waits for the call before packing said yes on the phone: it may be packed now.
+     * "staff" is who called. Said again, it does nothing more. A no is a cancel by the shop, with why.
+     */
+    @Transactional
+    public Moved saidYes(long number, long staff) {
+        var head = locked(number);
+        var call = calls(List.of(head.id())).get(head.id());
+        if (call != null && !call.due()) {
+            return unmoved(number);
+        }
+        if (head.status() == Status.PACKED) {
+            throw new Refused("step", "This order was packed already.");
+        }
+        allowed(head, Status.PACKED, Status.CONFIRMED);
+        if (call == null) {
+            throw new Refused("call", "This order needs no call: it may be packed as it is.");
+        }
+        jdbc.sql("insert into order_call (order_id, yes_by) values (:id, :staff)")
+                .param("id", head.id()).param("staff", staff).update();
         return new Moved(withNumber(number).orElseThrow(), true);
     }
 
@@ -732,6 +781,26 @@ public class Orders {
         }
         move(head, Status.BACK);
         return new Moved(withNumber(number).orElseThrow(), true);
+    }
+
+    /**
+     * The calls before packing of these orders: those whose mobile number had CALL_AFTER parcels or more refused at the
+     * door, with the yes when it was said. Orders that need no call are left out, whatever their step.
+     */
+    public Map<Long, Call> calls(Collection<Long> orderIds) {
+        var found = new HashMap<Long, Call>();
+        var refused = refusals(orderIds).entrySet().stream().filter(e -> e.getValue().refused() >= CALL_AFTER)
+                .map(Map.Entry::getKey).toList();
+        if (refused.isEmpty()) {
+            return found;
+        }
+        refused.forEach(id -> found.put(id, new Call(null)));
+        jdbc.sql("select order_id, yes_at from order_call where order_id in (:ids)")
+                .param("ids", refused)
+                .query(rs -> {
+                    found.put(rs.getLong("order_id"), new Call(rs.getTimestamp("yes_at").toInstant()));
+                });
+        return found;
     }
 
     /**

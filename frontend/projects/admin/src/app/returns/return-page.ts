@@ -227,6 +227,19 @@ const FIELDS = ['courier', 'tracking', 'link', 'reason', 'reference'];
           }
         </section>
 
+        @if (r.creditNote; as note) {
+          <section class="panel" aria-labelledby="papers">
+            <h2 class="h" id="papers">Credit note</h2>
+            <p>
+              <a class="btn" [href]="creditNoteFile()" download>Download the credit note (PDF)</a>
+            </p>
+            <p class="m small">
+              Credit note {{ note }}, made when the money was sent. It lowers the invoice of the order by what came
+              back; the shopper can download it too.
+            </p>
+          </section>
+        }
+
         <section aria-labelledby="hist">
           <h2 class="h" id="hist">Steps so far</h2>
           <ul class="hist">
@@ -468,6 +481,11 @@ export class ReturnPage {
     event.preventDefault();
     const f = (event.target as HTMLFormElement).elements;
     return (name) => ((f.namedItem(name) as HTMLInputElement | null)?.value ?? '').trim();
+  }
+
+  /** The credit note of the return as a PDF, made when its money was sent. */
+  protected creditNoteFile(): string {
+    return `${this.path()}/credit-note`;
   }
 
   private path(): string {

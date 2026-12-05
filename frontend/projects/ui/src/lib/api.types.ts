@@ -228,6 +228,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/orders/{number}/call": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["call"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/orders/{number}/cancel": {
         parameters: {
             query?: never;
@@ -604,6 +620,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["one"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/returns/{number}/credit-note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["creditNote_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1316,6 +1348,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shop/orders/{number}/credit-note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["creditNote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop/orders/{number}/invoice": {
         parameters: {
             query?: never;
@@ -1820,6 +1868,13 @@ export interface components {
             damage?: string;
             fine: number[];
         };
+        CallAnswer: {
+            yes: boolean;
+        };
+        CallFirst: {
+            /** Format: date-time */
+            saidYes?: string;
+        };
         CancelNote: {
             /** Format: date-time */
             at?: string;
@@ -2179,6 +2234,7 @@ export interface components {
             address: components["schemas"]["ShipTo"];
             /** Format: date */
             arrivesOn: string;
+            call?: components["schemas"]["CallFirst"];
             cameBack?: components["schemas"]["ParcelBack"];
             cancelledBy?: string;
             cancelReason?: string;
@@ -2198,6 +2254,7 @@ export interface components {
         DispatchRow: {
             /** Format: date */
             arrivesOn: string;
+            call: boolean;
             city: string;
             /** Format: date-time */
             confirmedAt: string;
@@ -2778,6 +2835,7 @@ export interface components {
             back: string;
             /** Format: date-time */
             closedAt?: string;
+            creditNote?: string;
             delivery: string;
             deliveryCharged?: string;
             number: string;
@@ -2818,6 +2876,7 @@ export interface components {
         };
         ReturnNote: {
             canWithdraw: boolean;
+            creditNote?: string;
             money: string;
             pickup?: components["schemas"]["Parcel"];
             /** @enum {string} */
@@ -3178,6 +3237,8 @@ export type AlertsPage = components['schemas']['AlertsPage'];
 export type AnswerText = components['schemas']['AnswerText'];
 export type Arrival = components['schemas']['Arrival'];
 export type BackText = components['schemas']['BackText'];
+export type CallAnswer = components['schemas']['CallAnswer'];
+export type CallFirst = components['schemas']['CallFirst'];
 export type CancelNote = components['schemas']['CancelNote'];
 export type CancelText = components['schemas']['CancelText'];
 export type Card = components['schemas']['Card'];
@@ -3761,6 +3822,32 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["BackText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DispatchOrder"];
+                };
+            };
+        };
+    };
+    call: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallAnswer"];
             };
         };
         responses: {
@@ -4498,6 +4585,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ReturnCase"];
+                };
+            };
+        };
+    };
+    creditNote_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
         };
@@ -5732,6 +5841,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Placed"];
+                };
+            };
+        };
+    };
+    creditNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
         };
