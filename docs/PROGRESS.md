@@ -14,9 +14,9 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | 5 | Get ready | 6 of 9 | 66 % | 7 | in work |
 | 6 | Launch small, cash on delivery only | 0 of 3 | 0 % | 2 | not started |
 | 7 | Online payment | 0 of 4 | 0 % | 1 | not started |
-| 8 | Grow | 0 of 8 | 0 % | 1 | not started |
+| 8 | Grow | 0 of 8 | 0 % | 0 | not started |
 | 9 | Other sellers | 0 of 5 | 0 % | 1 | not started |
-|  | **Whole project** | 66 of 90 | **73 %** | 20 |  |
+|  | **Whole project** | 66 of 90 | **73 %** | 19 |  |
 <!-- table:end -->
 
 ## Phase 0: Design and foundation
@@ -124,8 +124,8 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 - [ ] **(you)** Courier contract signed
 - [ ] **(you)** Answers of the accountant and the lawyer (the lawyer's questions are marked "To check with the lawyer" in docs/personal-data.md and docs/if-data-leaks.md)
 - [ ] **(you)** A grievance officer (the person who answers complaints; the law asks for the name and contacts on the website)
-- [ ] **(you)** Domain name (the shop's web address; emails are sent from it)
-- [ ] **(you)** A place to keep the backups away from the server (such as Backblaze B2), and a backup key for each owner (see docs/backups.md)
+- [ ] **(you)** Domain name (the shop's web address; emails are sent from it): picked on 5 December 2026, still to buy, best soon
+- [ ] **(you)** A Backblaze B2 account for the backups away from the server (your pick), and a backup key for each owner (see docs/backups.md)
 
 ## Phase 6: Launch small, cash on delivery only
 
@@ -141,19 +141,19 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 - [ ] Refunds to the same source
 - [ ] Daily match between orders and the gateway's money
 - [ ] A phone that dies in the middle never loses an order or money
-- [ ] **(you)** Gateway account and bank account
+- [ ] **(you)** A Razorpay account (your pick) and the bank account it pays into
 
 ## Phase 8: Grow
 
 - [ ] Reviews from real buyers only
 - [ ] Coupons with clear rules
-- [ ] Recommendations that say why
 - [ ] Price alerts
-- [ ] Meaning-based search
 - [ ] A wishlist that can be shared
-- [ ] More languages
+- [ ] Recommendations that say why
+- [ ] More languages, Hindi first
+- [ ] Meaning-based search
 - [ ] The installable app
-- [ ] **(you)** The order of these steps
+- [x] **(you)** The order of these steps: you left it to Claude, so they are built from top to bottom (5 December 2026)
 
 ## Phase 9: Other sellers
 
