@@ -66,6 +66,10 @@
     "Weighs 420 g"
    ],
    "dispatchDays": 2,
+   "tax": {
+    "hsn": "6601",
+    "gstRate": "5"
+   },
    "mrp": "649.00",
    "prices": [
     {
@@ -157,6 +161,10 @@
     "Fits a bicycle or car holder"
    ],
    "dispatchDays": 2,
+   "tax": {
+    "hsn": "9617",
+    "gstRate": "18"
+   },
    "mrp": "549.00",
    "prices": [
     {
@@ -272,6 +280,10 @@
     "USB-C cable and adapter included"
    ],
    "dispatchDays": 3,
+   "tax": {
+    "hsn": "9405",
+    "gstRate": "18"
+   },
    "mrp": "1399.00",
    "prices": [
     {
@@ -375,6 +387,10 @@
     "Exchange the size for free within 7 days"
    ],
    "dispatchDays": 3,
+   "tax": {
+    "hsn": "6404",
+    "gstRate": "5"
+   },
    "mrp": "1599.00",
    "prices": [
     {
@@ -474,6 +490,10 @@
     "Packed so that the soil does not spill"
    ],
    "dispatchDays": 2,
+   "tax": {
+    "hsn": "0602",
+    "gstRate": "0"
+   },
    "mrp": "349.00",
    "prices": [
     {
@@ -569,6 +589,10 @@
     "Holds two small cups of chai"
    ],
    "dispatchDays": 2,
+   "tax": {
+    "hsn": "6912",
+    "gstRate": "5"
+   },
    "mrp": "279.00",
    "prices": [
     {
@@ -668,6 +692,10 @@
     "One year of free repair"
    ],
    "dispatchDays": 2,
+   "tax": {
+    "hsn": "4202",
+    "gstRate": "18"
+   },
    "mrp": "1249.00",
    "prices": [
     {
@@ -805,6 +833,10 @@
     "Machine wash cold"
    ],
    "dispatchDays": 3,
+   "tax": {
+    "hsn": "6211",
+    "gstRate": "5"
+   },
    "mrp": "999.00",
    "prices": [
     {
@@ -918,6 +950,10 @@
     "No small loose parts"
    ],
    "dispatchDays": 2,
+   "tax": {
+    "hsn": "9503",
+    "gstRate": "5"
+   },
    "mrp": "649.00",
    "prices": [
     {
@@ -997,6 +1033,10 @@
     "One year warranty, replaced at home"
    ],
    "dispatchDays": 2,
+   "tax": {
+    "hsn": "8518",
+    "gstRate": "18"
+   },
    "mrp": "2099.00",
    "prices": [
     {
@@ -1096,6 +1136,10 @@
     "Lid not included"
    ],
    "dispatchDays": 3,
+   "tax": {
+    "hsn": "7323",
+    "gstRate": "5"
+   },
    "mrp": "1049.00",
    "prices": [
     {
@@ -1176,6 +1220,10 @@
     "Water resistant to 50 metres"
    ],
    "dispatchDays": 3,
+   "tax": {
+    "hsn": "8517",
+    "gstRate": "18"
+   },
    "mrp": "2699.00",
    "prices": [
     {

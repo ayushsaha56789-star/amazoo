@@ -38,9 +38,14 @@ test.describe('the details of the shop', () => {
     await expect(page).toHaveTitle('Shop details · Admin');
     await expect(page.getByText('Asking the server.')).toHaveCount(0);
     const gstin = page.getByLabel('GSTIN');
-    // with a GSTIN, the orders of the other tests could not be packed: their products have no GST rate
+    // the tests sell without a GSTIN: with one, the invoices of all the other tests would change
     expect(await gstin.inputValue(), 'the shop of the tests has no GSTIN').toBe('');
-    await expect(page.locator('#without-rate')).toContainText('on sale have no GST rate yet');
+    // a note counts the products on sale without a GST rate, and is not there when each has one, as the sample products
+    // come with the rates suggested for them
+    const { withoutRate } = (await ask(page, 'GET', DETAILS)) as { withoutRate: number };
+    const note = page.locator('#without-rate');
+    if (withoutRate) await expect(note).toContainText(`on sale ${withoutRate === 1 ? 'has' : 'have'} no GST rate yet`);
+    else await expect(note).toHaveCount(0);
     await fine(page);
 
     // the last character of a GSTIN is worked out from the others, so a mistyped one is found at once

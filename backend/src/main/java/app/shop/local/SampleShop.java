@@ -17,6 +17,7 @@ import app.shop.catalogue.Product;
 import app.shop.catalogue.Product.Label;
 import app.shop.catalogue.Product.State;
 import app.shop.catalogue.Product.Tag;
+import app.shop.catalogue.Product.Tax;
 import app.shop.delivery.Delivery;
 import app.shop.media.MediaStore;
 import app.shop.price.Prices;
@@ -57,7 +58,7 @@ class SampleShop implements ApplicationRunner {
 
     record Sample(String name, String department, String commonName, String netQuantity, String summary, List<String> facts,
             int dispatchDays, BigDecimal mrp, List<Past> prices, List<Colour> colours, List<String> sizes,
-            List<String> soldOutSizes, List<Tag> tags, @Nullable Film video) {}
+            List<String> soldOutSizes, List<Tag> tags, @Nullable Film video, @Nullable Tax tax) {}
 
     record Film(String file, String caption) {}
 
@@ -98,6 +99,7 @@ class SampleShop implements ApplicationRunner {
         for (var p : catalogue.live(null, 0, Integer.MAX_VALUE)) {
             for (var s : samples.products) {
                 if (p.name().equals(s.name) && p.label().makerName().equals(samples.label.makerName())) {
+                    addTax(p.id(), s);
                     addColours(p, s);
                     addPhotos(p.id(), s);
                     addVideo(p, s);
@@ -110,9 +112,22 @@ class SampleShop implements ApplicationRunner {
         var label = new Label(l.countryOfOrigin(), s.commonName, s.netQuantity, l.makerRole(), l.makerName(), l.makerAddress(),
                 l.unitAmount(), l.unitName(), l.careName(), l.careAddress(), l.carePhone(), l.careEmail());
         long id = editor.create(new CatalogueEditor.Text(department, s.name, s.summary, s.facts, s.dispatchDays, 7, label,
-                new Product.Tax("", null), s.tags));
+                s.tax == null ? new Tax("", null) : s.tax, s.tags));
         addColours(catalogue.product(id).orElseThrow(), s);
         editor.state(id, State.LIVE);
+    }
+
+    /**
+     * A sample product without any tax gets the HSN code and GST rate suggested for it, which the owner's accountant checks
+     * (docs/tax-codes.md). One that has some, even only an HSN code, keeps what it has.
+     */
+    private void addTax(long id, Sample s) {
+        var p = catalogue.product(id).orElseThrow();
+        if (s.tax == null || !p.tax().hsn().isEmpty() || p.tax().gstRate() != null) {
+            return;
+        }
+        editor.change(id, p.version(), new CatalogueEditor.Text(p.category().id(), p.name(), p.summary(), p.facts(),
+                p.dispatchDays(), p.returnDays(), p.label(), s.tax, p.tags()));
     }
 
     /** Adds the colours this product has never had. */
