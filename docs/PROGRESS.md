@@ -11,12 +11,12 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | 2 | Cart, wishlist, account | 11 of 11 | 100 % | 1 | built, waits for you |
 | 3 | Checkout with cash on delivery | 9 of 9 | 100 % | 0 | finished |
 | 4 | After the order | 10 of 10 | 100 % | 2 | built, waits for you |
-| 5 | Get ready | 3 of 9 | 33 % | 6 | in work |
+| 5 | Get ready | 4 of 9 | 44 % | 7 | in work |
 | 6 | Launch small, cash on delivery only | 0 of 3 | 0 % | 2 | not started |
 | 7 | Online payment | 0 of 4 | 0 % | 1 | not started |
 | 8 | Grow | 0 of 8 | 0 % | 1 | not started |
 | 9 | Other sellers | 0 of 5 | 0 % | 1 | not started |
-|  | **Whole project** | 63 of 90 | **70 %** | 19 |  |
+|  | **Whole project** | 64 of 90 | **71 %** | 20 |  |
 <!-- table:end -->
 
 ## Phase 0: Design and foundation
@@ -111,7 +111,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 ## Phase 5: Get ready
 
 - [ ] The live server, closed to the public
-- [ ] Backups, and one brought back to life
+- [x] Backups, and one brought back to life
 - [x] Error alerts
 - [x] Security check
 - [ ] Load test
@@ -125,6 +125,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 - [ ] **(you)** Answers of the accountant and the lawyer
 - [ ] **(you)** A grievance officer (the person who answers complaints; the law asks for the name and contacts on the website)
 - [ ] **(you)** Domain name (the shop's web address; emails are sent from it)
+- [ ] **(you)** A place to keep the backups away from the server (such as Backblaze B2), and a backup key for each owner (see docs/backups.md)
 
 ## Phase 6: Launch small, cash on delivery only
 
