@@ -39,7 +39,7 @@ async function swipe(page: Page, distance = -420): Promise<void> {
 test('only the video on the screen plays, without sound, and only that one is loaded', async ({ page, isMobile }) => {
   const files = loaded(page);
   await open(page, '/videos');
-  await expect(reels(page)).toHaveCount(6);
+  await expect(reels(page)).toHaveCount(12);
   await expect.poll(() => playing(page)).toEqual(['Wide umbrella, one-hand open']);
   expect(files.size).toBe(1);
   expect(await page.evaluate(() => [...document.querySelectorAll('video')].every((v) => v.muted))).toBe(true);
@@ -111,10 +111,10 @@ test('a link to a video opens it first, and a reload stays there', async ({ page
   await open(page, MUG);
   expect(await here(page)).toBe('Chai mug, 320 ml');
   await page.keyboard.press('ArrowDown');
-  await expect.poll(() => here(page)).toBe('Wooden toy train');
+  await expect.poll(() => here(page)).toBe('Rainproof backpack, 24 L');
   await page.reload({ waitUntil: 'networkidle' });
-  await expect.poll(() => here(page)).toBe('Wooden toy train');
-  await expect.poll(() => playing(page)).toEqual(['Wooden toy train']);
+  await expect.poll(() => here(page)).toBe('Rainproof backpack, 24 L');
+  await expect.poll(() => playing(page)).toEqual(['Rainproof backpack, 24 L']);
 });
 
 test('the keyboard goes along with the videos', async ({ page, isMobile }) => {
@@ -131,7 +131,13 @@ test('the keyboard goes along with the videos', async ({ page, isMobile }) => {
 });
 
 test('a product without a video is complete', async ({ page }) => {
-  await open(page, '/p/cotton-kurta');
+  // every sample product has a film: here the shop answers for the kurta as if it had none
+  await page.route(/\/api\/shop\/products\/cotton-kurta$/, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), videos: [] } });
+  });
+  await open(page, '/c/wear');
+  await page.locator('shop-card').filter({ hasText: 'Cotton kurta' }).getByRole('link').first().click();
   await expect(heading(page)).toHaveText('Cotton kurta');
   await expect(page.getByRole('link', { name: 'Watch it move' })).toHaveCount(0);
   await expect(page.locator('video')).toHaveCount(0);
@@ -232,15 +238,15 @@ test('many videos come as the person goes on, and Back finds all of them', async
   await page.getByRole('link', { name: 'Videos' }).first().click();
   await expect(reels(page)).toHaveCount(4);
   await page.keyboard.press('ArrowDown');
-  await expect(reels(page)).toHaveCount(6);
-  for (const name of ['Reading lamp, warm light', 'Everyday shoes', 'Chai mug, 320 ml']) {
+  await expect(reels(page)).toHaveCount(12);
+  for (const name of ['Reading lamp, warm light', 'Everyday shoes', 'Table plant with clay pot', 'Chai mug, 320 ml']) {
     await page.keyboard.press('ArrowDown');
     await expect.poll(() => here(page)).toBe(name);
   }
   await reel(page, 'Chai mug').getByRole('link', { name: 'See the product' }).click();
   await expect(heading(page)).toHaveText('Chai mug, 320 ml');
   await page.goBack();
-  await expect(reels(page)).toHaveCount(6);
+  await expect(reels(page)).toHaveCount(12);
   await expect.poll(() => here(page)).toBe('Chai mug, 320 ml');
 });
 

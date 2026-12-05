@@ -575,7 +575,11 @@
      "kind": "person",
      "value": "friend"
     }
-   ]
+   ],
+   "video": {
+    "file": "media/planter.mp4",
+    "caption": "A living plant for the table, water twice a week."
+   }
   },
   {
    "name": "Chai mug, 320 ml",
@@ -819,7 +823,11 @@
      "kind": "person",
      "value": "friend"
     }
-   ]
+   ],
+   "video": {
+    "file": "media/backpack.mp4",
+    "caption": "Rain on the outside, a dry laptop on the inside."
+   }
   },
   {
    "name": "Cotton kurta",
@@ -936,7 +944,11 @@
      "kind": "person",
      "value": "father"
     }
-   ]
+   ],
+   "video": {
+    "file": "media/kurta.mp4",
+    "caption": "Soft cotton for every day, bright enough for festivals."
+   }
   },
   {
    "name": "Wooden toy train",
@@ -1122,7 +1134,11 @@
      "kind": "person",
      "value": "student"
     }
-   ]
+   ],
+   "video": {
+    "file": "media/headphones.mp4",
+    "caption": "Thirty hours of music, then a cable if you need it."
+   }
   },
   {
    "name": "Iron kadhai, 24 cm",
@@ -1206,7 +1222,11 @@
      "kind": "person",
      "value": "mother"
     }
-   ]
+   ],
+   "video": {
+    "file": "media/kadhai.mp4",
+    "caption": "Heavy iron for gas or induction, seasoned and ready."
+   }
   },
   {
    "name": "Fitness watch",
@@ -1309,7 +1329,11 @@
      "kind": "person",
      "value": "friend"
     }
-   ]
+   ],
+   "video": {
+    "file": "media/watch.mp4",
+    "caption": "Steps, sleep and heart rate, a week on one charge."
+   }
   }
  ]
 }

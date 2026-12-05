@@ -19,7 +19,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -40,6 +42,9 @@ class VideoTests {
 
     @Autowired
     JsonMapper json;
+
+    @Autowired
+    JdbcClient jdbc;
 
     @TempDir
     Path folder;
@@ -122,14 +127,14 @@ class VideoTests {
     void everyProductWithAVideoIsShownOnceFromTheOneThatWasAskedFor() {
         var all = get("/api/shop/videos");
         assertThat(all.get("more").asBoolean()).isFalse();
-        assertThat(slugs(all)).hasSize(6).doesNotHaveDuplicates();
+        // every sample product has a film, and they fit on one page
+        assertThat(slugs(all)).hasSize(12).doesNotHaveDuplicates();
 
         var from = get("/api/shop/videos?start=chai-mug-320-ml");
         assertThat(slugs(from)).startsWith("chai-mug-320-ml").containsExactlyInAnyOrderElementsOf(slugs(all));
         int mug = slugs(all).indexOf("chai-mug-320-ml");
-        assertThat(slugs(from).subList(0, 6 - mug)).isEqualTo(slugs(all).subList(mug, 6));
+        assertThat(slugs(from).subList(0, 12 - mug)).isEqualTo(slugs(all).subList(mug, 12));
 
-        assertThat(slugs(get("/api/shop/videos?start=cotton-kurta"))).isEqualTo(slugs(all));
         assertThat(slugs(get("/api/shop/videos?start=nothing-here"))).isEqualTo(slugs(all));
         assertThat(slugs(get("/api/shop/videos?page=1"))).isEmpty();
         for (var reel : all.get("reels")) {
@@ -141,10 +146,17 @@ class VideoTests {
     }
 
     @Test
+    @Transactional
     void aProductPageHasItsVideosAndOneWithoutIsComplete() {
         assertThat(get("/api/shop/products/chai-mug-320-ml").get("videos")).singleElement()
                 .satisfies(v -> assertThat(v.get("seconds").asInt()).isEqualTo(12));
+        // every sample product has a film: the kurta's is taken away until the end of this test
+        var all = slugs(get("/api/shop/videos"));
+        jdbc.sql("delete from product_video where product_id = (select id from product where slug = 'cotton-kurta')").update();
         assertThat(get("/api/shop/products/cotton-kurta").get("videos")).isEmpty();
+        // the videos asked for from a product without one start at the beginning
+        assertThat(slugs(get("/api/shop/videos?start=cotton-kurta")))
+                .isEqualTo(all.stream().filter(s -> !s.equals("cotton-kurta")).toList());
     }
 
     @Test

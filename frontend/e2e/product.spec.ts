@@ -4,7 +4,11 @@ import { expect, heading, open, seenMoving, test, watchMovement } from './test';
 
 const BACKPACK = '/p/rainproof-backpack-24-l';
 
-/** A finger that slides over the photo, or two fingers on the touchpad of a laptop. */
+/**
+ * A finger that slides over the photo, or two fingers on the touchpad of a laptop. The photos fly on after a quick
+ * finger, and must stop at the next one; on a touchpad they settle on the photo nearest to where the fingers stopped,
+ * so the fingers go at most 1.4 photos: past the next photo, but nearer to it than to the one after.
+ */
 async function swipe(page: Page, on: Locator, by: number, touch: boolean): Promise<void> {
   const box = await on.boundingBox();
   if (!box) throw new Error('Nothing to swipe on.');
@@ -23,7 +27,8 @@ async function swipe(page: Page, on: Locator, by: number, touch: boolean): Promi
     }
     await chrome.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   } else {
-    await chrome.send('Input.synthesizeScrollGesture', { x, y, xDistance: -by, yDistance: 0, gestureSourceType: 'mouse' });
+    const xDistance = -Math.sign(by) * Math.min(Math.abs(by), box.width * 1.4);
+    await chrome.send('Input.synthesizeScrollGesture', { x, y, xDistance, yDistance: 0, gestureSourceType: 'mouse' });
   }
   await chrome.detach();
 }
@@ -72,7 +77,7 @@ test('a colour with several photos shows them one by one', async ({ page, isMobi
   await expect(photo(/^Front pocket of the backpack in orange/)).toBeInViewport({ ratio: 0.9 });
   await expect(small.nth(1)).toHaveAttribute('aria-current', 'true');
 
-  // a swipe goes one photo on, however long it is
+  // a swipe goes one photo on, and the photos never stop halfway
   await resting(strip);
   await swipe(page, strip, -600, isMobile);
   await expect(photo('Backpack in orange')).toBeInViewport({ ratio: 0.9 });
