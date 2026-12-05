@@ -84,6 +84,8 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      # HTTP/3, which phones on mobile data often use
+      - "443:443/udp"
     volumes:
       - certificates:/data
     depends_on:
@@ -95,3 +97,13 @@ volumes:
   database:
   media:
   certificates:
+
+# IPv6 on in the shop's own network: Docker then passes on visits over IPv6 with the shopper's own address, where it
+# would otherwise give all of them the one address of its gateway (see docs/when-something-breaks.md). Its addresses
+# start with fd, and are private to the server, as those that start with 172. are for IPv4.
+networks:
+  default:
+    enable_ipv6: true
+    ipam:
+      config:
+        - subnet: fd92:e17a:44ff:1::/64

@@ -1,7 +1,8 @@
 # When something breaks
 
 How the shop's server notices that something went wrong, how the owners hear of it, and what to do. For the owner, and
-for whoever looks after the server.
+for whoever looks after the server. When data is lost, or the whole server: [backups.md](backups.md) says how the shop
+is brought back.
 
 ## What the server watches
 
@@ -166,7 +167,9 @@ Whoever types codes knows the password. So when such a wait begins, the person a
   codes of them are kept, made with a secret of the server.
 - **The server must see each shopper's own address**, as Caddy says it, for IPv6 too. If all shoppers seemed to come
   from one address, such as the one Docker uses when it passes IPv6 on to a container, the limits would hold up all
-  shoppers at once, and that address would count as inside the server. The live server is set up so, in phase 5.
+  shoppers at once, and that address would count as inside the server. That is why the shop's own network in
+  `infra/server/compose.yaml` has IPv6 on (`enable_ipv6`), which needs Docker 27 or newer. How to check it on the live
+  server: "IPv6" in [new-server.md](new-server.md).
 - **The emails need the email service**: the `SHOP_MAIL_…` settings in [texts-and-emails.md](texts-and-emails.md). They
   go to the email addresses of the owners' staff accounts.
 - **How long an answer may take** before it counts as slow is the setting `SHOP_WATCH_SLOW`: 3 seconds when it is not
