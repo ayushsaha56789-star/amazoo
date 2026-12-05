@@ -1,0 +1,126 @@
+# Paying online
+
+How shoppers pay online, what happens to their money, what the shop keeps, and what is set up once before paying
+online is turned on. For the owners, and for whoever looks after the server.
+
+## In short
+
+- **Shoppers pay on the payment company's own page**, Razorpay's: with UPI, a card, net banking or a wallet. The
+  shop never sees a card number, a UPI id or a bank account. Cash on delivery stays as it is.
+- **The money confirms the order.** An order that waits for its payment is confirmed the moment Razorpay has the
+  money for it, of its whole amount.
+- **Money that should not have come goes back by itself**, to the same card, UPI or bank account: money for an order
+  whose time ran out, money that came a second time, and money of another amount. Nobody has to do anything.
+- **Nothing is lost.** The shop asks Razorpay about every payment that is not settled yet, every minute. So an order
+  or its money is never lost, not even when a phone dies in the middle of paying, or the shopper closes the page.
+- **It is off until Razorpay's keys are set.** Without them shoppers pay in cash at the door, as before.
+
+## How a shopper pays
+
+1. The shop makes a link at Razorpay for the order's total. It works for 20 minutes.
+2. The shopper pays on Razorpay's page, and Razorpay sends them back to the shop's page, which says "paid" as soon as
+   Razorpay has the money.
+3. A shopper who taps "Pay" again gets the same link while it has more than 2 minutes left. Otherwise the shop
+   cancels the old link at Razorpay first, and makes a new one. So an order can be paid on one link only.
+4. An order can be tried 50 times at most. After that the shopper places it again.
+
+A payment that fails, such as when the bank says no, moves no money: the shopper can try again on the same link.
+
+## Money that goes back by itself
+
+| What happened | What the shop does |
+| --- | --- |
+| The money came after the order's time ran out | All of it goes back. The order stays ended, and its things can be bought again. |
+| The money came a second time, such as on an old link that was cancelled while the shopper was still paying on it | The second payment goes back, all of it. The order is paid once. |
+| The money is of another amount than the order | All of it goes back. |
+
+The shop sends a refund within a minute, and then asks once an hour how it stands, until Razorpay says it went. The
+bank takes some working days to show it to the shopper. When Razorpay says no for good, the refund is marked
+**failed**, with Razorpay's reason, and a person looks into it.
+
+Money can also be sent back on purpose, such as for things sent back: at most what was paid and not sent back yet.
+The shop counts what went back of every payment, so two refunds at the same moment cannot send back more than came.
+
+## What the shop keeps, and what it never keeps
+
+Kept, for every payment and refund: Razorpay's numbers of the link, the payment and the refund, the amount, the time,
+how it stands, and one word for how it was paid (upi, card, netbanking, wallet, emi). That is enough to match every
+rupee with Razorpay, and to answer a shopper who asks.
+
+Never kept: card numbers, UPI ids, bank account numbers, names on cards, or anything else the shopper typed on
+Razorpay's page. Those stay at Razorpay. The shop's logs name the order number only.
+
+Razorpay's own messages are kept by their number for 30 days, so that a message that comes twice is acted on once.
+
+## What the owners do once, before paying online is turned on
+
+1. **Sign up at [Razorpay](https://razorpay.com) as a business.** Razorpay asks for the business's PAN, a bank account
+   in its name, its address, and the shop's website, and it checks that the website shows its prices and its pages on
+   returns, privacy, terms and contact. Its own sign-up page says what it asks today.
+2. **Make the test keys.** In Razorpay's dashboard, in Test Mode, find **API Keys** in the account's settings and make
+   a key. Its id starts with `rzp_test_`. The secret is shown only once: keep it in the password manager, never in an
+   email or a chat, and give both to whoever looks after the server, in person or through the password manager.
+3. **Make the webhook**, so that Razorpay tells the shop at once when something happens. Also in the account's
+   settings, under **Webhooks**, add one with:
+   - the address `https://` + the shop's address + `/api/shop/payments/razorpay`;
+   - a secret of its own: a long random text from the password manager, not the key's secret;
+   - these events: `payment_link.paid`, `payment_link.expired`, `payment_link.cancelled`, `refund.processed` and
+     `refund.failed`.
+
+   Test Mode and Live Mode have webhooks of their own: make it in both.
+4. **Try it on the test website**, with the test keys and Razorpay's test cards and UPI ids. No money moves in Test
+   Mode.
+5. **Then the live keys.** Once Razorpay has checked the business, make keys in Live Mode (their id starts with
+   `rzp_live_`) and the webhook in Live Mode, and give them to whoever looks after the server for the live shop.
+
+## What whoever looks after the server sets
+
+In the file `.env` next to `compose.yaml`:
+
+```
+SHOP_RAZORPAY_KEY_ID=rzp_test_...
+SHOP_RAZORPAY_KEY_SECRET=...
+SHOP_RAZORPAY_WEBHOOK_SECRET=...
+SHOP_PRETEND_PAYMENTS=false
+```
+
+Then start the shop again with `docker compose up -d`. When it starts, its log says whether it pays with Razorpay in
+test mode or in live mode. Without the webhook's secret it warns, and still works: it then only learns of a payment
+by asking, within a minute.
+
+- The key's id and secret go together: the shop does not start with one of them only.
+- On the test website, which has a password, the server lets Razorpay's messages through to that one address without
+  the password. Every message must carry Razorpay's signature, made with the webhook's secret; the shop turns away
+  every other one, and believes no message by itself: a message only makes the shop ask Razorpay at once.
+- To turn paying online off, take the three lines out and start the shop again. Payments that were on their way are
+  still asked about, and money still goes back, once the keys are back.
+
+## The pretend gateway: on a laptop and the test website
+
+With `SHOP_PRETEND_PAYMENTS=true` the shop pays with a pretend gateway instead of Razorpay: its page is on the shop's
+own server, and has two buttons, "Pay" and "The bank says no". **No money moves.** It forgets everything when the
+server stops. On a laptop it is on by itself; on the test website it is on only when set.
+
+The shop does not start with it while Razorpay's keys are set, nor anywhere but on a laptop or the test website (the
+profiles `local` and `samples`; the live shop runs without a profile). So a live shop can never take an order as
+paid without money.
+
+## How the shop keeps up
+
+- **Every minute** it asks Razorpay about the links that are due, and sends or asks about the refunds that are due,
+  for at most 20 seconds at a time; what is left waits for the next minute.
+- **A link is asked about** every minute while it is open; once more 5 minutes after it would have ended, for a
+  payment that was on its way at that moment; never again once it is paid; and not at all after a week.
+- **The shopper's page** asks too while it waits, at most once every few seconds.
+- **When Razorpay cannot be reached**, nothing is lost: the shop asks again a minute later, and a shopper who taps
+  "Pay" is told that paying online does not work just now, and can try again or pay in cash.
+- Each link and each refund is taken up by one at a time, also when the shop runs on several servers, so that
+  nothing is sent twice.
+
+## What comes next
+
+- The daily match with Razorpay: what it took, gave back and paid into the bank on each day, next to what the shop
+  has, with any difference for a person to look into; and a page on the admin website for payments and refunds, with
+  a button to send a failed refund again.
+- Paying online at the checkout and on the order's page, the texts for orders paid online, and refunds by themselves
+  for orders paid online that are cancelled, not delivered or sent back.

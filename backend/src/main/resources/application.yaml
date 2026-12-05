@@ -89,6 +89,18 @@ shop:
     from: ${SHOP_MAIL_FROM:}
     # starttls (port 587) or ssl (port 465)
     security: ${SHOP_MAIL_SECURITY:starttls}
+  # Paying online, on the page of Razorpay: its keys are only ever set here, on the server, never in the admin. Without
+  # them shoppers pay in cash at the door. See docs/online-payment.md.
+  razorpay:
+    key-id: ${SHOP_RAZORPAY_KEY_ID:}
+    key-secret: ${SHOP_RAZORPAY_KEY_SECRET:}
+    # the secret written at the webhook in Razorpay's dashboard
+    webhook-secret: ${SHOP_RAZORPAY_WEBHOOK_SECRET:}
+  payments:
+    # A gateway that only pretends: its page is on this server, and a button there "pays", without money. Only on a
+    # laptop and the test website (the profiles local and samples); the shop does not start with it anywhere else, nor
+    # while Razorpay's keys are set.
+    pretend: ${SHOP_PRETEND_PAYMENTS:false}
 
 ---
 # The laptop: a PostgreSQL of its own, sample products, nothing to install.
@@ -130,6 +142,9 @@ shop:
     lifeline: false
   staff:
     key-file: ${shop.local.folder}/staff.key
+  payments:
+    # the laptop pays with the pretend gateway (SHOP_PRETEND_PAYMENTS=false to try Razorpay's test keys)
+    pretend: ${SHOP_PRETEND_PAYMENTS:true}
 
 ---
 # The private test website: a real database, filled with the sample products while it is empty. Its test inbox is a
