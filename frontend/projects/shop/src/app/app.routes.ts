@@ -147,6 +147,16 @@ export const routes: Routes = [
     loadComponent: () => import('./complaints/complaint-page').then((m) => m.ComplaintScreen),
     title: complaintTitle,
   },
+  {
+    path: 'reviews',
+    loadComponent: () => import('./reviews/list-page').then((m) => m.MyReviewsScreen),
+    title: titled('Your reviews'),
+  },
+  {
+    path: 'review/:slug',
+    loadComponent: () => import('./reviews/write-page').then((m) => m.WriteReviewScreen),
+    title: titled('Write a review'),
+  },
   { path: 'cart', loadComponent: () => import('./cart/page').then((m) => m.CartScreen), title: titled('Cart') },
   {
     path: 'checkout',

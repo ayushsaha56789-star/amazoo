@@ -44,6 +44,14 @@ public class MediaStore {
         return keep(Pictures.read(file));
     }
 
+    /**
+     * A photo from a shopper: at most "largest" pixels on its longest side, so that reading it never takes much of
+     * the server's memory.
+     */
+    public Photo addPhoto(byte[] file, int largest) {
+        return keep(Pictures.read(file, largest));
+    }
+
     /** Whether this server can prepare videos. */
     public boolean canFilm() {
         return films.ready();
@@ -121,6 +129,24 @@ public class MediaStore {
                     });
         }
         return found;
+    }
+
+    /**
+     * Deletes photos that nobody uses any more, such as those of a deleted review: their rows, then their files. A
+     * photo that a product still shows cannot be deleted (the database refuses).
+     */
+    public void forget(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return;
+        }
+        jdbc.sql("delete from media where kind = 'photo' and id in (:ids)").param("ids", ids).update();
+        try {
+            for (var id : ids) {
+                FileSystemUtils.deleteRecursively(folder.resolve(id.toString()));
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("A photo could not be deleted", e);
+        }
     }
 
     /** The stored file, or nothing. Only names we made ourselves are looked up. */

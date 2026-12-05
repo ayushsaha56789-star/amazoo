@@ -54,6 +54,7 @@ const GOOD_FOR = 9 * 60_000;
           <a class="chip" routerLink="/orders"><ui-icon name="box" />Your orders</a>
           <a class="chip" routerLink="/wishlist"><ui-icon name="heart" />Your wishlist</a>
           <a class="chip" routerLink="/complaints"><ui-icon name="talk" />Your complaints</a>
+          <a class="chip" routerLink="/reviews"><ui-icon name="star" />Your reviews</a>
         </div>
         <shop-email />
         <shop-alert-list />

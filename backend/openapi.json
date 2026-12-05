@@ -1473,6 +1473,19 @@
         "required" : [ "address", "careEmail", "careHours", "carePhone", "gstin", "officerDesignation", "officerEmail", "officerName", "officerPhone", "seller" ],
         "type" : "object"
       },
+      "HideChoice" : {
+        "properties" : {
+          "reason" : {
+            "enum" : [ "OFF_TOPIC", "RUDE", "PERSONAL", "ADVERT", "NOT_OWN", "UNLAWFUL" ],
+            "type" : "string"
+          },
+          "words" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "reason", "words" ],
+        "type" : "object"
+      },
       "Image" : {
         "properties" : {
           "alt" : {
@@ -1946,6 +1959,86 @@
           }
         },
         "required" : [ "rows" ],
+        "type" : "object"
+      },
+      "MyReview" : {
+        "properties" : {
+          "answer" : {
+            "type" : "string"
+          },
+          "answeredAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "changedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "colour" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "photos" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Picture"
+            },
+            "type" : "array"
+          },
+          "picture" : {
+            "$ref" : "#/components/schemas/Picture"
+          },
+          "product" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "size" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "stars" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "state" : {
+            "enum" : [ "WAITING", "SHOWN", "HIDDEN" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "words" : {
+            "type" : "string"
+          },
+          "writtenAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "answer", "changedAt", "colour", "name", "photos", "product", "size", "slug", "stars", "state", "title", "words", "writtenAt" ],
+        "type" : "object"
+      },
+      "MyReviews" : {
+        "properties" : {
+          "toWrite" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReviewToWrite"
+            },
+            "type" : "array"
+          },
+          "written" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MyReview"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "toWrite", "written" ],
         "type" : "object"
       },
       "NewLink" : {
@@ -3368,6 +3461,244 @@
         "required" : [ "done", "step" ],
         "type" : "object"
       },
+      "ReviewAnswer" : {
+        "properties" : {
+          "words" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ReviewCard" : {
+        "properties" : {
+          "answer" : {
+            "type" : "string"
+          },
+          "answeredAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "at" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "colour" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "photos" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Picture"
+            },
+            "type" : "array"
+          },
+          "size" : {
+            "type" : "string"
+          },
+          "stars" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "words" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "answer", "at", "colour", "id", "name", "photos", "size", "stars", "title", "words" ],
+        "type" : "object"
+      },
+      "ReviewCheck" : {
+        "properties" : {
+          "reason" : {
+            "enum" : [ "OFF_TOPIC", "RUDE", "PERSONAL", "ADVERT", "NOT_OWN", "UNLAWFUL" ],
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "version" ],
+        "type" : "object"
+      },
+      "ReviewForm" : {
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "stars" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "words" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ReviewQueue" : {
+        "properties" : {
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pages" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reasons" : {
+            "items" : {
+              "$ref" : "#/components/schemas/HideChoice"
+            },
+            "type" : "array"
+          },
+          "reviews" : {
+            "items" : {
+              "$ref" : "#/components/schemas/StaffReview"
+            },
+            "type" : "array"
+          },
+          "state" : {
+            "enum" : [ "WAITING", "SHOWN", "HIDDEN" ],
+            "type" : "string"
+          },
+          "total" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "waiting" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "page", "pages", "reasons", "reviews", "state", "total", "waiting" ],
+        "type" : "object"
+      },
+      "ReviewStart" : {
+        "properties" : {
+          "colour" : {
+            "type" : "string"
+          },
+          "longestName" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "longestTitle" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "longestWords" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "mostPhotos" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "notYet" : {
+            "type" : "string"
+          },
+          "picture" : {
+            "$ref" : "#/components/schemas/Picture"
+          },
+          "product" : {
+            "type" : "string"
+          },
+          "review" : {
+            "$ref" : "#/components/schemas/MyReview"
+          },
+          "rules" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "size" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "colour", "longestName", "longestTitle", "longestWords", "mostPhotos", "name", "product", "rules", "size", "slug" ],
+        "type" : "object"
+      },
+      "ReviewSummary" : {
+        "properties" : {
+          "average" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "counts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/StarCount"
+            },
+            "type" : "array"
+          },
+          "reviews" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "average", "counts", "reviews" ],
+        "type" : "object"
+      },
+      "ReviewToWrite" : {
+        "properties" : {
+          "picture" : {
+            "$ref" : "#/components/schemas/Picture"
+          },
+          "product" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "product", "slug" ],
+        "type" : "object"
+      },
+      "ReviewsPage" : {
+        "properties" : {
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pages" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reviews" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReviewCard"
+            },
+            "type" : "array"
+          },
+          "stars" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "summary" : {
+            "$ref" : "#/components/schemas/ReviewSummary"
+          }
+        },
+        "required" : [ "page", "pages", "reviews", "summary" ],
+        "type" : "object"
+      },
       "RoleInfo" : {
         "properties" : {
           "about" : {
@@ -3685,6 +4016,101 @@
           }
         },
         "required" : [ "codes" ],
+        "type" : "object"
+      },
+      "StaffReview" : {
+        "properties" : {
+          "answer" : {
+            "type" : "string"
+          },
+          "answeredAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "answeredBy" : {
+            "type" : "string"
+          },
+          "changedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkedBy" : {
+            "type" : "string"
+          },
+          "colour" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "photos" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Image"
+            },
+            "type" : "array"
+          },
+          "product" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "enum" : [ "OFF_TOPIC", "RUDE", "PERSONAL", "ADVERT", "NOT_OWN", "UNLAWFUL" ],
+            "type" : "string"
+          },
+          "reasonWords" : {
+            "type" : "string"
+          },
+          "size" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "stars" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "state" : {
+            "enum" : [ "WAITING", "SHOWN", "HIDDEN" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "words" : {
+            "type" : "string"
+          },
+          "writtenAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "answer", "changedAt", "colour", "id", "name", "photos", "product", "size", "slug", "stars", "state", "title", "version", "words", "writtenAt" ],
+        "type" : "object"
+      },
+      "StarCount" : {
+        "properties" : {
+          "reviews" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "stars" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "reviews", "stars" ],
         "type" : "object"
       },
       "Started" : {
@@ -6336,6 +6762,181 @@
         "tags" : [ "returns-controller" ]
       }
     },
+    "/api/admin/reviews" : {
+      "get" : {
+        "operationId" : "reviewQueue",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "state",
+          "required" : false,
+          "schema" : {
+            "default" : "WAITING",
+            "enum" : [ "WAITING", "SHOWN", "HIDDEN" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "default" : 1,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReviewQueue"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reviews-controller" ]
+      }
+    },
+    "/api/admin/reviews/{id}" : {
+      "get" : {
+        "operationId" : "staffReview",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StaffReview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reviews-controller" ]
+      }
+    },
+    "/api/admin/reviews/{id}/answer" : {
+      "post" : {
+        "operationId" : "answerReview",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReviewAnswer"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StaffReview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reviews-controller" ]
+      }
+    },
+    "/api/admin/reviews/{id}/hide" : {
+      "post" : {
+        "operationId" : "hideReview",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReviewCheck"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StaffReview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reviews-controller" ]
+      }
+    },
+    "/api/admin/reviews/{id}/show" : {
+      "post" : {
+        "operationId" : "showReview",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReviewCheck"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StaffReview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "reviews-controller" ]
+      }
+    },
     "/api/admin/searches" : {
       "get" : {
         "operationId" : "missed_1",
@@ -7944,6 +8545,234 @@
           }
         },
         "tags" : [ "storefront-controller" ]
+      }
+    },
+    "/api/shop/products/{slug}/reviews" : {
+      "get" : {
+        "operationId" : "productReviews",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "slug",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "stars",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "default" : 1,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReviewsPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "review-controller" ]
+      }
+    },
+    "/api/shop/reviews" : {
+      "get" : {
+        "operationId" : "myReviews",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyReviews"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "review-controller" ]
+      }
+    },
+    "/api/shop/reviews/{slug}" : {
+      "delete" : {
+        "operationId" : "deleteReview",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "slug",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyReviews"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "review-controller" ]
+      },
+      "get" : {
+        "operationId" : "reviewStart",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "slug",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReviewStart"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "review-controller" ]
+      },
+      "put" : {
+        "operationId" : "writeReview",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "slug",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReviewForm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyReview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "review-controller" ]
+      }
+    },
+    "/api/shop/reviews/{slug}/photos" : {
+      "post" : {
+        "operationId" : "addReviewPhoto",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "slug",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "image/jpeg" : {
+              "schema" : {
+                "format" : "byte",
+                "type" : "string"
+              }
+            },
+            "image/png" : {
+              "schema" : {
+                "format" : "byte",
+                "type" : "string"
+              }
+            },
+            "image/webp" : {
+              "schema" : {
+                "format" : "byte",
+                "type" : "string"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyReview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "review-controller" ]
+      }
+    },
+    "/api/shop/reviews/{slug}/photos/{photo}" : {
+      "delete" : {
+        "operationId" : "removeReviewPhoto",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "slug",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "photo",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyReview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "review-controller" ]
       }
     },
     "/api/shop/sign-in" : {

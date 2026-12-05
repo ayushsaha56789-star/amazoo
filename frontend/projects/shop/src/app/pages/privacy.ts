@@ -54,6 +54,11 @@ import { call } from './words';
             the tax law asks us to keep invoices.
           </li>
           <li>
+            <strong>Your reviews and their photos</strong>, only if you write one: everybody can read a review once it
+            shows, with the name you chose for it, never your number. We keep nothing the camera wrote into a photo,
+            such as where it was taken. A review goes when you delete it, or your account.
+          </li>
+          <li>
             <strong>Your UPI ID or bank account</strong>, only when you send things back: to send your money. We delete it
             once the return is closed, and keep only a hidden form such as "ending 1234", to show where the money went.
           </li>

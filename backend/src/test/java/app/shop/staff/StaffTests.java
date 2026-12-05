@@ -661,7 +661,7 @@ class StaffTests {
         if (path.matches("/api/admin/(cash|payments)(/.*)?")) {
             return Set.of(Role.OWNER, Role.MONEY);
         }
-        if (path.matches("/api/admin/complaints(/.*)?")) {
+        if (path.matches("/api/admin/(complaints|reviews)(/.*)?")) {
             return Set.of(Role.OWNER, Role.ANSWERS);
         }
         if (method == RequestMethod.GET) {

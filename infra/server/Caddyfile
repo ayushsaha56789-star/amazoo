@@ -32,8 +32,13 @@
 	basic_auth @locked {
 		{$TEST_USER} {$TEST_PASSWORD_HASH}
 	}
-	# shoppers only send a few words
-	request_body {
+	# shoppers only send a few words, or the photo of a review, which their browser made smaller first
+	@reviewPhoto path_regexp ^/api/shop/reviews/[^/]+/photos$
+	request_body @reviewPhoto {
+		max_size 4MiB
+	}
+	@words not path_regexp ^/api/shop/reviews/[^/]+/photos$
+	request_body @words {
 		max_size 64KB
 	}
 	@server path /api/shop /api/shop/* /media/*

@@ -32,12 +32,17 @@ final class Pictures {
     private Pictures() {}
 
     static BufferedImage read(byte[] file) {
+        return read(file, LARGEST);
+    }
+
+    /** As {@link #read(byte[])}, but with at most "largest" pixels on the longest side. */
+    static BufferedImage read(byte[] file, int largest) {
         try (var in = ImageIO.createImageInputStream(new ByteArrayInputStream(file))) {
             var readers = ImageIO.getImageReaders(in);
             while (readers.hasNext()) {
                 var reader = readers.next();
                 if (TYPES.stream().anyMatch(t -> Set.of(reader.getOriginatingProvider().getMIMETypes()).contains(t))) {
-                    return read(reader, in, file);
+                    return read(reader, in, file, Math.min(largest, LARGEST));
                 }
             }
         } catch (IOException | IllegalArgumentException | IndexOutOfBoundsException e) {
@@ -46,13 +51,17 @@ final class Pictures {
         throw new Refused("file", "Please choose a photo: JPG, PNG or WebP.");
     }
 
-    private static BufferedImage read(ImageReader reader, Object in, byte[] file) throws IOException {
+    private static BufferedImage read(ImageReader reader, Object in, byte[] file, int largest) throws IOException {
         try {
             reader.setInput(in, true, true);
             int w = reader.getWidth(0);
             int h = reader.getHeight(0);
             if (Math.min(w, h) < SMALLEST) {
                 throw new Refused("file", "This photo is too small: it needs at least 600 pixels on each side.");
+            }
+            if (largest < LARGEST && Math.max(w, h) > largest) {
+                throw new Refused("file",
+                        "This photo is too large: at most " + largest + " pixels on its longest side.");
             }
             if (Math.max(w, h) > LARGEST || (long) w * h > MOST_PIXELS) {
                 throw new Refused("file", "This photo is too large: at most 60 million pixels.");

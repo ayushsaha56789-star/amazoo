@@ -41,6 +41,12 @@ export const MENU: readonly Place[] = [
     work: 'ANSWERS',
     load: () => import('../complaints/routes').then((m) => m.COMPLAINTS),
   },
+  {
+    path: 'reviews',
+    label: 'Reviews',
+    work: 'ANSWERS',
+    load: () => import('../reviews/routes').then((m) => m.REVIEWS),
+  },
   { path: 'products', label: 'Products', load: () => import('../products/routes').then((m) => m.PRODUCTS) },
   { path: 'stock', label: 'Stock and prices', load: () => import('../stock/stock-page').then((m) => m.StockPage) },
   {

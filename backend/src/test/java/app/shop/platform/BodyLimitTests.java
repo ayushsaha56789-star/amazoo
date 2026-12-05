@@ -100,6 +100,24 @@ class BodyLimitTests {
     }
 
     @Test
+    void thePhotoOfAReviewMayBeFourMegabytes() throws Exception {
+        var photos = "/api/shop/reviews/chai-mug-320-ml/photos";
+        var most = handedOn(request(photos, "image/jpeg", BodyLimit.REVIEW_PHOTO, false));
+        assertThat(most.getInputStream().readAllBytes()).hasSize(BodyLimit.REVIEW_PHOTO);
+        refused(answered(request(photos, "image/jpeg", BodyLimit.REVIEW_PHOTO + 1, false)),
+                HttpStatus.CONTENT_TOO_LARGE, BodyLimit.TOO_LARGE);
+        refused(answered(request(photos, "image/webp", BodyLimit.REVIEW_PHOTO + 1, true)),
+                HttpStatus.CONTENT_TOO_LARGE, BodyLimit.TOO_LARGE);
+        // anything else, also to the same address, is as small as all a shopper sends
+        refused(answered(request(photos, JSON, BodyLimit.FROM_SHOPPERS + 1, false)),
+                HttpStatus.CONTENT_TOO_LARGE, BodyLimit.TOO_LARGE);
+        refused(answered(request("/api/shop/reviews/chai-mug-320-ml", "image/jpeg", BodyLimit.FROM_SHOPPERS + 1,
+                false)), HttpStatus.CONTENT_TOO_LARGE, BodyLimit.TOO_LARGE);
+        refused(answered(request("/api/shop/reviews/a/b/photos", "image/jpeg", BodyLimit.FROM_SHOPPERS + 1, false)),
+                HttpStatus.CONTENT_TOO_LARGE, BodyLimit.TOO_LARGE);
+    }
+
+    @Test
     void theClockOfTheWatchStartsOnceTheBodyHasArrived(@Autowired List<Filter> filters) {
         assertThat(filters).extracting(f -> f.getClass().getSimpleName()).containsSubsequence("BodyLimit", "Timing");
     }

@@ -23,6 +23,7 @@ const ICONS = {
   pause: 'M8.5 5v14M15.5 5v14',
   download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
   talk: 'M4 5h16v11h-9l-5 4v-4H4z',
+  star: 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z',
 } as const;
 
 export type IconName = keyof typeof ICONS;

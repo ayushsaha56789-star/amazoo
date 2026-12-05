@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ReadListener;
@@ -29,11 +30,11 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Takes in what a person sends before anything else looks at it, and refuses more than the shop takes at once: 64 KB
- * from shoppers, who only send a few words, and 1 MB from the staff. The photos and films the staff send for products
- * keep the server's own limit (spring.servlet.multipart). The server reads forms and files itself while it answers,
- * so they must say their length first, as browsers do; everything else is read here and handed on whole. So the clock
- * of the watch module starts once all of it has arrived, and a slow line does not count as a slow shop. The server in
- * front of the shop has limits of its own (infra/server/Caddyfile).
+ * from shoppers, who only send a few words, 4 MB for the photo of a review, and 1 MB from the staff. The photos and
+ * films the staff send for products keep the server's own limit (spring.servlet.multipart). The server reads forms
+ * and files itself while it answers, so they must say their length first, as browsers do; everything else is read
+ * here and handed on whole. So the clock of the watch module starts once all of it has arrived, and a slow line does
+ * not count as a slow shop. The server in front of the shop has limits of its own (infra/server/Caddyfile).
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -42,6 +43,9 @@ class BodyLimit extends OncePerRequestFilter {
     /** The most a shopper sends at once, and the most the staff do. */
     static final int FROM_SHOPPERS = 64 * 1024;
     static final int FROM_STAFF = 1024 * 1024;
+    /** A photo of a review, sent as it is: the shopper's browser makes it smaller first. */
+    static final int REVIEW_PHOTO = 4 * 1024 * 1024;
+    private static final Pattern REVIEW_PHOTOS = Pattern.compile("/api/shop/reviews/[^/]+/photos");
     static final String TOO_LARGE = "This is too large to send at once.";
     static final String NO_LENGTH = "Please say how long this is first.";
 
@@ -68,7 +72,8 @@ class BodyLimit extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        var most = path.startsWith("/api/admin/") || path.startsWith("/api/staff/") ? FROM_STAFF : FROM_SHOPPERS;
+        var most = path.startsWith("/api/admin/") || path.startsWith("/api/staff/") ? FROM_STAFF
+                : type.startsWith("image/") && REVIEW_PHOTOS.matcher(path).matches() ? REVIEW_PHOTO : FROM_SHOPPERS;
         var length = request.getContentLengthLong();
         if (length > most) {
             refuse(response, HttpStatus.CONTENT_TOO_LARGE, TOO_LARGE);

@@ -788,6 +788,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reviewQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reviews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["staffReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reviews/{id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["answerReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reviews/{id}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["hideReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reviews/{id}/show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["showReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/searches": {
         parameters: {
             query?: never;
@@ -1567,6 +1647,86 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/products/{slug}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["productReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/reviews/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reviewStart"];
+        put: operations["writeReview"];
+        post?: never;
+        delete: operations["deleteReview"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/reviews/{slug}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addReviewPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/reviews/{slug}/photos/{photo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["removeReviewPhoto"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2432,6 +2592,11 @@ export interface components {
             officerPhone: string;
             seller: string;
         };
+        HideChoice: {
+            /** @enum {string} */
+            reason: "OFF_TOPIC" | "RUDE" | "PERSONAL" | "ADVERT" | "NOT_OWN" | "UNLAWFUL";
+            words: string;
+        };
         Image: {
             alt: string;
             /** Format: int32 */
@@ -2592,6 +2757,33 @@ export interface components {
         };
         MyComplaints: {
             rows: components["schemas"]["ComplaintRow"][];
+        };
+        MyReview: {
+            answer: string;
+            /** Format: date-time */
+            answeredAt?: string;
+            /** Format: date-time */
+            changedAt: string;
+            colour: string;
+            name: string;
+            photos: components["schemas"]["Picture"][];
+            picture?: components["schemas"]["Picture"];
+            product: string;
+            reason?: string;
+            size: string;
+            slug: string;
+            /** Format: int32 */
+            stars: number;
+            /** @enum {string} */
+            state: "WAITING" | "SHOWN" | "HIDDEN";
+            title: string;
+            words: string;
+            /** Format: date-time */
+            writtenAt: string;
+        };
+        MyReviews: {
+            toWrite: components["schemas"]["ReviewToWrite"][];
+            written: components["schemas"]["MyReview"][];
         };
         NewLink: {
             phone: boolean;
@@ -3079,6 +3271,94 @@ export interface components {
             /** @enum {string} */
             step: "ASKED" | "COLLECTING" | "RECEIVED" | "REFUNDED" | "REFUSED" | "WITHDRAWN";
         };
+        ReviewAnswer: {
+            words?: string;
+        };
+        ReviewCard: {
+            answer: string;
+            /** Format: date-time */
+            answeredAt?: string;
+            /** Format: date-time */
+            at: string;
+            colour: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            photos: components["schemas"]["Picture"][];
+            size: string;
+            /** Format: int32 */
+            stars: number;
+            title: string;
+            words: string;
+        };
+        ReviewCheck: {
+            /** @enum {string} */
+            reason?: "OFF_TOPIC" | "RUDE" | "PERSONAL" | "ADVERT" | "NOT_OWN" | "UNLAWFUL";
+            /** Format: int32 */
+            version: number;
+        };
+        ReviewForm: {
+            name?: string;
+            /** Format: int32 */
+            stars?: number;
+            title?: string;
+            words?: string;
+        };
+        ReviewQueue: {
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pages: number;
+            reasons: components["schemas"]["HideChoice"][];
+            reviews: components["schemas"]["StaffReview"][];
+            /** @enum {string} */
+            state: "WAITING" | "SHOWN" | "HIDDEN";
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            waiting: number;
+        };
+        ReviewsPage: {
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pages: number;
+            reviews: components["schemas"]["ReviewCard"][];
+            /** Format: int32 */
+            stars?: number;
+            summary: components["schemas"]["ReviewSummary"];
+        };
+        ReviewStart: {
+            colour: string;
+            /** Format: int32 */
+            longestName: number;
+            /** Format: int32 */
+            longestTitle: number;
+            /** Format: int32 */
+            longestWords: number;
+            /** Format: int32 */
+            mostPhotos: number;
+            name: string;
+            notYet?: string;
+            picture?: components["schemas"]["Picture"];
+            product: string;
+            review?: components["schemas"]["MyReview"];
+            rules: string[];
+            size: string;
+            slug: string;
+        };
+        ReviewSummary: {
+            /** Format: double */
+            average: number;
+            counts: components["schemas"]["StarCount"][];
+            /** Format: int32 */
+            reviews: number;
+        };
+        ReviewToWrite: {
+            picture?: components["schemas"]["Picture"];
+            product: string;
+            slug: string;
+        };
         RoleInfo: {
             about: string;
             name: string;
@@ -3180,6 +3460,44 @@ export interface components {
         };
         Spares: {
             codes: string[];
+        };
+        StaffReview: {
+            answer: string;
+            /** Format: date-time */
+            answeredAt?: string;
+            answeredBy?: string;
+            /** Format: date-time */
+            changedAt: string;
+            /** Format: date-time */
+            checkedAt?: string;
+            checkedBy?: string;
+            colour: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            photos: components["schemas"]["Image"][];
+            product: string;
+            /** @enum {string} */
+            reason?: "OFF_TOPIC" | "RUDE" | "PERSONAL" | "ADVERT" | "NOT_OWN" | "UNLAWFUL";
+            reasonWords?: string;
+            size: string;
+            slug: string;
+            /** Format: int32 */
+            stars: number;
+            /** @enum {string} */
+            state: "WAITING" | "SHOWN" | "HIDDEN";
+            title: string;
+            /** Format: int32 */
+            version: number;
+            words: string;
+            /** Format: date-time */
+            writtenAt: string;
+        };
+        StarCount: {
+            /** Format: int32 */
+            reviews: number;
+            /** Format: int32 */
+            stars: number;
         };
         Started: {
             /** Format: date-time */
@@ -3474,6 +3792,7 @@ export type Gone = components['schemas']['Gone'];
 export type Handed = components['schemas']['Handed'];
 export type HandOver = components['schemas']['HandOver'];
 export type Help = components['schemas']['Help'];
+export type HideChoice = components['schemas']['HideChoice'];
 export type Image = components['schemas']['Image'];
 export type InboxMail = components['schemas']['InboxMail'];
 export type InboxText = components['schemas']['InboxText'];
@@ -3494,6 +3813,8 @@ export type Money = components['schemas']['Money'];
 export type MoneySent = components['schemas']['MoneySent'];
 export type Move = components['schemas']['Move'];
 export type MyComplaints = components['schemas']['MyComplaints'];
+export type MyReview = components['schemas']['MyReview'];
+export type MyReviews = components['schemas']['MyReviews'];
 export type NewLink = components['schemas']['NewLink'];
 export type NewPhone = components['schemas']['NewPhone'];
 export type NotDeliveredText = components['schemas']['NotDeliveredText'];
@@ -3548,6 +3869,15 @@ export type ReturnNote = components['schemas']['ReturnNote'];
 export type ReturnPick = components['schemas']['ReturnPick'];
 export type ReturnRow = components['schemas']['ReturnRow'];
 export type ReturnStep = components['schemas']['ReturnStep'];
+export type ReviewAnswer = components['schemas']['ReviewAnswer'];
+export type ReviewCard = components['schemas']['ReviewCard'];
+export type ReviewCheck = components['schemas']['ReviewCheck'];
+export type ReviewForm = components['schemas']['ReviewForm'];
+export type ReviewQueue = components['schemas']['ReviewQueue'];
+export type ReviewsPage = components['schemas']['ReviewsPage'];
+export type ReviewStart = components['schemas']['ReviewStart'];
+export type ReviewSummary = components['schemas']['ReviewSummary'];
+export type ReviewToWrite = components['schemas']['ReviewToWrite'];
 export type RoleInfo = components['schemas']['RoleInfo'];
 export type SendingState = components['schemas']['SendingState'];
 export type SendingTrouble = components['schemas']['SendingTrouble'];
@@ -3562,6 +3892,8 @@ export type ShopInfo = components['schemas']['ShopInfo'];
 export type Shopper = components['schemas']['Shopper'];
 export type SignOut = components['schemas']['SignOut'];
 export type Spares = components['schemas']['Spares'];
+export type StaffReview = components['schemas']['StaffReview'];
+export type StarCount = components['schemas']['StarCount'];
 export type Started = components['schemas']['Started'];
 export type StateText = components['schemas']['StateText'];
 export type StepCount = components['schemas']['StepCount'];
@@ -5016,6 +5348,129 @@ export interface operations {
             };
         };
     };
+    reviewQueue: {
+        parameters: {
+            query?: {
+                page?: number;
+                state?: "WAITING" | "SHOWN" | "HIDDEN";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReviewQueue"];
+                };
+            };
+        };
+    };
+    staffReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StaffReview"];
+                };
+            };
+        };
+    };
+    answerReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewAnswer"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StaffReview"];
+                };
+            };
+        };
+    };
+    hideReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewCheck"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StaffReview"];
+                };
+            };
+        };
+    };
+    showReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewCheck"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StaffReview"];
+                };
+            };
+        };
+    };
     missed_1: {
         parameters: {
             query?: never;
@@ -6353,6 +6808,172 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ProductPage"];
+                };
+            };
+        };
+    };
+    productReviews: {
+        parameters: {
+            query?: {
+                page?: number;
+                stars?: number | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReviewsPage"];
+                };
+            };
+        };
+    };
+    myReviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MyReviews"];
+                };
+            };
+        };
+    };
+    reviewStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReviewStart"];
+                };
+            };
+        };
+    };
+    writeReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MyReview"];
+                };
+            };
+        };
+    };
+    deleteReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MyReviews"];
+                };
+            };
+        };
+    };
+    addReviewPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MyReview"];
+                };
+            };
+        };
+    };
+    removeReviewPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                photo: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MyReview"];
                 };
             };
         };

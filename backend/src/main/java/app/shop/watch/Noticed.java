@@ -87,8 +87,8 @@ record Noticed(Watch.Kind kind, String what, String place, String code, String s
      * found another way, such as a department or the videos. Any other one is "A page", for the same reason.
      */
     static final Set<String> PAGES = Set.of("/", "/p/:slug", "/wishlist", "/orders", "/orders/:number", "/complaints",
-            "/complaints/new", "/complaints/:number", "/cart", "/checkout", "/account", "/account/delete", "/help",
-            "/returns", "/terms", "/privacy", "/trouble", "/**");
+            "/complaints/new", "/complaints/:number", "/reviews", "/review/:slug", "/cart", "/checkout", "/account",
+            "/account/delete", "/help", "/returns", "/terms", "/privacy", "/trouble", "/**");
 
     /**
      * A place in the files the build of the shop makes, such as "/main-QSB2SOWM.js:1:2345" in a browser, or

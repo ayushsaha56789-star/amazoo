@@ -100,6 +100,7 @@ class AccountTests {
             assertThat(data.get("wishlist").get("count").asInt()).isOne();
             assertThat(data.get("complaints")).isEmpty();
             assertThat(data.get("alerts")).isEmpty();
+            assertThat(data.get("reviews")).isEmpty();
             assertThat(data.get("alsoKept")).hasSize(3);
             // the texts are there, but never a code in them: the codes work for a while still
             var bodies = data.get("messages").valueStream().map(m -> m.get("body").asString()).toList();

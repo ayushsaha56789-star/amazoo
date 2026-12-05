@@ -18,6 +18,7 @@ import app.shop.customer.Sessions.Session;
 import app.shop.delivery.Delivery;
 import app.shop.messages.Outbox;
 import app.shop.platform.Refused;
+import app.shop.reviews.Reviews;
 import app.shop.settings.Settings;
 import app.shop.storefront.Checkout.OrderPage;
 import app.shop.storefront.ComplaintController.ComplaintPage;
@@ -50,12 +51,14 @@ class AccountController {
 
     /**
      * Everything the shop keeps about a shopper, as a file for them: their account with what they agreed to, the
-     * browsers signed in to it, their orders, complaints, alerts, wishlist and cart, and the texts and emails of the
-     * last week, with the codes in them hidden. "alsoKept" says what else the shop keeps, which is not in the file.
+     * browsers signed in to it, their orders, complaints, alerts, reviews, wishlist and cart, and the texts and emails
+     * of the last week, with the codes in them hidden. "alsoKept" says what else the shop keeps, which is not in the
+     * file.
      */
     record YourData(String shop, Instant madeAt, Customers.About account, List<Sessions.Device> signedIn,
-            List<OrderPage> orders, List<ComplaintPage> complaints, List<Alerts.Kept> alerts, WishlistPage wishlist,
-            CartPage cart, List<Message> messages, List<String> alsoKept) {}
+            List<OrderPage> orders, List<ComplaintPage> complaints, List<Alerts.Kept> alerts,
+            List<Reviews.KeptReview> reviews, WishlistPage wishlist, CartPage cart, List<Message> messages,
+            List<String> alsoKept) {}
 
     /** A text or an email to the shopper. "channel" is "text" or "email"; "email" is the address an email went to. */
     record Message(String channel, @Nullable String email, String purpose, String body, Instant at,
@@ -99,6 +102,7 @@ class AccountController {
     private final Checkout checkout;
     private final Complaints complaints;
     private final Alerts alerts;
+    private final Reviews reviews;
     private final Storefront storefront;
     private final Outbox outbox;
     private final Settings settings;
@@ -106,8 +110,8 @@ class AccountController {
     private final Clock clock;
 
     AccountController(Shoppers shoppers, Guests guests, Codes codes, Leaving leaving, Customers customers,
-            Sessions sessions, Checkout checkout, Complaints complaints, Alerts alerts, Storefront storefront,
-            Outbox outbox, Settings settings, JsonMapper json, Clock clock) {
+            Sessions sessions, Checkout checkout, Complaints complaints, Alerts alerts, Reviews reviews,
+            Storefront storefront, Outbox outbox, Settings settings, JsonMapper json, Clock clock) {
         this.shoppers = shoppers;
         this.guests = guests;
         this.codes = codes;
@@ -117,6 +121,7 @@ class AccountController {
         this.checkout = checkout;
         this.complaints = complaints;
         this.alerts = alerts;
+        this.reviews = reviews;
         this.storefront = storefront;
         this.outbox = outbox;
         this.settings = settings;
@@ -179,8 +184,8 @@ class AccountController {
                 .toList();
         return new YourData(settings.shopName(), clock.instant(), customers.about(customer), sessions.of(customer),
                 checkout.every(session), complaints.everyOf(customer).stream().map(ComplaintController::page).toList(),
-                alerts.everyOf(customer), storefront.wishlist(session.owner()), storefront.cart(session.owner(), null),
-                messages, ALSO_KEPT);
+                alerts.everyOf(customer), reviews.everyOf(customer), storefront.wishlist(session.owner()),
+                storefront.cart(session.owner(), null), messages, ALSO_KEPT);
     }
 
     static String fileName(String shop, LocalDate day) {
