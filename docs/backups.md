@@ -184,8 +184,10 @@ Whoever breaks into the server can use its login to the place away from it. With
 they cannot delete the backups:
 
 - At Backblaze B2: an application key for the one bucket with only `listFiles`, `readFiles` and `writeFiles`, and
-  lifecycle rules on the bucket that remove the files of `daily/` after 37 days and of `monthly/` after 400 days. The
-  extra week keeps each full copy as long as the backups that build on it.
+  lifecycle rules on the bucket that remove the files of `daily/` after 37 days and of `monthly/` after 380 days. In
+  `daily/` the extra week keeps each Sunday's full copy as long as the nights that build on it. In `monthly/` each
+  backup is whole by itself: 380 days is a little more than the server's own 12 × 31 = 372 days, so one a month is
+  kept for a year, and none stays as long as 13 months.
 - `BACKUP_PRUNE_REMOTE=no` in `/etc/amazoo/backup.env`, so that the backup does not try to delete old backups there
   itself.
 
