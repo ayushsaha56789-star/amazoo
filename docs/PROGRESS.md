@@ -11,12 +11,12 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | 2 | Cart, wishlist, account | 11 of 11 | 100 % | 1 | built, waits for you |
 | 3 | Checkout with cash on delivery | 9 of 9 | 100 % | 0 | finished |
 | 4 | After the order | 10 of 10 | 100 % | 2 | built, waits for you |
-| 5 | Get ready | 2 of 9 | 22 % | 6 | in work |
+| 5 | Get ready | 3 of 9 | 33 % | 6 | in work |
 | 6 | Launch small, cash on delivery only | 0 of 3 | 0 % | 2 | not started |
 | 7 | Online payment | 0 of 4 | 0 % | 1 | not started |
 | 8 | Grow | 0 of 8 | 0 % | 1 | not started |
 | 9 | Other sellers | 0 of 5 | 0 % | 1 | not started |
-|  | **Whole project** | 62 of 90 | **68 %** | 19 |  |
+|  | **Whole project** | 63 of 90 | **70 %** | 19 |  |
 <!-- table:end -->
 
 ## Phase 0: Design and foundation
@@ -113,7 +113,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 - [ ] The live server, closed to the public
 - [ ] Backups, and one brought back to life
 - [x] Error alerts
-- [ ] Security check
+- [x] Security check
 - [ ] Load test
 - [ ] Check for people who use a keyboard or a screen reader
 - [x] Legal pages
