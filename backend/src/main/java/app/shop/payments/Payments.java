@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import app.shop.orders.Orders;
+import app.shop.orders.Returns;
 import app.shop.platform.NotFound;
 import app.shop.platform.Refused;
 
@@ -117,13 +118,15 @@ public class Payments {
 
     private final Gateway gateway;
     private final Orders orders;
+    private final Returns returns;
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
     private final SecureRandom random = new SecureRandom();
 
-    Payments(Gateway gateway, Orders orders, JdbcClient jdbc, PlatformTransactionManager transactions) {
+    Payments(Gateway gateway, Orders orders, Returns returns, JdbcClient jdbc, PlatformTransactionManager transactions) {
         this.gateway = gateway;
         this.orders = orders;
+        this.returns = returns;
         this.jdbc = jdbc;
         this.tx = new TransactionTemplate(transactions);
     }
@@ -289,6 +292,15 @@ public class Payments {
         });
     }
 
+    /**
+     * Things sent back from an order paid online are back and fine: their money goes back to where it came from, within
+     * the transaction that took them back. The return is refunded once the gateway says the money went.
+     */
+    @EventListener
+    void moneyDue(Returns.MoneyDue due) {
+        giveBack(due.number(), due.amount(), due.returnId(), null);
+    }
+
     /** The money that was kept for an order, locked, so that two together cannot send back more than came. */
     private Optional<PaidIn> kept(long order) {
         return jdbc.sql("""
@@ -383,15 +395,28 @@ public class Payments {
     void heard(@Nullable String event, String kind, String refund, Gateway.Sending sending) {
         once(event, kind, () -> {
             if (sending != Gateway.Sending.PENDING) {
-                jdbc.sql("""
+                var status = status(sending);
+                went(status, jdbc.sql("""
                         update refund set status = :status, sent_at = case when :status = 'sent' then now() end,
                                           trouble = case when :status = 'failed' then 'The gateway said it failed.' end
                          where gateway_refund = :refund and status = 'pending'
+                        returning return_id
                         """)
-                        .param("status", status(sending)).param("refund", refund)
-                        .update();
+                        .param("status", status).param("refund", refund)
+                        .query(Long.class)
+                        .list());
             }
         });
+    }
+
+    /**
+     * Refunds for returns that went, as the gateway says, refund their returns, in the transaction that writes it down:
+     * each gets its credit note, and its shopper a text. "returns" are those of the refunds whose status was written.
+     */
+    private void went(String status, List<@Nullable Long> returns) {
+        if ("sent".equals(status)) {
+            returns.stream().filter(Objects::nonNull).forEach(this.returns::sentBack);
+        }
     }
 
     /**
@@ -734,16 +759,19 @@ public class Payments {
             return true;
         }
         var status = status(sent.get().sending());
-        jdbc.sql("""
+        var gatewayRefund = sent.get().refund();
+        tx.executeWithoutResult(t -> went(status, jdbc.sql("""
                 update refund set gateway_refund = coalesce(gateway_refund, :refund), status = :status,
                                   sent_at = case when :status = 'sent' then now() end,
                                   trouble = case when :status = 'failed' then 'The gateway said it failed.' end
                  where id = :id and status = 'pending'
+                returning return_id
                 """)
-                .param("refund", sent.get().refund())
+                .param("refund", gatewayRefund)
                 .param("status", status)
                 .param("id", refund.id())
-                .update();
+                .query(Long.class)
+                .list()));
         return true;
     }
 

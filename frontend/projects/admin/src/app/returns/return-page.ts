@@ -14,7 +14,8 @@ const FIELDS = ['courier', 'tracking', 'link', 'reason', 'reference'];
 /**
  * One return: what comes back, where to collect it, how much money goes back and where, and the one button for its
  * next step. Who packs has it collected and checks it; who has the money work sends the money. All of where the money
- * goes is shown only when asked for, and the server writes that to the log.
+ * goes is shown only when asked for, and the server writes that to the log. The money of an order paid online goes
+ * back by itself, to how it was paid, once the things are back: nobody sends it, and nobody sees where it goes.
  */
 @Component({
   selector: 'admin-return-page',
@@ -33,6 +34,8 @@ const FIELDS = ['courier', 'tracking', 'link', 'reason', 'reference'];
           <b>{{ names[r.step] }}</b> ·
           @if (none) {
             no money goes back
+          } @else if (online()) {
+            {{ r.back }} {{ r.step === 'REFUNDED' ? 'sent back' : 'goes back' }} online, to how it was paid
           } @else {
             {{ r.back }} {{ r.step === 'REFUNDED' ? 'sent' : 'back' }} to the {{ r.sentTo }}
           }
@@ -86,7 +89,11 @@ const FIELDS = ['courier', 'tracking', 'link', 'reason', 'reference'];
                 <dd>{{ r.back }}</dd>
               </div>
             </dl>
-            <p>To the {{ r.sentTo }}.</p>
+            @if (online()) {
+              <p>Back online, to how the order was paid: it goes by itself once the things are back and fine.</p>
+            } @else {
+              <p>To the {{ r.sentTo }}.</p>
+            }
           </section>
         }
 
@@ -152,7 +159,15 @@ const FIELDS = ['courier', 'tracking', 'link', 'reason', 'reference'];
               }
             }
             @case ('RECEIVED') {
-              @if (pays()) {
+              @if (online()) {
+                <p>{{ r.back }} goes back online by itself, to how the order was paid: nothing to send by hand.</p>
+                @if (pays()) {
+                  <p class="m small">
+                    If the gateway says no, <a class="lk" routerLink="/payments">Online payments</a> shows it, to send
+                    again.
+                  </p>
+                }
+              } @else if (pays()) {
                 <p>Send {{ r.back }} to the {{ r.sentTo }}, then write the bank's reference here.</p>
                 @if (payee(); as p) {
                   <div class="payee" role="group" aria-label="Where the money goes">
@@ -392,6 +407,8 @@ export class ReturnPage {
     computation: () => undefined,
   });
   protected readonly shown = computed(() => this.moved() ?? (this.back.hasValue() ? this.back.value() : undefined));
+  /** The order was paid online: the money goes back to how it was paid, by itself. */
+  protected readonly online = computed(() => this.shown()?.refundTo === 'SOURCE');
   protected readonly trouble = computed(() => why(this.back.error()));
 
   protected pickup(event: Event): Promise<void> {
@@ -435,7 +452,9 @@ export class ReturnPage {
   protected closing(r: ReturnCase): string {
     switch (r.step) {
       case 'REFUNDED':
-        return `Money sent${r.refundedBy ? ` by ${r.refundedBy}` : ''}, the bank's reference ${r.reference}`;
+        return r.refundTo === 'SOURCE'
+          ? `Money sent back online, the shop's number of the refund ${r.reference}`
+          : `Money sent${r.refundedBy ? ` by ${r.refundedBy}` : ''}, the bank's reference ${r.reference}`;
       case 'REFUSED':
         return `Refused: ${r.refusedBecause ?? ''}`;
       case 'WITHDRAWN':

@@ -11,6 +11,7 @@ import app.shop.orders.Orders.By;
 import app.shop.orders.Orders.Order;
 import app.shop.orders.Orders.Shipment;
 import app.shop.orders.Orders.Undelivered;
+import app.shop.orders.Returns.RefundTo;
 import app.shop.orders.Returns.Return;
 import app.shop.platform.Rupees;
 
@@ -20,7 +21,7 @@ import org.springframework.stereotype.Component;
 /**
  * The texts a shopper gets as an order goes on: placed, on its way, out for delivery, delivered, not delivered or
  * cancelled; and as a return goes on. Those of an order paid online say that nothing is to be paid at the door, and
- * that the money goes back when it is cancelled or not delivered; money it could not take goes back with a text too. Their words are those of the list of texts ({@link SmsText}), as they are
+ * that the money goes back when it is cancelled, not delivered or sent back; money it could not take goes back with a text too. Their words are those of the list of texts ({@link SmsText}), as they are
  * registered. Each goes by email too when the account has an email address, and the email may say more than a text
  * can: the link to follow a parcel, or why the shop cancelled. Where the money of a return goes is only ever said
  * masked. What the staff wrote about a parcel that was not delivered is never sent: only why, as the courier says.
@@ -105,8 +106,11 @@ class OrderTexts {
     }
 
     void returnAsked(Order o, Return r) {
-        send(o, SmsText.RETURN_ASKED.with("order", o.shown(), "things", things(r), "amount", Rupees.of(r.back()),
-                "account", r.sentTo()), null);
+        var amount = Rupees.of(r.back());
+        send(o, r.refundTo() == RefundTo.SOURCE
+                ? SmsText.RETURN_ASKED_ONLINE.with("order", o.shown(), "things", things(r), "amount", amount)
+                : SmsText.RETURN_ASKED.with("order", o.shown(), "things", things(r), "amount", amount,
+                        "account", r.sentTo()), null);
     }
 
     void returnWithdrawn(Order o) {
@@ -120,8 +124,10 @@ class OrderTexts {
     }
 
     void returnReceived(Order o, Return r) {
-        send(o, SmsText.RETURN_BACK.with("order", o.shown(), "amount", Rupees.of(r.back()), "account", r.sentTo()),
-                null);
+        var amount = Rupees.of(r.back());
+        send(o, r.refundTo() == RefundTo.SOURCE
+                ? SmsText.RETURN_BACK_ONLINE.with("order", o.shown(), "amount", amount)
+                : SmsText.RETURN_BACK.with("order", o.shown(), "amount", amount, "account", r.sentTo()), null);
     }
 
     void returnRefused(Order o, String reason) {
@@ -130,8 +136,11 @@ class OrderTexts {
 
     void refunded(Order o, Return r) {
         var sent = Objects.requireNonNull(r.refund());
-        send(o, SmsText.REFUND_SENT.with("amount", Rupees.of(r.back()), "account", r.sentTo(), "order", o.shown(),
-                "reference", sent.reference()), null);
+        var amount = Rupees.of(r.back());
+        send(o, r.refundTo() == RefundTo.SOURCE
+                ? SmsText.REFUND_SENT_ONLINE.with("amount", amount, "order", o.shown())
+                : SmsText.REFUND_SENT.with("amount", amount, "account", r.sentTo(), "order", o.shown(),
+                        "reference", sent.reference()), null);
     }
 
     private static String things(Return r) {

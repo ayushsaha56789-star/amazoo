@@ -31,8 +31,9 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Returns, for who takes them back and who sends their money: have the parcel collected, check it, take it back or
  * refuse it, and send the money. A step pressed twice is taken once; a step back or one skipped is refused. Where the
- * money goes is shown masked; all of it only to who sends the money, and that is written to the log. Once the money is
- * sent, the return has a credit note, which lowers the invoice of its order.
+ * money goes is shown masked; all of it only to who sends the money, and that is written to the log. The money of an
+ * order paid online goes back by itself, to how it was paid, once the return is taken back. Once the money is sent,
+ * the return has a credit note, which lowers the invoice of its order.
  */
 @RestController
 @RequestMapping("/api/admin/returns")
@@ -51,7 +52,9 @@ class ReturnsController {
      * One return, with all that is needed to have it collected, to check it and to send its money. "things" are what
      * comes back; "amount" what they cost, "delivery" the delivery charge that goes back too, and "back" both.
      * "deliveryCharged" is what the order paid for delivery, when it paid any. "sentTo" says where the money goes,
-     * masked. "creditNote" is the number of its credit note, made when the money was sent.
+     * masked. The money of an order paid online goes back by itself ("refundTo" SOURCE): its "reference" is the shop's
+     * own number of the refund, which the gateway keeps too, and nobody sent it. "creditNote" is the number of its
+     * credit note, made when the money was sent.
      */
     record ReturnCase(String number, Returns.State step, String phone, ShipTo address, List<DispatchLine> things,
             Returns.@Nullable Reason reason, String words, String amount, String delivery, String back,

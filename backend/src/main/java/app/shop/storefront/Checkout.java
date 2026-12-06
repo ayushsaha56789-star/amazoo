@@ -74,6 +74,8 @@ class Checkout {
     static final Duration GUEST_SEES = Duration.ofDays(30);
     static final String SIGN_IN_TO_RETURN = "Please sign in with the number of this order first. Then you can send "
             + "things back, and only you say where the money goes.";
+    static final String SIGN_IN_TO_RETURN_PAID = "Please sign in with the number of this order first. Then you can"
+            + " send things back.";
 
     /** The browser that asks: whose cart it has, if any yet, and the account when it is signed in. */
     record Who(@Nullable UUID owner, @Nullable Session session) {}
@@ -132,9 +134,10 @@ class Checkout {
 
     /**
      * A return, as its shopper sees it: what comes back, why, the money and where it goes (masked), the courier who
-     * collects it, the steps from asked to the money sent, and why it was refused when it was. canWithdraw says the
-     * shopper may still stop it. "creditNote" is the number of its credit note, made when the money was sent, to
-     * download.
+     * collects it, the steps from asked to the money sent, and why it was refused when it was. "reference" is the bank's
+     * reference of money sent to a UPI ID or bank account; money that goes back to how an order was paid online has
+     * none. canWithdraw says the shopper may still stop it. "creditNote" is the number of its credit note, made when the
+     * money was sent, to download.
      */
     record ReturnNote(Returns.State step, List<ReturnPick> things, Returns.@Nullable Reason reason, String words,
             String money, String sentTo, @Nullable Parcel pickup, List<ReturnStep> track,
@@ -143,7 +146,8 @@ class Checkout {
 
     /**
      * What a shopper sends back, why if they like, and where the money goes: a UPI ID, or a bank account typed twice,
-     * the IFSC of its branch and the name on it.
+     * the IFSC of its branch and the name on it. The money of an order paid online goes back to how it was paid, so
+     * nothing is typed for it.
      */
     record ReturnAsk(@Nullable List<ReturnPick> things, Returns.@Nullable Reason reason, @Nullable String words,
             Returns.@Nullable RefundTo refundTo, @Nullable String upi, @Nullable String account,
@@ -528,13 +532,13 @@ class Checkout {
     /**
      * The shopper sends things of their delivered order back, within 7 days. Sent twice, it is one return. Only when
      * signed in with the account of the order: a guest's browser may be one that others use too, and they must not
-     * say where its money goes.
+     * say where its money goes, nor send its things back.
      */
     OrderPage giveBack(Who who, String number, ReturnAsk ask) {
         var order = mine(who, number);
         var session = who.session();
         if (session == null || !Long.valueOf(session.customer()).equals(order.customer())) {
-            throw new Refused("signIn", SIGN_IN_TO_RETURN);
+            throw new Refused("signIn", Returns.paidOnline(order) ? SIGN_IN_TO_RETURN_PAID : SIGN_IN_TO_RETURN);
         }
         var things = ask.things() == null ? List.<ReturnPick>of() : ask.things();
         if (things.size() > 100 || things.stream().anyMatch(Objects::isNull)) {
@@ -546,7 +550,11 @@ class Checkout {
         }
         var to = ask.refundTo();
         if (to == null) {
-            throw new Refused("refundTo", "Please choose where the money goes.");
+            if (!Returns.paidOnline(order)) {
+                throw new Refused("refundTo", "Please choose where the money goes.");
+            }
+            // back to how it was paid
+            to = Returns.RefundTo.SOURCE;
         }
         var payee = Returns.Payee.typed(to, ask.upi(), ask.account(), ask.accountAgain(), ask.ifsc(), ask.holder());
         var items = things.stream().map(t -> new Returns.Item(t.position(), t.quantity())).toList();
@@ -590,7 +598,8 @@ class Checkout {
         return new ReturnNote(r.state(), r.items().stream().map(i -> new ReturnPick(i.position(), i.quantity())).toList(),
                 r.reason(), r.words(), text(r.back()), r.sentTo(),
                 p == null ? null : new Parcel(p.courier(), p.tracking(), p.link(), p.at()), track,
-                r.refusedBecause().isEmpty() ? null : r.refusedBecause(), f == null ? null : f.reference(),
+                r.refusedBecause().isEmpty() ? null : r.refusedBecause(),
+                f == null || r.refundTo() == Returns.RefundTo.SOURCE ? null : f.reference(),
                 r.state() == Returns.State.ASKED, credit == null ? null : credit.number());
     }
 

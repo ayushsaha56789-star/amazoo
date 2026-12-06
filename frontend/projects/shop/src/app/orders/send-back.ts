@@ -9,6 +9,7 @@ import { onDay } from './when';
 
 type Reason = NonNullable<ReturnAsk['reason']>;
 type To = NonNullable<ReturnAsk['refundTo']>;
+type Note = NonNullable<OrderPage['returning']>;
 
 const REASONS: readonly (readonly [Reason, string])[] = [
   ['DAMAGED', 'It came broken or damaged'],
@@ -28,9 +29,10 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
  * damaged, wrong, or different from its photos; then the reason must say so. The shopper ticks
  * what goes back, may say why, and says where the money goes; the sentence above the button says how much and where
  * before they confirm. Once asked, the return shows how far it is, and can be stopped until a courier is on the way.
- * The UPI ID or bank account is typed only here and sent once: it is not kept in the browser. A guest signs in with the
- * number of the order first, and comes back here: a browser that others use too must not let them say where the money
- * goes.
+ * The UPI ID or bank account is typed only here and sent once: it is not kept in the browser. The money of an order
+ * paid online goes back to how it was paid, so nothing is typed for it. A guest signs in with the number of the order
+ * first, and comes back here: a browser that others use too must not let them say where the money goes, nor send its
+ * things back.
  */
 @Component({
   selector: 'shop-send-back',
@@ -54,11 +56,15 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
             }
           }
           @case ('RECEIVED') {
-            <p>It is back with us and fine. We send <b>{{ r.money | rupees }}</b> to your {{ r.sentTo }} soon.</p>
+            <p>It is back with us and fine. We send <b>{{ r.money | rupees }}</b> {{ goesTo(r) }} soon.</p>
           }
           @case ('REFUNDED') {
-            <p>We sent <b>{{ r.money | rupees }}</b> to your {{ r.sentTo }}.</p>
-            <p class="m small">The bank's reference is {{ r.reference }}.</p>
+            <p>We sent <b>{{ r.money | rupees }}</b> {{ goesTo(r) }}.</p>
+            @if (online()) {
+              <p class="m small">Your bank shows it within 5 to 7 working days.</p>
+            } @else {
+              <p class="m small">The bank's reference is {{ r.reference }}.</p>
+            }
           }
           @case ('REFUSED') {
             <p>We are sorry, we cannot take these things back. {{ r.refusedBecause }}</p>
@@ -66,7 +72,7 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
         }
         @if (r.step === 'ASKED' || r.step === 'COLLECTING') {
           <p class="m">
-            When the things are back with us and checked, we send {{ r.money | rupees }} to your {{ r.sentTo }}.
+            When the things are back with us and checked, we send {{ r.money | rupees }} {{ goesTo(r) }}.
           </p>
         }
         @if (r.step !== 'REFUSED') {
@@ -113,7 +119,7 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
         } @else if (!open()) {
           <p>
             You can send things back until <b>{{ onDay(last) }}</b>: unused, with their tags, in their box. A courier
-            collects them, and we send the money to your UPI ID or bank account.
+            collects them, and {{ howBack() }}.
           </p>
           @if (ownDays()) {
             <p class="m">Some things have days of their own: you see them when you choose what goes back.</p>
@@ -122,8 +128,8 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
             <button class="btn" type="button" (click)="start()">Send things back</button>
           } @else {
             <p class="m">
-              First sign in with the number of this order, {{ o.phone }}, so that only you can say where your money
-              goes. We text you a code.
+              First sign in with the number of this order, {{ o.phone }}, so that only you can
+              {{ online() ? 'send its things back' : 'say where your money goes' }}. We text you a code.
             </p>
             <a class="btn" routerLink="/account" [state]="{ phone: o.phone, then: '/orders/' + o.number }">
               Sign in to send things back
@@ -207,111 +213,131 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
               <p class="err said" id="back-words-said">{{ s['words'] }}</p>
             </div>
 
-            <fieldset id="back-refundTo" tabindex="-1" aria-describedby="back-refundTo-said back-kept">
-              <legend class="l">Where should the money go?</legend>
-              <div class="opts">
-                <label class="opt">
-                  <input type="radio" name="back-to" value="UPI" [checked]="to() === 'UPI'" (change)="to.set('UPI')" />
-                  <span>UPI ID</span>
-                </label>
-                <label class="opt">
-                  <input type="radio" name="back-to" value="BANK" [checked]="to() === 'BANK'" (change)="to.set('BANK')" />
-                  <span>Bank account</span>
-                </label>
+            @if (online()) {
+              <div class="field" id="back-refundTo" tabindex="-1">
+                <p class="l">Where does the money go?</p>
+                <p>Back to how you paid. Your bank shows it within 5 to 7 working days after we send it.</p>
+                <p class="err said" id="back-refundTo-said">{{ s['refundTo'] }}</p>
               </div>
-              <p class="err said" id="back-refundTo-said">{{ s['refundTo'] }}</p>
-              @if (to() === 'UPI') {
-                <div class="field">
-                  <label class="l" for="back-upi">UPI ID</label>
-                  <input
-                    #upiBox
-                    id="back-upi"
-                    class="field-in"
-                    autocomplete="off"
-                    autocapitalize="none"
-                    spellcheck="false"
-                    placeholder="name@okaxis"
-                    maxlength="170"
-                    [value]="upi()"
-                    (input)="upi.set(upiBox.value)"
-                    [attr.aria-invalid]="s['upi'] ? true : null"
-                    aria-describedby="back-upi-said"
-                  />
-                  <p class="err said" id="back-upi-said">{{ s['upi'] }}</p>
+            } @else {
+              <fieldset id="back-refundTo" tabindex="-1" aria-describedby="back-refundTo-said back-kept">
+                <legend class="l">Where should the money go?</legend>
+                <div class="opts">
+                  <label class="opt">
+                    <input
+                      type="radio"
+                      name="back-to"
+                      value="UPI"
+                      [checked]="to() === 'UPI'"
+                      (change)="to.set('UPI')"
+                    />
+                    <span>UPI ID</span>
+                  </label>
+                  <label class="opt">
+                    <input
+                      type="radio"
+                      name="back-to"
+                      value="BANK"
+                      [checked]="to() === 'BANK'"
+                      (change)="to.set('BANK')"
+                    />
+                    <span>Bank account</span>
+                  </label>
                 </div>
-              } @else if (to() === 'BANK') {
-                <div class="boxes">
+                <p class="err said" id="back-refundTo-said">{{ s['refundTo'] }}</p>
+                @if (to() === 'UPI') {
                   <div class="field">
-                    <label class="l" for="back-account">Account number</label>
+                    <label class="l" for="back-upi">UPI ID</label>
                     <input
-                      #accountBox
-                      id="back-account"
-                      class="field-in"
-                      inputmode="numeric"
-                      autocomplete="off"
-                      maxlength="30"
-                      [value]="account()"
-                      (input)="account.set(accountBox.value)"
-                      [attr.aria-invalid]="s['account'] ? true : null"
-                      aria-describedby="back-account-said"
-                    />
-                    <p class="err said" id="back-account-said">{{ s['account'] }}</p>
-                  </div>
-                  <div class="field">
-                    <label class="l" for="back-accountAgain">Account number again</label>
-                    <input
-                      #againBox
-                      id="back-accountAgain"
-                      class="field-in"
-                      inputmode="numeric"
-                      autocomplete="off"
-                      maxlength="30"
-                      [value]="accountAgain()"
-                      (input)="accountAgain.set(againBox.value)"
-                      [attr.aria-invalid]="s['accountAgain'] ? true : null"
-                      aria-describedby="back-accountAgain-said"
-                    />
-                    <p class="err said" id="back-accountAgain-said">{{ s['accountAgain'] }}</p>
-                  </div>
-                  <div class="field half">
-                    <label class="l" for="back-ifsc">IFSC of the branch</label>
-                    <input
-                      #ifscBox
-                      id="back-ifsc"
+                      #upiBox
+                      id="back-upi"
                       class="field-in"
                       autocomplete="off"
-                      autocapitalize="characters"
+                      autocapitalize="none"
                       spellcheck="false"
-                      placeholder="SBIN0001234"
-                      maxlength="20"
-                      [value]="ifsc()"
-                      (input)="ifsc.set(ifscBox.value)"
-                      [attr.aria-invalid]="s['ifsc'] ? true : null"
-                      aria-describedby="back-ifsc-said"
+                      placeholder="name@okaxis"
+                      maxlength="170"
+                      [value]="upi()"
+                      (input)="upi.set(upiBox.value)"
+                      [attr.aria-invalid]="s['upi'] ? true : null"
+                      aria-describedby="back-upi-said"
                     />
-                    <p class="err said" id="back-ifsc-said">{{ s['ifsc'] }}</p>
+                    <p class="err said" id="back-upi-said">{{ s['upi'] }}</p>
                   </div>
-                  <div class="field half">
-                    <label class="l" for="back-holder">Name on the account</label>
-                    <input
-                      #holderBox
-                      id="back-holder"
-                      class="field-in"
-                      autocomplete="name"
-                      maxlength="100"
-                      [value]="holder()"
-                      (input)="holder.set(holderBox.value)"
-                      [attr.aria-invalid]="s['holder'] ? true : null"
-                      aria-describedby="back-holder-said"
-                    />
-                    <p class="err said" id="back-holder-said">{{ s['holder'] }}</p>
+                } @else if (to() === 'BANK') {
+                  <div class="boxes">
+                    <div class="field">
+                      <label class="l" for="back-account">Account number</label>
+                      <input
+                        #accountBox
+                        id="back-account"
+                        class="field-in"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        maxlength="30"
+                        [value]="account()"
+                        (input)="account.set(accountBox.value)"
+                        [attr.aria-invalid]="s['account'] ? true : null"
+                        aria-describedby="back-account-said"
+                      />
+                      <p class="err said" id="back-account-said">{{ s['account'] }}</p>
+                    </div>
+                    <div class="field">
+                      <label class="l" for="back-accountAgain">Account number again</label>
+                      <input
+                        #againBox
+                        id="back-accountAgain"
+                        class="field-in"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        maxlength="30"
+                        [value]="accountAgain()"
+                        (input)="accountAgain.set(againBox.value)"
+                        [attr.aria-invalid]="s['accountAgain'] ? true : null"
+                        aria-describedby="back-accountAgain-said"
+                      />
+                      <p class="err said" id="back-accountAgain-said">{{ s['accountAgain'] }}</p>
+                    </div>
+                    <div class="field half">
+                      <label class="l" for="back-ifsc">IFSC of the branch</label>
+                      <input
+                        #ifscBox
+                        id="back-ifsc"
+                        class="field-in"
+                        autocomplete="off"
+                        autocapitalize="characters"
+                        spellcheck="false"
+                        placeholder="SBIN0001234"
+                        maxlength="20"
+                        [value]="ifsc()"
+                        (input)="ifsc.set(ifscBox.value)"
+                        [attr.aria-invalid]="s['ifsc'] ? true : null"
+                        aria-describedby="back-ifsc-said"
+                      />
+                      <p class="err said" id="back-ifsc-said">{{ s['ifsc'] }}</p>
+                    </div>
+                    <div class="field half">
+                      <label class="l" for="back-holder">Name on the account</label>
+                      <input
+                        #holderBox
+                        id="back-holder"
+                        class="field-in"
+                        autocomplete="name"
+                        maxlength="100"
+                        [value]="holder()"
+                        (input)="holder.set(holderBox.value)"
+                        [attr.aria-invalid]="s['holder'] ? true : null"
+                        aria-describedby="back-holder-said"
+                      />
+                      <p class="err said" id="back-holder-said">{{ s['holder'] }}</p>
+                    </div>
                   </div>
-                </div>
-              }
-              <p class="m small" id="back-kept">
-                We use it only to send your money back, and do not keep it once the money is sent.
-              </p>
-            </fieldset>
+                }
+                <p class="m small" id="back-kept">
+                  We use it only to send your money back, and do not keep it once the money is sent.
+                </p>
+              </fieldset>
+            }
 
             <p class="total" aria-live="polite">{{ sentence() }}</p>
             <div class="go">
@@ -571,6 +597,17 @@ export class SendBack {
   };
   protected readonly onDay = onDay;
 
+  /** The order was paid online: its money goes back to how it was paid, so nothing is typed for it. */
+  protected readonly online = computed(() => {
+    const o = this.order();
+    return o.pay === 'ONLINE' && o.paid;
+  });
+
+  /** How the money comes back, said before a return is asked. */
+  protected readonly howBack = computed(() =>
+    this.online() ? 'the money goes back to how you paid' : 'we send the money to your UPI ID or bank account',
+  );
+
   /** What goes back is worth this much, in paise. */
   private readonly worth = computed(() => {
     const picked = this.picked();
@@ -595,6 +632,7 @@ export class SendBack {
     const worth = this.worth();
     if (!worth) return 'Tick what you send back, and we say here how much comes back to you.';
     const money = rupees(text(worth));
+    if (this.online()) return `We send ${money} back to how you paid when the things are back with us and checked.`;
     const where = this.where();
     return where
       ? `We send ${money} to ${where} when the things are back with us and checked.`
@@ -653,6 +691,11 @@ export class SendBack {
     }
   }
 
+  /** Where the money of the return goes: "back to how you paid", or "to your UPI ID as***@okaxis". */
+  protected goesTo(r: Note): string {
+    return this.online() ? 'back to how you paid' : `to your ${r.sentTo}`;
+  }
+
   /** ", Pink, size M", or nothing for a thing that comes in one kind only. */
   protected kind(l: OrderLine): string {
     return [l.colour, l.size ? `size ${l.size}` : ''].filter((k) => k).map((k) => `, ${k}`).join('');
@@ -663,7 +706,8 @@ export class SendBack {
     this.busy.set(true);
     this.said.set({});
     this.wrong.set('');
-    const to = this.to();
+    // an order paid online sends no "where": its money goes back to how it was paid
+    const to = this.online() ? '' : this.to();
     const picked = this.picked();
     const ask: ReturnAsk = {
       things: Object.entries(picked)

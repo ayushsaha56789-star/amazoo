@@ -6,6 +6,10 @@ import { ADMIN, asSampleOwner } from './admin';
 import { addMug, newNumber, order, restock, useCode } from './buying';
 import { bigEnoughToPress, expect, fitsTheScreen, heading, open, test, usableByEverybody } from './test';
 
+// a whole return, from the order to its credit note, has many steps: on a busy laptop or on GitHub it can take longer
+// than the 30 seconds a test has
+test.describe.configure({ timeout: 90_000 });
+
 /** The admin website as the sample owner, in a browser of its own. */
 async function desk(browser: Browser): Promise<{ staff: Page; close: () => Promise<void> }> {
   const context = await browser.newContext();

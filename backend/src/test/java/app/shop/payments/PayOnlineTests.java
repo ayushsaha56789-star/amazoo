@@ -2,6 +2,7 @@ package app.shop.payments;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 import java.math.BigDecimal;
 import java.net.URI;
@@ -20,7 +21,11 @@ import jakarta.servlet.http.Cookie;
 
 import app.shop.ShopTest;
 import app.shop.orders.Orders;
+import app.shop.orders.Returns;
 import app.shop.platform.Refused;
+import app.shop.platform.Rupees;
+import app.shop.staff.Role;
+import app.shop.staff.SignedIn;
 import app.shop.stock.Stock;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -29,6 +34,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,9 +44,9 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Paying online at the checkout, with the pretend gateway, as on a laptop: a guest types the code texted to their
  * number first, a shopper signed in with it does not; the money confirms the order, also up to an hour after it
- * lapsed while its things are still there; later money goes back by itself, and its shopper is told; and what was
- * paid for an order that is cancelled goes back too. Every test uses numbers of its own and puts back the stock it
- * changed.
+ * lapsed while its things are still there; later money goes back by itself, and its shopper is told; what was paid
+ * for an order that is cancelled or not delivered goes back too, and so does the money of things sent back, once they
+ * are back with the shop. Every test uses numbers of its own and puts back the stock it changed.
  */
 @ShopTest
 class PayOnlineTests {
@@ -319,6 +325,117 @@ class PayOnlineTests {
     }
 
     @Test
+    void whatWasPaidForAnOrderThatIsNotDeliveredGoesBack() {
+        long mug = variant(MUG);
+        keeping(List.of(mug), () -> {
+            var shopper = new Shopper();
+            long number = shopper.placeOnline(mug, 1);
+            var shown = Orders.shown(number);
+            shopper.payAll(number);
+            orders.pack(number);
+            orders.ship(number, "Delhivery", parcel(), null);
+            long staff = new Staff().account();
+
+            // refused at the door: it comes back to the shop, and all that was paid goes back, its delivery too
+            orders.notDelivered(number, Orders.Undelivered.REFUSED, "", staff);
+            var order = orders.withNumber(number).orElseThrow();
+            assertThat(order.status()).isEqualTo(Orders.Status.RETURNING);
+            assertThat(payment(number)).isEqualTo("online paid");
+            assertThat(refunds(number)).containsExactly("pending");
+            assertThat(refunded(number)).isEqualByComparingTo(order.total());
+            assertThat(texts(shopper.phone).getFirst()).contains("order " + shown + " could not be delivered",
+                    "the " + sms(Rupees.of(order.total())) + " you paid goes back to how you paid");
+            // said twice, nothing more goes back
+            orders.notDelivered(number, Orders.Undelivered.REFUSED, "", staff);
+            assertThat(refunds(number)).containsExactly("pending");
+
+            payments.sweep(soon());
+            assertThat(refunds(number)).containsExactly("sent");
+            refused(() -> payments.giveBack(number, new BigDecimal("1.00"), null, null), Payments.TOO_MUCH);
+        });
+    }
+
+    @Test
+    void thingsSentBackFromAnOrderPaidOnlineGetTheirMoneyBackToHowItWasPaid() {
+        long mug = variant(MUG);
+        keeping(List.of(mug), () -> {
+            var shopper = new Shopper();
+            long number = shopper.placeOnline(mug, 2);
+            var shown = Orders.shown(number);
+            shopper.payAll(number);
+            delivered(number);
+            var path = "/api/shop/orders/" + shown + "/return";
+            var page = read(shopper.page(shown));
+            assertThat(page.get("canReturn").asBoolean()).isTrue();
+            var each = new BigDecimal(page.get("lines").get(0).get("each").asString());
+            var money = sms(Rupees.of(each));
+            var one = List.of(Map.of("position", 0, "quantity", 1));
+
+            // a guest's browser may be one that others use too: only the account of the order sends its things back
+            refusedAt(shopper.post(path, Map.of("things", one)), "signIn",
+                    "Please sign in with the number of this order first. Then you can send things back.");
+            shopper.signIn();
+            // its money goes back to how it was paid, and nowhere else
+            refusedAt(shopper.post(path, Map.of("things", one, "refundTo", "UPI", "upi", "asha.rao@okaxis")),
+                    "refundTo", "This order was paid online, so its money goes back to how it was paid.");
+
+            var asked = read(shopper.post(path, Map.of("things", one, "reason", "DAMAGED",
+                    "words", "The handle came off")));
+            var note = asked.get("returning");
+            assertThat(note.get("step").asString()).isEqualTo("ASKED");
+            assertThat(note.get("sentTo").asString()).isEqualTo("how it was paid");
+            assertThat(new BigDecimal(note.get("money").asString())).isEqualByComparingTo(each);
+            assertThat(texts(shopper.phone).getFirst()).contains("we have your return of order " + shown + ": 1 thing.",
+                    "When it is back with us and checked, " + money + " goes back to how you paid.");
+            assertThat(refunds(number)).isEmpty();
+
+            var staff = new Staff();
+            var desk = "/returns/" + shown;
+            staff.post(desk + "/pickup", Map.of("courier", "Shiprocket", "tracking", parcel()));
+            int before = left(mug);
+            var received = staff.post(desk + "/received", Map.of("deliveryBack", false));
+            assertThat(received.get("step").asString()).isEqualTo("RECEIVED");
+            assertThat(received.get("refundTo").asString()).isEqualTo("SOURCE");
+            assertThat(received.get("sentTo").asString()).isEqualTo("how it was paid");
+            assertThat(left(mug)).isEqualTo(before + 1);
+            // its money is on its way back by itself: nobody sends it, nor needs to know where it goes
+            assertThat(refunds(number)).containsExactly("pending");
+            assertThat(refunded(number)).isEqualByComparingTo(each);
+            assertThat(texts(shopper.phone).getFirst()).contains("your return of order " + shown
+                    + " is back with us and fine. We send " + money + " back to how you paid");
+            refusedAt(staff.send(desk + "/details", Map.of()), "step", Returns.BACK_ONLINE);
+            refusedAt(staff.send(desk + "/refunded", Map.of("reference", "UTR123456789012")), "reference",
+                    Returns.BACK_ONLINE);
+            // taken back twice, its money goes back once
+            assertThat(staff.post(desk + "/received", Map.of("deliveryBack", false)).get("step").asString())
+                    .isEqualTo("RECEIVED");
+            assertThat(refunds(number)).containsExactly("pending");
+
+            // the gateway sent it: the return is over, with its credit note and a text
+            payments.sweep(soon());
+            assertThat(refunds(number)).containsExactly("sent");
+            var done = staff.get(desk);
+            assertThat(done.get("step").asString()).isEqualTo("REFUNDED");
+            // the shop's own number of the refund, which the gateway keeps too; nobody of the staff sent it
+            assertThat(done.get("reference").asString()).startsWith("R").hasSize(16);
+            assertThat(none(done.path("refundedBy"))).isTrue();
+            assertThat(done.get("creditNote").asString()).isNotBlank();
+            assertThat(texts(shopper.phone).getFirst()).contains("we sent " + money
+                    + " back to how you paid, for your return of order " + shown + ".");
+            var mine = read(shopper.page(shown)).get("returning");
+            assertThat(mine.get("step").asString()).isEqualTo("REFUNDED");
+            assertThat(none(mine.path("reference"))).isTrue();
+            assertThat(mine.get("creditNote").asString()).isEqualTo(done.get("creditNote").asString());
+            assertThat(staff.log(number)).contains("Took back the return of order " + shown + ": 1 thing is back on"
+                    + " the shelf. Its money goes back online by itself, to how the order was paid.");
+            // the mug that stays was paid for, and stays paid
+            payments.sweep(soon());
+            assertThat(refunds(number)).containsExactly("sent");
+            assertThat(standing(shopper.paying(shown))).isEqualTo("PAID");
+        });
+    }
+
+    @Test
     void anOrderOverTheCashLimitIsPaidOnline() {
         long umbrella = variant(UMBRELLA);
         keeping(List.of(umbrella), () -> {
@@ -427,6 +544,19 @@ class PayOnlineTests {
                 .param("minutes", minutes).param("n", number).update();
     }
 
+    /** Packed, handed to the courier, out for delivery and at the door. */
+    private void delivered(long number) {
+        orders.pack(number);
+        orders.ship(number, "Delhivery", parcel(), null);
+        orders.out(number);
+        orders.deliver(number);
+    }
+
+    /** A courier's number of a parcel of its own. */
+    private static String parcel() {
+        return "DL" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999);
+    }
+
     private static Instant soon() {
         return Instant.now().plusSeconds(20);
     }
@@ -489,6 +619,15 @@ class PayOnlineTests {
         return read(answer).get("standing").asString();
     }
 
+    private static boolean none(JsonNode node) {
+        return node.isMissingNode() || node.isNull();
+    }
+
+    /** An amount as a text has it: a phone shows no ₹ without Unicode. */
+    private static String sms(String amount) {
+        return amount.replace("₹", "Rs. ");
+    }
+
     /** The texts a phone got, the newest first. */
     private List<String> texts(String phone) {
         return read(mvc.get().uri("/api/shop/test-inbox").param("phone", phone).exchange()).get("texts")
@@ -515,6 +654,35 @@ class PayOnlineTests {
 
     private static void refused(ThrowingCallable call, String message) {
         assertThatThrownBy(call).isInstanceOf(Refused.class).hasMessage(message);
+    }
+
+    /** A member of the staff who may do all, on the admin server: a new account each time. */
+    private final class Staff {
+
+        private final MockHttpSession session = SignedIn.as(jdbc, Role.OWNER);
+
+        long account() {
+            return SignedIn.account(session);
+        }
+
+        JsonNode get(String path) {
+            return read(mvc.get().uri("/api/admin" + path).session(session).exchange());
+        }
+
+        MvcTestResult send(String path, Map<String, ?> body) {
+            return mvc.post().uri("/api/admin" + path).session(session).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)).exchange();
+        }
+
+        JsonNode post(String path, Map<String, ?> body) {
+            return read(send(path, body));
+        }
+
+        /** What the log says was done to the order. */
+        List<String> log(long number) {
+            return get("/log?subject=order&id=" + orders.withNumber(number).orElseThrow().id()).valueStream()
+                    .map(entry -> entry.get("sentence").asString()).toList();
+        }
     }
 
     /** A shopper with a browser and a mobile number of their own: the browser keeps the cookies it is given. */

@@ -28,6 +28,9 @@ import app.shop.platform.Refused;
 import app.shop.stock.Stock;
 
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +48,10 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Where the money goes is kept whole only while the return is open. Texts, lists and the log only ever say "UPI ID
  * as***@okaxis" or "bank account ending 1234".
+ *
+ * <p>The money of an order paid online goes back by itself to how it was paid, so its shopper types nowhere where it
+ * goes. When the things are back and fine, the payments send it through the gateway, in the same transaction, and the
+ * return is refunded once the gateway says the money went: then it gets its credit note, and the shopper a text.
  */
 @Service
 public class Returns {
@@ -65,6 +72,10 @@ public class Returns {
     private static final Pattern ACCOUNT = Pattern.compile("[0-9]{9,18}");
     private static final Pattern IFSC = Pattern.compile("[A-Z]{4}0[A-Z0-9]{6}");
     private static final Pattern REFERENCE = Pattern.compile("[A-Z0-9]{6,35}");
+    private static final Logger log = LoggerFactory.getLogger(Returns.class);
+
+    /** Said when who sends the money is to send that of an order paid online. */
+    public static final String BACK_ONLINE = "This money goes back online by itself, to how the order was paid.";
 
     /** Where a return is. */
     public enum State {
@@ -100,9 +111,9 @@ public class Returns {
         }
     }
 
-    /** Where the money goes. */
+    /** Where the money goes: to a UPI ID or a bank account the shopper typed, or back to how an order paid online was paid. */
     public enum RefundTo {
-        UPI, BANK;
+        UPI, BANK, SOURCE;
 
         String kept() {
             return name().toLowerCase(Locale.ROOT);
@@ -110,25 +121,38 @@ public class Returns {
     }
 
     /**
-     * Where the money goes: a UPI ID, or a bank account with the IFSC of its branch and the name on it. Checked as it is
-     * made; "typed" makes one from what a shopper typed, and says what to change. Written out, it is masked.
+     * Where the money goes: a UPI ID, or a bank account with the IFSC of its branch and the name on it, or for an order
+     * paid online back to how it was paid ({@link #AS_PAID}). Checked as it is made; "typed" makes one from what a
+     * shopper typed, and says what to change. Written out, it is masked.
      */
     public record Payee(RefundTo to, @Nullable String upi, @Nullable String account, @Nullable String ifsc,
             @Nullable String holder) {
 
+        /** Back to how the order was paid online: nothing to type, and nothing to keep. */
+        public static final Payee AS_PAID = new Payee(RefundTo.SOURCE, null, null, null, null);
+
         public Payee {
-            boolean ok = to == RefundTo.UPI
-                    ? upi != null && UPI.matcher(upi).matches() && account == null && ifsc == null && holder == null
-                    : upi == null && account != null && ACCOUNT.matcher(account).matches() && ifsc != null
-                            && IFSC.matcher(ifsc).matches() && holder != null && !holder.isEmpty() && holder.length() <= 100;
+            boolean ok = switch (to) {
+                case UPI -> upi != null && UPI.matcher(upi).matches() && account == null && ifsc == null
+                        && holder == null;
+                case BANK -> upi == null && account != null && ACCOUNT.matcher(account).matches() && ifsc != null
+                        && IFSC.matcher(ifsc).matches() && holder != null && !holder.isEmpty() && holder.length() <= 100;
+                case SOURCE -> upi == null && account == null && ifsc == null && holder == null;
+            };
             if (!ok) {
                 throw new IllegalArgumentException("Where the money goes, as it is never kept");
             }
         }
 
-        /** What a shopper typed, tidied: spaces left out, and letters as UPI IDs and IFSCs write them. */
+        /**
+         * What a shopper typed, tidied: spaces left out, and letters as UPI IDs and IFSCs write them. Back to how the
+         * order was paid takes nothing typed.
+         */
         public static Payee typed(RefundTo to, @Nullable String upi, @Nullable String account,
                 @Nullable String accountAgain, @Nullable String ifsc, @Nullable String holder) {
+            if (to == RefundTo.SOURCE) {
+                return AS_PAID;
+            }
             if (to == RefundTo.UPI) {
                 var id = bare(upi).toLowerCase(Locale.ROOT);
                 if (id.isEmpty()) {
@@ -167,8 +191,11 @@ public class Returns {
             return new Payee(to, null, number, code, name);
         }
 
-        /** As texts, lists and the log say it: "UPI ID as***@okaxis", or "bank account ending 1234". */
+        /** As texts, lists and the log say it: "UPI ID as***@okaxis", "bank account ending 1234", or "how it was paid". */
         public String masked() {
+            if (to == RefundTo.SOURCE) {
+                return "how it was paid";
+            }
             if (to == RefundTo.UPI) {
                 var id = Objects.requireNonNull(upi);
                 var at = id.indexOf('@');
@@ -198,7 +225,11 @@ public class Returns {
     /** The courier who collects the parcel, their number for it, and the page where it can be followed. */
     public record Pickup(String courier, String tracking, @Nullable String link, Instant at) {}
 
-    /** The money sent: the bank's reference for it, who sent it, and when. */
+    /**
+     * The money sent: the bank's reference for it (UTR), who sent it, and when. Money that went back online has the
+     * shop's own number of the refund, which the gateway keeps too, and was sent by nobody: it went when the gateway
+     * said so.
+     */
     public record Refund(String reference, @Nullable String by, Instant at) {}
 
     /**
@@ -241,14 +272,22 @@ public class Returns {
     /** One page of a list of returns, and how many there are in all. */
     public record Found(List<Return> returns, int total) {}
 
+    /**
+     * The money of a return of an order paid online is due: the payments send it back to how the order was paid, or
+     * refuse, and then nothing is taken back. Published inside the transaction that takes the return back.
+     */
+    public record MoneyDue(long number, long returnId, BigDecimal amount) {}
+
     private static final String READ = """
             select r.id, r.order_id, o.number, o.phone, o.name, o.house, o.area, o.city, o.state, o.pin, r.status, r.reason, r.words, r.amount, r.delivery, r.refund_to,
                    r.sent_to, r.pickup_courier, r.pickup_tracking, r.pickup_link, r.pickup_at, r.refuse_reason,
-                   r.asked_at, r.received_at, r.closed_at, f.reference, s.name as made_by, f.made_at
+                   r.asked_at, r.received_at, r.closed_at, f.reference, s.name as made_by,
+                   coalesce(f.sent_at, f.made_at) as made_at
             from return_request r
             join orders o on o.id = r.order_id
-            -- the refund that did not fail: a return has one at most, and a failed one sent again has two
-            left join refund f on f.return_id = r.id and f.status <> 'failed'
+            -- the money that went: a return has one refund that did not fail at most. Money that goes back online
+            -- went once the gateway says so, and one that failed may be sent again
+            left join refund f on f.return_id = r.id and f.status = 'sent'
             left join staff s on s.id = f.made_by
             """;
 
@@ -257,15 +296,23 @@ public class Returns {
     private final Stock stock;
     private final OrderTexts texts;
     private final CreditNotes creditNotes;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
-    Returns(JdbcClient jdbc, Orders orders, Stock stock, OrderTexts texts, CreditNotes creditNotes, Clock clock) {
+    Returns(JdbcClient jdbc, Orders orders, Stock stock, OrderTexts texts, CreditNotes creditNotes,
+            ApplicationEventPublisher events, Clock clock) {
         this.jdbc = jdbc;
         this.orders = orders;
         this.stock = stock;
         this.texts = texts;
         this.creditNotes = creditNotes;
+        this.events = events;
         this.clock = clock;
+    }
+
+    /** Whether the money of this order came online: then that of its return goes back the same way. */
+    public static boolean paidOnline(Order order) {
+        return order.pay() == Orders.Pay.ONLINE && order.paid();
     }
 
     /** The last day a return of this order can be asked for, for some of its things, or null when it was not delivered. */
@@ -387,8 +434,9 @@ public class Returns {
 
     /**
      * A shopper sends things back. Refused when the order is not delivered, the days of its things are over, it has a
-     * return already, or the things are not in the order. The same return asked for again is the same return. "words" come
-     * tidied.
+     * return already, or the things are not in the order; and unless the money of an order paid online goes back to how
+     * it was paid, and that of an order paid in cash to a UPI ID or bank account. The same return asked for again is the
+     * same return. "words" come tidied.
      */
     @Transactional
     public Went ask(long number, Ask ask) {
@@ -403,6 +451,11 @@ public class Returns {
                 case RETURNING, BACK -> "This order was not delivered: it came back to us, and there is nothing to pay.";
                 default -> "Things can be sent back once the order is delivered.";
             });
+        }
+        if (paidOnline(order) != (ask.payee().to() == RefundTo.SOURCE)) {
+            throw new Refused("refundTo", paidOnline(order)
+                    ? "This order was paid online, so its money goes back to how it was paid."
+                    : "Please choose where the money goes: a UPI ID or a bank account.");
         }
         var items = checked(order, ask.items());
         var now = latest(order);
@@ -529,7 +582,8 @@ public class Returns {
 
     /**
      * The parcel is back, and what is in it was checked and is fine: back on the shelf, so it can be bought again, and
-     * its money is due. "deliveryBack" gives the delivery charge back too, when the mistake was the shop's.
+     * its money is due. "deliveryBack" gives the delivery charge back too, when the mistake was the shop's. The money of
+     * an order paid online goes back by itself, in the same transaction.
      */
     @Transactional
     public Went receive(long number, boolean deliveryBack) {
@@ -545,6 +599,9 @@ public class Returns {
         r.items().forEach(i -> things.merge(order.lines().get(i.position()).variant(), i.quantity(), Integer::sum));
         stock.putBack(things);
         var now = read(r.id());
+        if (now.refundTo() == RefundTo.SOURCE) {
+            events.publishEvent(new MoneyDue(order.number(), now.id(), now.back()));
+        }
         texts.returnReceived(order, now);
         return new Went(now, order, true);
     }
@@ -568,12 +625,15 @@ public class Returns {
 
     /**
      * Where the money of an open return goes, all of it, for who sends the money. Once the return is closed it is not
-     * kept any more.
+     * kept any more; that of an order paid online goes back by itself, and nobody sends it.
      */
     public Payee payee(long number) {
         var order = orders.withNumber(number)
                 .orElseThrow(() -> new NotFound("There is no order " + Orders.shown(number) + "."));
         var r = open(order);
+        if (r.refundTo() == RefundTo.SOURCE) {
+            throw new Refused("step", BACK_ONLINE);
+        }
         return payeeOf(r.id()).orElseThrow(() -> new Refused("step", "This return is closed, so where its money went is"
                 + " not kept any more: it was the " + r.sentTo() + "."));
     }
@@ -581,7 +641,7 @@ public class Returns {
     /**
      * The money was sent, with this reference of the bank (UTR); who sent it is "staff". From now on only the masked
      * account is kept. "reference" comes tidied: capitals, no spaces. The return gets its credit note in the same
-     * transaction, when its order has an invoice.
+     * transaction, when its order has an invoice. Refused for an order paid online: its money goes back by itself.
      */
     @Transactional
     public Went refund(long number, String reference, long staff) {
@@ -590,6 +650,9 @@ public class Returns {
         }
         var order = locked(number);
         var r = open(order);
+        if (r.refundTo() == RefundTo.SOURCE) {
+            throw new Refused("reference", BACK_ONLINE);
+        }
         if (r.state() == State.REFUNDED) {
             var sent = Objects.requireNonNull(r.refund(), "A return whose money was sent has its refund");
             if (sent.reference().equals(reference)) {
@@ -621,6 +684,31 @@ public class Returns {
         creditNotes.issue(now, order);
         texts.refunded(order, now);
         return new Went(now, order, true);
+    }
+
+    /**
+     * The money of a return of an order paid online went back, as the gateway says: the return is refunded, with its
+     * credit note and a text, in the transaction that writes it down. Said again, it does nothing more.
+     */
+    @Transactional
+    public void sentBack(long returnId) {
+        long number = jdbc.sql("select o.number from return_request r join orders o on o.id = r.order_id where r.id = :id")
+                .param("id", returnId)
+                .query(Long.class)
+                .single();
+        var order = locked(number);
+        var r = read(returnId);
+        if (r.state() != State.RECEIVED) {
+            if (r.state() != State.REFUNDED) {
+                // no step comes after the money is due but this one: the money went all the same
+                log.warn("Returns: money went back for the return of order {}, which is {}", order.shown(), r.state());
+            }
+            return;
+        }
+        close(r, State.REFUNDED, "");
+        var now = read(r.id());
+        creditNotes.issue(now, order);
+        texts.refunded(order, now);
     }
 
     /**

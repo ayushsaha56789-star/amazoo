@@ -68,8 +68,9 @@ import { call, deliveryCost } from './words';
         <details class="panel">
           <summary>When do I get my money back?</summary>
           <p>
-            When the things are back with us and checked, we send the money to the UPI ID or bank account you gave, and
-            text you when it is sent. The page of the order shows each step.
+            When the things are back with us and checked, we send the money, and text you when it is sent: back to how
+            you paid for an order paid online, or else to the UPI ID or bank account you gave. The page of the order
+            shows each step.
           </p>
         </details>
         <details class="panel">

@@ -94,7 +94,9 @@ class ReturnsDesk {
             int things = went.back().things();
             write(went, "Took back the return of order " + went.order().shown() + ": " + things
                     + (things == 1 ? " thing is" : " things are") + " back on the shelf."
-                    + (went.back().delivery().signum() > 0 ? " The delivery charge goes back too." : ""));
+                    + (went.back().delivery().signum() > 0 ? " The delivery charge goes back too." : "")
+                    + (went.back().refundTo() == Returns.RefundTo.SOURCE
+                            ? " Its money goes back online by itself, to how the order was paid." : ""));
         }
         return view(went);
     }

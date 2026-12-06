@@ -11,6 +11,8 @@ online is turned on. For the owners, and for whoever looks after the server.
   money for it, of its whole amount.
 - **Money that should not have come goes back by itself**, to the same card, UPI or bank account: money for an order
   whose time ran out, money that came a second time, and money of another amount. Nobody has to do anything.
+- **So does the money of things sent back**, once they are back with the shop and checked: the return form asks for
+  no UPI id or bank account.
 - **Nothing is lost.** The shop asks Razorpay about every payment that is not settled yet, every minute. So an order
   or its money is never lost, not even when a phone dies in the middle of paying, or the shopper closes the page.
 - **It is off until Razorpay's keys are set.** Without them shoppers pay in cash at the door, as before.
@@ -38,6 +40,26 @@ A payment that fails, such as when the bank says no, moves no money: the shopper
 An order paid online can be cancelled while it is still in the shop, like any other: its money goes back by itself,
 and so does the money of a parcel that could not be delivered. A shopper whose parcels were refused at the door twice
 is called before packing, but not for an order that is paid online.
+
+## Things sent back from an order paid online
+
+Their money goes back by itself, to how the order was paid, so the return form asks for no UPI id or bank account.
+Only the account of the order sends its things back: a guest signs in with the number of the order first.
+
+1. The shopper asks for the return on the order's page, and gets a text that says how much goes back, and that it
+   goes back to how they paid.
+2. Who packs books the pickup and checks the things when they are back, as for an order paid in cash. **Back and
+   fine** puts them on the shelf again, and within a minute the shop asks Razorpay to send their money back, with
+   the delivery charge too when that was ticked. Nobody of the staff sends it by hand, and nobody sees where it goes.
+3. Once Razorpay says it went, the return is refunded: it gets its credit note, and the shopper a text. The bank
+   takes 5 to 7 working days to show it.
+
+When Razorpay says no for now, the shop tries again every hour for 3 days. When it says no for good, the refund is
+marked **failed** with its reason, and the page **Online payments** shows it, to send again with one press. The
+return stays "To refund" until the money went.
+
+The three texts of such a return are in the admin's **Texts and emails** with all the others, to register on the
+DLT platform before the shop opens.
 
 ## Money that goes back by itself
 
@@ -157,6 +179,4 @@ button matches a day.
 
 ## What comes next
 
-- Things sent back from an order paid online: their money goes back to how it was paid, so the return form asks for no
-  UPI id or bank account, and each refund gets its credit note when it is sent.
 - Razorpay's live keys, once the owners have signed up and Razorpay has checked the shop (see above).

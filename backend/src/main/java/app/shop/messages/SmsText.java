@@ -62,16 +62,23 @@ public enum SmsText {
             + " 5 to 7 working days."),
     RETURN_ASKED("order", "Return asked for", "{shop}: we have your return of order {order}: {things}. We text you when"
             + " a courier comes to collect it. When it is back with us and checked, we send {amount} to your {account}."),
+    RETURN_ASKED_ONLINE("order", "Return asked for, paid online", "{shop}: we have your return of order {order}:"
+            + " {things}. We text you when a courier comes to collect it. When it is back with us and checked, {amount}"
+            + " goes back to how you paid."),
     RETURN_STOPPED("order", "Return stopped", "{shop}: your return of order {order} is stopped, as you asked. You keep"
             + " the things."),
     RETURN_PICKUP("order", "Return collected", "{shop}: {courier} comes to collect your return of order {order}, parcel"
             + " number {parcel}. Please have the things ready in their box."),
     RETURN_BACK("order", "Return back with the shop", "{shop}: your return of order {order} is back with us and fine."
             + " We send {amount} to your {account} soon, and text you when it is sent."),
+    RETURN_BACK_ONLINE("order", "Return back with the shop, paid online", "{shop}: your return of order {order} is back"
+            + " with us and fine. We send {amount} back to how you paid, and text you when it is sent."),
     RETURN_REFUSED("order", "Return not taken", "{shop}: we are sorry, we cannot take back the things of order {order}."
             + " The reason is on the page of your order."),
     REFUND_SENT("order", "Money sent back", "{shop}: we sent {amount} to your {account} for your return of order"
             + " {order}. The bank's reference is {reference}."),
+    REFUND_SENT_ONLINE("order", "Money sent back, paid online", "{shop}: we sent {amount} back to how you paid, for"
+            + " your return of order {order}. Your bank shows it within 5 to 7 working days."),
     MONEY_BACK("order", "Payment sent back", "{shop}: we could not use your payment of {amount} for order {order}. It"
             + " goes back to how you paid, within 5 to 7 working days. The page of your order says why."),
     BACK_IN_STOCK("back-in-stock", "Back in stock", "Good news from {shop}: {thing} can be bought again. This is the one"

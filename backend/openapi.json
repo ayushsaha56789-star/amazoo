@@ -2388,7 +2388,7 @@
             "type" : "string"
           },
           "to" : {
-            "enum" : [ "UPI", "BANK" ],
+            "enum" : [ "UPI", "BANK", "SOURCE" ],
             "type" : "string"
           },
           "upi" : {
@@ -3203,7 +3203,7 @@
             "type" : "string"
           },
           "refundTo" : {
-            "enum" : [ "UPI", "BANK" ],
+            "enum" : [ "UPI", "BANK", "SOURCE" ],
             "type" : "string"
           },
           "things" : {
@@ -3270,7 +3270,7 @@
             "type" : "string"
           },
           "refundTo" : {
-            "enum" : [ "UPI", "BANK" ],
+            "enum" : [ "UPI", "BANK", "SOURCE" ],
             "type" : "string"
           },
           "refundedAt" : {

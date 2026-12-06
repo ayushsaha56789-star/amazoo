@@ -90,9 +90,9 @@ import { deliveryLine } from './words';
           <li>
             Open the order in <a class="lk" routerLink="/orders">Your orders</a> and press Send things back. If you
             ordered without signing in, the page first asks you to sign in with the number of the order: we text you a
-            code, so that only you say where the money goes. Choose everything that goes back at once, as an order has
-            one return, and say where your money should go: a UPI ID or a bank account. A courier collects the things
-            from your door, and you pay nothing for that.
+            code, so that only you send its things back. Choose everything that goes back at once, as an order has one
+            return. For an order paid in cash, say where your money should go: a UPI ID or a bank account. A courier
+            collects the things from your door, and you pay nothing for that.
           </li>
           <li>Please send them unused, with their tags, in their box.</li>
           <li>You can stop the return until we ask the courier to collect it.</li>
@@ -103,14 +103,16 @@ import { deliveryLine } from './words';
         <h2 class="h" id="refunds">Your money back</h2>
         <ul>
           <li>
-            When the things are back with us and checked, we send you their price within 7 days, to the UPI ID or bank
-            account you gave, and text you when it is sent. The page of the order shows each step.
+            When the things are back with us and checked, we send you their price within 7 days, and text you when it
+            is sent. For an order paid online it goes back to how you paid, and your bank shows it within 5 to 7
+            working days; for an order paid in cash, to the UPI ID or bank account you gave. The page of the order
+            shows each step.
           </li>
           <li>
             The delivery charge comes back too when the mistake was ours: when a thing arrived damaged, wrong, or
             different from its photos. Otherwise it is not sent back.
           </li>
-          <li>We use those details only to send your money, and do not keep them once it is sent.</li>
+          <li>We use your UPI ID or bank account only to send your money, and do not keep it once it is sent.</li>
           <li>When things come back used, or without what came with them, we may refuse the return. We text you why.</li>
         </ul>
       </section>

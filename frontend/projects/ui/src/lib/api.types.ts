@@ -2911,7 +2911,7 @@ export interface components {
             ifsc?: string;
             sentTo: string;
             /** @enum {string} */
-            to: "UPI" | "BANK";
+            to: "UPI" | "BANK" | "SOURCE";
             upi?: string;
         };
         Paying: {
@@ -3177,7 +3177,7 @@ export interface components {
             /** @enum {string} */
             reason?: "DAMAGED" | "WRONG" | "DIFFERENT" | "FIT" | "MIND" | "OTHER";
             /** @enum {string} */
-            refundTo?: "UPI" | "BANK";
+            refundTo?: "UPI" | "BANK" | "SOURCE";
             things?: components["schemas"]["ReturnPick"][];
             upi?: string;
             words?: string;
@@ -3205,7 +3205,7 @@ export interface components {
             refundedAt?: string;
             refundedBy?: string;
             /** @enum {string} */
-            refundTo: "UPI" | "BANK";
+            refundTo: "UPI" | "BANK" | "SOURCE";
             refusedBecause?: string;
             sentTo: string;
             /** @enum {string} */
