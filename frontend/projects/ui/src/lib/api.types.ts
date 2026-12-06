@@ -1348,6 +1348,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shop/cart/picks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["cartPicks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop/checkout": {
         parameters: {
             query?: never;
@@ -1788,6 +1804,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["product"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/products/{slug}/picks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["productPicks"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3223,6 +3255,15 @@ export interface components {
             alt: string;
             colour: string;
         };
+        PickRow: {
+            cards: components["schemas"]["Card"][];
+            /** @enum {string} */
+            reason: "TOGETHER" | "DEPARTMENT";
+            title: string;
+        };
+        Picks: {
+            rows: components["schemas"]["PickRow"][];
+        };
         Picture: {
             alt: string;
             /** Format: int32 */
@@ -4146,6 +4187,8 @@ export type PaymentText = components['schemas']['PaymentText'];
 export type Phone = components['schemas']['Phone'];
 export type PhotoRow = components['schemas']['PhotoRow'];
 export type PhotoText = components['schemas']['PhotoText'];
+export type PickRow = components['schemas']['PickRow'];
+export type Picks = components['schemas']['Picks'];
 export type Picture = components['schemas']['Picture'];
 export type Place = components['schemas']['Place'];
 export type Placed = components['schemas']['Placed'];
@@ -6738,6 +6781,28 @@ export interface operations {
             };
         };
     };
+    cartPicks: {
+        parameters: {
+            query?: {
+                pin?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Picks"];
+                };
+            };
+        };
+    };
     checkout: {
         parameters: {
             query?: {
@@ -7443,6 +7508,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ProductPage"];
+                };
+            };
+        };
+    };
+    productPicks: {
+        parameters: {
+            query?: {
+                pin?: string | null;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Picks"];
                 };
             };
         };

@@ -24,6 +24,7 @@ import { Pages } from '../core/pages';
 import { takes } from '../core/press';
 import { Shop } from '../core/shop';
 import { Missing } from '../pages/missing';
+import { Picks } from '../picks/picks';
 import { ProductReviews } from '../reviews/product-reviews';
 import { Heart } from '../wishlist/heart';
 import { Chart } from './chart';
@@ -35,7 +36,7 @@ const TODAY = makeStateKey<string>('today');
 
 @Component({
   selector: 'shop-product',
-  imports: [Icon, Rupees, Missing, Chart, Gallery, Moving, PinBox, Counter, Heart, TellMe, PriceWatch, ProductReviews],
+  imports: [Icon, Rupees, Missing, Chart, Gallery, Moving, PinBox, Counter, Heart, TellMe, PriceWatch, Picks, ProductReviews],
   templateUrl: './product.html',
   styleUrl: './product.css',
 })

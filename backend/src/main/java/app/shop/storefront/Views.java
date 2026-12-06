@@ -59,6 +59,22 @@ final class Views {
 
     record Arrival(LocalDate date, String day, String label) {}
 
+    /**
+     * Other things to look at, next to a product or the cart, in rows that each say why their things are there. A row
+     * without things is left out, so there may be none.
+     */
+    record Picks(List<PickRow> rows) {}
+
+    /**
+     * A row of other things, as cards of things that can be bought now. TOGETHER: what at least 3 different shoppers
+     * bought in one order with the product, or with a thing in the cart, those of the most shoppers first. DEPARTMENT:
+     * more of the department of the product, or of the newest thing in the cart, in the shop's order. "title" says why
+     * in words.
+     */
+    record PickRow(PickReason reason, String title, List<Card> cards) {}
+
+    enum PickReason { TOGETHER, DEPARTMENT }
+
     record ProductPage(String slug, String name, String summary, Department department, List<Colour> colours,
             List<String> sizes, List<Choice> choices, List<String> facts, int returnDays, List<LabelLine> label,
             Arrival arrival, Place place, List<Clip> videos) {}

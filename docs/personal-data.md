@@ -36,6 +36,12 @@ light or dark.
 **Searches** (`search_log`) keep only the words that found nothing, with no person or browser attached: not personal
 data.
 
+**Often bought together**: next to a product and next to the cart, the shop shows what at least 3 different mobile
+numbers bought in one order with it, counted from the orders of the last year that went ahead (not those waiting for
+their code, cancelled, or come back to the shop). The orders of a deleted account do not count (`orders.hidden_at`).
+Only the count is used: no number is shown, nothing new is kept, and what a person looks at is not followed. **To check
+with the lawyer**: that counting the orders this way needs no consent of its own, beyond the line on the privacy page.
+
 ## Staff
 
 | What | Where | How long |

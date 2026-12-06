@@ -1,13 +1,14 @@
 import { Component, inject } from '@angular/core';
 
 import { Cart } from '../core/cart';
+import { Picks } from '../picks/picks';
 import { Lines } from './lines';
 import { Total } from './total';
 
 /** The cart as a page of its own, for a link or a new tab. The drawer shows the same. */
 @Component({
   selector: 'shop-cart-page',
-  imports: [Lines, Total],
+  imports: [Lines, Total, Picks],
   template: `
     <div class="in">
       <h1 class="d" tabindex="-1">Cart</h1>
@@ -17,6 +18,7 @@ import { Total } from './total';
           <aside class="panel"><shop-cart-total /></aside>
         }
       </div>
+      <shop-picks />
     </div>
   `,
   styles: `

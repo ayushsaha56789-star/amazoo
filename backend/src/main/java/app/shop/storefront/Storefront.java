@@ -348,6 +348,21 @@ class Storefront {
         return cards;
     }
 
+    /**
+     * Cards of these products, in this order, each in a kind that can be bought now: a product that is not on sale, or
+     * of which nothing is left, is left out.
+     */
+    List<Card> buyable(List<Long> products, Area area) {
+        var live = catalogue.products(products).stream().filter(p -> p.state() == Product.State.LIVE).toList();
+        var facts = facts(live);
+        var cards = new ArrayList<Card>();
+        for (var p : live) {
+            facts.sellable(p).stream().filter(v -> facts.left(v) > 0).findFirst()
+                    .ifPresent(v -> cards.add(card(p, v, facts, area)));
+        }
+        return cards;
+    }
+
     private Card card(Product p, Product.Variant v, Facts facts, Area area) {
         var picture = facts.pictures(p, v.colour()).stream().findFirst().orElse(null);
         var kinds = facts.sellable(p).stream().filter(x -> x.colour().equals(v.colour())).toList();

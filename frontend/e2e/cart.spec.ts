@@ -213,7 +213,8 @@ for (const scheme of ['light', 'dark'] as const) {
 
       await page.keyboard.press('Escape');
       await open(page, '/cart');
-      await expect(page.locator('shop-cart-page').getByRole('listitem')).toHaveCount(2);
+      // its two lines, not the other things to look at under them
+      await expect(page.locator('shop-cart-page shop-cart-lines').getByRole('listitem')).toHaveCount(2);
       await fine();
     });
   });

@@ -2852,6 +2852,37 @@
         "required" : [ "alt", "colour" ],
         "type" : "object"
       },
+      "PickRow" : {
+        "properties" : {
+          "cards" : {
+            "items" : {
+              "$ref" : "#/components/schemas/Card"
+            },
+            "type" : "array"
+          },
+          "reason" : {
+            "enum" : [ "TOGETHER", "DEPARTMENT" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "cards", "reason", "title" ],
+        "type" : "object"
+      },
+      "Picks" : {
+        "properties" : {
+          "rows" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PickRow"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "rows" ],
+        "type" : "object"
+      },
       "Picture" : {
         "properties" : {
           "alt" : {
@@ -8348,6 +8379,32 @@
         "tags" : [ "cart-controller" ]
       }
     },
+    "/api/shop/cart/picks" : {
+      "get" : {
+        "operationId" : "cartPicks",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "pin",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Picks"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "picks-controller" ]
+      }
+    },
     "/api/shop/cart/{variant}" : {
       "put" : {
         "operationId" : "set",
@@ -9317,6 +9374,39 @@
           }
         },
         "tags" : [ "storefront-controller" ]
+      }
+    },
+    "/api/shop/products/{slug}/picks" : {
+      "get" : {
+        "operationId" : "productPicks",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "slug",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pin",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Picks"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "picks-controller" ]
       }
     },
     "/api/shop/products/{slug}/reviews" : {
