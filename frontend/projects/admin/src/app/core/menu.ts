@@ -57,6 +57,12 @@ export const MENU: readonly Place[] = [
   { path: 'search', label: 'Search', load: () => import('../search/search-page').then((m) => m.SearchPage) },
   { path: 'shop', label: 'Shop details', owners: true, load: () => import('../shop/shop-page').then((m) => m.ShopPage) },
   {
+    path: 'delivery',
+    label: 'Where we deliver',
+    owners: true,
+    load: () => import('../delivery/delivery-page').then((m) => m.DeliveryPage),
+  },
+  {
     path: 'texts',
     label: 'Texts and emails',
     owners: true,

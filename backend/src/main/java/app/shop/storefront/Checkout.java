@@ -86,8 +86,8 @@ class Checkout {
     /**
      * The checkout page. "cart" is priced for the PIN code, with the day it arrives. "phone" is the account's number,
      * for a signed-in shopper, who needs no code. "address" is where their latest order went, to start from. "city"
-     * and "state" are guessed from the PIN code that was asked for. "online" says that the order may be paid online
-     * now, as well as in cash at the door.
+     * and "state" are guessed from the PIN code that was asked for, the town only from a delivery area that is a town.
+     * "online" says that the order may be paid online now, as well as in cash at the door.
      */
     record CheckoutPage(CartPage cart, @Nullable String phone, @Nullable AddressForm address, @Nullable String city,
             @Nullable String state, List<String> states, boolean online) {}
@@ -226,7 +226,7 @@ class Checkout {
         var priced = storefront.priced(cart, asked != null ? asked.pin() : last.map(Orders.Address::pin).orElse(null),
                 holding(who));
         return new CheckoutPage(priced.page(), session == null ? null : session.phone().shown(),
-                last.map(Checkout::form).orElse(null), asked == null ? null : asked.place(),
+                last.map(Checkout::form).orElse(null), asked == null || !asked.town() ? null : asked.place(),
                 asked == null ? null : States.guess(asked.pin()).orElse(null), States.ALL, payments.on());
     }
 

@@ -1070,6 +1070,55 @@
         "required" : [ "stays" ],
         "type" : "object"
       },
+      "DeliveryAreaRow" : {
+        "properties" : {
+          "extraDays" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "place" : {
+            "type" : "string"
+          },
+          "prefix" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "extraDays", "place", "prefix" ],
+        "type" : "object"
+      },
+      "DeliveryAreaText" : {
+        "properties" : {
+          "extraDays" : {
+            "format" : "int32",
+            "maximum" : 30,
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "place" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "place" ],
+        "type" : "object"
+      },
+      "DeliveryAreas" : {
+        "properties" : {
+          "areas" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DeliveryAreaRow"
+            },
+            "type" : "array"
+          },
+          "missing" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DeliveryAreaRow"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "areas", "missing" ],
+        "type" : "object"
+      },
       "Department" : {
         "properties" : {
           "name" : {
@@ -2039,6 +2088,24 @@
           }
         },
         "required" : [ "toWrite", "written" ],
+        "type" : "object"
+      },
+      "NewDeliveryArea" : {
+        "properties" : {
+          "extraDays" : {
+            "format" : "int32",
+            "maximum" : 30,
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "place" : {
+            "type" : "string"
+          },
+          "prefix" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "place", "prefix" ],
         "type" : "object"
       },
       "NewLink" : {
@@ -3215,6 +3282,19 @@
           }
         },
         "required" : [ "reason" ],
+        "type" : "object"
+      },
+      "RegionsText" : {
+        "properties" : {
+          "regions" : {
+            "items" : {
+              "type" : "string"
+            },
+            "minItems" : 1,
+            "type" : "array"
+          }
+        },
+        "required" : [ "regions" ],
         "type" : "object"
       },
       "RegisteredText" : {
@@ -4890,7 +4970,7 @@
   "paths" : {
     "/api/admin/cash" : {
       "get" : {
-        "operationId" : "list_6",
+        "operationId" : "list_7",
         "parameters" : [ {
           "in" : "query",
           "name" : "state",
@@ -5024,7 +5104,7 @@
     },
     "/api/admin/complaints" : {
       "get" : {
-        "operationId" : "list_5",
+        "operationId" : "list_6",
         "parameters" : [ {
           "in" : "query",
           "name" : "closed",
@@ -5189,6 +5269,138 @@
           }
         },
         "tags" : [ "answer-controller" ]
+      }
+    },
+    "/api/admin/delivery-areas" : {
+      "get" : {
+        "operationId" : "list_2",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeliveryAreas"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "delivery-area-controller" ]
+      },
+      "post" : {
+        "operationId" : "add_2",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewDeliveryArea"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeliveryAreas"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "delivery-area-controller" ]
+      }
+    },
+    "/api/admin/delivery-areas/regions" : {
+      "post" : {
+        "operationId" : "addRegions",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RegionsText"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeliveryAreas"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "delivery-area-controller" ]
+      }
+    },
+    "/api/admin/delivery-areas/{prefix}" : {
+      "delete" : {
+        "operationId" : "remove_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "prefix",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeliveryAreas"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "delivery-area-controller" ]
+      },
+      "put" : {
+        "operationId" : "change_6",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "prefix",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeliveryAreaText"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DeliveryAreas"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "delivery-area-controller" ]
       }
     },
     "/api/admin/departments" : {
@@ -5393,7 +5605,7 @@
     },
     "/api/admin/orders" : {
       "get" : {
-        "operationId" : "list_4",
+        "operationId" : "list_5",
         "parameters" : [ {
           "in" : "query",
           "name" : "step",
@@ -6575,7 +6787,7 @@
     },
     "/api/admin/returns" : {
       "get" : {
-        "operationId" : "list_3",
+        "operationId" : "list_4",
         "parameters" : [ {
           "in" : "query",
           "name" : "step",
@@ -7341,7 +7553,7 @@
     },
     "/api/admin/stock" : {
       "get" : {
-        "operationId" : "list_2",
+        "operationId" : "list_3",
         "parameters" : [ {
           "in" : "query",
           "name" : "q",
@@ -8044,7 +8256,7 @@
     },
     "/api/shop/email/remove" : {
       "post" : {
-        "operationId" : "remove_2",
+        "operationId" : "remove_3",
         "requestBody" : {
           "content" : {
             "application/json" : {

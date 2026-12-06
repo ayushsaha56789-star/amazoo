@@ -166,6 +166,9 @@ the four parts running: `database`, `backend`, `website` and `door`. The door ge
 by itself, once the addresses point at the server. Open the shop's address in a browser: it asks for the test
 password.
 
+A new shop delivers nowhere until an owner says where: on the admin website, under **Where we deliver**, press
+"Deliver to all of India", or add the places one by one.
+
 ## Checks
 
 After the first start, and whenever something seems wrong:

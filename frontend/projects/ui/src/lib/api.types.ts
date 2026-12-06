@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_6"];
+        get: operations["list_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -59,7 +59,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -132,6 +132,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/delivery-areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_2"];
+        put?: never;
+        post: operations["add_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/delivery-areas/{prefix}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["change_6"];
+        post?: never;
+        delete: operations["remove_2"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/delivery-areas/regions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addRegions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/departments": {
         parameters: {
             query?: never;
@@ -187,7 +235,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["list_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -667,7 +715,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_3"];
+        get: operations["list_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1035,7 +1083,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_2"];
+        get: operations["list_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1357,7 +1405,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["remove_2"];
+        post: operations["remove_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2485,6 +2533,21 @@ export interface components {
             notYet?: string;
             stays: string[];
         };
+        DeliveryAreaRow: {
+            /** Format: int32 */
+            extraDays: number;
+            place: string;
+            prefix: string;
+        };
+        DeliveryAreas: {
+            areas: components["schemas"]["DeliveryAreaRow"][];
+            missing: components["schemas"]["DeliveryAreaRow"][];
+        };
+        DeliveryAreaText: {
+            /** Format: int32 */
+            extraDays?: number;
+            place: string;
+        };
         Department: {
             name: string;
             slug: string;
@@ -2816,6 +2879,12 @@ export interface components {
         MyReviews: {
             toWrite: components["schemas"]["ReviewToWrite"][];
             written: components["schemas"]["MyReview"][];
+        };
+        NewDeliveryArea: {
+            /** Format: int32 */
+            extraDays?: number;
+            place: string;
+            prefix: string;
         };
         NewLink: {
             phone: boolean;
@@ -3211,6 +3280,9 @@ export interface components {
         };
         RefuseText: {
             reason: string;
+        };
+        RegionsText: {
+            regions: string[];
         };
         RegisteredText: {
             example: string;
@@ -3833,6 +3905,9 @@ export type ComplaintRow = components['schemas']['ComplaintRow'];
 export type ComplaintSaid = components['schemas']['ComplaintSaid'];
 export type DeleteTry = components['schemas']['DeleteTry'];
 export type Deleting = components['schemas']['Deleting'];
+export type DeliveryAreaRow = components['schemas']['DeliveryAreaRow'];
+export type DeliveryAreas = components['schemas']['DeliveryAreas'];
+export type DeliveryAreaText = components['schemas']['DeliveryAreaText'];
 export type Department = components['schemas']['Department'];
 export type DepartmentRow = components['schemas']['DepartmentRow'];
 export type DepartmentText = components['schemas']['DepartmentText'];
@@ -3874,6 +3949,7 @@ export type Move = components['schemas']['Move'];
 export type MyComplaints = components['schemas']['MyComplaints'];
 export type MyReview = components['schemas']['MyReview'];
 export type MyReviews = components['schemas']['MyReviews'];
+export type NewDeliveryArea = components['schemas']['NewDeliveryArea'];
 export type NewLink = components['schemas']['NewLink'];
 export type NewPhone = components['schemas']['NewPhone'];
 export type NotDeliveredText = components['schemas']['NotDeliveredText'];
@@ -3922,6 +3998,7 @@ export type Recorded = components['schemas']['Recorded'];
 export type Reel = components['schemas']['Reel'];
 export type Reels = components['schemas']['Reels'];
 export type RefuseText = components['schemas']['RefuseText'];
+export type RegionsText = components['schemas']['RegionsText'];
 export type RegisteredText = components['schemas']['RegisteredText'];
 export type Repair = components['schemas']['Repair'];
 export type ReturnAsk = components['schemas']['ReturnAsk'];
@@ -3991,7 +4068,7 @@ export type WordText = components['schemas']['WordText'];
 export type Work = components['schemas']['Work'];
 export type $defs = Record<string, never>;
 export interface operations {
-    list_6: {
+    list_7: {
         parameters: {
             query?: {
                 page?: number;
@@ -4087,7 +4164,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_6: {
         parameters: {
             query?: {
                 closed?: boolean;
@@ -4203,6 +4280,122 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SentTexts"];
+                };
+            };
+        };
+    };
+    list_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeliveryAreas"];
+                };
+            };
+        };
+    };
+    add_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewDeliveryArea"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeliveryAreas"];
+                };
+            };
+        };
+    };
+    change_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prefix: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryAreaText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeliveryAreas"];
+                };
+            };
+        };
+    };
+    remove_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prefix: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeliveryAreas"];
+                };
+            };
+        };
+    };
+    addRegions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegionsText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DeliveryAreas"];
                 };
             };
         };
@@ -4348,7 +4541,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_5: {
         parameters: {
             query?: {
                 page?: number;
@@ -5217,7 +5410,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    list_4: {
         parameters: {
             query?: {
                 page?: number;
@@ -5842,7 +6035,7 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    list_3: {
         parameters: {
             query?: {
                 few?: boolean;
@@ -6420,7 +6613,7 @@ export interface operations {
             };
         };
     };
-    remove_2: {
+    remove_3: {
         parameters: {
             query?: never;
             header?: never;
