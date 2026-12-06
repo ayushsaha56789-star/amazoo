@@ -197,6 +197,11 @@ export const routes: Routes = [
     title: titled('Privacy'),
   },
   {
+    path: 'app',
+    loadComponent: () => import('./pages/app').then((m) => m.GetTheApp),
+    title: titled('Get the app'),
+  },
+  {
     path: 'trouble',
     loadComponent: () => import('./pages/trouble').then((m) => m.Trouble),
     title: titled('Please try again'),

@@ -8,11 +8,14 @@ import express from 'express';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 
+import { manifest } from './app-manifest';
 import { policy, withNonce } from './page-nonce';
 
 const files = join(import.meta.dirname, '../browser');
 /** The name of a built file changes with what is in it, so it can be kept for a year. */
 const built = /-[A-Z0-9]{8}\.\w+$/;
+/** The shop's server, as the pages reach it (app.config.server.ts). */
+const api = process.env['SHOP_API'] ?? 'http://127.0.0.1:8080';
 
 const app = express();
 const angular = new AngularNodeAppEngine();
@@ -27,6 +30,22 @@ app.use((_, res, next) => {
     'Permissions-Policy': 'camera=(), geolocation=(), payment=(), microphone=(self)',
   });
   next();
+});
+
+// what a phone or computer needs to keep the shop as an app, with the shop's own name (app-manifest.ts); without the
+// server there is no name, and the browser asks again on the next page
+app.get('/manifest.webmanifest', (_, res) => {
+  fetch(`${api}/api/shop`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(5000) })
+    .then(async (answer) => {
+      if (!answer.ok) throw new Error(`the server answered ${answer.status}`);
+      const { name } = (await answer.json()) as { name?: unknown };
+      if (typeof name !== 'string' || !name.trim()) throw new Error('the shop has no name');
+      res
+        .set('Cache-Control', 'public, max-age=3600')
+        .type('application/manifest+json')
+        .send(JSON.stringify(manifest(name.trim())));
+    })
+    .catch(() => res.status(503).set('Cache-Control', 'no-store').end());
 });
 
 app.use(

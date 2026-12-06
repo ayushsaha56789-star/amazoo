@@ -9,6 +9,10 @@
     <meta name="theme-color" content="#f7f3ec" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0e1116" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
+    <!-- to keep the shop as an app (server.ts); a browser asks for it without the password of the test website unless
+         it is told to send it -->
+    <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <!-- light or dark, as chosen on this device, before the first paint -->
     <script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.style.colorScheme=t}catch(e){}</script>
   </head>
