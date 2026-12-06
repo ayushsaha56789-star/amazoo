@@ -25,6 +25,7 @@ const TEXT_NAMES: Readonly<Record<string, string>> = {
   order: 'Order',
   complaint: 'Complaint',
   'back-in-stock': 'Back in stock',
+  'price-alert': 'Price came down',
   email: 'Email address code',
 };
 

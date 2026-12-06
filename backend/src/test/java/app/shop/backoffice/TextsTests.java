@@ -90,6 +90,7 @@ class TextsTests {
         assertThat(placed.get("state").asString()).isEqualTo("REGISTERED");
         assertThat(placed.has("registeredAt")).isTrue();
         assertThat(text(saved, "BACK_IN_STOCK").get("type").asString()).isEqualTo("Service Explicit");
+        assertThat(text(saved, "PRICE_DOWN").get("type").asString()).isEqualTo("Service Explicit");
         var notYet = text(saved, "SIGN_IN_CODE");
         assertThat(notYet.get("templateId").asString()).isEmpty();
         assertThat(notYet.get("state").asString()).isEqualTo("NOT_REGISTERED");

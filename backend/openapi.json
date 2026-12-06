@@ -2725,6 +2725,83 @@
         "required" : [ "again", "arrival", "checked", "number", "pay", "phone", "status", "total", "until" ],
         "type" : "object"
       },
+      "PriceAlertChange" : {
+        "properties" : {
+          "atMost" : {
+            "type" : "number"
+          },
+          "wanted" : {
+            "type" : "boolean"
+          },
+          "words" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PriceAlertOffer" : {
+        "properties" : {
+          "atMost" : {
+            "type" : "string"
+          },
+          "variant" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "words" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "atMost", "variant", "words" ],
+        "type" : "object"
+      },
+      "PriceAlertRow" : {
+        "properties" : {
+          "asked" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "atMost" : {
+            "type" : "string"
+          },
+          "colour" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "now" : {
+            "type" : "string"
+          },
+          "onSale" : {
+            "type" : "boolean"
+          },
+          "size" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "variant" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "asked", "atMost", "colour", "name", "onSale", "size", "slug", "variant" ],
+        "type" : "object"
+      },
+      "PriceAlertsPage" : {
+        "properties" : {
+          "rows" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PriceAlertRow"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "rows" ],
+        "type" : "object"
+      },
       "PricePoint" : {
         "properties" : {
           "amount" : {
@@ -6051,7 +6128,7 @@
         "tags" : [ "product-controller" ]
       },
       "put" : {
-        "operationId" : "change_4",
+        "operationId" : "change_5",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -6997,7 +7074,7 @@
         "tags" : [ "shop-details-controller" ]
       },
       "put" : {
-        "operationId" : "change_3",
+        "operationId" : "change_4",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -7157,7 +7234,7 @@
     },
     "/api/admin/staff/{id}" : {
       "put" : {
-        "operationId" : "change_2",
+        "operationId" : "change_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -7441,7 +7518,7 @@
         "tags" : [ "word-controller" ]
       },
       "put" : {
-        "operationId" : "change_1",
+        "operationId" : "change_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -7585,7 +7662,7 @@
     },
     "/api/shop/alerts" : {
       "get" : {
-        "operationId" : "alerts",
+        "operationId" : "alerts_1",
         "responses" : {
           "200" : {
             "content" : {
@@ -7603,7 +7680,7 @@
     },
     "/api/shop/alerts/{variant}" : {
       "get" : {
-        "operationId" : "offer",
+        "operationId" : "offer_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "variant",
@@ -7628,7 +7705,7 @@
         "tags" : [ "alert-controller" ]
       },
       "put" : {
-        "operationId" : "change",
+        "operationId" : "change_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "variant",
@@ -8424,6 +8501,93 @@
           }
         },
         "tags" : [ "storefront-controller" ]
+      }
+    },
+    "/api/shop/price-alerts" : {
+      "get" : {
+        "operationId" : "alerts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PriceAlertsPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "price-alert-controller" ]
+      }
+    },
+    "/api/shop/price-alerts/{variant}" : {
+      "get" : {
+        "operationId" : "offer",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "variant",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "atMost",
+          "required" : false,
+          "schema" : {
+            "type" : [ "number", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PriceAlertOffer"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "price-alert-controller" ]
+      },
+      "put" : {
+        "operationId" : "change",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "variant",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PriceAlertChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PriceAlertsPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "price-alert-controller" ]
       }
     },
     "/api/shop/products" : {

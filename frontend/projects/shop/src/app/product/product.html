@@ -101,6 +101,12 @@
           <div class="panel">
             <h2 class="l">Price in the last 30 days (without delivery)</h2>
             <shop-chart [history]="c.history" [today]="today" />
+            <shop-price-watch
+              [variant]="p.sizes.length && !picked() ? null : c.id"
+              [name]="named(p.name, c.colour, c.size)"
+              [price]="c.price.items"
+              (ask)="sizeFirst()"
+            />
           </div>
           <div class="panel">
             <h2 class="l">On the label</h2>

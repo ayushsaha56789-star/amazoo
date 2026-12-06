@@ -6,7 +6,8 @@ the owner, and for whoever sets up the live server.
 ## What the shop sends
 
 - **Texts** go to a shopper's mobile number: the sign-in code, the code to confirm an order, each step of an order, a
-  return, a refund and a complaint, and the one message a shopper asks for when something is back in stock.
+  return, a refund and a complaint, and the one message a shopper asks for when something is back in stock, or when
+  its price comes down to what they said.
 - **Emails** go to shoppers who added an email address to their account and confirmed it with a code. They get the same
   news as their texts, and the full words of their complaints.
 
@@ -73,8 +74,8 @@ The SMS service you sign up with shows you the way to its DLT platform. There:
 3. **Register each text as a content template.** In the admin, open **Texts and emails**: each text is listed with its
    words, ready to copy with the button "Copy the words", and the kind of template it needs:
    - **Service Implicit** for the texts about a shopper's own sign-in, orders, returns and complaints.
-   - **Service Explicit** for "Back in stock": a message the shopper asked for. For each request the shop keeps when
-     the shopper asked and the words they agreed to, as the platform may ask to see that agreement.
+   - **Service Explicit** for "Back in stock" and "Price came down": messages the shopper asked for. For each request
+     the shop keeps when the shopper asked and the words they agreed to, as the platform may ask to see that agreement.
 
    Copy the words exactly, `{#var#}` and all: `{#var#}` marks what changes from one text to the next, such as a code or
    an order number. Each template gets a template ID.

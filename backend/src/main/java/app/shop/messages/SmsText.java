@@ -83,6 +83,8 @@ public enum SmsText {
             + " goes back to how you paid, within 5 to 7 working days. The page of your order says why."),
     BACK_IN_STOCK("back-in-stock", "Back in stock", "Good news from {shop}: {thing} can be bought again. This is the one"
             + " message you asked for."),
+    PRICE_DOWN("price-alert", "Price came down", "Good news from {shop}: {thing} costs {amount} now, without delivery."
+            + " This is the one message you asked for."),
     COMPLAINT_MADE("complaint", "Complaint made", "{shop}: we have your complaint {complaint}. A person answers you"
             + " within 48 hours, and we resolve it by {day}. You find it, with what you wrote, in Help and contact."),
     COMPLAINT_ANSWERED("complaint", "Complaint answered", "{shop}: we answered your complaint {complaint}. You find our"
@@ -123,7 +125,7 @@ public enum SmsText {
         this.words = words;
     }
 
-    /** Why it is sent, as the outbox keeps it: "sign-in", "order", "back-in-stock" or "complaint". */
+    /** Why it is sent, as the outbox keeps it: "sign-in", "order", "back-in-stock", "price-alert" or "complaint". */
     public String purpose() {
         return purpose;
     }

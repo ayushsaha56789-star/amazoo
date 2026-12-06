@@ -148,7 +148,7 @@ class TextsDesk {
 
     /** The kind of template on the DLT platform: a text a shopper asked for, or one they agreed to get. */
     private static String type(SmsText text) {
-        return text == SmsText.BACK_IN_STOCK ? "Service Explicit" : "Service Implicit";
+        return text == SmsText.BACK_IN_STOCK || text == SmsText.PRICE_DOWN ? "Service Explicit" : "Service Implicit";
     }
 
     /** An ID of the DLT platform, without its spaces; empty stays empty. */

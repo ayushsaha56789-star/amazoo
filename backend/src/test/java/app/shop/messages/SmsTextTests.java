@@ -24,7 +24,7 @@ class SmsTextTests {
     void everyTextIsInPlainCharactersAndFitsItsTemplate(SmsText text) {
         assertThat(text.words()).matches(PLAIN).doesNotContain("`").doesNotContain("#var#").contains("{shop}");
         assertThat(text.title()).isNotBlank();
-        assertThat(text.purpose()).isIn("sign-in", "order", "back-in-stock", "complaint");
+        assertThat(text.purpose()).isIn("sign-in", "order", "back-in-stock", "price-alert", "complaint");
 
         var template = text.template("Amazoo");
         assertThat(template).matches(PLAIN).doesNotContain("{shop}").contains("Amazoo");

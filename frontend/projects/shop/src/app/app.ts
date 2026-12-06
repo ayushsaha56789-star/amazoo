@@ -6,6 +6,7 @@ import { Icon, MessageBar } from 'ui';
 import { Theme } from 'ui/theme';
 import { filter, map } from 'rxjs';
 
+import { PriceSheet } from './alerts/price-sheet';
 import { AlertSheet } from './alerts/sheet';
 import { Ambient } from './ambient';
 import { Drawer } from './cart/drawer';
@@ -15,6 +16,7 @@ import { Alerts } from './core/alerts';
 import { Cart } from './core/cart';
 import { Pages } from './core/pages';
 import { takes } from './core/press';
+import { PriceAlerts } from './core/price-alerts';
 import { Shop } from './core/shop';
 import { Wishlist } from './core/wishlist';
 import { placesFor } from './menu';
@@ -27,7 +29,7 @@ function within(url: string, place: string): boolean {
 /** The frame around every page: the places at the top, on the phone at the bottom, and signing in at the top. */
 @Component({
   selector: 'shop-root',
-  imports: [RouterOutlet, RouterLink, Icon, MessageBar, Theme, Ambient, Drawer, Sizes, AlertSheet],
+  imports: [RouterOutlet, RouterLink, Icon, MessageBar, Theme, Ambient, Drawer, Sizes, AlertSheet, PriceSheet],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -70,6 +72,7 @@ export class App {
 
   protected readonly account = inject(Account);
   protected readonly alerts = inject(Alerts);
+  protected readonly prices = inject(PriceAlerts);
 
   protected readonly wishlist = inject(Wishlist);
   protected readonly wishlistName = computed(() => {

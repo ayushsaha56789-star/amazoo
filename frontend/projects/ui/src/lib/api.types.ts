@@ -540,7 +540,7 @@ export interface paths {
             cookie?: never;
         };
         get: operations["form"];
-        put: operations["change_4"];
+        put: operations["change_5"];
         post?: never;
         delete?: never;
         options?: never;
@@ -908,7 +908,7 @@ export interface paths {
             cookie?: never;
         };
         get: operations["details"];
-        put: operations["change_3"];
+        put: operations["change_4"];
         post?: never;
         delete?: never;
         options?: never;
@@ -972,7 +972,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["change_2"];
+        put: operations["change_3"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1084,7 +1084,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["change_1"];
+        put: operations["change_2"];
         post?: never;
         delete: operations["remove"];
         options?: never;
@@ -1179,7 +1179,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["alerts"];
+        get: operations["alerts_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1195,8 +1195,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["offer"];
-        put: operations["change"];
+        get: operations["offer_1"];
+        put: operations["change_1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1613,6 +1613,38 @@ export interface paths {
         };
         get: operations["place_1"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/price-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["alerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/price-alerts/{variant}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["offer"];
+        put: operations["change"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3026,6 +3058,33 @@ export interface components {
             /** Format: int32 */
             version?: number;
         };
+        PriceAlertChange: {
+            atMost?: number;
+            wanted?: boolean;
+            words?: string;
+        };
+        PriceAlertOffer: {
+            atMost: string;
+            /** Format: int64 */
+            variant: number;
+            words: string;
+        };
+        PriceAlertRow: {
+            /** Format: date-time */
+            asked: string;
+            atMost: string;
+            colour: string;
+            name: string;
+            now?: string;
+            onSale: boolean;
+            size: string;
+            slug: string;
+            /** Format: int64 */
+            variant: number;
+        };
+        PriceAlertsPage: {
+            rows: components["schemas"]["PriceAlertRow"][];
+        };
         PricePoint: {
             amount: string;
             /** Format: date */
@@ -3844,6 +3903,10 @@ export type Picture = components['schemas']['Picture'];
 export type Place = components['schemas']['Place'];
 export type Placed = components['schemas']['Placed'];
 export type PlaceOrder = components['schemas']['PlaceOrder'];
+export type PriceAlertChange = components['schemas']['PriceAlertChange'];
+export type PriceAlertOffer = components['schemas']['PriceAlertOffer'];
+export type PriceAlertRow = components['schemas']['PriceAlertRow'];
+export type PriceAlertsPage = components['schemas']['PriceAlertsPage'];
 export type PricePoint = components['schemas']['PricePoint'];
 export type PriceText = components['schemas']['PriceText'];
 export type Problem = components['schemas']['Problem'];
@@ -4841,7 +4904,7 @@ export interface operations {
             };
         };
     };
-    change_4: {
+    change_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -5533,7 +5596,7 @@ export interface operations {
             };
         };
     };
-    change_3: {
+    change_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -5689,7 +5752,7 @@ export interface operations {
             };
         };
     };
-    change_2: {
+    change_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -5873,7 +5936,7 @@ export interface operations {
             };
         };
     };
-    change_1: {
+    change_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -6049,7 +6112,7 @@ export interface operations {
             };
         };
     };
-    alerts: {
+    alerts_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -6069,7 +6132,7 @@ export interface operations {
             };
         };
     };
-    offer: {
+    offer_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -6091,7 +6154,7 @@ export interface operations {
             };
         };
     };
-    change: {
+    change_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -6755,6 +6818,76 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Place"];
+                };
+            };
+        };
+    };
+    alerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PriceAlertsPage"];
+                };
+            };
+        };
+    };
+    offer: {
+        parameters: {
+            query?: {
+                atMost?: number | null;
+            };
+            header?: never;
+            path: {
+                variant: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PriceAlertOffer"];
+                };
+            };
+        };
+    };
+    change: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                variant: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceAlertChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PriceAlertsPage"];
                 };
             };
         };

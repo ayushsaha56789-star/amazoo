@@ -238,9 +238,9 @@ public class Alerts {
 
     /**
      * A thing on sale as a text names it: the product, then its colour when it comes in several, then its size, such
-     * as "Everyday shoes, Green, size 8,".
+     * as "Everyday shoes, Green, size 8,". Price alerts name it the same way.
      */
-    private Optional<String> named(long variant) {
+    Optional<String> named(long variant) {
         var product = catalogue.productsOf(List.of(variant)).stream().findFirst().flatMap(catalogue::product);
         var kind = product.flatMap(p -> p.variants().stream().filter(v -> v.id() == variant).findFirst());
         if (product.isEmpty() || kind.isEmpty()
@@ -260,7 +260,7 @@ public class Alerts {
     }
 
     /** A variant without a price cannot be sold, as in the shop. */
-    private static boolean onSale(Product product, Product.Variant kind, boolean priced) {
+    static boolean onSale(Product product, Product.Variant kind, boolean priced) {
         return product.state() == Product.State.LIVE && kind.active() && priced;
     }
 }

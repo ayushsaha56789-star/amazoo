@@ -77,4 +77,8 @@
 @defer (when alerts.asking(); prefetch on idle) {
   <shop-alert-sheet />
 }
+<!-- and so does "Tell me when the price comes down" -->
+@defer (when prices.asking(); prefetch on idle) {
+  <shop-price-sheet />
+}
 <ui-message-bar />

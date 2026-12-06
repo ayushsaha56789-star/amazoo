@@ -15,6 +15,7 @@ import { Meta } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { type Colour, Icon, isZero, Messages, type ProductPage, Rupees } from 'ui';
 
+import { PriceWatch } from '../alerts/price-watch';
 import { TellMe } from '../alerts/tell-me';
 import { Counter } from '../cart/counter';
 import { named } from '../core/alerts';
@@ -34,7 +35,7 @@ const TODAY = makeStateKey<string>('today');
 
 @Component({
   selector: 'shop-product',
-  imports: [Icon, Rupees, Missing, Chart, Gallery, Moving, PinBox, Counter, Heart, TellMe, ProductReviews],
+  imports: [Icon, Rupees, Missing, Chart, Gallery, Moving, PinBox, Counter, Heart, TellMe, PriceWatch, ProductReviews],
   templateUrl: './product.html',
   styleUrl: './product.css',
 })

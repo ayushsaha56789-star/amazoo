@@ -67,6 +67,10 @@ import { call } from './words';
             sign in.
           </li>
           <li>
+            <strong>"Tell me when the price comes down"</strong>, only if you ask: the price you said, what it cost
+            then, and the words you agreed to, to send you one text once it costs that or less.
+          </li>
+          <li>
             <strong>Your yes</strong>: when you agree to something, we keep what you agreed to, and the day.
           </li>
           <li>
@@ -255,7 +259,7 @@ export class PrivacyScreen {
   readonly help = input.required<Help>();
 
   /** The day these words last changed, as the page says it. */
-  protected readonly CHANGED = '5 December 2026';
+  protected readonly CHANGED = '6 December 2026';
 
   protected readonly call = call;
 }
