@@ -14,6 +14,7 @@ import app.shop.price.Prices;
 import app.shop.settings.Settings;
 import app.shop.stock.Stock;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,8 +32,11 @@ public class Carts {
     /** One thing in the cart: the variant, how many, and its price when it was put in. */
     public record Line(long variant, int quantity, BigDecimal price, Instant added) {}
 
-    /** The things in a cart, newest first. The version grows with every change. */
-    public record Cart(int version, List<Line> lines) {}
+    /**
+     * The things in a cart, newest first, and the code of the coupon its shopper typed, if any. The version grows with
+     * every change.
+     */
+    public record Cart(int version, List<Line> lines, @Nullable String coupon) {}
 
     private final JdbcClient jdbc;
     private final Catalogue catalogue;
@@ -77,8 +81,9 @@ public class Carts {
     }
 
     public Cart of(UUID owner) {
-        int version = jdbc.sql("select version from cart where owner = :o").param("o", owner).query(Integer.class)
-                .optional().orElse(0);
+        var head = jdbc.sql("select version, coupon from cart where owner = :o").param("o", owner)
+                .query((rs, n) -> new Cart(rs.getInt("version"), List.of(), rs.getString("coupon")))
+                .optional().orElse(new Cart(0, List.of(), null));
         var lines = jdbc.sql("""
                 select variant_id, quantity, price, added_at from cart_line
                 where owner = :o and quantity > 0
@@ -88,7 +93,21 @@ public class Carts {
                 .query((rs, n) -> new Line(rs.getLong("variant_id"), rs.getInt("quantity"), rs.getBigDecimal("price"),
                         rs.getTimestamp("added_at").toInstant()))
                 .list();
-        return new Cart(version, lines);
+        return new Cart(head.version(), lines, head.coupon());
+    }
+
+    /**
+     * Puts a coupon into the cart, in the place of the one it had, or takes it out with none: a cart has one coupon.
+     * The code is one that is there: see Coupons.usable.
+     */
+    @Transactional
+    public Cart coupon(UUID owner, @Nullable String code) {
+        if (code != null) {
+            jdbc.sql("insert into cart (owner) values (:o) on conflict do nothing").param("o", owner).update();
+        }
+        jdbc.sql("update cart set coupon = :c, version = version + 1, changed_at = now() where owner = :o")
+                .param("c", code).param("o", owner).update();
+        return of(owner);
     }
 
     /**
@@ -119,8 +138,8 @@ public class Carts {
     /**
      * A guest signed in: the things in the guest's cart join the cart of the account, and the guest's cart is gone.
      * Nothing is lost and nothing counts twice: a thing in both carts is there once, as many as the larger of the two,
-     * with the price and the place of the one put in first. Nothing is taken away for a limit either. Says how many
-     * things the guest had.
+     * with the price and the place of the one put in first. Nothing is taken away for a limit either. A coupon of the
+     * guest's cart takes the place of the account's: it was typed last. Says how many things the guest had.
      */
     @Transactional
     public int join(UUID from, UUID to) {
@@ -148,17 +167,23 @@ public class Carts {
                 on conflict do nothing
                 """)
                 .param("t", to).param("f", from).update();
-        jdbc.sql("update cart set version = version + 1, changed_at = now() where owner = :o").param("o", to).update();
+        jdbc.sql("""
+                update cart set version = version + 1, changed_at = now(),
+                  coupon = coalesce((select f.coupon from cart f where f.owner = :f), coupon)
+                where owner = :o
+                """)
+                .param("o", to).param("f", from).update();
         jdbc.sql("delete from cart where owner = :o").param("o", from).update();
         return lines;
     }
 
     /**
-     * Things that were bought leave the cart: as many as were bought, and the rest of a thing stays. The key makes sure
-     * that one order takes its things out once, even when it is confirmed again.
+     * Things that were bought leave the cart: as many as were bought, and the rest of a thing stays. The coupon the
+     * order used leaves it too, if the cart still has it. The key makes sure that one order takes its things out once,
+     * even when it is confirmed again.
      */
     @Transactional
-    public Cart bought(UUID owner, UUID key, Map<Long, Integer> quantities) {
+    public Cart bought(UUID owner, UUID key, Map<Long, Integer> quantities, @Nullable String coupon) {
         var cart = jdbc.sql("select version from cart where owner = :o for update").param("o", owner)
                 .query(Integer.class).optional();
         if (cart.isEmpty() || quantities.isEmpty()) {
@@ -177,8 +202,12 @@ public class Carts {
             // bought, not taken out: Undo does not bring it back
             jdbc.sql("delete from cart_line where owner = :o and quantity = 0 and variant_id in (:v)")
                     .param("o", owner).param("v", List.copyOf(quantities.keySet())).update();
-            jdbc.sql("update cart set version = version + 1, changed_at = now() where owner = :o").param("o", owner)
-                    .update();
+            jdbc.sql("""
+                    update cart set version = version + 1, changed_at = now(),
+                      coupon = case when coupon = cast(:c as text) then null else coupon end
+                    where owner = :o
+                    """)
+                    .param("c", coupon).param("o", owner).update();
         }
         return of(owner);
     }

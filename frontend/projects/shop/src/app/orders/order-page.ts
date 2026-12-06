@@ -252,6 +252,12 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
                 <dt>Items ({{ count() }})</dt>
                 <dd>{{ t.items | rupees }}</dd>
               </div>
+              @if (o.discount; as d) {
+                <div class="off">
+                  <dt>Coupon {{ d.coupon }}</dt>
+                  <dd>−{{ d.off | rupees }}</dd>
+                </div>
+              }
               <div>
                 <dt>Delivery</dt>
                 <dd>{{ isZero(t.delivery) ? 'Free' : (t.delivery | rupees) }}</dd>
@@ -442,6 +448,9 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
     }
     dd {
       margin: 0;
+    }
+    .off dd {
+      font-weight: 600;
     }
     .door {
       font-weight: 700;

@@ -22,6 +22,7 @@ import app.shop.cart.Carts;
 import app.shop.catalogue.Catalogue;
 import app.shop.catalogue.Category;
 import app.shop.catalogue.Product;
+import app.shop.coupon.Coupons;
 import app.shop.delivery.Area;
 import app.shop.delivery.Delivery;
 import app.shop.media.MediaStore;
@@ -38,6 +39,7 @@ import app.shop.settings.Settings;
 import app.shop.stock.Stock;
 import app.shop.storefront.Views.Arrival;
 import app.shop.storefront.Views.Card;
+import app.shop.storefront.Views.CartCoupon;
 import app.shop.storefront.Views.CartLine;
 import app.shop.storefront.Views.CartPage;
 import app.shop.storefront.Views.CartTotal;
@@ -84,16 +86,22 @@ class Storefront {
     private final Wishes wishes;
     private final Orders orders;
     private final Payments payments;
+    private final Coupons coupons;
+
+    /** No money, to the paisa, as prices are kept. */
+    private static final BigDecimal NOTHING = BigDecimal.ZERO.setScale(2);
 
     /**
      * A cart with its prices, and the things of it that an order would take now: "lines", which cost "items" and
      * "delivery" together. "arrivesOn" is the day the last of them arrives, and is not said while nothing can be sent.
+     * "coupon" is the code of the coupon of the cart when it takes something off: "discount" is what it takes off the
+     * items, and the lines have their shares of it.
      */
     record Priced(CartPage page, List<Orders.Line> lines, BigDecimal items, BigDecimal delivery,
-            @Nullable LocalDate arrivesOn) {}
+            @Nullable LocalDate arrivesOn, @Nullable String coupon, BigDecimal discount) {}
 
     Storefront(Catalogue catalogue, Prices prices, Stock stock, Delivery delivery, MediaStore media, Settings settings,
-            Search search, Carts carts, Wishes wishes, Orders orders, Payments payments) {
+            Search search, Carts carts, Wishes wishes, Orders orders, Payments payments, Coupons coupons) {
         this.catalogue = catalogue;
         this.prices = prices;
         this.stock = stock;
@@ -105,6 +113,7 @@ class Storefront {
         this.wishes = wishes;
         this.orders = orders;
         this.payments = payments;
+        this.coupons = coupons;
     }
 
     ShopInfo shop(@Nullable String pin) {
@@ -177,21 +186,23 @@ class Storefront {
 
     /** The cart of a guest. Somebody who has not put anything in yet has none. */
     CartPage cart(@Nullable UUID owner, @Nullable String pin) {
-        return owner == null ? priced(new Carts.Cart(0, List.of()), pin, Map.of()).page()
+        return owner == null ? priced(new Carts.Cart(0, List.of(), null), pin, Map.of(), null).page()
                 : cart(owner, carts.of(owner), pin);
     }
 
     /** The cart of a browser. What its own orders hold while they wait for their code is still there for it to buy. */
     CartPage cart(UUID owner, Carts.Cart cart, @Nullable String pin) {
-        return priced(cart, pin, orders.holding(owner)).page();
+        return priced(cart, pin, orders.holding(owner), owner).page();
     }
 
     /**
      * A cart with today's prices and stock. A thing that is sold out or not sold any more stays in it, so its owner
      * sees what happened, but it is not counted; of a thing with fewer left, only those are counted. "own" is what the
-     * shopper's waiting orders hold, by variant: for them, that is left as well.
+     * shopper's waiting orders hold, by variant: for them, that is left as well. The coupon of the cart takes its part
+     * off each thing that is counted, when it takes something off; "owner" is the cart's, whose waiting orders do not
+     * use it up.
      */
-    Priced priced(Carts.Cart cart, @Nullable String pin, Map<Long, Integer> own) {
+    Priced priced(Carts.Cart cart, @Nullable String pin, Map<Long, Integer> own, @Nullable UUID owner) {
         var products = catalogue.products(List.copyOf(catalogue.productsOf(cart.lines().stream().map(Carts.Line::variant).toList())));
         var facts = facts(products);
         var kinds = new HashMap<Long, Product>();
@@ -220,7 +231,7 @@ class Storefront {
             if (counted > 0) {
                 dispatchDays = Math.max(dispatchDays, p.dispatchDays());
                 ordered.add(new Orders.Line(v.id(), p.slug(), p.name(), v.colour(), v.size(), v.sku(), counted, each,
-                        p.returnDays()));
+                        p.returnDays(), NOTHING));
             }
             lines.add(new CartLine(v.id(), p.slug(), p.name(), v.colour(), v.size(),
                     facts.pictures(p, v.colour()).stream().findFirst().orElse(null), line.quantity(), Math.min(most, left),
@@ -229,14 +240,31 @@ class Storefront {
         }
         var door = prices.atTheDoor(items);
         var free = settings.freeDeliveryFrom();
-        var total = new CartTotal(text(door.items()), text(door.delivery()), text(door.door()), text(free),
+        var judged = coupons.judge(cart.coupon(), door.items(), owner);
+        var off = judged.filter(Coupons.Judged::counts).map(Coupons.Judged::off).orElse(NOTHING);
+        if (off.signum() > 0) {
+            var shares = Coupons.share(
+                    ordered.stream().map(l -> l.price().multiply(BigDecimal.valueOf(l.quantity()))).toList(), off);
+            for (int i = 0; i < ordered.size(); i++) {
+                ordered.set(i, ordered.get(i).discounted(shares.get(i)));
+            }
+        }
+        var pays = door.door().subtract(off);
+        var total = new CartTotal(text(door.items()), text(door.delivery()), text(pays), text(free),
                 door.delivery().signum() > 0 ? text(free.subtract(items)) : null, text(settings.cashLimit()),
-                door.door().compareTo(settings.cashLimit()) > 0);
+                pays.compareTo(settings.cashLimit()) > 0, judged.map(this::coupon).orElse(null));
         var area = delivery.areaOrHome(pin);
         var arrives = dispatchDays < 0 ? null : delivery.arrives(area, dispatchDays);
         var page = new CartPage(cart.version(), count, lines, total, arrives == null ? null : arrival(arrives),
                 place(area));
-        return new Priced(page, ordered, door.items(), door.delivery(), arrives);
+        return new Priced(page, ordered, door.items(), door.delivery(), arrives,
+                off.signum() > 0 ? judged.orElseThrow().coupon().code() : null, off);
+    }
+
+    /** The coupon of a cart, as its page shows it. */
+    private CartCoupon coupon(Coupons.Judged judged) {
+        return new CartCoupon(judged.coupon().code(), coupons.rules(judged.coupon()),
+                judged.counts() ? text(judged.off()) : null, judged.why());
     }
 
     /** The first photo of each thing in its colour, such as for the things of an order. */

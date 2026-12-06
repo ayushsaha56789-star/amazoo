@@ -4,15 +4,17 @@ import { Icon, isZero, Rupees } from 'ui';
 
 import { Cart } from '../core/cart';
 import { Shop } from '../core/shop';
+import { CouponBox } from './coupon';
 import { paise } from './money';
 
 /**
- * What the cart comes to, paid in cash at the door, and how far it is to free delivery. Over the cash limit it is paid
- * online, where the shop takes money online; elsewhere, something has to come out first.
+ * What the cart comes to, with what its coupon takes off, paid in cash at the door, and how far it is to free
+ * delivery: the things count for that before the coupon. Over the cash limit it is paid online, where the shop takes
+ * money online; elsewhere, something has to come out first.
  */
 @Component({
   selector: 'shop-cart-total',
-  imports: [Icon, Rupees],
+  imports: [CouponBox, Icon, Rupees],
   template: `
     @if (cart.page(); as page) {
       @let t = page.total;
@@ -32,11 +34,20 @@ import { paise } from './money';
             </div>
           </div>
         }
+        @if (cart.count() || t.coupon) {
+          <shop-cart-coupon [coupon]="t.coupon" />
+        }
         <dl>
           <div>
             <dt>Items ({{ counted() }})</dt>
             <dd>{{ t.items | rupees }}</dd>
           </div>
+          @if (t.coupon?.off; as off) {
+            <div class="off">
+              <dt>Coupon {{ t.coupon?.code }}</dt>
+              <dd>−{{ off | rupees }}</dd>
+            </div>
+          }
           <div>
             <dt>Delivery</dt>
             <dd>{{ isZero(t.delivery) ? 'Free' : (t.delivery | rupees) }}</dd>
@@ -91,6 +102,9 @@ import { paise } from './money';
     dd {
       margin: 0;
       font-variant-numeric: tabular-nums;
+    }
+    .off dd {
+      font-weight: 600;
     }
     .door {
       font-weight: 700;

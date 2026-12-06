@@ -79,12 +79,14 @@ class DispatchController {
      * parcel was not delivered, "others" when parcels of other orders to its mobile number came back, and "call" when
      * so many of those were refused that the shopper is called before it is packed. "paidOnline" says that it was paid
      * online: the courier collects nothing at the door, and when it is cancelled or not delivered, the money goes back.
+     * "coupon" is the code it was placed with, if any, and "discount" what that took off: the lines are before it, and
+     * the total after it.
      */
     record DispatchOrder(String number, Orders.Status status, String phone, ShipTo address, List<DispatchLine> lines,
             String items, String delivery, String total, LocalDate arrivesOn, List<DispatchStep> steps,
             @Nullable Handed parcel, @Nullable String cancelledBy, @Nullable String cancelReason,
             @Nullable String invoice, @Nullable ParcelBack cameBack, @Nullable OtherParcels others,
-            @Nullable CallFirst call, boolean paidOnline) {}
+            @Nullable CallFirst call, boolean paidOnline, @Nullable String coupon, @Nullable String discount) {}
 
     /** The courier and the number of the parcel; "link" follows it on the courier's website. */
     record HandOver(

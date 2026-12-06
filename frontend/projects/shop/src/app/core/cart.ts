@@ -1,6 +1,7 @@
 import { computed, effect, inject, Service, signal, untracked } from '@angular/core';
 import { type CartLine, type CartPage, Messages, type WishRow } from 'ui';
 
+import { Refused } from './api';
 import { Lists, newKey } from './lists';
 import { Pin } from './pin';
 
@@ -96,6 +97,28 @@ export class Cart {
     const had = this.quantity(variant);
     this.set(variant, 0);
     this.messages.say(`${name} was taken out.`, { label: 'Undo', run: () => this.set(variant, had) });
+  }
+
+  /**
+   * Puts a coupon into the cart, in the place of the one it had. Says nothing itself: the answer is '' when it went in,
+   * or the words that say why not, for the person, next to the box where they typed it.
+   */
+  coupon(code: string): Promise<string> {
+    return this.couponChange('PUT', { code });
+  }
+
+  /** Takes the coupon out of the cart. The answer is '' when it is out, or the words that say why not. */
+  dropCoupon(): Promise<string> {
+    return this.couponChange('DELETE');
+  }
+
+  private async couponChange(method: 'PUT' | 'DELETE', body?: { code: string }): Promise<string> {
+    try {
+      await this.lists.now(method, '/api/shop/cart/coupon', body);
+      return '';
+    } catch (e) {
+      return e instanceof Refused ? e.message : 'We cannot reach the shop. Please try again.';
+    }
   }
 
   /** Asks the server what is in the cart now. */

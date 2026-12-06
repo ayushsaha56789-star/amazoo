@@ -30,6 +30,9 @@ const FIELDS = ['courier', 'tracking', 'link', 'reason', 'words', 'fine', 'damag
         @let w = wrong();
         @let undelivered = o.status === 'RETURNING' || o.status === 'BACK';
         <p class="state"><b>{{ names[o.status] }}</b> · {{ due(o) }}</p>
+        @if (o.coupon) {
+          <p class="m">The coupon <b>{{ o.coupon }}</b> took {{ o.discount }} off the things: the amount above is after it.</p>
+        }
         @if (o.others; as x) {
           <p class="warn"><b>Please note:</b> {{ before(x) }}</p>
         }

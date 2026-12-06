@@ -1,6 +1,5 @@
 package app.shop.orders;
 
-import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
@@ -148,9 +147,9 @@ public class CreditNotes {
         for (var item : back.items()) {
             var line = order.lines().get(item.position());
             var tax = Invoices.tax(taxes, item.position());
-            var amount = line.price().multiply(BigDecimal.valueOf(item.quantity()));
-            rows.add(Invoices.row(split, line.name(), Invoices.detail(line), tax.hsn(), item.quantity(), line.price(),
-                    amount, tax.rate()));
+            var amount = line.paid(item.quantity());
+            rows.add(Invoices.row(split, line.name(), Invoices.detail(line, item.quantity(), order.coupon()), tax.hsn(),
+                    item.quantity(), line.price(), amount, tax.rate()));
         }
         if (back.delivery().signum() > 0) {
             rows.add(Invoices.row(split, "Delivery", "", "", 1, back.delivery(), back.delivery(),

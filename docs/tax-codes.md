@@ -14,6 +14,8 @@ products need the same two fields, from the accountant, before they go on sale.
 - **The invoice is made when the parcel is packed**, with the HSN code and rate the product has at that moment. A later
   change does not touch invoices already made.
 - **Delivery** is taxed at the highest rate of the things in the parcel (the owner's choice).
+- **A coupon** lowers what the things cost, never the delivery. Each line of the invoice is what was paid for it,
+  after its part of the coupon, with the tax inside that amount. See [coupons.md](coupons.md).
 - The rates the admin offers are those since **22 September 2025** ("GST 2.0"): 0%, 0.25%, 1.5%, 3%, 5%, 18% and 40%.
 - An HSN code has 4, 6 or 8 digits. The suggestions below use 4, which is what a business with a turnover up to ₹5 crore
   prints; above ₹5 crore it is 6. The longer codes are in the last column.

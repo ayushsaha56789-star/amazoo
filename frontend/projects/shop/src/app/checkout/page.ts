@@ -28,6 +28,7 @@ import {
   Rupees,
 } from 'ui';
 
+import { CouponBox } from '../cart/coupon';
 import { Account } from '../core/account';
 import { Refused } from '../core/api';
 import { Cart } from '../core/cart';
@@ -77,7 +78,7 @@ type Said = Partial<Record<Box | 'code', string>>;
  */
 @Component({
   selector: 'shop-checkout',
-  imports: [RouterLink, Icon, Photo, Rupees],
+  imports: [RouterLink, CouponBox, Icon, Photo, Rupees],
   host: { '(window:pageshow)': 'shownAgain($event)' },
   template: `
     <div class="in page">
@@ -110,6 +111,9 @@ type Said = Partial<Record<Box | 'code', string>>;
             }
             {{ a.city }}, {{ a.state }} {{ sixDigits(a.pin) }}
           </address>
+          @if (o.discount; as d) {
+            <p>The coupon <b>{{ d.coupon }}</b> saved you <b>{{ d.off | rupees }}</b>.</p>
+          }
           @if (o.pay === 'ONLINE') {
             <p>Paid <b>{{ o.total.door | rupees }}</b> online. There is nothing to pay when the parcel comes.</p>
           } @else {
@@ -428,11 +432,19 @@ type Said = Partial<Record<Box | 'code', string>>;
                 </li>
               }
             </ul>
+            @let mine = cart.page();
+            <shop-cart-coupon [coupon]="mine ? mine.total.coupon : t.coupon" />
             <dl>
               <div>
                 <dt>Items ({{ counted() }})</dt>
                 <dd>{{ t.items | rupees }}</dd>
               </div>
+              @if (t.coupon?.off; as off) {
+                <div class="off">
+                  <dt>Coupon {{ t.coupon?.code }}</dt>
+                  <dd>−{{ off | rupees }}</dd>
+                </div>
+              }
               <div>
                 <dt>Delivery</dt>
                 <dd>{{ isZero(t.delivery) ? 'Free' : (t.delivery | rupees) }}</dd>
@@ -447,6 +459,8 @@ type Said = Partial<Record<Box | 'code', string>>;
                 <p class="warn">Cash orders go up to {{ t.cashLimit | rupees }}. Take something out, or save it for later.</p>
               } @else if (problem(); as w) {
                 <p class="warn">{{ w }}</p>
+              } @else if (t.coupon?.why) {
+                <p class="warn">The coupon {{ t.coupon?.code }} takes nothing off now. Remove it to order without it.</p>
               }
             </div>
             @if (look() || (t.overCashLimit && !p.online)) {
@@ -455,7 +469,7 @@ type Said = Partial<Record<Box | 'code', string>>;
             <button
               class="btn p wide"
               form="checkout"
-              [disabled]="cart.saving() || isZero(t.items) || (t.overCashLimit && !p.online)"
+              [disabled]="cart.saving() || isZero(t.items) || (t.overCashLimit && !p.online) || !!t.coupon?.why"
             >
               {{ busy() ? 'Placing your order…' : 'Place order' }}
             </button>
@@ -662,6 +676,9 @@ type Said = Partial<Record<Box | 'code', string>>;
     }
     dd {
       margin: 0;
+    }
+    .off dd {
+      font-weight: 600;
     }
     .door {
       font-weight: 700;
@@ -1250,6 +1267,10 @@ export class CheckoutScreen {
       void this.load();
     } else if (box === 'pay') {
       // paying online stopped working meanwhile: the page shows the ways that work now
+      this.problem.set(said);
+      void this.load();
+    } else if (box === 'coupon') {
+      // the coupon stopped, ended or was used up meanwhile: its box says so now, with the way to take it out
       this.problem.set(said);
       void this.load();
     } else if (isBox(box) && (box !== 'phone' || this.needsPhone())) {

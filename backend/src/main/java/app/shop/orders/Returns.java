@@ -492,7 +492,7 @@ public class Returns {
         var amount = BigDecimal.ZERO;
         for (var i : items) {
             var line = order.lines().get(i.position());
-            amount = amount.add(line.price().multiply(BigDecimal.valueOf(i.quantity())));
+            amount = amount.add(line.paid(i.quantity()));
         }
         var p = ask.payee();
         long id = jdbc.sql("""

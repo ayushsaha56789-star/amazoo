@@ -270,7 +270,8 @@ class DispatchDesk {
                 invoices.of(o.id()).map(Invoices.Invoice::number).orElse(null),
                 b == null ? null : new ParcelBack(b.reason(), b.words(), b.saidAt(), b.checkedAt(), b.fine(), b.damage()),
                 others.back() == 0 ? null : new OtherParcels(others.back(), others.refused()),
-                call == null ? null : new CallFirst(call.saidYes()), o.paid());
+                call == null ? null : new CallFirst(call.saidYes()), o.paid(), o.coupon(),
+                o.coupon() == null ? null : Phrases.rupees(o.discount()));
     }
 
     private static String tidy(String text) {

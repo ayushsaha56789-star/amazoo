@@ -137,9 +137,18 @@ final class Views {
             @Nullable Long variant, String price, @Nullable Integer left, Stand stand) {}
 
     /**
-     * What the things that can be sent cost. "toFree" is what is missing for free delivery, and is not said when
-     * delivery is free. Cash on delivery goes up to "cashLimit" at the door.
+     * What the things that can be sent cost. "door" is what is paid: the things, less what the coupon takes off, and
+     * the delivery, which goes by the things before the coupon. "toFree" is what is missing for free delivery, and is
+     * not said when delivery is free. Cash on delivery goes up to "cashLimit" at the door. "coupon" is the coupon of
+     * the cart, if it has one.
      */
     record CartTotal(String items, String delivery, String door, String freeFrom, @Nullable String toFree,
-            String cashLimit, boolean overCashLimit) {}
+            String cashLimit, boolean overCashLimit, @Nullable CartCoupon coupon) {}
+
+    /**
+     * The coupon of a cart: its code, what it asks in words, and what it takes off now; or, when it takes nothing off,
+     * "why", such as what is missing for it. A coupon that takes nothing stays in the cart until the shopper takes it
+     * out, but an order is not placed with it.
+     */
+    record CartCoupon(String code, String rules, @Nullable String off, @Nullable String why) {}
 }

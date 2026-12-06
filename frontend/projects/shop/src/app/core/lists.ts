@@ -109,6 +109,21 @@ export class Lists {
   }
 
   /**
+   * A change of the cart the person waits for, such as a coupon code: it goes at once, beside the queue, and the cart
+   * the server answers with shows here and in the other tabs. A refusal comes as Refused, with words for the person;
+   * the cart stays as it was.
+   */
+  async now(method: 'PUT' | 'DELETE', path: string, body?: unknown): Promise<void> {
+    this.used.add('cart');
+    const ticket = ++this.asked;
+    const answer = await this.ask<CartPage>(this.address(path, 'cart'), {
+      method,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    if (this.take('cart', answer, ticket)) this.tabs?.postMessage({ cart: answer } satisfies Taken);
+  }
+
+  /**
    * Holds the changes back while the browser signs in or out, so that none arrives in the middle: what is made
    * meanwhile goes afterwards, to the lists the browser has then. Waits for the change on its way, a few seconds at most.
    */

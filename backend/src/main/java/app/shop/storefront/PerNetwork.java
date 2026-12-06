@@ -57,4 +57,17 @@ final class PerNetwork {
             return false;
         }
     }
+
+    /** Whether one more from where "address" is would be too many in this hour, without counting it. */
+    boolean full(String address) {
+        var from = networks.of(address);
+        if (from.laptop()) {
+            return false;
+        }
+        long now = clock.instant().getEpochSecond() / 3600;
+        synchronized (this) {
+            return now == hour && (all >= inAll || here.getOrDefault(from.asker(), 0) >= fromOne
+                    || around.getOrDefault(from.wide(), 0) >= fromAround);
+        }
+    }
 }

@@ -2,9 +2,11 @@ import { afterNextRender, Component, computed, inject, Injector, input, output, 
 import { RouterLink } from '@angular/router';
 import { type OrderLine, type OrderPage, type ReturnAsk, rupees, Rupees } from 'ui';
 
+import { text } from '../cart/money';
 import { Account } from '../core/account';
 import { Refused } from '../core/api';
 import { Orders, Wrong } from '../core/orders';
+import { paid } from './money-back';
 import { onDay } from './when';
 
 type Reason = NonNullable<ReturnAsk['reason']>;
@@ -608,10 +610,10 @@ export class SendBack {
     this.online() ? 'the money goes back to how you paid' : 'we send the money to your UPI ID or bank account',
   );
 
-  /** What goes back is worth this much, in paise. */
+  /** What goes back is worth this much, in paise: what was paid for it, so less its share of a coupon. */
   private readonly worth = computed(() => {
     const picked = this.picked();
-    return this.order().lines.reduce((sum, l, i) => sum + paise(l.each) * (picked[i] ?? 0), 0);
+    return this.order().lines.reduce((sum, l, i) => sum + paid(l, picked[i] ?? 0), 0);
   });
 
   /** Where the money goes, as the shopper typed it so far. */
@@ -632,11 +634,15 @@ export class SendBack {
     const worth = this.worth();
     if (!worth) return 'Tick what you send back, and we say here how much comes back to you.';
     const money = rupees(text(worth));
-    if (this.online()) return `We send ${money} back to how you paid when the things are back with us and checked.`;
+    // the prices of the list are before the coupon: what comes back is what was paid
+    const coupon = this.order().discount ? ' That is what you paid for them, after the coupon.' : '';
+    if (this.online()) {
+      return `We send ${money} back to how you paid when the things are back with us and checked.${coupon}`;
+    }
     const where = this.where();
     return where
-      ? `We send ${money} to ${where} when the things are back with us and checked.`
-      : `We send ${money} back when the things are back with us and checked. Choose where it goes.`;
+      ? `We send ${money} to ${where} when the things are back with us and checked.${coupon}`
+      : `We send ${money} back when the things are back with us and checked.${coupon} Choose where it goes.`;
   });
 
   /** Some things of the order have days of their own, or cannot be sent back. */
@@ -793,15 +799,4 @@ export class SendBack {
     if (!box) return;
     afterNextRender(() => document.getElementById(`back-${box}`)?.focus(), { injector: this.injector });
   }
-}
-
-/** "249.00" is 24900 paise; worked out on the digits, so nothing is ever rounded. */
-function paise(amount: string): number {
-  const [whole, rest = ''] = amount.split('.');
-  return Number(whole) * 100 + Number(rest.padEnd(2, '0').slice(0, 2));
-}
-
-/** 24900 paise is "249.00", as the server writes an amount. */
-function text(paise: number): string {
-  return `${Math.floor(paise / 100)}.${String(paise % 100).padStart(2, '0')}`;
 }

@@ -73,7 +73,8 @@ class StaffSecurity {
                         // reviews, read before they show (a hidden one may hold a phone number), and the shop's answers
                         .requestMatchers("/api/admin/reviews", "/api/admin/reviews/**").hasRole("ANSWERS")
                         .requestMatchers(HttpMethod.GET, "/api/admin/**").authenticated()
-                        .requestMatchers("/api/admin/prices/**", "/api/admin/products/*/state").hasRole("PRICES")
+                        .requestMatchers("/api/admin/prices/**", "/api/admin/products/*/state", "/api/admin/coupons",
+                                "/api/admin/coupons/**").hasRole("PRICES")
                         .requestMatchers("/api/admin/products/**", "/api/admin/departments/**", "/api/admin/stock/**",
                                 "/api/admin/words/**", "/api/admin/searches/**").hasRole("PRODUCTS")
                         .anyRequest().denyAll())

@@ -22,6 +22,7 @@ import java.util.stream.Stream;
 import app.shop.delivery.States;
 import app.shop.orders.Orders.Order;
 import app.shop.platform.Refused;
+import app.shop.platform.Rupees;
 import app.shop.settings.Settings;
 
 import org.jspecify.annotations.Nullable;
@@ -245,8 +246,9 @@ public class Invoices {
         for (int i = 0; i < order.lines().size(); i++) {
             var line = order.lines().get(i);
             var tax = tax(taxes, i);
-            var amount = line.price().multiply(BigDecimal.valueOf(line.quantity()));
-            rows.add(row(split, line.name(), detail(line), tax.hsn(), line.quantity(), line.price(), amount, tax.rate()));
+            var amount = line.paid(line.quantity());
+            rows.add(row(split, line.name(), detail(line, line.quantity(), order.coupon()), tax.hsn(), line.quantity(),
+                    line.price(), amount, tax.rate()));
         }
         if (order.delivery().signum() > 0) {
             rows.add(row(split, "Delivery", "", "", 1, order.delivery(), order.delivery(), highest(taxes)));
@@ -284,6 +286,20 @@ public class Invoices {
     /** A thing's colour and size, as "Red, M"; empty when it has neither. */
     static String detail(Orders.Line line) {
         return String.join(", ", Stream.of(line.colour(), line.size()).filter(s -> !s.isEmpty()).toList());
+    }
+
+    /**
+     * A thing's colour and size, and what the coupon of the order took off "count" of them, when it took something:
+     * "Red, M · ₹50 off with the coupon DIWALI10".
+     */
+    static String detail(Orders.Line line, int count, @Nullable String coupon) {
+        var plain = detail(line);
+        var off = line.off(count);
+        if (coupon == null || off.signum() == 0) {
+            return plain;
+        }
+        var saying = Rupees.of(off) + " off with the coupon " + coupon;
+        return plain.isEmpty() ? saying : plain + " · " + saying;
     }
 
     /** How the tax of an order from this seller is split, by the state its parcel goes to. */

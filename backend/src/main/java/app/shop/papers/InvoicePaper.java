@@ -112,6 +112,10 @@ final class InvoicePaper {
                     + (order.paid() ? ", and the money paid for it goes back to how it was paid."
                             : ", and nothing is to be paid."));
         }
+        if (order.coupon() != null) {
+            notes.add("The coupon " + order.coupon() + " took " + Rupees.of(order.discount())
+                    + " off the things; each amount is after its part of it.");
+        }
         if (invoice.taxed()) {
             notes.add("The prices include GST.");
         }
@@ -136,6 +140,10 @@ final class InvoicePaper {
         var notes = new ArrayList<String>();
         notes.add("This credit note lowers invoice " + invoice.number() + " by the things that came back"
                 + (note.back().delivery().signum() > 0 ? " and the delivery charge given back with them." : "."));
+        if (order.coupon() != null) {
+            notes.add("The order had the coupon " + order.coupon()
+                    + ": each amount is what was paid for the things, after their part of it.");
+        }
         if (note.split() != Split.NONE) {
             notes.add("The prices include GST.");
         }

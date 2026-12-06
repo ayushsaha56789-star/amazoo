@@ -1,6 +1,5 @@
 package app.shop.backoffice;
 
-import java.math.BigDecimal;
 import java.util.Locale;
 
 import app.shop.backoffice.DispatchController.DispatchLine;
@@ -162,7 +161,7 @@ class ReturnsDesk {
         var things = r.items().stream().map(i -> {
             var l = o.lines().get(i.position());
             return new DispatchLine(l.sku(), l.name(), l.colour(), l.size(), i.quantity(), Phrases.rupees(l.price()),
-                    Phrases.rupees(l.price().multiply(BigDecimal.valueOf(i.quantity()))));
+                    Phrases.rupees(l.paid(i.quantity())));
         }).toList();
         var p = r.pickup();
         var f = r.refund();

@@ -667,7 +667,7 @@ class StaffTests {
         if (method == RequestMethod.GET) {
             return Set.of(Role.values());
         }
-        if (path.matches("/api/admin/prices(/.*)?") || path.matches("/api/admin/products/[^/]+/state")) {
+        if (path.matches("/api/admin/(prices|coupons)(/.*)?") || path.matches("/api/admin/products/[^/]+/state")) {
             return Set.of(Role.OWNER, Role.PRICES);
         }
         if (path.matches("/api/admin/(products|departments|stock|words|searches)(/.*)?")) {

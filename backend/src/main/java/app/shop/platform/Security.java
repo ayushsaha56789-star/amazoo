@@ -44,7 +44,8 @@ class Security {
                         .permitAll()
                         .requestMatchers(HttpMethod.PUT, "/api/shop/reviews/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/shop/reviews/*/photos").permitAll()
-                        .requestMatchers(HttpMethod.DELETE, "/api/shop/reviews/*", "/api/shop/reviews/*/photos/*")
+                        .requestMatchers(HttpMethod.DELETE, "/api/shop/reviews/*", "/api/shop/reviews/*/photos/*",
+                                "/api/shop/cart/coupon")
                         .permitAll()
                         .requestMatchers(HttpMethod.PUT, "/api/shop/price-alerts/*").permitAll()
                         .requestMatchers(HttpMethod.PUT, "/api/shop/wishlist-share").permitAll()

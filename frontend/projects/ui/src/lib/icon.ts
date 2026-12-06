@@ -24,6 +24,7 @@ const ICONS = {
   download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
   talk: 'M4 5h16v11h-9l-5 4v-4H4z',
   star: 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z',
+  tag: 'M3 3h8l10 10-8 8L3 11zM6 7.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0',
 } as const;
 
 export type IconName = keyof typeof ICONS;

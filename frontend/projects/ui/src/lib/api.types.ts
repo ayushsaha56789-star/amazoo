@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_7"];
+        get: operations["list_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -59,7 +59,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_6"];
+        get: operations["list_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -126,6 +126,38 @@ export interface paths {
         get: operations["sentTexts"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/coupons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_3"];
+        put?: never;
+        post: operations["make_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/coupons/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["stop"];
         delete?: never;
         options?: never;
         head?: never;
@@ -235,7 +267,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -715,7 +747,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["list_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1083,7 +1115,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_3"];
+        get: operations["list_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1295,6 +1327,22 @@ export interface paths {
         put?: never;
         post: operations["toWishlist"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/cart/coupon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["coupon"];
+        post?: never;
+        delete: operations["dropCoupon"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2280,6 +2328,12 @@ export interface components {
             /** Format: int32 */
             quantity?: number;
         };
+        CartCoupon: {
+            code: string;
+            off?: string;
+            rules: string;
+            why?: string;
+        };
         CartLine: {
             colour: string;
             each: string;
@@ -2312,6 +2366,7 @@ export interface components {
         };
         CartTotal: {
             cashLimit: string;
+            coupon?: components["schemas"]["CartCoupon"];
             delivery: string;
             door: string;
             freeFrom: string;
@@ -2558,6 +2613,42 @@ export interface components {
             body: string;
             fromShop: boolean;
         };
+        CouponCode: {
+            code?: string;
+        };
+        CouponForm: {
+            code?: string;
+            /** Format: date */
+            endsOn?: string;
+            flat?: number;
+            minItems?: number;
+            most?: number;
+            once: boolean;
+            percent?: number;
+            /** Format: date */
+            startsOn?: string;
+            uses?: number;
+        };
+        CouponList: {
+            coupons: components["schemas"]["CouponRow"][];
+            /** Format: date */
+            today: string;
+        };
+        CouponRow: {
+            code: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            madeAt: string;
+            on: boolean;
+            rules: string;
+            state: string;
+            stoppable: boolean;
+            /** Format: int32 */
+            used: number;
+            /** Format: int32 */
+            uses?: number;
+        };
         DeleteTry: {
             code?: string;
         };
@@ -2597,6 +2688,10 @@ export interface components {
         DepartmentText: {
             name: string;
         };
+        Discount: {
+            coupon: string;
+            off: string;
+        };
         DispatchLine: {
             colour: string;
             each: string;
@@ -2625,7 +2720,9 @@ export interface components {
             cameBack?: components["schemas"]["ParcelBack"];
             cancelledBy?: string;
             cancelReason?: string;
+            coupon?: string;
             delivery: string;
+            discount?: string;
             invoice?: string;
             items: string;
             lines: components["schemas"]["DispatchLine"][];
@@ -2964,6 +3061,7 @@ export interface components {
             colour: string;
             each: string;
             name: string;
+            off?: string;
             picture?: components["schemas"]["Picture"];
             /** Format: int32 */
             quantity: number;
@@ -2982,6 +3080,7 @@ export interface components {
             cancelled?: components["schemas"]["CancelNote"];
             canReturn: boolean;
             checked: boolean;
+            discount?: components["schemas"]["Discount"];
             invoice?: string;
             lines: components["schemas"]["OrderLine"][];
             /** @enum {string} */
@@ -3144,6 +3243,7 @@ export interface components {
             again: number;
             arrival: components["schemas"]["Arrival"];
             checked: boolean;
+            discount?: components["schemas"]["Discount"];
             number: string;
             /** @enum {string} */
             pay: "CASH" | "ONLINE";
@@ -3937,6 +4037,7 @@ export type CancelText = components['schemas']['CancelText'];
 export type Card = components['schemas']['Card'];
 export type CareDetails = components['schemas']['CareDetails'];
 export type CartChange = components['schemas']['CartChange'];
+export type CartCoupon = components['schemas']['CartCoupon'];
 export type CartLine = components['schemas']['CartLine'];
 export type CartPage = components['schemas']['CartPage'];
 export type CartTotal = components['schemas']['CartTotal'];
@@ -3966,6 +4067,10 @@ export type ComplaintPage = components['schemas']['ComplaintPage'];
 export type ComplaintReply = components['schemas']['ComplaintReply'];
 export type ComplaintRow = components['schemas']['ComplaintRow'];
 export type ComplaintSaid = components['schemas']['ComplaintSaid'];
+export type CouponCode = components['schemas']['CouponCode'];
+export type CouponForm = components['schemas']['CouponForm'];
+export type CouponList = components['schemas']['CouponList'];
+export type CouponRow = components['schemas']['CouponRow'];
 export type DeleteTry = components['schemas']['DeleteTry'];
 export type Deleting = components['schemas']['Deleting'];
 export type DeliveryAreaRow = components['schemas']['DeliveryAreaRow'];
@@ -3974,6 +4079,7 @@ export type DeliveryAreaText = components['schemas']['DeliveryAreaText'];
 export type Department = components['schemas']['Department'];
 export type DepartmentRow = components['schemas']['DepartmentRow'];
 export type DepartmentText = components['schemas']['DepartmentText'];
+export type Discount = components['schemas']['Discount'];
 export type DispatchLine = components['schemas']['DispatchLine'];
 export type DispatchList = components['schemas']['DispatchList'];
 export type DispatchOrder = components['schemas']['DispatchOrder'];
@@ -4135,7 +4241,7 @@ export type WordText = components['schemas']['WordText'];
 export type Work = components['schemas']['Work'];
 export type $defs = Record<string, never>;
 export interface operations {
-    list_7: {
+    list_8: {
         parameters: {
             query?: {
                 page?: number;
@@ -4231,7 +4337,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    list_7: {
         parameters: {
             query?: {
                 closed?: boolean;
@@ -4347,6 +4453,72 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SentTexts"];
+                };
+            };
+        };
+    };
+    list_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CouponList"];
+                };
+            };
+        };
+    };
+    make_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CouponForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CouponList"];
+                };
+            };
+        };
+    };
+    stop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CouponList"];
                 };
             };
         };
@@ -4608,7 +4780,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_6: {
         parameters: {
             query?: {
                 page?: number;
@@ -5477,7 +5649,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_5: {
         parameters: {
             query?: {
                 page?: number;
@@ -6102,7 +6274,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    list_4: {
         parameters: {
             query?: {
                 few?: boolean;
@@ -6514,6 +6686,54 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Lists"];
+                };
+            };
+        };
+    };
+    coupon: {
+        parameters: {
+            query?: {
+                pin?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CouponCode"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CartPage"];
+                };
+            };
+        };
+    };
+    dropCoupon: {
+        parameters: {
+            query?: {
+                pin?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CartPage"];
                 };
             };
         };

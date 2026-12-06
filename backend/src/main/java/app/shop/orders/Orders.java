@@ -1,6 +1,7 @@
 package app.shop.orders;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.security.SecureRandom;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -242,20 +243,42 @@ public class Orders {
     /**
      * One thing of an order, as it was bought; "price" is each. "returnDays" are the days after delivery it may be sent
      * back, as the page of its product said then: with 0 only when it came damaged, wrong or different (see Returns).
+     * "discount" is its share of what the coupon of the order took off, for all of them.
      */
     public record Line(long variant, String slug, String name, String colour, String size, String sku, int quantity,
-            BigDecimal price, int returnDays) {}
+            BigDecimal price, int returnDays, BigDecimal discount) {
+
+        /** What "count" of them cost, less their share of the discount. */
+        public BigDecimal paid(int count) {
+            return price.multiply(BigDecimal.valueOf(count)).subtract(off(count));
+        }
+
+        /**
+         * The share of the discount of "count" of them: all of it for all of them, else their part of it, rounded up
+         * to the paisa, so that what goes back for them in parts never comes to more than was paid.
+         */
+        public BigDecimal off(int count) {
+            return count == quantity ? discount
+                    : discount.multiply(BigDecimal.valueOf(count)).divide(BigDecimal.valueOf(quantity), 2,
+                            RoundingMode.UP);
+        }
+
+        /** The same thing, with this share of a discount. */
+        public Line discounted(BigDecimal share) {
+            return new Line(variant, slug, name, colour, size, sku, quantity, price, returnDays, share);
+        }
+    }
 
     /**
      * An order to place: the key "Place order" was sent with, the cart it comes from, the account when the shopper is
-     * signed in, the phone as +91 and ten digits, and the money: "items" and "delivery" add up to what is paid. One
-     * that is to wait for its code, or for its money, has where it was placed from: hashes of the network and of the
-     * networks around it. "pay" is how it is paid; "checked" says that the shopper is signed in with its number, so it
-     * needs no code.
+     * signed in, the phone as +91 and ten digits, and the money: "items", less the "discount" its "coupon" takes off,
+     * and "delivery" add up to what is paid, and the lines have their shares of the discount. One that is to wait for
+     * its code, or for its money, has where it was placed from: hashes of the network and of the networks around it.
+     * "pay" is how it is paid; "checked" says that the shopper is signed in with its number, so it needs no code.
      */
     public record NewOrder(UUID key, UUID owner, @Nullable Long customer, String phone, Address address,
             List<Line> lines, BigDecimal items, BigDecimal delivery, LocalDate arrivesOn, @Nullable String asker,
-            @Nullable String wide, Pay pay, boolean checked) {}
+            @Nullable String wide, Pay pay, boolean checked, @Nullable String coupon, BigDecimal discount) {}
 
     /** The orders that wait for their code from one network, and from the networks around it. */
     public record Waiting(int here, int around) {}
@@ -264,13 +287,16 @@ public class Orders {
      * An order. "open" says that it waits and its 15 minutes are not over. "steps" are those it took, oldest first;
      * "shipment" is there once it was handed to the courier, "cancelled" once it was cancelled, and "cameBack" once its
      * parcel was not delivered. "pay" is how it is paid; "paid" says that its money came online, also when it went back
-     * since. "checked" says that the shopper typed the code texted to its number, or was signed in with it.
+     * since. "checked" says that the shopper typed the code texted to its number, or was signed in with it. "coupon" is
+     * the code it was placed with, if any, and "discount" what that took off its things: "total" is the things, less
+     * the discount, and the delivery.
      */
     public record Order(long id, long number, UUID owner, @Nullable Long customer, String phone, Address address,
             List<Line> lines, BigDecimal items, BigDecimal delivery, BigDecimal total, LocalDate arrivesOn,
             Status status, boolean open, Instant until, Instant placedAt, @Nullable Instant confirmedAt,
             List<Step> steps, @Nullable Shipment shipment, @Nullable Cancelled cancelled,
-            @Nullable CameBack cameBack, Pay pay, boolean paid, boolean checked) {
+            @Nullable CameBack cameBack, Pay pay, boolean paid, boolean checked, @Nullable String coupon,
+            BigDecimal discount) {
 
         /** As a shopper reads it out: 123-456-789. */
         public String shown() {
@@ -291,7 +317,8 @@ public class Orders {
         private Order with(List<Line> things, List<Step> taken, @Nullable Shipment parcel, @Nullable CameBack back,
                 Pay how, boolean settled) {
             return new Order(id, number, owner, customer, phone, address, things, items, delivery, total, arrivesOn,
-                    status, open, until, placedAt, confirmedAt, taken, parcel, cancelled, back, how, settled, checked);
+                    status, open, until, placedAt, confirmedAt, taken, parcel, cancelled, back, how, settled, checked,
+                    coupon, discount);
         }
     }
 
@@ -534,14 +561,19 @@ public class Orders {
         if (o.lines().isEmpty()) {
             throw new IllegalArgumentException("An order without things");
         }
+        var shares = o.lines().stream().map(Line::discount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (shares.compareTo(o.discount()) != 0) {
+            throw new IllegalArgumentException("Shares of a discount that do not add up to it");
+        }
         long number = freshNumber();
         var address = o.address();
+        var total = o.items().subtract(o.discount()).add(o.delivery());
         var placed = jdbc.sql("""
                 insert into orders (number, key, owner, customer_id, phone, name, house, area, city, state, pin, items,
-                                    delivery, total, arrives_on, until, asker, wide, checked_at)
+                                    delivery, total, arrives_on, until, asker, wide, checked_at, coupon, discount)
                 values (:number, :key, :owner, :customer, :phone, :name, :house, :area, :city, :state, :pin, :items,
                         :delivery, :total, :arrives, now() + make_interval(mins => :minutes), :asker, :wide,
-                        case when :checked then now() end)
+                        case when :checked then now() end, :coupon, :discount)
                 returning id, hold
                 """)
                 .param("number", number)
@@ -557,12 +589,14 @@ public class Orders {
                 .param("pin", address.pin())
                 .param("items", o.items())
                 .param("delivery", o.delivery())
-                .param("total", o.items().add(o.delivery()))
+                .param("total", total)
                 .param("arrives", o.arrivesOn())
                 .param("minutes", (int) HELD.toMinutes())
                 .param("asker", o.asker())
                 .param("wide", o.wide())
                 .param("checked", o.checked())
+                .param("coupon", o.coupon())
+                .param("discount", o.discount())
                 .query((rs, n) -> new Head(rs.getLong("id"), Status.WAITING, rs.getObject("hold", UUID.class), true))
                 .single();
         var wanted = new HashMap<Long, Integer>();
@@ -570,8 +604,9 @@ public class Orders {
         for (var line : o.lines()) {
             jdbc.sql("""
                     insert into order_item (order_id, position, variant_id, slug, name, colour, size, sku, quantity,
-                                            price, return_days)
-                    values (:order, :position, :variant, :slug, :name, :colour, :size, :sku, :quantity, :price, :days)
+                                            price, return_days, discount)
+                    values (:order, :position, :variant, :slug, :name, :colour, :size, :sku, :quantity, :price, :days,
+                            :discount)
                     """)
                     .param("order", placed.id())
                     .param("position", position++)
@@ -584,11 +619,12 @@ public class Orders {
                     .param("quantity", line.quantity())
                     .param("price", line.price())
                     .param("days", line.returnDays())
+                    .param("discount", line.discount())
                     .update();
             wanted.merge(line.variant(), line.quantity(), Integer::sum);
         }
         jdbc.sql("insert into payment (order_id, amount, method) values (:order, :amount, :method)")
-                .param("order", placed.id()).param("amount", o.items().add(o.delivery())).param("method", o.pay().kept())
+                .param("order", placed.id()).param("amount", total).param("method", o.pay().kept())
                 .update();
         history(placed.id(), "placed");
         holds.hold(placed.hold(), wanted);
@@ -1232,7 +1268,8 @@ public class Orders {
         var ids = heads.stream().map(Order::id).toList();
         var lines = new HashMap<Long, List<Line>>();
         jdbc.sql("""
-                select order_id, variant_id, slug, name, colour, size, sku, quantity, price, return_days from order_item
+                select order_id, variant_id, slug, name, colour, size, sku, quantity, price, return_days, discount
+                from order_item
                 where order_id in (:ids)
                 order by order_id, position
                 """)
@@ -1300,7 +1337,7 @@ public class Orders {
     private static Line line(ResultSet rs) throws SQLException {
         return new Line(rs.getLong("variant_id"), rs.getString("slug"), rs.getString("name"), rs.getString("colour"),
                 rs.getString("size"), rs.getString("sku"), rs.getInt("quantity"), rs.getBigDecimal("price"),
-                rs.getInt("return_days"));
+                rs.getInt("return_days"), rs.getBigDecimal("discount"));
     }
 
     private static Head head(ResultSet rs) throws SQLException {
@@ -1331,6 +1368,7 @@ public class Orders {
                 rs.getTimestamp("until").toInstant(), rs.getTimestamp("placed_at").toInstant(),
                 confirmed == null ? null : confirmed.toInstant(), List.of(), null,
                 by == null ? null : new Cancelled(By.valueOf(by.toUpperCase(Locale.ROOT)), rs.getString("cancel_reason")),
-                null, Pay.CASH, false, rs.getTimestamp("checked_at") != null);
+                null, Pay.CASH, false, rs.getTimestamp("checked_at") != null, rs.getString("coupon"),
+                rs.getBigDecimal("discount"));
     }
 }

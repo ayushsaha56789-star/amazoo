@@ -291,6 +291,24 @@
         },
         "type" : "object"
       },
+      "CartCoupon" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "off" : {
+            "type" : "string"
+          },
+          "rules" : {
+            "type" : "string"
+          },
+          "why" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "rules" ],
+        "type" : "object"
+      },
       "CartLine" : {
         "properties" : {
           "colour" : {
@@ -374,6 +392,9 @@
         "properties" : {
           "cashLimit" : {
             "type" : "string"
+          },
+          "coupon" : {
+            "$ref" : "#/components/schemas/CartCoupon"
           },
           "delivery" : {
             "type" : "string"
@@ -1047,6 +1068,112 @@
         "required" : [ "at", "body", "fromShop" ],
         "type" : "object"
       },
+      "CouponCode" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CouponForm" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "endsOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "flat" : {
+            "exclusiveMinimum" : 0,
+            "maximum" : 1000000,
+            "type" : "number"
+          },
+          "minItems" : {
+            "maximum" : 1000000,
+            "minimum" : 0,
+            "type" : "number"
+          },
+          "most" : {
+            "exclusiveMinimum" : 0,
+            "maximum" : 1000000,
+            "type" : "number"
+          },
+          "once" : {
+            "type" : "boolean"
+          },
+          "percent" : {
+            "maximum" : 50,
+            "minimum" : 1,
+            "type" : "number"
+          },
+          "startsOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "uses" : {
+            "maximum" : 1000000,
+            "minimum" : 1,
+            "type" : "number"
+          }
+        },
+        "required" : [ "once" ],
+        "type" : "object"
+      },
+      "CouponList" : {
+        "properties" : {
+          "coupons" : {
+            "items" : {
+              "$ref" : "#/components/schemas/CouponRow"
+            },
+            "type" : "array"
+          },
+          "today" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "coupons", "today" ],
+        "type" : "object"
+      },
+      "CouponRow" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "madeAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "on" : {
+            "type" : "boolean"
+          },
+          "rules" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "stoppable" : {
+            "type" : "boolean"
+          },
+          "used" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "uses" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "code", "id", "madeAt", "on", "rules", "state", "stoppable", "used" ],
+        "type" : "object"
+      },
       "DeleteTry" : {
         "properties" : {
           "code" : {
@@ -1164,6 +1291,18 @@
         "required" : [ "name" ],
         "type" : "object"
       },
+      "Discount" : {
+        "properties" : {
+          "coupon" : {
+            "type" : "string"
+          },
+          "off" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "coupon", "off" ],
+        "type" : "object"
+      },
       "DispatchLine" : {
         "properties" : {
           "colour" : {
@@ -1243,7 +1382,13 @@
           "cancelledBy" : {
             "type" : "string"
           },
+          "coupon" : {
+            "type" : "string"
+          },
           "delivery" : {
+            "type" : "string"
+          },
+          "discount" : {
             "type" : "string"
           },
           "invoice" : {
@@ -2235,6 +2380,9 @@
           "name" : {
             "type" : "string"
           },
+          "off" : {
+            "type" : "string"
+          },
           "picture" : {
             "$ref" : "#/components/schemas/Picture"
           },
@@ -2282,6 +2430,9 @@
           },
           "checked" : {
             "type" : "boolean"
+          },
+          "discount" : {
+            "$ref" : "#/components/schemas/Discount"
           },
           "invoice" : {
             "type" : "string"
@@ -2796,6 +2947,9 @@
           },
           "checked" : {
             "type" : "boolean"
+          },
+          "discount" : {
+            "$ref" : "#/components/schemas/Discount"
           },
           "number" : {
             "type" : "string"
@@ -5055,7 +5209,7 @@
   "paths" : {
     "/api/admin/cash" : {
       "get" : {
-        "operationId" : "list_7",
+        "operationId" : "list_8",
         "parameters" : [ {
           "in" : "query",
           "name" : "state",
@@ -5189,7 +5343,7 @@
     },
     "/api/admin/complaints" : {
       "get" : {
-        "operationId" : "list_6",
+        "operationId" : "list_7",
         "parameters" : [ {
           "in" : "query",
           "name" : "closed",
@@ -5354,6 +5508,77 @@
           }
         },
         "tags" : [ "answer-controller" ]
+      }
+    },
+    "/api/admin/coupons" : {
+      "get" : {
+        "operationId" : "list_3",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CouponList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "coupon-controller" ]
+      },
+      "post" : {
+        "operationId" : "make_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CouponForm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CouponList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "coupon-controller" ]
+      }
+    },
+    "/api/admin/coupons/{id}/stop" : {
+      "post" : {
+        "operationId" : "stop",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CouponList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "coupon-controller" ]
       }
     },
     "/api/admin/delivery-areas" : {
@@ -5690,7 +5915,7 @@
     },
     "/api/admin/orders" : {
       "get" : {
-        "operationId" : "list_5",
+        "operationId" : "list_6",
         "parameters" : [ {
           "in" : "query",
           "name" : "step",
@@ -6872,7 +7097,7 @@
     },
     "/api/admin/returns" : {
       "get" : {
-        "operationId" : "list_4",
+        "operationId" : "list_5",
         "parameters" : [ {
           "in" : "query",
           "name" : "step",
@@ -7638,7 +7863,7 @@
     },
     "/api/admin/stock" : {
       "get" : {
-        "operationId" : "list_3",
+        "operationId" : "list_4",
         "parameters" : [ {
           "in" : "query",
           "name" : "q",
@@ -8048,6 +8273,66 @@
             "type" : [ "string", "null" ]
           }
         } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CartPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cart-controller" ]
+      }
+    },
+    "/api/shop/cart/coupon" : {
+      "delete" : {
+        "operationId" : "dropCoupon",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "pin",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CartPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cart-controller" ]
+      },
+      "put" : {
+        "operationId" : "coupon",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "pin",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CouponCode"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "content" : {

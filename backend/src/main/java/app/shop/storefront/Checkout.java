@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import app.shop.cart.Carts;
+import app.shop.coupon.Coupons;
 import app.shop.customer.Codes;
 import app.shop.customer.Customers;
 import app.shop.customer.Networks;
@@ -105,17 +106,23 @@ class Checkout {
      * An order that was placed. While it is WAITING, a code is on its way to "phone", another can be asked for after
      * "again" seconds, and the things are held until "until". One that is paid online ("pay") waits for its money
      * instead, once "checked" says that its code was typed, or that the shopper was signed in with its number.
+     * "discount" is what its coupon took off, if it had one.
      */
     record Placed(String number, Orders.Status status, String phone, int again, Instant until, Money total,
-            Arrival arrival, Orders.Pay pay, boolean checked) {}
+            @Nullable Discount discount, Arrival arrival, Orders.Pay pay, boolean checked) {}
+
+    /** The coupon an order was placed with, and what it took off its things: the total is after it. */
+    record Discount(String coupon, String off) {}
 
     /**
      * One thing of an order. "returnDays" are the days after delivery it may be sent back, as the page of its product
      * said when it was bought. Once delivered, "returnBy" is the last of them (none with 0 days), and "back" says how it
-     * can be sent back today: for any reason, only as one that arrived damaged, wrong or different, or no more.
+     * can be sent back today: for any reason, only as one that arrived damaged, wrong or different, or no more. "off"
+     * is its share of what the coupon of the order took off, for all of them, when it had one: "sum" is before it.
      */
     record OrderLine(String slug, String name, String colour, String size, @Nullable Picture picture, int quantity,
-            String each, String sum, int returnDays, @Nullable LocalDate returnBy, Returns.Back back) {}
+            String each, String sum, int returnDays, @Nullable LocalDate returnBy, Returns.Back back,
+            @Nullable String off) {}
 
     /** One step of a confirmed order on its way: done, and when, or still to come. */
     record TrackStep(Orders.Status step, boolean done, @Nullable Instant at) {}
@@ -167,12 +174,13 @@ class Checkout {
      * its invoice, made when it was packed, to download. "notDelivered" says why the courier could not deliver it, when
      * it could not: then "track" goes as far as the parcel went, and ends with it coming back. "payment" says how it
      * is paid, in words; "pay" is the same for the page, "paid" says that its money came online (also when it goes
-     * back since), and "checked" that its code was typed, or the shopper was signed in with its number.
+     * back since), and "checked" that its code was typed, or the shopper was signed in with its number. "discount" is
+     * what its coupon took off, if it had one.
      */
     record OrderPage(String number, Orders.Status status, Instant placedAt, @Nullable Instant until, String phone,
-            AddressForm address, List<OrderLine> lines, Money total, Arrival arrival, String payment,
-            List<TrackStep> track, @Nullable Parcel parcel, @Nullable CancelNote cancelled, boolean canCancel,
-            @Nullable LocalDate returnBy, boolean canReturn, @Nullable ReturnNote returning,
+            AddressForm address, List<OrderLine> lines, Money total, @Nullable Discount discount, Arrival arrival,
+            String payment, List<TrackStep> track, @Nullable Parcel parcel, @Nullable CancelNote cancelled,
+            boolean canCancel, @Nullable LocalDate returnBy, boolean canReturn, @Nullable ReturnNote returning,
             @Nullable String invoice, Orders.@Nullable Undelivered notDelivered, Orders.Pay pay, boolean paid,
             boolean checked) {}
 
@@ -194,11 +202,12 @@ class Checkout {
     private final CreditNotes creditNotes;
     private final Networks networks;
     private final Payments payments;
+    private final Coupons coupons;
     private final Clock clock;
 
     Checkout(Storefront storefront, Carts carts, Orders orders, Delivery delivery, Codes codes, Customers customers,
             Settings settings, Returns returns, Invoices invoices, CreditNotes creditNotes, Networks networks,
-            Payments payments, Clock clock) {
+            Payments payments, Coupons coupons, Clock clock) {
         this.storefront = storefront;
         this.carts = carts;
         this.orders = orders;
@@ -211,6 +220,7 @@ class Checkout {
         this.creditNotes = creditNotes;
         this.networks = networks;
         this.payments = payments;
+        this.coupons = coupons;
         this.clock = clock;
     }
 
@@ -222,9 +232,9 @@ class Checkout {
         var session = who.session();
         var last = session == null ? Optional.<Orders.Address>empty() : orders.lastAddress(session.customer());
         @Nullable Area asked = pin == null || pin.isBlank() ? null : served(pin.strip());
-        var cart = who.owner() == null ? new Carts.Cart(0, List.of()) : carts.of(who.owner());
+        var cart = who.owner() == null ? new Carts.Cart(0, List.of(), null) : carts.of(who.owner());
         var priced = storefront.priced(cart, asked != null ? asked.pin() : last.map(Orders.Address::pin).orElse(null),
-                holding(who));
+                holding(who), who.owner());
         return new CheckoutPage(priced.page(), session == null ? null : session.phone().shown(),
                 last.map(Checkout::form).orElse(null), asked == null || !asked.town() ? null : asked.place(),
                 asked == null ? null : States.guess(asked.pin()).orElse(null), States.ALL, payments.on());
@@ -285,7 +295,7 @@ class Checkout {
                 throw new Refused("order", online ? MANY_UNPAID : MANY_WAITING);
             }
         }
-        var priced = storefront.priced(cart, area.pin(), Map.of());
+        var priced = storefront.priced(cart, area.pin(), Map.of(), owner);
         var total = priced.page().total();
         if (priced.lines().isEmpty() || !same(form.total(), total.door())) {
             // the page showed it in stock: another shopper bought it in the meantime
@@ -299,6 +309,11 @@ class Checkout {
         if (priced.lines().isEmpty()) {
             throw new Refused("cart", "Nothing in your cart can be ordered right now. Please look at it again.");
         }
+        var coupon = total.coupon();
+        if (coupon != null && coupon.why() != null) {
+            // the cart said so: the shopper takes it out, or adds what it asks for
+            throw new Refused("coupon", coupon.why() + " " + Coupons.WITHOUT);
+        }
         if (!online && total.overCashLimit()) {
             throw new Refused("total", "Cash orders go up to " + Rupees.of(settings.cashLimit())
                     + ". Take something out, or save it for later.");
@@ -306,6 +321,11 @@ class Checkout {
         if (!same(form.total(), total.door())) {
             throw new Refused("total", "The total is " + Rupees.of(new BigDecimal(total.door()))
                     + " now. Please look at it again before you place the order.");
+        }
+        var code = priced.coupon();
+        if (code != null) {
+            // its last use goes to one order, and one order of each number to that number
+            coupons.take(code, phone.number());
         }
         var arrives = priced.arrivesOn();
         if (arrives == null) {
@@ -317,7 +337,7 @@ class Checkout {
             order = orders.place(new Orders.NewOrder(key, owner, session == null ? null : session.customer(),
                     phone.number(), to, priced.lines(), priced.items(), priced.delivery(), arrives,
                     waits ? from.asker() : null, waits ? from.wide() : null,
-                    online ? Orders.Pay.ONLINE : Orders.Pay.CASH, checked));
+                    online ? Orders.Pay.ONLINE : Orders.Pay.CASH, checked, priced.coupon(), priced.discount()));
         } catch (Holds.Short s) {
             var named = priced.lines().stream().filter(l -> l.variant() == s.variant()).findFirst()
                     .map(l -> named(l.name(), l.colour(), l.size())).orElse("one of your things");
@@ -399,7 +419,8 @@ class Checkout {
         var bought = new HashMap<Long, Integer>();
         done.lines().forEach(l -> bought.merge(l.variant(), l.quantity(), Integer::sum));
         carts.bought(cart == null ? done.owner() : cart,
-                UUID.nameUUIDFromBytes(("order:" + done.number()).getBytes(StandardCharsets.US_ASCII)), bought);
+                UUID.nameUUIDFromBytes(("order:" + done.number()).getBytes(StandardCharsets.US_ASCII)), bought,
+                done.coupon());
         if (done.customer() == null) {
             customers.find(new Phone(done.phone())).ifPresent(c -> orders.join(done.phone(), c.id()));
         }
@@ -471,8 +492,14 @@ class Checkout {
         long seconds = (again.toMillis() + 999) / 1000;
         return new Placed(order.shown(), order.status(), new Phone(order.phone()).shown(),
                 (int) Math.min(seconds, Integer.MAX_VALUE), order.until(),
-                new Money(text(order.items()), text(order.delivery()), text(order.total())),
+                new Money(text(order.items()), text(order.delivery()), text(order.total())), discount(order),
                 storefront.arrival(order.arrivesOn()), order.pay(), order.checked());
+    }
+
+    /** What the coupon of an order took off, when it had one. */
+    private static @Nullable Discount discount(Orders.Order order) {
+        var coupon = order.coupon();
+        return coupon == null ? null : new Discount(coupon, text(order.discount()));
     }
 
     OrderPage page(Orders.Order order) {
@@ -501,12 +528,13 @@ class Checkout {
         var lines = order.lines().stream()
                 .map(l -> new OrderLine(l.slug(), l.name(), l.colour(), l.size(), pictures.get(l.variant()),
                         l.quantity(), text(l.price()), text(l.price().multiply(BigDecimal.valueOf(l.quantity()))),
-                        l.returnDays(), returns.lastDay(order, l), returns.back(order, l)))
+                        l.returnDays(), returns.lastDay(order, l), returns.back(order, l),
+                        l.discount().signum() > 0 ? text(l.discount()) : null))
                 .toList();
         return new OrderPage(order.shown(), order.status(), order.placedAt(),
                 order.status() == Orders.Status.WAITING ? order.until() : null, new Phone(order.phone()).shown(),
                 form(order.address()), lines, new Money(text(order.items()), text(order.delivery()), text(order.total())),
-                storefront.arrival(order.arrivesOn()), payment(order), track(order), parcel(order),
+                discount(order), storefront.arrival(order.arrivesOn()), payment(order), track(order), parcel(order),
                 note(order), order.status().cancellable(), returns.lastDay(order),
                 back == null && returns.inTime(order), back == null ? null : note(back, credit),
                 invoice == null ? null : invoice.number(),
