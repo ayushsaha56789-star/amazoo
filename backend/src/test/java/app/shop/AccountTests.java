@@ -98,6 +98,7 @@ class AccountTests {
             assertThat(data.get("orders").get(0)).isEqualTo(read(browser.page(number)));
             assertThat(data.get("cart").get("count").asInt()).isEqualTo(2);
             assertThat(data.get("wishlist").get("count").asInt()).isOne();
+            assertThat(data.get("wishlistSharing").get("shared").asBoolean()).isFalse();
             assertThat(data.get("complaints")).isEmpty();
             assertThat(data.get("alerts")).isEmpty();
             assertThat(data.get("priceAlerts")).isEmpty();

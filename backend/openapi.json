@@ -1724,6 +1724,36 @@
         "required" : [ "id", "token" ],
         "type" : "object"
       },
+      "ListSharing" : {
+        "properties" : {
+          "shared" : {
+            "type" : "boolean"
+          },
+          "since" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "token" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "shared", "title" ],
+        "type" : "object"
+      },
+      "ListSharingChange" : {
+        "properties" : {
+          "shared" : {
+            "type" : "boolean"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "Lists" : {
         "properties" : {
           "cart" : {
@@ -4006,6 +4036,61 @@
           }
         },
         "required" : [ "parcel", "said" ],
+        "type" : "object"
+      },
+      "SharedList" : {
+        "properties" : {
+          "count" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "rows" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SharedThing"
+            },
+            "type" : "array"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "count", "rows", "title" ],
+        "type" : "object"
+      },
+      "SharedThing" : {
+        "properties" : {
+          "colour" : {
+            "type" : "string"
+          },
+          "left" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "picture" : {
+            "$ref" : "#/components/schemas/Picture"
+          },
+          "price" : {
+            "type" : "string"
+          },
+          "size" : {
+            "type" : "string"
+          },
+          "slug" : {
+            "type" : "string"
+          },
+          "stand" : {
+            "enum" : [ "OK", "FEW", "SOLD_OUT", "STOPPED" ],
+            "type" : "string"
+          },
+          "variant" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "colour", "name", "price", "size", "slug", "stand" ],
         "type" : "object"
       },
       "ShipTo" : {
@@ -8300,6 +8385,32 @@
         "tags" : [ "storefront-controller" ]
       }
     },
+    "/api/shop/lists/{token}" : {
+      "get" : {
+        "operationId" : "shared",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SharedList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "wishlist-share-controller" ]
+      }
+    },
     "/api/shop/me" : {
       "get" : {
         "operationId" : "me_1",
@@ -9345,6 +9456,50 @@
           }
         },
         "tags" : [ "wishlist-controller" ]
+      }
+    },
+    "/api/shop/wishlist-share" : {
+      "get" : {
+        "operationId" : "sharing",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListSharing"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "wishlist-share-controller" ]
+      },
+      "put" : {
+        "operationId" : "changeSharing",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ListSharingChange"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ListSharing"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "wishlist-share-controller" ]
       }
     },
     "/api/shop/wishlist/{slug}" : {

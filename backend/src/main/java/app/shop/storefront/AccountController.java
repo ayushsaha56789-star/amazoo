@@ -25,7 +25,9 @@ import app.shop.storefront.Checkout.OrderPage;
 import app.shop.storefront.ComplaintController.ComplaintPage;
 import app.shop.storefront.SignInController.CodeSent;
 import app.shop.storefront.Views.CartPage;
+import app.shop.storefront.Views.ListSharing;
 import app.shop.storefront.Views.WishlistPage;
+import app.shop.wishlist.Shares;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.CacheControl;
@@ -52,14 +54,14 @@ class AccountController {
 
     /**
      * Everything the shop keeps about a shopper, as a file for them: their account with what they agreed to, the
-     * browsers signed in to it, their orders, complaints, alerts, price alerts, reviews, wishlist and cart, and the
-     * texts and emails of the last week, with the codes in them hidden. "alsoKept" says what else the shop keeps,
-     * which is not in the file.
+     * browsers signed in to it, their orders, complaints, alerts, price alerts, reviews, wishlist with its link when
+     * it is shared, and cart, and the texts and emails of the last week, with the codes in them hidden. "alsoKept" says
+     * what else the shop keeps, which is not in the file.
      */
     record YourData(String shop, Instant madeAt, Customers.About account, List<Sessions.Device> signedIn,
             List<OrderPage> orders, List<ComplaintPage> complaints, List<Alerts.Kept> alerts,
             List<PriceAlerts.KeptPriceAlert> priceAlerts, List<Reviews.KeptReview> reviews, WishlistPage wishlist,
-            CartPage cart, List<Message> messages, List<String> alsoKept) {}
+            ListSharing wishlistSharing, CartPage cart, List<Message> messages, List<String> alsoKept) {}
 
     /** A text or an email to the shopper. "channel" is "text" or "email"; "email" is the address an email went to. */
     record Message(String channel, @Nullable String email, String purpose, String body, Instant at,
@@ -105,6 +107,7 @@ class AccountController {
     private final Alerts alerts;
     private final PriceAlerts priceAlerts;
     private final Reviews reviews;
+    private final Shares shares;
     private final Storefront storefront;
     private final Outbox outbox;
     private final Settings settings;
@@ -113,7 +116,8 @@ class AccountController {
 
     AccountController(Shoppers shoppers, Guests guests, Codes codes, Leaving leaving, Customers customers,
             Sessions sessions, Checkout checkout, Complaints complaints, Alerts alerts, PriceAlerts priceAlerts,
-            Reviews reviews, Storefront storefront, Outbox outbox, Settings settings, JsonMapper json, Clock clock) {
+            Reviews reviews, Shares shares, Storefront storefront, Outbox outbox, Settings settings, JsonMapper json,
+            Clock clock) {
         this.shoppers = shoppers;
         this.guests = guests;
         this.codes = codes;
@@ -125,6 +129,7 @@ class AccountController {
         this.alerts = alerts;
         this.priceAlerts = priceAlerts;
         this.reviews = reviews;
+        this.shares = shares;
         this.storefront = storefront;
         this.outbox = outbox;
         this.settings = settings;
@@ -188,7 +193,8 @@ class AccountController {
         return new YourData(settings.shopName(), clock.instant(), customers.about(customer), sessions.of(customer),
                 checkout.every(session), complaints.everyOf(customer).stream().map(ComplaintController::page).toList(),
                 alerts.everyOf(customer), priceAlerts.everyOf(customer), reviews.everyOf(customer),
-                storefront.wishlist(session.owner()), storefront.cart(session.owner(), null), messages, ALSO_KEPT);
+                storefront.wishlist(session.owner()), WishlistShareController.sharing(shares.of(session.owner())),
+                storefront.cart(session.owner(), null), messages, ALSO_KEPT);
     }
 
     static String fileName(String shop, LocalDate day) {

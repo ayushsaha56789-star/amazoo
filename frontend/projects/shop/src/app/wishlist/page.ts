@@ -17,6 +17,7 @@ import { TellMe } from '../alerts/tell-me';
 import { named } from '../core/alerts';
 import { Cart } from '../core/cart';
 import { rowId, Wishlist } from '../core/wishlist';
+import { ShareList } from './share';
 
 /** How long a thing that was taken out offers to come back. */
 const UNDO = 6000;
@@ -46,11 +47,12 @@ interface Shown {
  */
 @Component({
   selector: 'shop-wishlist',
-  imports: [RouterLink, Icon, Photo, Rupees, TellMe],
+  imports: [RouterLink, Icon, Photo, Rupees, TellMe, ShareList],
   template: `
     <div class="in">
       <div class="top">
         <h1 class="d" tabindex="-1">Wishlist</h1>
+        <shop-share [things]="wishlist.rows().length" />
         @if (movable().length > 1) {
           <button class="btn s" type="button" animate.enter="appear" (click)="moveAll()">Move all to cart</button>
         }

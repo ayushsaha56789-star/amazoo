@@ -7,10 +7,11 @@ import {
   type UrlMatchResult,
   type UrlSegment,
 } from '@angular/router';
-import type { Help, ProductPage, Reel } from 'ui';
+import type { Help, ProductPage, Reel, SharedList } from 'ui';
 
 import { Account } from './core/account';
-import { Refused } from './core/api';
+import { Api, Refused } from './core/api';
+import { sharedList } from './core/sharing';
 import { type Feed, type Goods, Shop } from './core/shop';
 import { Home } from './home/home';
 import { asked, searching } from './search/asked';
@@ -72,6 +73,18 @@ const productTitle: ResolveFn<string> = (route) => {
   return orNothing(shop.product(route.params['slug'])).then((p) => (p ? `${p.name} - ${name}` : name));
 };
 
+/** The wishlist a link shows. Null for a link that shows nothing any more. */
+const list: ResolveFn<SharedList | null> = (route) =>
+  orNothing(inject(Api).get<SharedList>(sharedList(route.params['token'])));
+
+/** "Diwali gifts - Amazoo": the name its owner gave the list. */
+const listTitle: ResolveFn<string> = (route) => {
+  const name = inject(Shop).info()?.name ?? 'Shop';
+  return orNothing(inject(Api).get<SharedList>(sharedList(route.params['token']))).then(
+    (l) => `${l ? l.title || 'A wishlist' : 'Not shared any more'} - ${name}`,
+  );
+};
+
 /** What is not there any more is shown as a page of its own. Everything else is trouble and stops here. */
 function orNothing<T>(answer: Promise<T>): Promise<T | null> {
   return answer.catch((e) => {
@@ -121,6 +134,12 @@ export const routes: Routes = [
     path: 'wishlist',
     loadComponent: () => import('./wishlist/page').then((m) => m.WishlistScreen),
     title: titled('Wishlist'),
+  },
+  {
+    path: 'list/:token',
+    loadComponent: () => import('./wishlist/shared').then((m) => m.SharedListScreen),
+    resolve: { list },
+    title: listTitle,
   },
   {
     path: 'orders',

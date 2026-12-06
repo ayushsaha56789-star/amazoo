@@ -71,6 +71,11 @@ import { call } from './words';
             then, and the words you agreed to, to send you one text once it costs that or less.
           </li>
           <li>
+            <strong>A wishlist you share</strong>, only if you do: a link, and the name you gave the list. Whoever has
+            the link sees the things on your list and their prices, never your name or your number. The link stops
+            working when you stop sharing, or delete your account.
+          </li>
+          <li>
             <strong>Your yes</strong>: when you agree to something, we keep what you agreed to, and the day.
           </li>
           <li>

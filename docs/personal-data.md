@@ -22,6 +22,7 @@ Points marked **to check with the lawyer** are the shop's best reading of it, no
 | "Tell me when it is back" | `alert_request`, with the number | The text when it is back | While the account lives |
 | "Tell me when the price comes down" | `price_alert`, with the number, the price asked for and the price then | The text when the price comes down | While the account lives |
 | Cart and wishlist | `cart`, `cart_line`, `wishlist`, `wish`: under the random number of the browser, not the person | Keeping them | Of a guest: 30 days after the last change. Of an account: while it lives |
+| A wishlist they share, if they do | `wishlist_share`: the random token of the link, and the name they gave the list. The link shows the things on the list and their prices to whoever has it, never who made it | Showing the list to the people they send the link to | Until they stop sharing it, or delete the account |
 | The texts and emails sent | `outbox_message`: number or address, and the words | Sending them, and showing staff that they went | 7 days |
 | The codes texted | `phone_code`: only a hash of the code | Signing in, adding an email address, deleting an account | 1 day |
 | Where a code or an order was asked from | `phone_code.asker` and `wide`, `orders.asker` and `wide`, `code_refusal`: hashes made with a secret of the server, which cannot be turned back into an internet address | Stopping anyone who asks again and again | Codes: 1 day. Refused codes: 1 hour. Orders: while they wait for their code |
@@ -61,9 +62,9 @@ since then come back too, for a moment: the server deletes them again within the
 On their account page, under "What we keep about you", a shopper downloads a file such as
 `amazoo-your-data-2026-12-05.json`. It holds what the shop shows them: their account and what they agreed to, the
 browsers signed in, their orders, their complaints with the answers, their reviews, their alerts (when a thing is back
-and when its price comes down), wishlist and cart, and the texts and emails of the last 7 days (with the codes in them
-hidden). Its "alsoKept" lines say what else the shop keeps, which is not in the file: the activity log, the codes for a
-day, and the backups. Hashes and the browser's random number are never in it.
+and when its price comes down), wishlist with its link when it is shared, and cart, and the texts and emails of the
+last 7 days (with the codes in them hidden). Its "alsoKept" lines say what else the shop keeps, which is not in the
+file: the activity log, the codes for a day, and the backups. Hashes and the browser's random number are never in it.
 
 ## Deleting an account
 
@@ -76,8 +77,8 @@ account page and the privacy page. Staff cannot do it for them: if somebody asks
    can delete the account, not somebody who only has a browser that is signed in.
 3. When the code is right, at once:
    - **Goes**: the account with the number and the email address, what they agreed to, every browser signed in (they
-     are all signed out), complaints, reviews, alerts, price alerts, cart, wishlist, and the texts and emails to the
-     number.
+     are all signed out), complaints, reviews, alerts, price alerts, cart, wishlist with the link that shares it, and
+     the texts and emails to the number.
    - **Stays, for the law only**: the orders, with their invoices, returns, refunds, credit notes and cash. They are set apart: no
      longer tied to the account or to any browser, and the shop shows them to nobody any more, not even to somebody who
      gets the same number later. Staff can still look them up, for the law. The words the shopper wrote in a return go.

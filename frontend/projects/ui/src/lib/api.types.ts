@@ -1428,6 +1428,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shop/lists/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["shared"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop/me": {
         parameters: {
             query?: never;
@@ -1917,6 +1933,22 @@ export interface paths {
         };
         get: operations["wishlist"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/wishlist-share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sharing"];
+        put: operations["changeSharing"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2753,6 +2785,17 @@ export interface components {
             cart: components["schemas"]["CartPage"];
             wishlist: components["schemas"]["WishlistPage"];
         };
+        ListSharing: {
+            shared: boolean;
+            /** Format: date-time */
+            since?: string;
+            title: string;
+            token?: string;
+        };
+        ListSharingChange: {
+            shared?: boolean;
+            title?: string;
+        };
         LogEntry: {
             /** Format: date-time */
             at: string;
@@ -3541,6 +3584,26 @@ export interface components {
             parcel: components["schemas"]["CashRow"];
             said: string;
         };
+        SharedList: {
+            /** Format: int32 */
+            count: number;
+            rows: components["schemas"]["SharedThing"][];
+            title: string;
+        };
+        SharedThing: {
+            colour: string;
+            /** Format: int32 */
+            left?: number;
+            name: string;
+            picture?: components["schemas"]["Picture"];
+            price: string;
+            size: string;
+            slug: string;
+            /** @enum {string} */
+            stand: "OK" | "FEW" | "SOLD_OUT" | "STOPPED";
+            /** Format: int64 */
+            variant?: number;
+        };
         ShipTo: {
             area: string;
             city: string;
@@ -3936,6 +3999,8 @@ export type LabelLine = components['schemas']['LabelLine'];
 export type LabelText = components['schemas']['LabelText'];
 export type Link = components['schemas']['Link'];
 export type Lists = components['schemas']['Lists'];
+export type ListSharing = components['schemas']['ListSharing'];
+export type ListSharingChange = components['schemas']['ListSharingChange'];
 export type LogEntry = components['schemas']['LogEntry'];
 export type MatchDifference = components['schemas']['MatchDifference'];
 export type MatchedDay = components['schemas']['MatchedDay'];
@@ -4025,6 +4090,8 @@ export type SentText = components['schemas']['SentText'];
 export type SentTexts = components['schemas']['SentTexts'];
 export type Sequence = components['schemas']['Sequence'];
 export type Settled = components['schemas']['Settled'];
+export type SharedList = components['schemas']['SharedList'];
+export type SharedThing = components['schemas']['SharedThing'];
 export type ShipTo = components['schemas']['ShipTo'];
 export type ShopDetails = components['schemas']['ShopDetails'];
 export type ShopDetailsText = components['schemas']['ShopDetailsText'];
@@ -6657,6 +6724,28 @@ export interface operations {
             };
         };
     };
+    shared: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SharedList"];
+                };
+            };
+        };
+    };
     me_1: {
         parameters: {
             query?: never;
@@ -7460,6 +7549,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["WishlistPage"];
+                };
+            };
+        };
+    };
+    sharing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ListSharing"];
+                };
+            };
+        };
+    };
+    changeSharing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListSharingChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ListSharing"];
                 };
             };
         };

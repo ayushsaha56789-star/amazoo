@@ -86,7 +86,7 @@ type View = 'wait' | 'failed' | 'guest' | 'ready' | 'code' | 'gone';
               <h2 class="h">What goes</h2>
               <ul class="stays">
                 <li>Your account: your mobile number, your email address and what you agreed to.</li>
-                <li>Your cart, your wishlist and your alerts.</li>
+                <li>Your cart, your wishlist and its link if you shared it, and your alerts.</li>
                 <li>Your complaints, once they are closed.</li>
                 <li>The texts and emails we sent you.</li>
                 <li>You are signed out on all your devices. This cannot be undone.</li>

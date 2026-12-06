@@ -118,6 +118,25 @@ final class Views {
     record Lists(CartPage cart, WishlistPage wishlist) {}
 
     /**
+     * Whether the wishlist of the shopper is shared. "token" is the end of its link and "since" when the link was made,
+     * both not said while it is not shared; "title" is the name the list shows, "" for none.
+     */
+    record ListSharing(boolean shared, @Nullable String token, String title, @Nullable Instant since) {}
+
+    /**
+     * A wishlist as its link shows it to anybody: the name its owner gave it ("" for none), and the things on it that
+     * are still sold, at today's prices, newest first. Never who made it, when a thing was saved, or what it cost then.
+     */
+    record SharedList(String title, int count, List<SharedThing> rows) {}
+
+    /**
+     * One thing on a shared list, as in the wishlist: "variant" is what goes into the cart, and there is none while a
+     * size is still to be chosen. "left" is only said when it is fewer than a person may order. Stand is OK or SOLD_OUT.
+     */
+    record SharedThing(String slug, String name, String colour, String size, @Nullable Picture picture,
+            @Nullable Long variant, String price, @Nullable Integer left, Stand stand) {}
+
+    /**
      * What the things that can be sent cost. "toFree" is what is missing for free delivery, and is not said when
      * delivery is free. Cash on delivery goes up to "cashLimit" at the door.
      */

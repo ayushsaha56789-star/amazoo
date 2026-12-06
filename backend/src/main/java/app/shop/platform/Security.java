@@ -47,6 +47,7 @@ class Security {
                         .requestMatchers(HttpMethod.DELETE, "/api/shop/reviews/*", "/api/shop/reviews/*/photos/*")
                         .permitAll()
                         .requestMatchers(HttpMethod.PUT, "/api/shop/price-alerts/*").permitAll()
+                        .requestMatchers(HttpMethod.PUT, "/api/shop/wishlist-share").permitAll()
                         .anyRequest().denyAll())
                 // A missed search, and a failure a page tells of, belong to no account. A change of the cart, the
                 // wishlist or the alerts, signing in or out, placing, confirming, paying for or cancelling an order,
@@ -64,7 +65,8 @@ class Security {
                         "/api/shop/complaints", "/api/shop/complaints/*/messages", "/api/shop/email/code",
                         "/api/shop/email", "/api/shop/email/remove", "/api/shop/account/delete/code",
                         "/api/shop/account/delete", "/api/shop/page-error", "/api/shop/reviews/*",
-                        "/api/shop/reviews/*/photos", "/api/shop/reviews/*/photos/*", "/api/shop/price-alerts/*"))
+                        "/api/shop/reviews/*/photos", "/api/shop/reviews/*/photos/*", "/api/shop/price-alerts/*",
+                        "/api/shop/wishlist-share"))
                 .headers(h -> h.contentSecurityPolicy(c -> c.policyDirectives("default-src 'none'; frame-ancestors 'none'")))
                 .requestCache(c -> c.disable())
                 .build();

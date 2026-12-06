@@ -14,9 +14,9 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | 5 | Get ready | 6 of 9 | 66 % | 7 | in work |
 | 6 | Launch small, cash on delivery only | 0 of 3 | 0 % | 2 | not started |
 | 7 | Online payment | 4 of 4 | 100 % | 1 | built, waits for you |
-| 8 | Grow | 3 of 8 | 37 % | 0 | in work |
+| 8 | Grow | 4 of 8 | 50 % | 0 | in work |
 | 9 | Other sellers | 0 of 5 | 0 % | 1 | not started |
-|  | **Whole project** | 73 of 90 | **81 %** | 19 |  |
+|  | **Whole project** | 74 of 90 | **82 %** | 19 |  |
 <!-- table:end -->
 
 ## Phase 0: Design and foundation
@@ -148,7 +148,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 - [x] Reviews from real buyers only
 - [ ] Coupons with clear rules
 - [x] Price alerts
-- [ ] A wishlist that can be shared
+- [x] A wishlist that can be shared
 - [ ] Recommendations that say why
 - [ ] More languages, Hindi first
 - [ ] Meaning-based search
