@@ -123,7 +123,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 - [ ] **(you)** Sign-up with an email-sending service
 - [ ] **(you)** Courier contract signed
 - [ ] **(you)** Answers of the accountant and the lawyer (the lawyer's questions are marked "To check with the lawyer" in docs/personal-data.md and docs/if-data-leaks.md)
-- [ ] **(you)** A grievance officer (the person who answers complaints; the law asks for the name and contacts on the website)
+- [ ] **(you)** A grievance officer (the person who answers complaints; the law asks for the name and contacts on the website): you, the founder, as "Founder & Grievance Officer"; your name and the support phone go into the admin settings when the support SIM exists
 - [ ] **(you)** Domain name (the shop's web address; emails are sent from it): picked on 5 December 2026, still to buy, best soon
 - [ ] **(you)** A Backblaze B2 account for the backups away from the server (your pick), and a backup key for each owner (see docs/backups.md)
 
