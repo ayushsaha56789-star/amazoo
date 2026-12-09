@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { ADMIN, asSampleOwner } from './admin';
-import { addMug, newNumber, order, putInCart, restock, yours } from './buying';
+import { addMug, cartTab, newNumber, order, putInCart, restock, yours } from './buying';
 import { bigEnoughToPress, expect, fitsTheScreen, heading, open, test, usableByEverybody } from './test';
 
 /** Usable with a screen reader and by touch, and nothing sticks out of a small screen. */
@@ -186,5 +186,28 @@ test.describe('coupons', () => {
         if (mug !== undefined) await restock(browser, mug);
       }
     }
+  });
+
+  test('a code typed in the cart drawer is sent too, with "Apply" and with Enter', async ({ page }) => {
+    await addMug(page);
+    await cartTab(page).click();
+    const cart = page.getByRole('dialog', { name: 'Cart' });
+    await cart.getByRole('button', { name: 'Have a coupon code?' }).click();
+    const typed = cart.getByRole('textbox', { name: 'Coupon code' });
+    await expect(typed).toBeFocused();
+
+    // a tap in the drawer is not taken for a tap beside it, which would cancel it: "Apply" asks the shop
+    const wrong = newCode();
+    await typed.fill(wrong);
+    await cart.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(cart.getByText(`There is no coupon ${wrong}. Please check the letters.`)).toBeVisible();
+    await expect(typed).toBeFocused();
+
+    // Enter sends the box too; an empty one is answered at once, without asking the shop
+    await typed.fill('');
+    await typed.press('Enter');
+    await expect(cart.getByText('Type the code of your coupon.')).toBeVisible();
+    await expect(typed).toBeFocused();
+    await expect(cart).toBeVisible();
   });
 });

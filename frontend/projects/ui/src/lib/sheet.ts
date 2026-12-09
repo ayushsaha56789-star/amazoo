@@ -8,7 +8,7 @@ import { MessageBar } from './messages';
   selector: 'ui-sheet',
   imports: [Icon, MessageBar],
   template: `
-    <dialog #panel [attr.aria-label]="name()" (click)="$event.target === panel && close()" (close)="showing.set(false); closed.emit()">
+    <dialog #panel [attr.aria-label]="name()" (click)="beside($event)" (close)="showing.set(false); closed.emit()">
       <div class="top">
         <h2 class="h">{{ name() }}</h2>
         <button class="ib" type="button" aria-label="Close" (click)="close()"><ui-icon name="close" /></button>
@@ -128,5 +128,14 @@ export class Sheet {
     // the messages leave the sheet at once, not when it is gone: from here on the page shows them, and only the page
     this.showing.set(false);
     this.panel().nativeElement.close();
+  }
+
+  /**
+   * A tap beside the sheet, on the dim page, closes it; a tap in it is left to what was tapped. It gives back nothing
+   * on purpose: when a handler in a template gives back false, Angular cancels the tap, and then the button of a form
+   * in the sheet, such as "Apply" of the coupon in the cart, would send nothing.
+   */
+  protected beside(event: MouseEvent): void {
+    if (event.target === this.panel().nativeElement) this.close();
   }
 }
