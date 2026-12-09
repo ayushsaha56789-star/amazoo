@@ -180,10 +180,15 @@ export class Home {
     return this.router.serializeUrl(this.router.createUrlTree([this.place()], { queryParams: address(next) }));
   }
 
-  protected tap(event: MouseEvent, next: Asked): boolean {
-    const ours = takes(event);
-    if (ours) this.go(next);
-    return ours;
+  /**
+   * A tap on a link of this page, with the search it leads to, and the example it is, if it is one. With a key held
+   * down it is the browser's, which opens the link in a new tab or window. It gives back nothing on purpose: when a
+   * handler in a template gives back false, Angular cancels the tap, and then that tab would never open.
+   */
+  protected tap(event: MouseEvent, next: Asked, example?: string): void {
+    if (!takes(event)) return;
+    this.go(next);
+    if (example !== undefined) this.finish(example);
   }
 
   /** Other goods on this page. Only the first step of a search is a step back, so "Back" does not go letter by letter. */

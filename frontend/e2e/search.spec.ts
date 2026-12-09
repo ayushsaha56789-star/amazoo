@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { expect, heading, open, seenMoving, test, watchMovement } from './test';
 
@@ -131,6 +131,32 @@ test.describe('normal words', () => {
     // the answer is on the screen, not below it
     await expect.poll(async () => (await box(page).boundingBox())?.y ?? 999).toBeLessThan(90);
     await expect(page.locator(cards).first()).toBeInViewport({ ratio: 0.8 });
+  });
+
+  test('stay on the page when one of their links opens in a new tab, with a key held down', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'a phone has no key to hold down');
+    // Ctrl, or ⌘ on a Mac: the browser opens the link in a tab of its own, and nothing happens here
+    const inTab = async (link: Locator): Promise<void> => {
+      const href = await link.evaluate((a) => (a as HTMLAnchorElement).href);
+      const [tab] = await Promise.all([
+        page.context().waitForEvent('page'),
+        link.click({ modifiers: ['ControlOrMeta'] }),
+      ]);
+      await expect(tab).toHaveURL(href);
+      await tab.close();
+    };
+    await open(page, '/?q=stel+bottle');
+    await inTab(page.getByRole('link', { name: 'Keep my spelling' }));
+    await inTab(remove(page, 'Steel'));
+    await expect(page).toHaveURL('/?q=stel%20bottle');
+    await expect(chips(page)).toHaveText(['Steel', 'Bottle']);
+    await open(page, '/');
+    await inTab(page.getByRole('group', { name: 'Examples' }).getByRole('link').first());
+    await expect(page).toHaveURL('/');
+    await expect(box(page)).toHaveValue('');
   });
 
   test('that were typed before the page was ready are not lost', async ({ page }) => {

@@ -110,6 +110,10 @@ test('a buyer reviews what came, the shop reads it first, shows it, answers it, 
     await expect(page.getByRole('status').filter({ hasText: 'Waiting to be read' })).toBeVisible();
     await expect(heading(page)).toHaveText('Your review');
 
+    // with a photo of what came
+    await page.getByLabel('Add photos').setInputFiles('../backend/src/main/resources/sample/media/mug-blue.webp');
+    await expect(bar(page)).toContainText('The photo was added. We read it before it shows.');
+
     // nobody else reads it yet
     await open(page, MUG_PAGE);
     const reviews = page.getByRole('region', { name: 'Reviews from buyers' });
@@ -136,6 +140,19 @@ test('a buyer reviews what came, the shop reads it first, shows it, answers it, 
     await expect(card).toContainText('Bought here');
     await expect(card).toContainText('Meera');
     await expect(card).toContainText('Keeps the chai hot.');
+
+    // its photo opens over the page: a tap on the photo is left to the photo, and a tap beside it closes it
+    await card.getByRole('button', { name: 'Photo 1 of 1 by Meera' }).click();
+    const viewer = page.getByRole('dialog', { name: 'Photo' });
+    await expect(viewer).toBeVisible();
+    await page.evaluate(() =>
+      document.addEventListener('click', (e) => (document.body.dataset['cancelled'] = String(e.defaultPrevented))),
+    );
+    await viewer.locator('ui-photo').click();
+    await expect(page.locator('body')).toHaveAttribute('data-cancelled', 'false');
+    await expect(viewer).toBeVisible();
+    await page.mouse.click(4, 4);
+    await expect(viewer).toBeHidden();
 
     // the shop answers under it
     await review.getByText('Answer under the review').click();

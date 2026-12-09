@@ -151,7 +151,7 @@ import { T } from '../words/t';
       }
     </section>
 
-    <dialog #viewer class="viewer" [attr.aria-label]="'Photo' | t" (click)="$event.target === viewer && viewer.close()">
+    <dialog #viewer class="viewer" [attr.aria-label]="'Photo' | t" (click)="beside($event)">
       @if (looking(); as p) {
         <ui-photo [picture]="p" sizes="(max-width: 900px) 100vw, 900px" [style.aspect-ratio]="p.width / p.height" />
       }
@@ -430,5 +430,14 @@ export class ProductReviews {
   protected look(photo: Picture): void {
     this.looking.set(photo);
     this.viewer().nativeElement.showModal();
+  }
+
+  /**
+   * A tap beside the photo, on the dim page, closes it; a tap on it is left to what was tapped. It gives back nothing
+   * on purpose: when a handler in a template gives back false, Angular cancels the tap.
+   */
+  protected beside(event: MouseEvent): void {
+    const viewer = this.viewer().nativeElement;
+    if (event.target === viewer) viewer.close();
   }
 }

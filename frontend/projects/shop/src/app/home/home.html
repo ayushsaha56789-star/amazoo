@@ -22,7 +22,7 @@
       <div class="chips ex" role="group" [attr.aria-label]="'Examples' | t">
         @for (e of examples(); track e) {
           @let words = example(e);
-          <a class="chip" [href]="href(words)" (click)="tap($event, words) && finish(e)">{{ e }}</a>
+          <a class="chip" [href]="href(words)" (click)="tap($event, words, e)">{{ e }}</a>
         }
       </div>
     }
