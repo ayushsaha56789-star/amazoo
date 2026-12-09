@@ -6,7 +6,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 <!-- table:start -->
 | Phase | What | Built | Share | Waits for you | State |
 | --- | --- | --- | --- | --- | --- |
-| 0 | Design and foundation | 13 of 14 | 92 % | 2 | in work |
+| 0 | Design and foundation | 13 of 14 | 92 % | 1 | in work |
 | 1 | Browse and search | 17 of 17 | 100 % | 2 | built, waits for you |
 | 2 | Cart, wishlist, account | 11 of 11 | 100 % | 1 | built, waits for you |
 | 3 | Checkout with cash on delivery | 9 of 9 | 100 % | 0 | finished |
@@ -16,7 +16,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | 7 | Online payment | 4 of 4 | 100 % | 1 | built, waits for you |
 | 8 | Grow | 8 of 8 | 100 % | 0 | finished |
 | 9 | Other sellers | 0 of 5 | 0 % | 1 | not started |
-|  | **Whole project** | 78 of 90 | **86 %** | 18 |  |
+|  | **Whole project** | 78 of 90 | **86 %** | 17 |  |
 <!-- table:end -->
 
 ## Phase 0: Design and foundation
@@ -38,7 +38,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 - [x] **(you)** Let the GitHub login of this laptop write to the repository
 - [ ] **(you)** A small server for the private test website
 - [x] **(you)** Check whether the name may be used: no live trademark called Amazoo on the official search of India (9 December 2026)
-- [ ] **(you)** First list of products
+- [x] **(you)** First list of products (9 December 2026)
 
 ## Phase 1: Browse and search
 
