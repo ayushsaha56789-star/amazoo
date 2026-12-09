@@ -56,6 +56,9 @@ website. It uses nothing of shoppers: not personal data.
 
 Businesses that apply on the shop's page "Sell on Amazoo": see [sellers.md](sellers.md).
 
+An approved seller sees the orders that hold their things, with only those things, and nothing of the shopper who
+placed them: no name, phone number or address.
+
 | What | Where | Why | How long |
 | --- | --- | --- | --- |
 | The application: the name shoppers see, the business, who we talk to, the mobile number and email address of the shop account, PAN, GSTIN, the pickup address, the name on the bank account, IFSC | `seller_application` | Deciding, picking up the parcels, paying the seller | Waiting or refused: until the shop account is deleted. Approved or stopped: while the shop works with the seller, and after it for what the law asks (**to check with the lawyer**) |

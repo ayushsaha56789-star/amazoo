@@ -4483,6 +4483,88 @@
         "required" : [ "active", "link", "waiting" ],
         "type" : "object"
       },
+      "SellerOrderLine" : {
+        "properties" : {
+          "colour" : {
+            "type" : "string"
+          },
+          "each" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "sum" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "colour", "each", "name", "quantity", "size", "sku", "sum" ],
+        "type" : "object"
+      },
+      "SellerOrderList" : {
+        "properties" : {
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pages" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "rows" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SellerOrderRow"
+            },
+            "type" : "array"
+          },
+          "total" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "page", "pages", "rows", "total" ],
+        "type" : "object"
+      },
+      "SellerOrderRow" : {
+        "properties" : {
+          "arrivesOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "confirmedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SellerOrderLine"
+            },
+            "type" : "array"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "RETURNING", "BACK", "CANCELLED", "LAPSED" ],
+            "type" : "string"
+          },
+          "sum" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "arrivesOn", "confirmedAt", "lines", "number", "status", "sum" ],
+        "type" : "object"
+      },
       "SellerReason" : {
         "properties" : {
           "reason" : {
@@ -8924,6 +9006,34 @@
           }
         },
         "tags" : [ "seller-controller" ]
+      }
+    },
+    "/api/seller/orders" : {
+      "get" : {
+        "operationId" : "sellerOrders",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "default" : 1,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SellerOrderList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-panel-controller" ]
       }
     },
     "/api/seller/prices/{variant}" : {

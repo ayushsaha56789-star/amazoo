@@ -33,7 +33,8 @@ export const routes: Routes = [
         loadComponent: () => import('./account/account-page').then((m) => m.AccountPage),
       },
       {
-        // a seller's own page, and their own products, prices and stock on the same pages as the shop's staff use
+        // a seller's own page, their own products, prices and stock on the same pages as the shop's staff use, and the
+        // orders that hold their things
         path: 'seller',
         canActivate: [sellers],
         providers: [{ provide: PANEL, useValue: SELLER_PANEL }],
@@ -52,6 +53,11 @@ export const routes: Routes = [
             path: 'stock',
             title: 'Your stock and prices · Admin',
             loadComponent: () => import('./stock/stock-page').then((m) => m.StockPage),
+          },
+          {
+            path: 'orders',
+            title: 'Your orders · Admin',
+            loadComponent: () => import('./seller/seller-orders-page').then((m) => m.SellerOrdersPage),
           },
         ],
       },

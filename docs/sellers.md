@@ -2,7 +2,8 @@
 
 Other businesses may sell on the shop. They apply on the shop's page **Sell on Amazoo** (`/sell`). The owner reads each
 application on the admin website, on the page **Sellers**, and approves or refuses it. An approved seller then adds
-their own products on the admin website, under **Your products**, and sets their prices and stock.
+their own products on the admin website, under **Your products**, sets their prices and stock, and sees the orders
+that hold their things under **Your orders**.
 
 ## Who does what
 
@@ -11,8 +12,8 @@ their own products on the admin website, under **Your products**, and sets their
 - **The owner** reads the applications, and approves, refuses or stops. Only owners see the Sellers page. The other
   staff do not.
 - **An approved seller** signs in on the admin website, with a password and the phone app for codes, as the staff do.
-  They see only **Your seller account**, **Your products**, **Stock and prices** and their account page, nothing of the
-  shop's work.
+  They see only **Your seller account**, **Your products**, **Stock and prices**, **Your orders** and their account
+  page, nothing of the shop's work.
 - Every step goes into the log, with who did it.
 
 ## The form
@@ -72,6 +73,17 @@ of the business and the state are the same.
 - The owner and the staff see every product, with **Sold by** and the seller's name, and can show one seller's products
   only with the Seller box on the Products page. The shop's own products sell as before.
 - Every change a seller makes goes into the log, under their name, as the staff's changes do.
+
+## A seller's orders
+
+- **Your orders** lists the orders that hold the seller's things, newest first, 50 to a page. An order shows up once
+  it is confirmed: one still waiting for its code, or one that lapsed, does not.
+- Each order shows its number, how far it is (To pack, Packed, With the courier, and so on), when it was confirmed, the
+  day the shopper was promised, and **only the seller's own things** in it: name, colour, size, SKU, how many, the
+  price each and what they come to. Things of the shop or of other sellers in the same order stay hidden.
+- It shows **nothing of who placed the order**: no name, phone number or address. The shop keeps those to itself.
+- The page only shows. The shop packs and sends the parcels as before: one order is one parcel today, and a seller
+  sending their own parcels waits for the courier company the owner picks later.
 
 ## In the database
 

@@ -1093,6 +1093,66 @@ public class Orders {
         return counts;
     }
 
+    /** A seller's own things in one order, as they were when it was placed: what to have ready for it. */
+    public record SellerLine(String sku, String name, String colour, String size, int quantity, BigDecimal price) {}
+
+    /**
+     * A confirmed order that holds things of a seller, with those things only: nothing of who placed it, nor of the
+     * other things in it.
+     */
+    public record SellerOrder(long number, Status status, Instant confirmedAt, LocalDate arrivesOn,
+            List<SellerLine> lines) {
+
+        /** As a shopper reads it out: 123-456-789. */
+        public String shown() {
+            return Orders.shown(number);
+        }
+    }
+
+    /** One page of a seller's orders, and how many there are in all. */
+    public record SellerOrders(List<SellerOrder> orders, int total) {}
+
+    /** One page of the confirmed orders that hold things of this seller, newest first. */
+    public SellerOrders ofSeller(long seller, int offset, int limit) {
+        var where = """
+                from orders o
+                where o.confirmed_at is not null
+                  and exists (select 1 from order_item i
+                              join product_variant v on v.id = i.variant_id
+                              join product p on p.id = v.product_id
+                              where i.order_id = o.id and p.seller_id = :seller)
+                """;
+        int total = jdbc.sql("select count(*) " + where).param("seller", seller).query(Integer.class).single();
+        record Found(long id, long number, Status status, Instant confirmedAt, LocalDate arrivesOn) {}
+        var found = jdbc.sql("select o.id, o.number, o.status, o.confirmed_at, o.arrives_on " + where
+                        + " order by o.confirmed_at desc, o.id desc offset :offset limit :limit")
+                .param("seller", seller).param("offset", offset).param("limit", limit)
+                .query((rs, n) -> new Found(rs.getLong("id"), rs.getLong("number"), status(rs.getString("status")),
+                        rs.getTimestamp("confirmed_at").toInstant(), rs.getObject("arrives_on", LocalDate.class)))
+                .list();
+        if (found.isEmpty()) {
+            return new SellerOrders(List.of(), total);
+        }
+        var lines = new HashMap<Long, List<SellerLine>>();
+        jdbc.sql("""
+                select i.order_id, i.sku, i.name, i.colour, i.size, i.quantity, i.price
+                from order_item i
+                join product_variant v on v.id = i.variant_id
+                join product p on p.id = v.product_id
+                where i.order_id in (:ids) and p.seller_id = :seller
+                order by i.order_id, i.position
+                """)
+                .param("ids", found.stream().map(Found::id).toList()).param("seller", seller)
+                .query(rs -> {
+                    lines.computeIfAbsent(rs.getLong("order_id"), k -> new ArrayList<>())
+                            .add(new SellerLine(rs.getString("sku"), rs.getString("name"), rs.getString("colour"),
+                                    rs.getString("size"), rs.getInt("quantity"), rs.getBigDecimal("price")));
+                });
+        var orders = found.stream().map(f -> new SellerOrder(f.number(), f.status(), f.confirmedAt(), f.arrivesOn(),
+                List.copyOf(lines.getOrDefault(f.id(), List.of())))).toList();
+        return new SellerOrders(orders, total);
+    }
+
     /** Orders that waited longer than 15 minutes lapse, and what they held can be bought again. Says how many. */
     @Transactional
     public int lapse() {

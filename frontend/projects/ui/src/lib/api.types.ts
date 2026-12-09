@@ -1348,6 +1348,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/seller/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sellerOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/seller/prices/{variant}": {
         parameters: {
             query?: never;
@@ -4187,6 +4203,36 @@ export interface components {
             link: boolean;
             waiting: boolean;
         };
+        SellerOrderLine: {
+            colour: string;
+            each: string;
+            name: string;
+            /** Format: int32 */
+            quantity: number;
+            size: string;
+            sku: string;
+            sum: string;
+        };
+        SellerOrderList: {
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pages: number;
+            rows: components["schemas"]["SellerOrderRow"][];
+            /** Format: int32 */
+            total: number;
+        };
+        SellerOrderRow: {
+            /** Format: date */
+            arrivesOn: string;
+            /** Format: date-time */
+            confirmedAt: string;
+            lines: components["schemas"]["SellerOrderLine"][];
+            number: string;
+            /** @enum {string} */
+            status: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "RETURNING" | "BACK" | "CANCELLED" | "LAPSED";
+            sum: string;
+        };
         SellerReason: {
             reason?: string;
         };
@@ -4779,6 +4825,9 @@ export type SellerChoice = components['schemas']['SellerChoice'];
 export type SellerFile = components['schemas']['SellerFile'];
 export type SellerList = components['schemas']['SellerList'];
 export type SellerLogin = components['schemas']['SellerLogin'];
+export type SellerOrderLine = components['schemas']['SellerOrderLine'];
+export type SellerOrderList = components['schemas']['SellerOrderList'];
+export type SellerOrderRow = components['schemas']['SellerOrderRow'];
 export type SellerReason = components['schemas']['SellerReason'];
 export type SellerRow = components['schemas']['SellerRow'];
 export type SellerSignUp = components['schemas']['SellerSignUp'];
@@ -7303,6 +7352,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SellerAccount"];
+                };
+            };
+        };
+    };
+    sellerOrders: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SellerOrderList"];
                 };
             };
         };

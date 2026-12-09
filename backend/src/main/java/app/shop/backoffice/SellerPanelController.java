@@ -1,7 +1,11 @@
 package app.shop.backoffice;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 
 import app.shop.backoffice.Forms.DepartmentRow;
 import app.shop.backoffice.Forms.PhotoText;
@@ -17,6 +21,7 @@ import app.shop.backoffice.Forms.StockText;
 import app.shop.backoffice.Forms.Variants;
 import app.shop.backoffice.Forms.VideoText;
 import app.shop.media.MediaStore;
+import app.shop.orders.Orders;
 import app.shop.platform.NotFound;
 import app.shop.sellers.Sellers;
 import app.shop.sellers.Sellers.SellerStatus;
@@ -43,27 +48,44 @@ import org.springframework.web.multipart.MultipartFile;
  * A seller's own products, with their sizes, photos, videos, prices and stock, on the admin website. The same work as
  * the shop's own staff do, with the same checks, but only on the seller's own products: any other product is "not
  * found", so its number tells nothing. A seller picks from the shop's departments and never adds one; what goes well
- * with a product, the search words, coupons and the shop's settings stay the shop's work.
+ * with a product, the search words, coupons and the shop's settings stay the shop's work. A seller sees the orders that
+ * hold their things, with those things only, and nothing of who placed them.
  */
 @RestController
 @RequestMapping("/api/seller")
 class SellerPanelController {
 
     static final String NO_SELLER = "This account sells nothing on the shop now.";
+    static final int ORDERS_PAGE = 50;
+
+    /** One of the seller's things in an order: how many, and what they cost then. */
+    record SellerOrderLine(String sku, String name, String colour, String size, int quantity, String each,
+            String sum) {}
+
+    /**
+     * An order that holds things of the seller: its number, how far it is, when it was confirmed, the day the shopper
+     * was promised, and the seller's things in it with what they come to. Nothing of who placed it.
+     */
+    record SellerOrderRow(String number, Orders.Status status, Instant confirmedAt, LocalDate arrivesOn,
+            List<SellerOrderLine> lines, String sum) {}
+
+    record SellerOrderList(List<SellerOrderRow> rows, int total, int page, int pages) {}
 
     private final ProductDesk products;
     private final StockDesk stock;
     private final DepartmentDesk departments;
     private final MediaStore media;
     private final Sellers sellers;
+    private final Orders orders;
 
     SellerPanelController(ProductDesk products, StockDesk stock, DepartmentDesk departments, MediaStore media,
-            Sellers sellers) {
+            Sellers sellers, Orders orders) {
         this.products = products;
         this.stock = stock;
         this.departments = departments;
         this.media = media;
         this.sellers = sellers;
+        this.orders = orders;
     }
 
     /** The seller of the account, when it is approved and not stopped. */
@@ -209,5 +231,27 @@ class SellerPanelController {
     StockRow changePrice(@AuthenticationPrincipal Person person, @PathVariable long variant,
             @Valid @RequestBody PriceText text) {
         return stock.price(scope(person), variant, text.price());
+    }
+
+    /** The orders that hold the seller's things, newest first, with those things only. */
+    @Operation(operationId = "sellerOrders")
+    @GetMapping("/orders")
+    SellerOrderList orders(@AuthenticationPrincipal Person person, @RequestParam(defaultValue = "1") int page) {
+        var scope = scope(person);
+        int at = Math.max(1, page);
+        var found = orders.ofSeller(Objects.requireNonNull(scope.seller()), (at - 1) * ORDERS_PAGE, ORDERS_PAGE);
+        var rows = found.orders().stream().map(o -> {
+            var lines = o.lines().stream().map(l -> new SellerOrderLine(l.sku(), l.name(), l.colour(), l.size(),
+                    l.quantity(), Phrases.rupees(l.price()), Phrases.rupees(sum(l)))).toList();
+            var sum = o.lines().stream().map(SellerPanelController::sum).reduce(BigDecimal.ZERO, BigDecimal::add);
+            return new SellerOrderRow(o.shown(), o.status(), o.confirmedAt(), o.arrivesOn(), lines,
+                    Phrases.rupees(sum));
+        }).toList();
+        int pages = Math.max(1, (found.total() + ORDERS_PAGE - 1) / ORDERS_PAGE);
+        return new SellerOrderList(rows, found.total(), at, pages);
+    }
+
+    private static BigDecimal sum(Orders.SellerLine line) {
+        return line.price().multiply(BigDecimal.valueOf(line.quantity()));
     }
 }

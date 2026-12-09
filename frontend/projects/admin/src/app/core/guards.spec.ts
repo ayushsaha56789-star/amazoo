@@ -23,6 +23,7 @@ describe('where a seller may go', () => {
     ['/seller/products', true],
     ['/seller/products/12', true],
     ['/seller/stock?q=pot', true],
+    ['/seller/orders?page=2', true],
     ['/account', true],
     ['/account?step=phone', true],
     ['/', false],

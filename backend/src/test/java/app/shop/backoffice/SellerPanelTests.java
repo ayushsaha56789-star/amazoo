@@ -25,6 +25,7 @@ import app.shop.backoffice.Forms.StockText;
 import app.shop.backoffice.Forms.TaxText;
 import app.shop.backoffice.Forms.VariantText;
 import app.shop.backoffice.Forms.Variants;
+import app.shop.orders.Orders;
 import app.shop.sellers.Checks;
 import app.shop.sellers.Sellers;
 import app.shop.staff.ActivityLog;
@@ -43,8 +44,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * An approved seller's own products, prices and stock on the admin website: what they may see and change, and when
- * their products are on sale. Every test is undone after it, the commission too.
+ * An approved seller's own products, prices, stock and orders on the admin website: what they may see and change, and
+ * when their products are on sale. Every test is undone after it, the commission too.
  */
 @ShopTest
 @Transactional
@@ -202,6 +203,73 @@ class SellerPanelTests {
         assertThat(form.get("notOnSale").asString()).isEqualTo("Its seller is stopped, so it is not on sale.");
         // and the seller has no panel any more
         assertThat(seller.send(GET, "/products", null).getResponse().getStatus()).isIn(401, 404);
+    }
+
+    @Test
+    void aSellerSeesTheOrdersThatHoldTheirThingsWithThoseThingsOnly() {
+        owner.put("/shop-details/commission", new CommissionText(new BigDecimal("3")));
+        long mine = variantOf(onSale("Zqs clay diya"));
+        long shops = variantOf("chai-mug-320-ml");
+        assertThat(seller.get("/orders").get("rows")).isEmpty();
+
+        // an order with the seller's diyas and the shop's mug; one still waiting for its code; one of the shop's only
+        long mixed = order("confirmed", Map.of(mine, 2, shops, 1));
+        order("waiting", Map.of(mine, 1));
+        order("confirmed", Map.of(shops, 3));
+
+        var list = seller.get("/orders");
+        assertThat(list.get("total").asInt()).isEqualTo(1);
+        var row = list.get("rows").get(0);
+        assertThat(row.get("number").asString()).isEqualTo(Orders.shown(mixed));
+        assertThat(row.get("status").asString()).isEqualTo("CONFIRMED");
+        assertThat(each(row.get("lines")).map(l -> l.get("name").asString())).containsExactly("Zqs clay diya");
+        assertThat(row.get("lines").get(0).get("quantity").asInt()).isEqualTo(2);
+        assertThat(row.get("lines").get(0).get("each").asString()).isEqualTo("₹1,099");
+        assertThat(row.get("sum").asString()).isEqualTo("₹2,198");
+        // nothing of who placed it, nor of the shop's mug next to the diyas
+        assertThat(list.toString()).doesNotContain("Asha", "9876543210", "Lake View", "560001", "Chai", "1,500");
+
+        // the shop's own addresses for orders stay closed to a seller
+        assertThat(seller.onAdmin().send(GET, "/orders", null)).hasStatus(HttpStatus.FORBIDDEN);
+    }
+
+    /** The first size of a product. */
+    private long variantOf(String slug) {
+        return jdbc.sql("select v.id from product_variant v join product p on p.id = v.product_id"
+                + " where p.slug = :slug order by v.id limit 1").param("slug", slug).query(Long.class).single();
+    }
+
+    /** An order of these sizes, how many of each, at ₹1,099 each, or ₹1,500 for the shop's mug; its number. */
+    private long order(String status, Map<Long, Integer> things) {
+        long number = 100_000_000 + ThreadLocalRandom.current().nextInt(899_999_999);
+        var prices = new java.util.HashMap<Long, BigDecimal>();
+        things.keySet().forEach(v -> prices.put(v, jdbc.sql("select p.slug from product_variant v"
+                + " join product p on p.id = v.product_id where v.id = :v").param("v", v).query(String.class).single()
+                .equals("chai-mug-320-ml") ? new BigDecimal("1500") : new BigDecimal("1099")));
+        var items = things.entrySet().stream()
+                .map(e -> prices.get(e.getKey()).multiply(BigDecimal.valueOf(e.getValue())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        long id = jdbc.sql("""
+                insert into orders (number, key, owner, phone, name, house, city, state, pin, items, delivery, total,
+                                    arrives_on, status, until, confirmed_at)
+                values (:number, gen_random_uuid(), gen_random_uuid(), '+919876543210', 'Asha Rao', 'Flat 12, Lake View',
+                        'Bengaluru', 'Karnataka', '560001', :items, 0, :items, current_date + 5, :status,
+                        now() + interval '15 minutes', case when :status = 'waiting' then null else now() end)
+                returning id
+                """).param("number", number).param("items", items).param("status", status).query(Long.class).single();
+        int position = 0;
+        for (var e : things.entrySet()) {
+            jdbc.sql("""
+                    insert into order_item (order_id, position, variant_id, slug, name, colour, size, sku, quantity, price,
+                                            return_days)
+                    select :order, :position, v.id, p.slug,
+                           case when p.slug = 'chai-mug-320-ml' then 'Chai mug' else 'Zqs clay diya' end,
+                           v.colour, v.size, v.sku, :quantity, :price, 7
+                    from product_variant v join product p on p.id = v.product_id where v.id = :variant
+                    """).param("order", id).param("position", position++).param("variant", e.getKey())
+                    .param("quantity", e.getValue()).param("price", prices.get(e.getKey())).update();
+        }
+        return number;
     }
 
     /** A product of the seller's, made and put on sale by the seller. */
