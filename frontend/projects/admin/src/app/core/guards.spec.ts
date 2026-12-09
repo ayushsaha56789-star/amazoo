@@ -20,6 +20,9 @@ describe('where to go after signing in', () => {
 describe('where a seller may go', () => {
   it.each([
     ['/seller', true],
+    ['/seller/products', true],
+    ['/seller/products/12', true],
+    ['/seller/stock?q=pot', true],
     ['/account', true],
     ['/account?step=phone', true],
     ['/', false],

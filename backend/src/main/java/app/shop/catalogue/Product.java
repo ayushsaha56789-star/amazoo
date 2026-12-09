@@ -6,10 +6,13 @@ import java.util.UUID;
 
 import org.jspecify.annotations.Nullable;
 
-/** A product as people know it. What it costs and how many are left belongs to its variants, in other modules. */
+/**
+ * A product as people know it. What it costs and how many are left belongs to its variants, in other modules. "seller"
+ * is the row of seller it belongs to, the shop's own or another seller's, and "sells" whether that seller may sell now.
+ */
 public record Product(long id, String slug, State state, int version, Category category, String name, String summary,
         List<String> facts, int dispatchDays, int returnDays, Label label, Tax tax, List<Variant> variants,
-        List<Photo> photos, List<Video> videos, List<Tag> tags) {
+        List<Photo> photos, List<Video> videos, List<Tag> tags, long seller, boolean sells) {
 
     public enum State { DRAFT, LIVE, STOPPED }
 
@@ -34,6 +37,14 @@ public record Product(long id, String slug, State state, int version, Category c
      * digits, and the GST rate in percent, none until it is given. Prices include the tax.
      */
     public record Tax(String hsn, @Nullable BigDecimal gstRate) {}
+
+    /**
+     * Whether shoppers may buy it now: put on sale, and its seller sells. A product of a seller who is stopped, or while
+     * the owner has not set the commission, stays "live" for its seller, but is not on sale.
+     */
+    public boolean onSale() {
+        return state == State.LIVE && sells;
+    }
 
     public List<Variant> activeVariants() {
         return variants.stream().filter(Variant::active).toList();

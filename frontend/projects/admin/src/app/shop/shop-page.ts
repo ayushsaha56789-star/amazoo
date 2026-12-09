@@ -1,19 +1,33 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { CareDetails, ShopDetails, ShopDetailsText } from 'ui';
+import type { CareDetails, Commission, CommissionText, ShopDetails, ShopDetailsText } from 'ui';
 import { Messages } from 'ui';
 
 import { Area } from '../catalogue/fields';
+import { mistake } from '../catalogue/words';
 import { count } from '../catalogue/words';
 import { Field, FormState } from '../core/forms';
 import { Server, why } from '../core/server';
 
 const API = '/api/admin/shop-details';
 
+/** What the server says too, so that a mistake reads the same wherever it is found. */
+export const PERCENT = 'Please write a percent above 0 and below 100, with at most 2 digits after the point.';
+
+/** A percent as people type it, with or without "%": nothing when the field is empty. Throws the mistake at the field. */
+export function readCommission(typed: string): number | undefined {
+  const plain = typed.replace(/[%\s]/g, '');
+  if (!plain) return undefined;
+  const percent = Number(plain);
+  if (!/^\d{1,2}(\.\d{1,2})?$/.test(plain) || percent <= 0) throw mistake('percent', PERCENT);
+  return percent;
+}
+
 /**
  * Who sells, as every invoice names them: the legal name, the address and the GSTIN as the GST certificate says them,
  * where parcels that cannot be delivered come back to, and how the invoice numbers start. Below, how shoppers reach a
- * person, as the help page of the shop shows it. Only the owner comes here.
+ * person, as the help page of the shop shows it. Last, what Amazoo keeps of what other sellers sell: until the owner
+ * writes it, nothing of theirs is on sale. Only the owner comes here.
  */
 @Component({
   selector: 'admin-shop-page',
@@ -174,6 +188,29 @@ const API = '/api/admin/shop-details';
           <div><button class="btn p" [disabled]="careForm.busy()">Save how shoppers reach a person</button></div>
         </form>
       }
+      @if (commission(); as k) {
+        <h2 class="h" id="commission-title">Commission</h2>
+        <p class="m intro">
+          What Amazoo keeps of the price of each thing another seller sells. Until it is written, nothing of other
+          sellers is on sale, and their products stay as drafts. Amazoo's own products are not touched by it.
+        </p>
+        <form class="form" novalidate aria-labelledby="commission-title" (submit)="saveCommission($event)">
+          <admin-field
+            label="Commission, in percent"
+            name="percent"
+            inputmode="decimal"
+            hint="A percent, with at most 2 digits after the point. Empty: nothing of other sellers is on sale."
+            [value]="k.percent === undefined || k.percent === null ? '' : '' + k.percent"
+            [maxlength]="6"
+            [plain]="true"
+            [error]="commissionForm.at('percent')"
+          />
+          @if (commissionForm.general(); as said) {
+            <p class="err" role="alert">{{ said }}</p>
+          }
+          <div><button class="btn p" [disabled]="commissionForm.busy()">Save the commission</button></div>
+        </form>
+      }
     </div>
   `,
   styles: `
@@ -193,6 +230,8 @@ export class ShopPage {
   protected readonly trouble = signal('');
   protected readonly form = new FormState();
   protected readonly careForm = new FormState();
+  protected readonly commission = signal<Commission | null>(null);
+  protected readonly commissionForm = new FormState();
 
   constructor() {
     void this.load();
@@ -234,14 +273,29 @@ export class ShopPage {
     if (done) this.messages.say('How shoppers reach a person is saved.');
   }
 
+  protected async saveCommission(event: Event): Promise<void> {
+    let said = '';
+    const done = await this.commissionForm.send(event, async (v) => {
+      const text: CommissionText = { percent: readCommission(v.text('percent')) };
+      const saved = await this.server.send<Commission>('PUT', `${API}/commission`, text);
+      this.commission.set(saved);
+      said = saved.percent
+        ? `The commission is ${saved.percent}%: other sellers' products may go on sale.`
+        : 'The commission is taken away: nothing of other sellers is on sale.';
+    });
+    if (done) this.messages.say(said);
+  }
+
   private async load(): Promise<void> {
     try {
-      const [details, care] = await Promise.all([
+      const [details, care, commission] = await Promise.all([
         this.server.get<ShopDetails>(API),
         this.server.get<CareDetails>(`${API}/help`),
+        this.server.get<Commission>(`${API}/commission`),
       ]);
       this.details.set(details);
       this.care.set(care);
+      this.commission.set(commission);
     } catch (e) {
       this.trouble.set(why(e));
     }

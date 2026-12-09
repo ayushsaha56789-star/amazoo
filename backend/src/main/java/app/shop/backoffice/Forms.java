@@ -28,10 +28,18 @@ final class Forms {
     record Image(UUID id, String alt, String tone, int width, int height, List<Integer> widths) {}
 
     /** One line of the product list. "missing" says what it still needs before it can go on sale. */
+    /**
+     * "seller" is the name shoppers see of whom it belongs to, the shop's own or another seller. "notOnSale" says why a
+     * product put on sale is not on sale all the same: its seller is stopped, or the commission is not set yet.
+     */
     record ProductRow(long id, String name, String department, String state, @Nullable Image photo, int sizes,
-            @Nullable BigDecimal priceFrom, int left, boolean fewLeft, List<String> missing) {}
+            @Nullable BigDecimal priceFrom, int left, boolean fewLeft, List<String> missing, String seller,
+            @Nullable String notOnSale) {}
 
-    record ProductList(List<ProductRow> rows, int total, int page, int pages) {}
+    /** "sellers" to keep the products of one, when the shop has other sellers; none on a seller's own pages. */
+    record ProductList(List<ProductRow> rows, int total, int page, int pages, List<SellerChoice> sellers) {}
+
+    record SellerChoice(long id, String name) {}
 
     record TagText(
             @NotNull @Pattern(regexp = "use|person|material|occasion|word", message = "Choose what this tag says.") String kind,
@@ -86,7 +94,8 @@ final class Forms {
 
     /** A product as the admin website shows it. "canFilm" says whether this server can take videos. */
     record ProductForm(long id, String slug, String state, ProductText text, List<VariantRow> variants,
-            List<PhotoRow> photos, List<VideoRow> videos, List<String> missing, boolean canFilm) {}
+            List<PhotoRow> photos, List<VideoRow> videos, List<String> missing, boolean canFilm, String seller,
+            @Nullable String notOnSale) {}
 
     /** An id of 0 is a new one. The price and stock of a size are kept, also when its name changes. */
     record VariantText(
@@ -178,6 +187,16 @@ final class Forms {
             @NotNull @Size(max = 30, message = "A GSTIN has 15 letters and digits.") String gstin,
             @NotNull @Size(max = 300, message = "At most 300 letters.") String returnAddress,
             @NotNull @Size(max = 10, message = "Please write 1 to 3 capital letters or digits, such as AZ.") String invoicePrefix) {}
+
+    /**
+     * What Amazoo keeps of the price of a thing another seller sells, in percent, or null while the owner has not set
+     * it: until then nothing of another seller is on sale.
+     */
+    record Commission(@Nullable BigDecimal percent) {}
+
+    record CommissionText(
+            @Nullable @Positive(message = ShopDetailsDesk.PERCENT) @DecimalMax(value = "99.99", message = ShopDetailsDesk.PERCENT)
+            @Digits(integer = 2, fraction = 2, message = ShopDetailsDesk.PERCENT) BigDecimal percent) {}
 
     /**
      * How shoppers reach a person, as the help page shows it: customer care, and the grievance officer that the

@@ -1,21 +1,29 @@
 package app.shop.backoffice;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.PUT;
+
+import java.math.BigDecimal;
+import java.util.List;
 
 import app.shop.ShopTest;
 import app.shop.backoffice.Forms.CareDetails;
+import app.shop.backoffice.Forms.CommissionText;
 import app.shop.backoffice.Forms.ShopDetailsText;
 import app.shop.settings.Settings;
 import app.shop.staff.ActivityLog;
 import app.shop.staff.ActivityLog.Change;
+import app.shop.staff.Role;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -118,6 +126,51 @@ class ShopDetailsTests {
         // without a GSTIN the invoices name the shop, so nothing else is needed
         var plain = owner.put("/shop-details", details("", "", "", "AZ"));
         assertThat(plain.get("gstin").asString()).isEmpty();
+    }
+
+    @Test
+    void theCommissionIsNotSetUntilTheOwnerSetsItAndOnlyTheOwnerMay() {
+        // the shop starts without one: no figure comes with it, so nothing of other sellers is on sale
+        assertThat(none(owner.get("/shop-details/commission"))).isTrue();
+        assertThat(settings.commission()).isEmpty();
+
+        // a made-up percent, for this test only
+        var saved = owner.put("/shop-details/commission", new CommissionText(new BigDecimal("7.50")));
+        assertThat(saved.get("percent").decimalValue()).isEqualByComparingTo("7.5");
+        assertThat(settings.commission()).get().isEqualTo(new BigDecimal("7.5"));
+        assertThat(log.read(null, "shop", 0L, null)).first().satisfies(e -> {
+            assertThat(e.sentence()).isEqualTo("Set the commission of other sellers.");
+            assertThat(e.changes()).containsExactly(new Change("Commission", "", "7.5%"));
+        });
+
+        // the same again writes nothing
+        int entries = log.read(null, "shop", 0L, null).size();
+        owner.put("/shop-details/commission", new CommissionText(new BigDecimal("7.5")));
+        assertThat(log.read(null, "shop", 0L, null)).hasSize(entries);
+
+        // taken away, it is not set again
+        assertThat(none(owner.put("/shop-details/commission", new CommissionText(null)))).isTrue();
+        assertThat(settings.commission()).isEmpty();
+        assertThat(log.read(null, "shop", 0L, null)).first().satisfies(e -> {
+            assertThat(e.sentence()).isEqualTo("Took the commission away: nothing of other sellers is on sale.");
+            assertThat(e.changes()).containsExactly(new Change("Commission", "7.5%", ""));
+        });
+
+        for (var wrong : List.of("0", "-1", "100", "7.555", "250")) {
+            assertThat(owner.refused(PUT, "/shop-details/commission", new CommissionText(new BigDecimal(wrong)), "percent"))
+                    .as(wrong).isEqualTo(ShopDetailsDesk.PERCENT);
+        }
+
+        // only the owner sees it and sets it
+        var prices = owner.with(Role.PRICES, Role.PRODUCTS, Role.MONEY);
+        assertThat(prices.send(GET, "/shop-details/commission", null)).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(prices.send(PUT, "/shop-details/commission", new CommissionText(BigDecimal.ONE)))
+                .hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(settings.commission()).isEmpty();
+    }
+
+    private static boolean none(JsonNode commission) {
+        return commission.path("percent").isNull() || commission.path("percent").isMissingNode();
     }
 
     static CareDetails care(String officerName, String officerDesignation, String officerPhone, String officerEmail) {

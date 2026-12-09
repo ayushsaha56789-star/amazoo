@@ -261,6 +261,6 @@ public class Alerts {
 
     /** A variant without a price cannot be sold, as in the shop. */
     static boolean onSale(Product product, Product.Variant kind, boolean priced) {
-        return product.state() == Product.State.LIVE && kind.active() && priced;
+        return product.onSale() && kind.active() && priced;
     }
 }

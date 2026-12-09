@@ -1,6 +1,8 @@
 package app.shop.backoffice;
 
 import app.shop.backoffice.Forms.CareDetails;
+import app.shop.backoffice.Forms.Commission;
+import app.shop.backoffice.Forms.CommissionText;
 import app.shop.backoffice.Forms.ShopDetails;
 import app.shop.backoffice.Forms.ShopDetailsText;
 import app.shop.backoffice.Forms.TextRegistrationText;
@@ -47,6 +49,17 @@ class ShopDetailsController {
     @PutMapping("/help")
     CareDetails changeCare(@Valid @RequestBody CareDetails text) {
         return desk.changeCare(text);
+    }
+
+    /** What Amazoo keeps of the price of a thing another seller sells, in percent; none until the owner sets it. */
+    @GetMapping("/commission")
+    Commission commission() {
+        return desk.commission();
+    }
+
+    @PutMapping("/commission")
+    Commission changeCommission(@Valid @RequestBody CommissionText text) {
+        return desk.changeCommission(text);
     }
 
     /**

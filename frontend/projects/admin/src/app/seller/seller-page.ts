@@ -26,6 +26,13 @@ import { when } from '../core/time';
             Your seller account is stopped.
           }
         </p>
+        @if (s.status === 'APPROVED') {
+          <p>
+            Add your products, with their sizes, photos and videos, and set their prices and stock:
+            <a class="lk" routerLink="/seller/products">Your products</a>,
+            <a class="lk" routerLink="/seller/stock">Stock and prices</a>.
+          </p>
+        }
         <section class="panel" aria-labelledby="details-title">
           <h2 class="h" id="details-title">What the shop has of you</h2>
           <dl class="facts">

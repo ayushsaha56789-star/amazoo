@@ -47,10 +47,10 @@ class StockDesk {
      * Every size and colour that is offered, in the order of the shop. Words that are in the name of a product show all of
      * its sizes; words that are only in a SKU show the sizes with that SKU. "few" keeps those that are running low or gone.
      */
-    StockList list(String words, boolean few, int page) {
+    StockList list(Scope scope, String words, boolean few, int page) {
         var needle = words.strip().toLowerCase(Locale.ROOT);
         var found = new ArrayList<Pair>();
-        for (var p : catalogue.all(words, null, null)) {
+        for (var p : catalogue.all(words, null, null, scope.seller())) {
             boolean whole = needle.isEmpty() || p.name().toLowerCase(Locale.ROOT).contains(needle) || p.slug().contains(needle);
             p.activeVariants().stream().filter(v -> whole || v.sku().toLowerCase(Locale.ROOT).contains(needle))
                     .forEach(v -> found.add(new Pair(p, v)));
@@ -69,8 +69,8 @@ class StockDesk {
 
     /** The law does not allow a price above the MRP, the price printed on the product. */
     @Transactional
-    StockRow price(long variant, BigDecimal amount) {
-        var found = find(variant);
+    StockRow price(Scope scope, long variant, BigDecimal amount) {
+        var found = find(scope, variant);
         var v = found.variant();
         if (v.mrp() != null && amount.compareTo(v.mrp()) > 0) {
             throw new Refused("price", "The price can be at most the MRP of " + Phrases.rupees(v.mrp())
@@ -82,12 +82,12 @@ class StockDesk {
             log.write("product", found.product().id(), "Changed the price of “" + Phrases.name(found.product(), v) + "”.",
                     List.of(new Change("Price", Phrases.rupees(before), Phrases.rupees(amount))));
         }
-        return row(variant);
+        return row(scope, variant);
     }
 
     @Transactional
-    StockRow stock(long variant, int quantity) {
-        var found = find(variant);
+    StockRow stock(Scope scope, long variant, int quantity) {
+        var found = find(scope, variant);
         int before = stock.left(List.of(variant)).getOrDefault(variant, 0);
         if (before != quantity) {
             stock.set(variant, quantity);
@@ -95,11 +95,11 @@ class StockDesk {
                     "Changed the stock of “" + Phrases.name(found.product(), found.variant()) + "”.",
                     List.of(new Change("Stock", Integer.toString(before), Integer.toString(quantity))));
         }
-        return row(variant);
+        return row(scope, variant);
     }
 
-    private StockRow row(long variant) {
-        var found = find(variant);
+    private StockRow row(Scope scope, long variant) {
+        var found = find(scope, variant);
         return row(found.product(), found.variant(), prices.now(List.of(variant)), stock.left(List.of(variant)));
     }
 
@@ -109,9 +109,12 @@ class StockDesk {
                 price.get(v.id()), now, now < settings.mostOfOne());
     }
 
-    /** Only a size that is offered now: one that was taken away only stays for the orders that have it. */
-    private Pair find(long variant) {
-        return catalogue.productsOf(List.of(variant)).stream().findFirst().flatMap(catalogue::product)
+    /**
+     * Only a size that is offered now: one that was taken away only stays for the orders that have it. A size of
+     * somebody else's product is not found either.
+     */
+    private Pair find(Scope scope, long variant) {
+        return catalogue.productsOf(List.of(variant)).stream().findFirst().flatMap(catalogue::product).filter(scope::has)
                 .flatMap(p -> p.activeVariants().stream().filter(v -> v.id() == variant).findFirst().map(v -> new Pair(p, v)))
                 .orElseThrow(() -> new NotFound(GONE));
     }

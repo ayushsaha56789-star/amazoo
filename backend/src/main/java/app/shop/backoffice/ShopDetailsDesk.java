@@ -7,9 +7,12 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 import app.shop.backoffice.Forms.CareDetails;
+import app.shop.backoffice.Forms.Commission;
+import app.shop.backoffice.Forms.CommissionText;
 import app.shop.backoffice.Forms.ShopDetails;
 import app.shop.backoffice.Forms.ShopDetailsText;
 import app.shop.catalogue.Catalogue;
+import app.shop.catalogue.CatalogueEditor;
 import app.shop.delivery.States;
 import app.shop.orders.CreditNotes;
 import app.shop.orders.Invoices;
@@ -47,16 +50,20 @@ class ShopDetailsDesk {
     static final String NOT_A_PHONE = "Please write a phone number of India, such as 98765 43210, 080 4123 4567 or 1800 123"
             + " 4567.";
 
+    static final String PERCENT = "Please write a percent above 0 and below 100, with at most 2 digits after the point.";
+
     private static final String CHARACTERS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     private static final String AGAIN = " Please copy it again from the GST certificate.";
 
     private final Settings settings;
     private final Catalogue catalogue;
+    private final CatalogueEditor editor;
     private final ActivityLog log;
 
-    ShopDetailsDesk(Settings settings, Catalogue catalogue, ActivityLog log) {
+    ShopDetailsDesk(Settings settings, Catalogue catalogue, CatalogueEditor editor, ActivityLog log) {
         this.settings = settings;
         this.catalogue = catalogue;
+        this.editor = editor;
         this.log = log;
     }
 
@@ -159,6 +166,35 @@ class ShopDetailsDesk {
             log.write("shop", 0, "Changed how shoppers reach a person.", changes);
         }
         return care();
+    }
+
+    Commission commission() {
+        return new Commission(settings.commission().orElse(null));
+    }
+
+    /**
+     * What Amazoo keeps of the price of a thing another seller sells. Empty takes it away, and with it every product of
+     * another seller off sale, until it is set again.
+     */
+    @Transactional
+    Commission changeCommission(CommissionText text) {
+        var given = text.percent();
+        var percent = given == null ? "" : given.stripTrailingZeros().toPlainString();
+        var was = settings.commission().map(rate -> rate.stripTrailingZeros().toPlainString()).orElse("");
+        if (!percent.equals(was)) {
+            settings.change(Map.of("marketplace.commission", percent));
+            if (was.isEmpty() || percent.isEmpty()) {
+                // the products of other sellers go on sale or off it: the search reads them again
+                editor.sellingChanged(null);
+            }
+            log.write("shop", 0, percent.isEmpty() ? "Took the commission away: nothing of other sellers is on sale."
+                    : "Set the commission of other sellers.", List.of(new Change("Commission", shown(was), shown(percent))));
+        }
+        return commission();
+    }
+
+    private static String shown(String percent) {
+        return percent.isEmpty() ? "" : percent + "%";
     }
 
     /** A phone number as it was written, with single spaces; empty stays empty. */

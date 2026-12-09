@@ -5,8 +5,8 @@ import { Messages } from 'ui';
 
 import { mistake, money, readRupees, stateName } from '../catalogue/words';
 import { FormState } from '../core/forms';
+import { mayHere, PANEL } from '../core/panel';
 import { Server } from '../core/server';
-import { Staff } from '../core/staff';
 
 let made = 0;
 
@@ -29,7 +29,7 @@ export const priceText = (price: number | undefined): string =>
   template: `
     <form class="line" novalidate (submit)="save($event)">
       <div class="what">
-        <a class="lk name" [routerLink]="['/products', now().product]">{{ now().name }}</a>
+        <a class="lk name" [routerLink]="[panel.products, now().product]">{{ now().name }}</a>
         <span>{{ which() }}</span>
         <span class="m">SKU <span class="code">{{ now().sku }}</span></span>
         @if (now().state !== 'live') {
@@ -161,7 +161,7 @@ export class StockLine {
   readonly row = input.required<StockRow>({ alias: 'adminStockLine' });
 
   private readonly server = inject(Server);
-  private readonly staff = inject(Staff);
+  protected readonly panel = inject(PANEL);
   private readonly messages = inject(Messages);
 
   protected readonly id = `stock-${++made}`;
@@ -169,8 +169,8 @@ export class StockLine {
   protected readonly form = new FormState();
   /** The line as the server last told it: after a change, the answer to it. */
   protected readonly now = linkedSignal(() => this.row());
-  protected readonly mayPrice = computed(() => this.staff.may('PRICES'));
-  protected readonly mayStock = computed(() => this.staff.may('PRODUCTS'));
+  protected readonly mayPrice = mayHere('PRICES');
+  protected readonly mayStock = mayHere('PRODUCTS');
   protected readonly which = computed(() => sizeName(this.now().colour, this.now().size));
   protected readonly named = computed(() => `${this.now().name}, ${this.which()}`);
   protected readonly state = computed(() => stateName(this.now().state));
@@ -205,11 +205,11 @@ export class StockLine {
         if (Number(typed) !== row.left) left = Number(typed);
       }
       if (price !== undefined) {
-        this.now.set(await this.server.send<StockRow>('PUT', `/api/admin/prices/${row.variant}`, { price }));
+        this.now.set(await this.server.send<StockRow>('PUT', `${this.panel.api}/prices/${row.variant}`, { price }));
         changed = true;
       }
       if (left !== undefined) {
-        this.now.set(await this.server.send<StockRow>('PUT', `/api/admin/stock/${row.variant}`, { left }));
+        this.now.set(await this.server.send<StockRow>('PUT', `${this.panel.api}/stock/${row.variant}`, { left }));
         changed = true;
       }
     });

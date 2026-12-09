@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -28,10 +29,22 @@ import org.springframework.stereotype.Service;
 @Service
 public class Catalogue {
 
+    /**
+     * Whether the seller "s" may sell now: it was never stopped, and it is the shop itself (the first row of seller), or
+     * the owner has set the commission. The same rule as Sellers.sells, read with the products, so a seller who is
+     * stopped, or a commission taken away, takes their products off sale at once, also in carts and wishlists.
+     */
+    static final String SELLS = """
+            (s.stopped_at is null and (s.id = (select min(id) from seller) or exists (
+              select 1 from shop_setting k where k.key = 'marketplace.commission' and btrim(k.value) <> '')))""";
+
+    /** Whether the product "p" of the seller "s" is on sale: put on sale, and its seller sells. */
+    static final String ON_SALE = "(p.state = 'live' and " + SELLS + ")";
+
     private static final String PRODUCT = """
-            select p.*, c.slug as category_slug, c.name as category_name
-            from product p join category c on c.id = p.category_id
-            """;
+            select p.*, c.slug as category_slug, c.name as category_name, %s as sells
+            from product p join category c on c.id = p.category_id join seller s on s.id = p.seller_id
+            """.formatted(SELLS);
 
     private final JdbcClient jdbc;
 
@@ -48,9 +61,10 @@ public class Catalogue {
     public List<Category> departments() {
         return jdbc.sql("""
                 select id, slug, name from category c
-                where exists (select 1 from product p where p.category_id = c.id and p.state = 'live')
+                where exists (select 1 from product p join seller s on s.id = p.seller_id
+                              where p.category_id = c.id and %s)
                 order by position, id
-                """).query(Category.class).list();
+                """.formatted(ON_SALE)).query(Category.class).list();
     }
 
     public Optional<Category> category(String slug) {
@@ -60,7 +74,7 @@ public class Catalogue {
 
     /** Products on sale, of one department or of all. */
     public List<Product> live(@Nullable String category, int from, int most) {
-        var sql = PRODUCT + "where p.state = 'live'" + (category == null ? "" : " and c.slug = :category")
+        var sql = PRODUCT + "where " + ON_SALE + (category == null ? "" : " and c.slug = :category")
                 + " order by p.position, p.id limit :most offset :from";
         var query = jdbc.sql(sql).param("most", most).param("from", from);
         if (category != null) {
@@ -70,7 +84,7 @@ public class Catalogue {
     }
 
     public Optional<Product> live(String slug) {
-        return whole(jdbc.sql(PRODUCT + "where p.slug = :slug and p.state = 'live'").param("slug", slug)
+        return whole(jdbc.sql(PRODUCT + "where p.slug = :slug and " + ON_SALE).param("slug", slug)
                 .query(Catalogue::row).list()).stream().findFirst();
     }
 
@@ -83,10 +97,10 @@ public class Catalogue {
     /** Every product on sale that has a video, in the order of the shop. */
     public List<Long> filmed() {
         return jdbc.sql("""
-                select id from product p
-                where state = 'live' and exists (select 1 from product_video v where v.product_id = p.id)
-                order by position, id
-                """).query(Long.class).list();
+                select p.id from product p join seller s on s.id = p.seller_id
+                where %s and exists (select 1 from product_video v where v.product_id = p.id)
+                order by p.position, p.id
+                """.formatted(ON_SALE)).query(Long.class).list();
     }
 
     public Optional<Product> product(long id) {
@@ -120,30 +134,38 @@ public class Catalogue {
 
     /**
      * Every product, also drafts and stopped ones, in the order of the shop. The words are looked for in the name, the
-     * web address and the SKUs; empty words find everything.
+     * web address and the SKUs; empty words find everything. "seller" keeps the products of one row of seller.
      */
-    public List<Product> all(String words, @Nullable State state, @Nullable Long category) {
+    public List<Product> all(String words, @Nullable State state, @Nullable Long category, @Nullable Long seller) {
         var like = "%" + words.strip().toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
                 + "%";
         return whole(jdbc.sql(PRODUCT + """
                 where (cast(:state as text) is null or p.state = :state)
                   and (cast(:category as bigint) is null or p.category_id = :category)
+                  and (cast(:seller as bigint) is null or p.seller_id = :seller)
                   and (lower(p.name) like :like or p.slug like :like
                        or exists (select 1 from product_variant v where v.product_id = p.id and lower(v.sku) like :like))
                 order by p.position, p.id
                 """)
                 .param("state", state == null ? null : state.name().toLowerCase(Locale.ROOT), java.sql.Types.VARCHAR)
-                .param("category", category, java.sql.Types.BIGINT).param("like", like)
+                .param("category", category, java.sql.Types.BIGINT).param("seller", seller, java.sql.Types.BIGINT)
+                .param("like", like)
                 .query(Catalogue::row).list());
     }
 
     /** Per department id. A department without products is left out. */
     public Map<Long, Count> counts() {
+        return counts(null);
+    }
+
+    /** As {@link #counts()}, of the products of one row of seller only. */
+    public Map<Long, Count> counts(@Nullable Long seller) {
         var counts = new HashMap<Long, Count>();
         jdbc.sql("""
-                select category_id, count(*) as products, count(*) filter (where state = 'live') as live
-                from product group by category_id
-                """).query(rs -> {
+                select p.category_id, count(*) as products, count(*) filter (where %s) as live
+                from product p join seller s on s.id = p.seller_id
+                where cast(:seller as bigint) is null or p.seller_id = :seller group by p.category_id
+                """.formatted(ON_SALE)).param("seller", seller).query(rs -> {
                     counts.put(rs.getLong("category_id"), new Count(rs.getInt("products"), rs.getInt("live")));
                 });
         return counts;
@@ -151,14 +173,30 @@ public class Catalogue {
 
     /** How many products on sale have no GST rate yet. With a GSTIN, their orders cannot be packed until they have. */
     public int onSaleWithoutGstRate() {
-        return jdbc.sql("select count(*) from product where state = 'live' and gst_rate is null").query(Integer.class)
+        return jdbc.sql("select count(*) from product p join seller s on s.id = p.seller_id where " + ON_SALE
+                + " and p.gst_rate is null").query(Integer.class)
                 .single();
     }
 
-    /** The product somebody changed last, if there is one. */
-    public Optional<Product> lastChanged() {
-        return whole(jdbc.sql(PRODUCT + "order by p.changed_at desc, p.id desc limit 1").query(Catalogue::row).list())
-                .stream().findFirst();
+    /** The product somebody changed last, of one row of seller or of all, if there is one. */
+    public Optional<Product> lastChanged(@Nullable Long seller) {
+        return whole(jdbc.sql(PRODUCT + "where cast(:seller as bigint) is null or p.seller_id = :seller"
+                + " order by p.changed_at desc, p.id desc limit 1").param("seller", seller, java.sql.Types.BIGINT)
+                .query(Catalogue::row).list()).stream().findFirst();
+    }
+
+    /** The shop's own row of seller: the first one. */
+    public long shopSeller() {
+        return jdbc.sql("select min(id) from seller").query(Long.class).single();
+    }
+
+    /** The names shoppers see of every row of seller, the shop's own first. */
+    public Map<Long, String> sellers() {
+        var names = new LinkedHashMap<Long, String>();
+        jdbc.sql("select id, name from seller order by id").query(rs -> {
+            names.put(rs.getLong("id"), rs.getString("name"));
+        });
+        return names;
     }
 
     private List<Product> whole(List<Product> bare) {
@@ -192,7 +230,8 @@ public class Catalogue {
         return bare.stream().map(p -> new Product(p.id(), p.slug(), p.state(), p.version(), p.category(), p.name(),
                 p.summary(), p.facts(), p.dispatchDays(), p.returnDays(), p.label(), p.tax(),
                 variants.getOrDefault(p.id(), List.of()), photos.getOrDefault(p.id(), List.of()),
-                videos.getOrDefault(p.id(), List.of()), tags.getOrDefault(p.id(), List.of()))).toList();
+                videos.getOrDefault(p.id(), List.of()), tags.getOrDefault(p.id(), List.of()), p.seller(), p.sells()))
+                .toList();
     }
 
     private static <T> void add(Map<Long, List<T>> to, ResultSet rs, T what) throws SQLException {
@@ -209,6 +248,7 @@ public class Catalogue {
                 new Category(rs.getLong("category_id"), rs.getString("category_slug"), rs.getString("category_name")),
                 rs.getString("name"), rs.getString("summary"), List.of((String[]) rs.getArray("facts").getArray()),
                 rs.getInt("dispatch_days"), rs.getInt("return_days"), label,
-                new Tax(rs.getString("hsn"), rs.getBigDecimal("gst_rate")), List.of(), List.of(), List.of(), List.of());
+                new Tax(rs.getString("hsn"), rs.getBigDecimal("gst_rate")), List.of(), List.of(), List.of(), List.of(),
+                rs.getLong("seller_id"), rs.getBoolean("sells"));
     }
 }

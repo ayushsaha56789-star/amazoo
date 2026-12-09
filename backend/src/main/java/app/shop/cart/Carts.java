@@ -249,7 +249,7 @@ public class Carts {
 
     private boolean onSale(long variant) {
         return catalogue.products(List.copyOf(catalogue.productsOf(List.of(variant)))).stream()
-                .filter(p -> p.state() == Product.State.LIVE)
+                .filter(Product::onSale)
                 .anyMatch(p -> p.activeVariants().stream().anyMatch(v -> v.id() == variant));
     }
 }

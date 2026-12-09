@@ -22,7 +22,7 @@
           [routerLink]="p.path"
           routerLinkActive
           #here="routerLinkActive"
-          [routerLinkActiveOptions]="{ exact: p.path === '/' }"
+          [routerLinkActiveOptions]="{ exact: p.path === '/' || p.path === '/seller' }"
           [attr.aria-current]="here.isActive ? 'page' : null"
         >
           {{ p.label }}

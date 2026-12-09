@@ -6,7 +6,7 @@ import { Messages } from 'ui';
 
 import { listed, stateName } from '../catalogue/words';
 import { about, Refused, Server, why } from '../core/server';
-import { Staff } from '../core/staff';
+import { mayHere, PANEL } from '../core/panel';
 import { ProductDetails } from './product-details';
 import { ProductGoesWith } from './product-goes-with';
 import { ProductPhotos } from './product-photos';
@@ -32,7 +32,7 @@ const PARTS = [
   imports: [RouterLink, ProductDetails, ProductVariants, ProductPhotos, ProductVideos, ProductGoesWith],
   template: `
     <div class="in page">
-      <a class="lk back" routerLink="/products">All products</a>
+      <a class="lk back" [routerLink]="panel.products">{{ panel.seller ? 'Your products' : 'All products' }}</a>
 
       @if (isNew()) {
         <h1 class="d">New product</h1>
@@ -40,7 +40,7 @@ const PARTS = [
           <p>Only people who work on products add them.</p>
         } @else if (fresh.error()) {
           <p class="err" role="alert">{{ freshTrouble() }}</p>
-          @if (noDepartment()) {
+          @if (noDepartment() && !panel.seller) {
             <div><a class="btn p" routerLink="/departments">Go to the departments</a></div>
           } @else {
             <div><button class="btn p" type="button" (click)="fresh.reload()">Try again</button></div>
@@ -56,6 +56,9 @@ const PARTS = [
         }
       } @else if (loaded(); as p) {
         <h1 class="d">{{ p.text.name }}</h1>
+        @if (!panel.seller) {
+          <p class="m">Sold by {{ p.seller }}</p>
+        }
         @if (!mayChange()) {
           <p class="m">You can look at this product. Only people who work on products change it.</p>
         }
@@ -63,6 +66,9 @@ const PARTS = [
         <section class="panel state" aria-labelledby="state-h">
           <h2 class="h" id="state-h" tabindex="-1">{{ stateName(p.state) }}</h2>
           <p>{{ readiness(p) }}</p>
+          @if (p.notOnSale) {
+            <p class="m">{{ p.notOnSale }}</p>
+          }
           @if (mayPrice()) {
             @if (p.state === 'live') {
               <div>
@@ -87,7 +93,7 @@ const PARTS = [
 
         <nav aria-label="Parts of the product">
           <ul class="parts">
-            @for (part of parts; track part.id) {
+            @for (part of parts(); track part.id) {
               <li>
                 <a class="lk" [href]="here() + '#' + part.id" (click)="jump($event, part.id)">{{ part.name }}</a>
               </li>
@@ -128,10 +134,12 @@ const PARTS = [
           <admin-product-videos [product]="p" [mayChange]="mayChange()" (saved)="product.set($event)" />
         </section>
 
-        <section class="part" id="goes-with" aria-labelledby="goes-with-h">
-          <h2 class="h" id="goes-with-h" tabindex="-1">Goes well with this</h2>
-          <admin-product-goes-with [product]="p" [mayChange]="mayChange()" />
-        </section>
+        @if (!panel.seller) {
+          <section class="part" id="goes-with" aria-labelledby="goes-with-h">
+            <h2 class="h" id="goes-with-h" tabindex="-1">Goes well with this</h2>
+            <admin-product-goes-with [product]="p" [mayChange]="mayChange()" />
+          </section>
+        }
       } @else if (wrongAddress()) {
         <h1 class="d">Product</h1>
         <p class="err" role="alert">There is no such product.</p>
@@ -179,16 +187,17 @@ export class ProductPage {
   readonly id = input<string>();
 
   private readonly server = inject(Server);
-  private readonly staff = inject(Staff);
+  protected readonly panel = inject(PANEL);
   private readonly messages = inject(Messages);
   private readonly router = inject(Router);
   private readonly title = inject(Title);
   private readonly injector = inject(Injector);
 
-  protected readonly parts = PARTS;
+  /** A seller's product has no "Goes well with this": that is the shop's work. */
+  protected readonly parts = computed(() => PARTS.filter((p) => !this.panel.seller || p.id !== 'goes-with'));
   protected readonly stateName = stateName;
-  protected readonly mayChange = computed(() => this.staff.may('PRODUCTS'));
-  protected readonly mayPrice = computed(() => this.staff.may('PRICES'));
+  protected readonly mayChange = mayHere('PRODUCTS');
+  protected readonly mayPrice = mayHere('PRICES');
   protected readonly isNew = computed(() => this.id() === undefined);
   /** 0 when the address holds no number. */
   private readonly number = computed(() => {
@@ -196,19 +205,19 @@ export class ProductPage {
     return /^\d{1,15}$/.test(id) ? Number(id) : 0;
   });
   protected readonly wrongAddress = computed(() => !this.isNew() && !this.number());
-  protected readonly here = computed(() => `/products/${this.number()}`);
+  protected readonly here = computed(() => `${this.panel.products}/${this.number()}`);
 
   protected readonly product = resource({
     params: () => (this.number() ? { id: this.number() } : undefined),
-    loader: ({ params }) => this.server.get<ProductForm>(`/api/admin/products/${params.id}`),
+    loader: ({ params }) => this.server.get<ProductForm>(`${this.panel.api}/products/${params.id}`),
   });
   /** What the form of a new product starts with. */
   protected readonly fresh = resource({
     params: () => (this.isNew() && this.mayChange() ? {} : undefined),
-    loader: () => this.server.get<ProductText>('/api/admin/products/new'),
+    loader: () => this.server.get<ProductText>(`${this.panel.api}/products/new`),
   });
   protected readonly departments = resource({
-    loader: () => this.server.get<DepartmentRow[]>('/api/admin/departments'),
+    loader: () => this.server.get<DepartmentRow[]>(`${this.panel.api}/departments`),
   });
 
   protected readonly loaded = computed(() => (this.product.hasValue() ? this.product.value() : undefined));
@@ -240,11 +249,12 @@ export class ProductPage {
 
   protected readiness(p: ProductForm): string {
     if (p.missing.length) return `Before it can be on sale, it needs ${listed(p.missing)}.`;
-    return p.state === 'live' ? 'Shoppers can find it and buy it.' : 'It has everything it needs to go on sale.';
+    if (p.state !== 'live') return 'It has everything it needs to go on sale.';
+    return p.notOnSale ? 'It is put on sale, but shoppers cannot buy it now.' : 'Shoppers can find it and buy it.';
   }
 
   protected async added(answer: ProductForm): Promise<void> {
-    await this.router.navigate(['/products', answer.id], { replaceUrl: true });
+    await this.router.navigate([this.panel.products, answer.id], { replaceUrl: true });
     this.messages.say('The product is added. Now give it sizes and colours, photos and prices.');
   }
 
@@ -259,7 +269,7 @@ export class ProductPage {
     this.stateTrouble.set('');
     try {
       const body: StateText = { state };
-      const answer = await this.server.send<ProductForm>('PUT', `/api/admin/products/${p.id}/state`, body);
+      const answer = await this.server.send<ProductForm>('PUT', `${this.panel.api}/products/${p.id}/state`, body);
       this.product.set(answer);
       const name = `“${answer.text.name}”`;
       this.messages.say(answer.state === 'live' ? `${name} is on sale now.` : `${name} is off sale now.`);

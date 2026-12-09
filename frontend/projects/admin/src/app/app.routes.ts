@@ -2,6 +2,7 @@ import type { Routes } from '@angular/router';
 
 import { owners, sellers, signedIn, signedOut, working } from './core/guards';
 import { MENU } from './core/menu';
+import { PANEL, SELLER_PANEL } from './core/panel';
 
 /** Signing in is open to everybody; everything else needs both steps, and the places of the menu come from MENU. */
 export const routes: Routes = [
@@ -32,10 +33,27 @@ export const routes: Routes = [
         loadComponent: () => import('./account/account-page').then((m) => m.AccountPage),
       },
       {
+        // a seller's own page, and their own products, prices and stock on the same pages as the shop's staff use
         path: 'seller',
-        title: 'Your seller account · Admin',
         canActivate: [sellers],
-        loadComponent: () => import('./seller/seller-page').then((m) => m.SellerPage),
+        providers: [{ provide: PANEL, useValue: SELLER_PANEL }],
+        children: [
+          {
+            path: '',
+            title: 'Your seller account · Admin',
+            loadComponent: () => import('./seller/seller-page').then((m) => m.SellerPage),
+          },
+          {
+            path: 'products',
+            title: 'Your products · Admin',
+            loadChildren: () => import('./products/routes').then((m) => m.PRODUCTS),
+          },
+          {
+            path: 'stock',
+            title: 'Your stock and prices · Admin',
+            loadComponent: () => import('./stock/stock-page').then((m) => m.StockPage),
+          },
+        ],
       },
       ...MENU.map((place) => ({
         path: place.path,

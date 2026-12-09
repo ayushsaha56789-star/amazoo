@@ -6,7 +6,7 @@ import { Photo } from 'ui';
 import { pageNumber, Query } from '../catalogue/query';
 import { count, listed, money, STATE_NAMES, stateName } from '../catalogue/words';
 import { Server, why } from '../core/server';
-import { Staff } from '../core/staff';
+import { mayHere, PANEL } from '../core/panel';
 
 const STATES = [{ code: '', name: 'All' }, ...Object.entries(STATE_NAMES).map(([code, name]) => ({ code, name }))];
 
@@ -17,9 +17,9 @@ const STATES = [{ code: '', name: 'All' }, ...Object.entries(STATE_NAMES).map(([
   template: `
     <div class="in page">
       <div class="top">
-        <h1 class="d">Products</h1>
+        <h1 class="d">{{ panel.seller ? 'Your products' : 'Products' }}</h1>
         @if (mayAdd()) {
-          <a class="btn p" routerLink="/products/new">Add a product</a>
+          <a class="btn p" [routerLink]="[panel.products, 'new']">Add a product</a>
         }
       </div>
 
@@ -54,6 +54,17 @@ const STATES = [{ code: '', name: 'All' }, ...Object.entries(STATE_NAMES).map(([
             }
           </select>
         </div>
+        @if (sellers().length) {
+          <div class="field">
+            <label class="l" for="products-seller">Seller</label>
+            <select #who id="products-seller" class="field-in" name="seller" (change)="pickSeller(who)">
+              <option value="" [selected]="!seller()">All sellers</option>
+              @for (s of sellers(); track s.id) {
+                <option [value]="s.id" [selected]="seller() === '' + s.id">{{ s.name }}</option>
+              }
+            </select>
+          </div>
+        }
         <fieldset class="states">
           <legend class="l">State</legend>
           <div class="chips">
@@ -91,8 +102,8 @@ const STATES = [{ code: '', name: 'All' }, ...Object.entries(STATE_NAMES).map(([
                 <span class="pic none" aria-hidden="true"></span>
               }
               <div class="what">
-                <a class="lk name" [routerLink]="['/products', p.id]">{{ p.name }}</a>
-                <span class="m">{{ p.department }}</span>
+                <a class="lk name" [routerLink]="[panel.products, p.id]">{{ p.name }}</a>
+                <span class="m">{{ p.department }}{{ sellers().length ? ', sold by ' + p.seller : '' }}</span>
                 <span class="facts-line">
                   <span [class.live]="p.state === 'live'">{{ stateName(p.state) }}</span>
                   <span>{{ sizes(p) }}</span>
@@ -103,6 +114,9 @@ const STATES = [{ code: '', name: 'All' }, ...Object.entries(STATE_NAMES).map(([
                 </span>
                 @if (p.missing.length) {
                   <span class="m">Still needs {{ listed(p.missing) }}.</span>
+                }
+                @if (p.notOnSale) {
+                  <span class="m">{{ p.notOnSale }}</span>
                 }
               </div>
             </li>
@@ -207,31 +221,33 @@ const STATES = [{ code: '', name: 'All' }, ...Object.entries(STATE_NAMES).map(([
   `,
 })
 export class ProductsPage {
-  /** From the address: /products?q=shirt&state=live&department=3&few=true&page=2 */
+  /** From the address: /products?q=shirt&state=live&department=3&seller=2&few=true&page=2 */
   readonly q = input<string>();
   readonly state = input<string>();
   readonly department = input<string>();
+  readonly seller = input<string>();
   readonly few = input<string>();
   readonly page = input<string>();
 
   private readonly server = inject(Server);
-  private readonly staff = inject(Staff);
+  protected readonly panel = inject(PANEL);
   private readonly query = new Query();
 
   protected readonly states = STATES;
   protected readonly money = money;
   protected readonly listed = listed;
   protected readonly stateName = stateName;
-  protected readonly mayAdd = computed(() => this.staff.may('PRODUCTS'));
+  protected readonly mayAdd = mayHere('PRODUCTS');
 
   protected readonly departments = resource({
-    loader: () => this.server.get<DepartmentRow[]>('/api/admin/departments'),
+    loader: () => this.server.get<DepartmentRow[]>(`${this.panel.api}/departments`),
   });
   protected readonly list = resource({
     params: () => ({
       q: (this.q() ?? '').trim(),
       state: this.state() ?? '',
       department: this.department() ?? '',
+      seller: this.seller() ?? '',
       few: this.few() === 'true',
       page: pageNumber(this.page()),
     }),
@@ -239,7 +255,8 @@ export class ProductsPage {
       const ask = new URLSearchParams({ q: params.q, few: String(params.few), page: String(params.page) });
       if (params.state) ask.set('state', params.state);
       if (/^\d+$/.test(params.department)) ask.set('department', params.department);
-      return this.server.get<ProductList>(`/api/admin/products?${ask}`);
+      if (/^\d+$/.test(params.seller)) ask.set('seller', params.seller);
+      return this.server.get<ProductList>(`${this.panel.api}/products?${ask}`);
     },
   });
   /** The last answer stays on the page while the next one comes. */
@@ -247,12 +264,14 @@ export class ProductsPage {
     source: () => (this.list.hasValue() ? this.list.value() : undefined),
     computation: (now, before) => now ?? before?.value,
   });
+  /** The sellers to choose from, once there is another seller than the shop: none for a seller. */
+  protected readonly sellers = computed(() => this.shown()?.sellers ?? []);
   protected readonly trouble = computed(() => why(this.list.error()));
   protected readonly said = computed(() => {
     const l = this.shown();
     if (!l) return '';
     if (l.total) return `${count(l.total, 'product')}.`;
-    const filtered = this.q() || this.state() || this.department() || this.few();
+    const filtered = this.q() || this.state() || this.department() || this.seller() || this.few();
     return filtered ? 'No product fits. Please try other words or fewer choices.' : 'There are no products yet.';
   });
 
@@ -274,6 +293,10 @@ export class ProductsPage {
 
   protected pickDepartment(where: HTMLSelectElement): void {
     void this.query.set({ department: where.value || null, page: null }, where);
+  }
+
+  protected pickSeller(who: HTMLSelectElement): void {
+    void this.query.set({ seller: who.value || null, page: null }, who);
   }
 
   protected pickState(code: string, chip: HTMLElement): void {

@@ -89,14 +89,22 @@ public class CatalogueEditor {
         }
     }
 
+    /** A new draft of the shop's own. */
     @Transactional
     public long create(Text text) {
+        return create(text, null);
+    }
+
+    /** A new draft of this row of seller; null: of the shop's own, the first row. */
+    @Transactional
+    public long create(Text text, @Nullable Long seller) {
         int position = jdbc.sql("select coalesce(max(position), 0) + 10 from product").query(Integer.class).single();
         long id = jdbc.sql("""
                 insert into product (slug, seller_id, category_id, name, position)
-                values (:slug, (select min(id) from seller), :category, :name, :position) returning id
+                values (:slug, coalesce(:seller, (select min(id) from seller)), :category, :name, :position) returning id
                 """)
-                .param("slug", freeSlug("product", text.name())).param("category", text.category())
+                .param("slug", freeSlug("product", text.name())).param("seller", seller, java.sql.Types.BIGINT)
+                .param("category", text.category())
                 .param("name", text.name().strip()).param("position", position).query(Long.class).single();
         write(id, text);
         return id;
@@ -332,6 +340,16 @@ public class CatalogueEditor {
             jdbc.sql("insert into product_tag (product_id, kind, value) values (:id, :kind, :value) on conflict do nothing")
                     .param("id", id).param("kind", tag.kind()).param("value", tag.value().strip().toLowerCase(Locale.ROOT)).update();
         }
+    }
+
+    /**
+     * The products of this row of seller (null: of every seller but the shop) may have gone on sale or off it, as the
+     * seller was stopped or the commission changed: the search, and the price alerts, read them again.
+     */
+    public void sellingChanged(@Nullable Long seller) {
+        jdbc.sql("select id from product where " + (seller == null ? "seller_id <> (select min(id) from seller)"
+                : "seller_id = :seller")).param("seller", seller, java.sql.Types.BIGINT).query(Long.class).list()
+                .forEach(this::changed);
     }
 
     private void changed(long id) {

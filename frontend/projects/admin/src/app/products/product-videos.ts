@@ -5,6 +5,7 @@ import { Messages, Photo } from 'ui';
 import { Uploads } from '../catalogue/uploads';
 import { mistake } from '../catalogue/words';
 import { Field, FormState } from '../core/forms';
+import { PANEL } from '../core/panel';
 import { Server } from '../core/server';
 import { chosen, reordered, seconds, Shelf } from './shelf';
 
@@ -214,6 +215,7 @@ export class ProductVideos {
   readonly saved = output<ProductForm>();
 
   private readonly server = inject(Server);
+  private readonly panel = inject(PANEL);
   private readonly uploads = inject(Uploads);
   private readonly messages = inject(Messages);
 
@@ -224,7 +226,7 @@ export class ProductVideos {
   protected readonly sent = signal(0);
 
   protected readonly videos = computed(() => this.product().videos);
-  private readonly path = computed(() => `/api/admin/products/${this.product().id}/videos`);
+  private readonly path = computed(() => `${this.panel.api}/products/${this.product().id}/videos`);
 
   protected length(v: VideoRow): string {
     return seconds(v.seconds);

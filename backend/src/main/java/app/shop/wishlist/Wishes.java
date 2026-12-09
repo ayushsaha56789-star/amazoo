@@ -261,7 +261,7 @@ public class Wishes {
     }
 
     private Product live(long product) {
-        return catalogue.product(product).filter(p -> p.state() == Product.State.LIVE)
+        return catalogue.product(product).filter(Product::onSale)
                 .orElseThrow(() -> new Refused("product", "This is not sold any more."));
     }
 

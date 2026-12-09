@@ -43,12 +43,18 @@ final class Admin {
     private final JsonMapper json;
     private final JdbcClient jdbc;
     private final @Nullable MockHttpSession session;
+    private final String api;
 
     private Admin(MockMvcTester mvc, JsonMapper json, JdbcClient jdbc, @Nullable MockHttpSession session) {
+        this(mvc, json, jdbc, session, API);
+    }
+
+    private Admin(MockMvcTester mvc, JsonMapper json, JdbcClient jdbc, @Nullable MockHttpSession session, String api) {
         this.mvc = mvc;
         this.json = json;
         this.jdbc = jdbc;
         this.session = session;
+        this.api = api;
     }
 
     /** An owner, who may do everything. */
@@ -58,12 +64,22 @@ final class Admin {
 
     /** Somebody else with only these kinds of work. Without any they may only look. */
     Admin with(Role... roles) {
-        return new Admin(mvc, json, jdbc, SignedIn.as(jdbc, roles));
+        return new Admin(mvc, json, jdbc, SignedIn.as(jdbc, roles), api);
+    }
+
+    /** A seller's account, signed in, on the seller's own addresses under /api/seller. */
+    static Admin seller(MockMvcTester mvc, JsonMapper json, JdbcClient jdbc, MockHttpSession session) {
+        return new Admin(mvc, json, jdbc, session, "/api/seller");
+    }
+
+    /** The same account on the addresses of the shop's own staff, under /api/admin. */
+    Admin onAdmin() {
+        return new Admin(mvc, json, jdbc, session, API);
     }
 
     /** Somebody who has not signed in. */
     Admin nobody() {
-        return new Admin(mvc, json, jdbc, null);
+        return new Admin(mvc, json, jdbc, null, api);
     }
 
     /** The id of this account, as the log names it. */
@@ -81,7 +97,7 @@ final class Admin {
     }
 
     private MvcTestResult send(HttpMethod method, String path, @Nullable Object body, boolean token) {
-        var request = mvc.method(method).uri(API + path);
+        var request = mvc.method(method).uri(api + path);
         if (session != null) {
             request.session(session);
         }
@@ -123,7 +139,7 @@ final class Admin {
     }
 
     JsonNode upload(String path, byte[] file, Map<String, String> fields) {
-        var request = mvc.post().uri(API + path).multipart().file("file", file);
+        var request = mvc.post().uri(api + path).multipart().file("file", file);
         fields.forEach((name, value) -> request.param(name, value));
         if (session != null) {
             request.session(session);

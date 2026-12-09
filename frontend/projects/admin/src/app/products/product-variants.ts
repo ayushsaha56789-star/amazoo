@@ -6,6 +6,7 @@ import { Messages } from 'ui';
 import { Cell } from '../catalogue/fields';
 import { mistake, money, readRupees } from '../catalogue/words';
 import { FormState } from '../core/forms';
+import { PANEL } from '../core/panel';
 import { Server } from '../core/server';
 import { priceText, sizeName } from '../stock/stock-line';
 
@@ -77,7 +78,7 @@ function colourFor(name: string): string {
         <p class="hint">
           Each size or colour gets its own line, with its own SKU, the code on its label. A product that comes in one
           size has one line. The price and the stock are changed on the page
-          <a class="lk" routerLink="/stock" [queryParams]="{ q: name() }">Stock and prices</a>.
+          <a class="lk" [routerLink]="panel.stock" [queryParams]="{ q: name() }">Stock and prices</a>.
         </p>
         @if (lines().length) {
           <ol class="lines" aria-label="Sizes and colours">
@@ -249,6 +250,7 @@ export class ProductVariants {
   readonly saved = output<ProductForm>();
 
   private readonly server = inject(Server);
+  protected readonly panel = inject(PANEL);
   private readonly messages = inject(Messages);
   private readonly injector = inject(Injector);
 
@@ -361,7 +363,7 @@ export class ProductVariants {
           mrp: mrp ?? undefined,
         };
       });
-      answer = await this.server.send<ProductForm>('PUT', `/api/admin/products/${this.product().id}/variants`, {
+      answer = await this.server.send<ProductForm>('PUT', `${this.panel.api}/products/${this.product().id}/variants`, {
         variants,
       });
     });

@@ -220,7 +220,7 @@ class Storefront {
                 continue;
             }
             var v = p.variants().stream().filter(x -> x.id() == line.variant()).findFirst().orElseThrow();
-            var price = p.state() == Product.State.LIVE && v.active() ? facts.prices().get(v.id()) : null;
+            var price = p.onSale() && v.active() ? facts.prices().get(v.id()) : null;
             int left = price == null ? 0 : facts.left(v) + own.getOrDefault(v.id(), 0);
             var stand = price == null ? Stand.STOPPED
                     : left == 0 ? Stand.SOLD_OUT : left < line.quantity() ? Stand.FEW : Stand.OK;
@@ -309,7 +309,7 @@ class Storefront {
             if (p == null) {
                 continue;
             }
-            var kinds = p.state() != Product.State.LIVE ? List.<Product.Variant>of()
+            var kinds = !p.onSale() ? List.<Product.Variant>of()
                     : facts.sellable(p).stream().filter(v -> v.colour().equals(wish.colour())).toList();
             // a size that is not sold any more is to be chosen again
             var chosen = kinds.stream().filter(v -> wish.size().isEmpty()
@@ -337,7 +337,7 @@ class Storefront {
     private List<Card> cards(List<Hit> hits, Area area) {
         var best = hits.stream().map(Hit::variant).collect(Collectors.toSet());
         var products = catalogue.products(hits.stream().map(Hit::product).toList()).stream()
-                .filter(p -> p.state() == Product.State.LIVE).toList();
+                .filter(Product::onSale).toList();
         var facts = facts(products);
         var cards = new ArrayList<Card>();
         for (var p : products) {
@@ -354,7 +354,7 @@ class Storefront {
      * of which nothing is left, is left out.
      */
     List<Card> buyable(List<Long> products, Area area) {
-        var live = catalogue.products(products).stream().filter(p -> p.state() == Product.State.LIVE).toList();
+        var live = catalogue.products(products).stream().filter(Product::onSale).toList();
         var facts = facts(live);
         var cards = new ArrayList<Card>();
         for (var p : live) {

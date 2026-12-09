@@ -30,7 +30,12 @@ class DepartmentDesk {
     }
 
     List<DepartmentRow> list() {
-        var counts = catalogue.counts();
+        return list(Scope.ALL);
+    }
+
+    /** A seller sees every department, with how many of its own products are in each. */
+    List<DepartmentRow> list(Scope scope) {
+        var counts = catalogue.counts(scope.seller());
         return catalogue.categories().stream().map(c -> {
             var count = counts.getOrDefault(c.id(), new Catalogue.Count(0, 0));
             return new DepartmentRow(c.id(), c.slug(), c.name(), count.products(), count.live());

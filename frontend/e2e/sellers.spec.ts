@@ -91,7 +91,7 @@ async function openAsOwner(browser: Browser, shownName: string) {
   return owner;
 }
 
-test('a business applies, the owner approves, and the seller sees only their own page', async ({
+test('a business applies, the owner approves, and the seller sees only their own pages and products', async ({
   page,
   browser,
 }, info) => {
@@ -161,7 +161,19 @@ test('a business applies, the owner approves, and the seller sees only their own
     await expect(p.getByText(`You sell as ${b.shownName}`, { exact: false })).toBeVisible();
     await expect(p.getByText('ending in 6789', { exact: false })).toBeVisible();
     const menu = p.getByRole('navigation', { name: 'Main' });
-    await expect(menu.getByRole('link')).toHaveText(['Your seller account']);
+    await expect(menu.getByRole('link')).toHaveText(['Your seller account', 'Your products', 'Stock and prices']);
+    await fine(p);
+
+    // their own products, none yet, and the shop's products stay closed to them
+    await menu.getByRole('link', { name: 'Your products' }).click();
+    await expect(heading(p)).toHaveText('Your products');
+    await expect(p).toHaveURL(`${ADMIN}/seller/products`);
+    await expect(p.getByRole('link', { name: 'Add a product' })).toBeVisible();
+    await fine(p);
+    expect((await p.request.get(`${ADMIN}/api/seller/products`)).status()).toBe(200);
+    expect((await p.request.get(`${ADMIN}/api/admin/products`)).status()).toBe(403);
+    await menu.getByRole('link', { name: 'Stock and prices' }).click();
+    await expect(heading(p)).toHaveText('Stock and prices');
     await fine(p);
 
     // every other page of the admin website leads back to theirs, and its server says no

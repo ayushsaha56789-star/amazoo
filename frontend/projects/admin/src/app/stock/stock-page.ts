@@ -4,6 +4,7 @@ import type { StockList } from 'ui';
 
 import { pageNumber, Query } from '../catalogue/query';
 import { count } from '../catalogue/words';
+import { PANEL } from '../core/panel';
 import { Server, why } from '../core/server';
 import { StockLine } from './stock-line';
 
@@ -105,6 +106,7 @@ export class StockPage {
   readonly page = input<string>();
 
   private readonly server = inject(Server);
+  private readonly panel = inject(PANEL);
   private readonly query = new Query();
 
   protected readonly onlyFew = computed(() => this.few() === 'true');
@@ -112,7 +114,7 @@ export class StockPage {
     params: () => ({ q: (this.q() ?? '').trim(), few: this.onlyFew(), page: pageNumber(this.page()) }),
     loader: ({ params }) =>
       this.server.get<StockList>(
-        `/api/admin/stock?${new URLSearchParams({ q: params.q, few: String(params.few), page: String(params.page) })}`,
+        `${this.panel.api}/stock?${new URLSearchParams({ q: params.q, few: String(params.few), page: String(params.page) })}`,
       ),
   });
   /** The last answer stays on the page while the next one comes. */

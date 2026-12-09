@@ -1,8 +1,8 @@
 # Sellers
 
 Other businesses may sell on the shop. They apply on the shop's page **Sell on Amazoo** (`/sell`). The owner reads each
-application on the admin website, on the page **Sellers**, and approves or refuses it. This is the first step of
-selling: what a seller can do once approved comes in the next steps of phase 9.
+application on the admin website, on the page **Sellers**, and approves or refuses it. An approved seller then adds
+their own products on the admin website, under **Your products**, and sets their prices and stock.
 
 ## Who does what
 
@@ -11,7 +11,8 @@ selling: what a seller can do once approved comes in the next steps of phase 9.
 - **The owner** reads the applications, and approves, refuses or stops. Only owners see the Sellers page. The other
   staff do not.
 - **An approved seller** signs in on the admin website, with a password and the phone app for codes, as the staff do.
-  They see only **Your seller account** and their account page, nothing of the shop's work.
+  They see only **Your seller account**, **Your products**, **Stock and prices** and their account page, nothing of the
+  shop's work.
 - Every step goes into the log, with who did it.
 
 ## The form
@@ -55,6 +56,23 @@ of the business and the state are the same.
   seller sells before it is set**: the Sellers page then says "Not selling yet". The shop itself always sells.
 - Seller accounts are not on the Staff page, and the Staff page cannot give anybody the work "Seller".
 
+## A seller's products
+
+- **Your products** is the same page the shop's staff use for products, with the same checks: the label the law asks
+  for, the GST rate, the photos, the films, the sizes and colours, a price no higher than the MRP. A seller sees and
+  changes **only their own products**. Another product's number gives "not found", so it tells nothing.
+- **Stock and prices** is the shop's stock page, again with the seller's own products only.
+- A seller picks a department of the shop and never adds one. What goes well with a product, the search words, coupons
+  and the shop's settings stay the shop's work.
+- A seller's product **is on sale only when all of these hold**: it is put on sale, the seller is not stopped, and the
+  owner has set the commission. Until the commission is set, the product page tells the seller "Amazoo has not set its
+  commission yet" and that the product goes on sale by itself once it is set.
+- **Stopping a seller** takes all their products off sale at once: shoppers no longer find them, their pages say "not
+  found", and a cart that has one says it can no longer be bought, so nobody orders it.
+- The owner and the staff see every product, with **Sold by** and the seller's name, and can show one seller's products
+  only with the Seller box on the Products page. The shop's own products sell as before.
+- Every change a seller makes goes into the log, under their name, as the staff's changes do.
+
 ## In the database
 
 - `seller_application` keeps every application, with how it stands: waiting, approved, refused or stopped.
@@ -74,8 +92,8 @@ key changes, the locked numbers can no longer be read.
 ## Open questions
 
 - **For the lawyer**: the seller agreement. What sellers agree to before they sell (who answers to the shopper for a
-  product, returns, the shop's commission, stopping a seller), and where they agree to it. Until it is written, an
-  approved seller only sees their own page: they cannot sell yet.
+  product, returns, the shop's commission, stopping a seller), and where they agree to it. Until it is written, the
+  owner leaves the commission unset: approved sellers may get their products ready, but nothing of theirs is on sale.
 - **For the lawyer**: how long to keep an application that was approved or stopped, once the seller deletes their shop
   account. Today it stays.
 - **For the accountant**: GST and TCS. A marketplace collects TCS on what sellers sell through it and files GSTR-8 every

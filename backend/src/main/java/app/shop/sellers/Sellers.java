@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
+import app.shop.catalogue.CatalogueEditor;
 import app.shop.messages.Outbox;
 import app.shop.platform.NotFound;
 import app.shop.platform.Refused;
@@ -72,6 +73,7 @@ public class Sellers {
     private final ActivityLog log;
     private final Outbox outbox;
     private final Settings settings;
+    private final CatalogueEditor catalogue;
     private final Clock clock;
 
     public enum SellerStatus {
@@ -106,13 +108,14 @@ public class Sellers {
     public record Invited(Seller seller, String token, boolean emailed) {}
 
     Sellers(JdbcClient jdbc, BankNumbers banks, SellerAccounts accounts, ActivityLog log, Outbox outbox,
-            Settings settings, Clock clock) {
+            Settings settings, CatalogueEditor catalogue, Clock clock) {
         this.jdbc = jdbc;
         this.banks = banks;
         this.accounts = accounts;
         this.log = log;
         this.outbox = outbox;
         this.settings = settings;
+        this.catalogue = catalogue;
         this.clock = clock;
     }
 
@@ -294,6 +297,8 @@ public class Sellers {
                 .param("reason", why).param("id", id).update();
         jdbc.sql("update seller set stopped_at = :now where id = :seller").param("now", now())
                 .param("seller", seller.sellerId()).update();
+        // its products are off sale at once, also in carts and wishlists (Catalogue.SELLS); the search reads them again
+        catalogue.sellingChanged(seller.sellerId());
         log.write("seller", id, "Stopped the seller " + seller.shownName() + " (" + seller.businessName()
                 + "). The seller's account is switched off: " + why);
         mail(seller, "Your seller account on " + settings.shopName() + " is stopped", "Hello " + seller.contactName()

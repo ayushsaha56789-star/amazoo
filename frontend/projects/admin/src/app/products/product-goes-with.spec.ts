@@ -29,6 +29,7 @@ describe('what goes well with a product, on the admin website', () => {
           page: 1,
           pages: 1,
           total: 3,
+          sellers: [],
         };
         return Response.json(list);
       }

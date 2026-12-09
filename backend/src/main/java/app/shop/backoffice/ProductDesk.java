@@ -20,6 +20,7 @@ import app.shop.backoffice.Forms.ProductForm;
 import app.shop.backoffice.Forms.ProductList;
 import app.shop.backoffice.Forms.ProductRow;
 import app.shop.backoffice.Forms.ProductText;
+import app.shop.backoffice.Forms.SellerChoice;
 import app.shop.backoffice.Forms.TagText;
 import app.shop.backoffice.Forms.TaxText;
 import app.shop.backoffice.Forms.VariantRow;
@@ -79,8 +80,10 @@ class ProductDesk {
     }
 
     /** Pages count from 1. A page past the end shows the last one. */
-    ProductList list(String words, @Nullable String state, @Nullable Long department, boolean few, int page) {
-        var products = catalogue.all(words, state(state), department);
+    /** "seller" keeps the products of one row of seller, for the shop's own staff. */
+    ProductList list(Scope scope, String words, @Nullable String state, @Nullable Long department,
+            @Nullable Long seller, boolean few, int page) {
+        var products = catalogue.all(words, state(state), department, scope.seller() != null ? scope.seller() : seller);
         var variants = products.stream().flatMap(p -> p.activeVariants().stream()).map(Variant::id).toList();
         var price = prices.now(variants);
         var left = stock.left(variants);
@@ -90,6 +93,8 @@ class ProductDesk {
         int pages = Math.max(1, (products.size() + PAGE - 1) / PAGE);
         int at = Math.clamp(page, 1, pages);
         var shown = products.subList((at - 1) * PAGE, Math.min(products.size(), at * PAGE));
+        var sellers = catalogue.sellers();
+        long shop = catalogue.shopSeller();
         boolean registered = registered();
         var photos = media.photos(shown.stream().flatMap(p -> p.photos().stream().limit(1)).map(Product.Photo::media).toList());
         var rows = shown.stream().map(p -> {
@@ -99,13 +104,17 @@ class ProductDesk {
             var from = active.stream().map(v -> price.get(v.id())).filter(Objects::nonNull).min(BigDecimal::compareTo);
             int stocked = active.stream().mapToInt(v -> left.getOrDefault(v.id(), 0)).sum();
             return new ProductRow(p.id(), p.name(), p.category().name(), code(p.state()), first.orElse(null), active.size(),
-                    from.orElse(null), stocked, fewLeft(p, left), missing(p, price, registered));
+                    from.orElse(null), stocked, fewLeft(p, left), missing(p, price, registered || p.seller() != shop),
+                    sellers.getOrDefault(p.seller(), ""), notOnSale(p));
         }).toList();
-        return new ProductList(rows, products.size(), at, pages);
+        // the shop's own staff may keep the products of one seller; a seller sees only its own
+        var choices = scope.seller() != null || sellers.size() < 2 ? List.<SellerChoice>of()
+                : sellers.entrySet().stream().map(e -> new SellerChoice(e.getKey(), e.getValue())).toList();
+        return new ProductList(rows, products.size(), at, pages, choices);
     }
 
-    ProductForm form(long id) {
-        var p = product(id);
+    ProductForm form(Scope scope, long id) {
+        var p = product(scope, id);
         var ids = p.activeVariants().stream().map(Variant::id).toList();
         var price = prices.now(ids);
         var left = stock.left(ids);
@@ -123,19 +132,21 @@ class ProductDesk {
                             image(photos.get(v.poster()), v.caption()));
                 }).toList();
         return new ProductForm(p.id(), p.slug(), code(p.state()), text(p), variantRows, photoRows, videoRows,
-                missing(p, price, registered()), media.canFilm());
+                missing(p, price, registered(p)), media.canFilm(), catalogue.sellers().getOrDefault(p.seller(), ""),
+                notOnSale(p));
     }
 
     /**
      * An empty form for a new product. The maker and customer care are those of the product changed last, because they
      * are mostly the same for a whole shop; what is on the product itself starts empty.
      */
-    ProductText fresh() {
+    ProductText fresh(Scope scope) {
         var departments = catalogue.categories();
         if (departments.isEmpty()) {
             throw new Refused("department", "Please add a department first.");
         }
-        var last = catalogue.lastChanged();
+        // a seller starts from its own products only: the maker and customer care of others are not theirs
+        var last = catalogue.lastChanged(scope.seller());
         var department = last.map(p -> p.category().id()).orElse(departments.getFirst().id());
         var l = last.map(Product::label).orElse(null);
         var label = new LabelText("", "", "", l == null ? "maker" : l.makerRole(), l == null ? "" : l.makerName(),
@@ -145,30 +156,30 @@ class ProductDesk {
     }
 
     @Transactional
-    ProductForm create(ProductText text) {
+    ProductForm create(Scope scope, ProductText text) {
         var plain = plain(text);
-        long id = editor.create(plain);
+        long id = editor.create(plain, scope.seller());
         log.write("product", id, "Added the product “" + plain.name() + "”.");
-        return form(id);
+        return form(scope, id);
     }
 
     @Transactional
-    ProductForm change(long id, ProductText text) {
-        var before = product(id);
+    ProductForm change(Scope scope, long id, ProductText text) {
+        var before = product(scope, id);
         var plain = plain(text);
         var changes = changes(before, plain);
         if (changes.isEmpty() && before.version() == text.version()) {
-            return form(id);
+            return form(scope, id);
         }
         editor.change(id, text.version(), plain);
         log.write("product", id, "Changed the product “" + plain.name() + "”.", changes);
-        return form(id);
+        return form(scope, id);
     }
 
     /** The MRP may not fall below the price a size has now: the price has to come down first. */
     @Transactional
-    ProductForm variants(long id, List<VariantText> lines) {
-        var before = product(id);
+    ProductForm variants(Scope scope, long id, List<VariantText> lines) {
+        var before = product(scope, id);
         var price = prices.now(before.variants().stream().map(Variant::id).toList());
         var edits = new ArrayList<CatalogueEditor.Edit>();
         for (int i = 0; i < lines.size(); i++) {
@@ -184,7 +195,7 @@ class ProductDesk {
             edits.add(new CatalogueEditor.Edit(line.id(), line.sku(), line.colour(), line.colourHex(), line.size(), line.mrp()));
         }
         editor.variants(id, edits);
-        var after = product(id);
+        var after = product(scope, id);
         var changes = new ArrayList<Change>();
         var was = new HashMap<Long, Variant>();
         before.activeVariants().forEach(v -> was.put(v.id(), v));
@@ -199,19 +210,19 @@ class ProductDesk {
         if (!changes.isEmpty()) {
             log.write("product", id, "Changed the sizes and colours of “" + after.name() + "”.", changes);
         }
-        return form(id);
+        return form(scope, id);
     }
 
     /** Only a product that has everything the law and the shoppers need goes on sale. */
     @Transactional
-    ProductForm state(long id, String code) {
-        var p = product(id);
+    ProductForm state(Scope scope, long id, String code) {
+        var p = product(scope, id);
         var to = state(code);
         if (to == null || to == p.state()) {
-            return form(id);
+            return form(scope, id);
         }
         if (to == State.LIVE) {
-            var missing = missing(p, prices.now(p.activeVariants().stream().map(Variant::id).toList()), registered());
+            var missing = missing(p, prices.now(p.activeVariants().stream().map(Variant::id).toList()), registered(p));
             if (!missing.isEmpty()) {
                 throw new Refused("state", "Before it can go on sale, it needs " + Phrases.list(missing) + ".");
             }
@@ -223,17 +234,17 @@ class ProductDesk {
             case DRAFT -> "Made “" + p.name() + "” a draft again.";
         };
         log.write("product", id, sentence, List.of(new Change("State", Phrases.state(p.state()), Phrases.state(to))));
-        return form(id);
+        return form(scope, id);
     }
 
     /** Before a long upload, so a person learns at once that the product is gone. */
-    void exists(long id) {
-        product(id);
+    void exists(Scope scope, long id) {
+        product(scope, id);
     }
 
     @Transactional
-    ProductForm addPhoto(long id, Photo photo, String colour, String alt) {
-        var p = product(id);
+    ProductForm addPhoto(Scope scope, long id, Photo photo, String colour, String alt) {
+        var p = product(scope, id);
         var plainColour = colour(p, colour);
         var plainAlt = alt.isBlank() ? (plainColour.isEmpty() ? p.name() : p.name() + ", " + plainColour) : alt.strip();
         if (plainAlt.length() > 200) {
@@ -241,12 +252,12 @@ class ProductDesk {
         }
         editor.addPhoto(id, photo.id(), plainColour, plainAlt);
         log.write("product", id, "Added a photo to “" + p.name() + "”.");
-        return form(id);
+        return form(scope, id);
     }
 
     @Transactional
-    ProductForm changePhoto(long id, long photo, PhotoText text) {
-        var p = product(id);
+    ProductForm changePhoto(Scope scope, long id, long photo, PhotoText text) {
+        var p = product(scope, id);
         var old = p.photos().stream().filter(f -> f.id() == photo).findFirst()
                 .orElseThrow(() -> new NotFound("This photo is not there any more."));
         var plainColour = colour(p, text.colour());
@@ -257,45 +268,45 @@ class ProductDesk {
         if (!changes.isEmpty()) {
             log.write("product", id, "Changed a photo of “" + p.name() + "”.", changes);
         }
-        return form(id);
+        return form(scope, id);
     }
 
     /** The last photo of a product on sale stays: the shop never shows a product without one. */
     @Transactional
-    ProductForm removePhoto(long id, long photo) {
-        var p = product(id);
+    ProductForm removePhoto(Scope scope, long id, long photo) {
+        var p = product(scope, id);
         if (p.state() == State.LIVE && p.photos().size() == 1 && p.photos().getFirst().id() == photo) {
             throw new Refused("photo", "A product on sale needs at least one photo. Please add another one first,"
                     + " or take the product off sale.");
         }
         editor.removePhoto(id, photo);
         log.write("product", id, "Removed a photo from “" + p.name() + "”.");
-        return form(id);
+        return form(scope, id);
     }
 
     @Transactional
-    ProductForm orderPhotos(long id, List<Long> photos) {
-        var p = product(id);
+    ProductForm orderPhotos(Scope scope, long id, List<Long> photos) {
+        var p = product(scope, id);
         editor.orderPhotos(id, photos);
         log.write("product", id, "Changed the order of the photos of “" + p.name() + "”.");
-        return form(id);
+        return form(scope, id);
     }
 
     @Transactional
-    ProductForm addVideo(long id, UUID video, UUID poster, String caption) {
-        var p = product(id);
+    ProductForm addVideo(Scope scope, long id, UUID video, UUID poster, String caption) {
+        var p = product(scope, id);
         var plain = caption.isBlank() ? p.name() : caption.strip();
         if (plain.length() > 200) {
             throw new Refused("caption", "At most 200 letters.");
         }
         editor.addVideo(id, video, poster, plain);
         log.write("product", id, "Added a video to “" + p.name() + "”.");
-        return form(id);
+        return form(scope, id);
     }
 
     @Transactional
-    ProductForm changeVideo(long id, long video, String caption) {
-        var p = product(id);
+    ProductForm changeVideo(Scope scope, long id, long video, String caption) {
+        var p = product(scope, id);
         var old = p.videos().stream().filter(v -> v.id() == video).findFirst()
                 .orElseThrow(() -> new NotFound("This video is not there any more."));
         editor.changeVideo(id, video, caption);
@@ -303,23 +314,23 @@ class ProductDesk {
             log.write("product", id, "Changed a video of “" + p.name() + "”.",
                     List.of(new Change("What it shows", old.caption(), caption.strip())));
         }
-        return form(id);
+        return form(scope, id);
     }
 
     @Transactional
-    ProductForm removeVideo(long id, long video) {
-        var p = product(id);
+    ProductForm removeVideo(Scope scope, long id, long video) {
+        var p = product(scope, id);
         editor.removeVideo(id, video);
         log.write("product", id, "Removed a video from “" + p.name() + "”.");
-        return form(id);
+        return form(scope, id);
     }
 
     @Transactional
-    ProductForm orderVideos(long id, List<Long> videos) {
-        var p = product(id);
+    ProductForm orderVideos(Scope scope, long id, List<Long> videos) {
+        var p = product(scope, id);
         editor.orderVideos(id, videos);
         log.write("product", id, "Changed the order of the videos of “" + p.name() + "”.");
-        return form(id);
+        return form(scope, id);
     }
 
     /**
@@ -375,12 +386,33 @@ class ProductDesk {
         return !settings.seller().gstin().isBlank();
     }
 
+    /** Whether the invoices of this product are tax invoices: always for another seller, who applied with a GSTIN. */
+    private boolean registered(Product p) {
+        return p.seller() != catalogue.shopSeller() || registered();
+    }
+
+    /**
+     * Why a product that was put on sale is not on sale all the same, in a few words; null when it is, or when it was
+     * not put on sale. Only the products of other sellers wait like this, the shop's own never do.
+     */
+    private @Nullable String notOnSale(Product p) {
+        if (p.state() != State.LIVE || p.sells()) {
+            return null;
+        }
+        if (settings.commission().isEmpty()) {
+            return settings.shopName() + " has not set its commission yet, so nothing of other sellers is on sale. It"
+                    + " goes on sale by itself once it is set.";
+        }
+        return "Its seller is stopped, so it is not on sale.";
+    }
+
     private boolean fewLeft(Product p, Map<Long, Integer> left) {
         return p.activeVariants().stream().anyMatch(v -> left.getOrDefault(v.id(), 0) < settings.mostOfOne());
     }
 
-    private Product product(long id) {
-        return catalogue.product(id).orElseThrow(() -> new NotFound(GONE));
+    /** Somebody else's product is not found, as if it were not there: a seller learns nothing of the others. */
+    private Product product(Scope scope, long id) {
+        return catalogue.product(id).filter(scope::has).orElseThrow(() -> new NotFound(GONE));
     }
 
     /** A colour of a photo is one of the colours of the product, written as the product writes it, or none. */

@@ -4,6 +4,7 @@ import type { DepartmentRow, LabelText, ProductForm, ProductText, TagText, TaxTe
 import { Area, Choice } from '../catalogue/fields';
 import { mistake, moved } from '../catalogue/words';
 import { Field, FormState, type Values } from '../core/forms';
+import { PANEL } from '../core/panel';
 import { Server } from '../core/server';
 
 /** The tags of a product, by what they say. The search finds the product by them. */
@@ -267,6 +268,7 @@ export class ProductDetails {
   readonly saved = output<ProductForm>();
 
   private readonly server = inject(Server);
+  private readonly panel = inject(PANEL);
 
   protected readonly form = new FormState();
   protected readonly tagKinds = TAG_KINDS;
@@ -303,8 +305,8 @@ export class ProductDetails {
       const id = this.product();
       try {
         answer = id
-          ? await this.server.send<ProductForm>('PUT', `/api/admin/products/${id}`, text)
-          : await this.server.send<ProductForm>('POST', '/api/admin/products', text);
+          ? await this.server.send<ProductForm>('PUT', `${this.panel.api}/products/${id}`, text)
+          : await this.server.send<ProductForm>('POST', `${this.panel.api}/products`, text);
       } catch (e) {
         throw moved(e, (field) => this.place(field, text));
       }

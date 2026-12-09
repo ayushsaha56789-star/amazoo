@@ -30,17 +30,17 @@ class StockController {
     @GetMapping("/stock")
     StockList list(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "false") boolean few,
             @RequestParam(defaultValue = "1") int page) {
-        return desk.list(q, few, page);
+        return desk.list(Scope.ALL, q, few, page);
     }
 
     /** How many are on the shelf now. */
     @PutMapping("/stock/{variant}")
     StockRow stock(@PathVariable long variant, @Valid @RequestBody StockText text) {
-        return desk.stock(variant, text.left());
+        return desk.stock(Scope.ALL, variant, text.left());
     }
 
     @PutMapping("/prices/{variant}")
     StockRow price(@PathVariable long variant, @Valid @RequestBody PriceText text) {
-        return desk.price(variant, text.price());
+        return desk.price(Scope.ALL, variant, text.price());
     }
 }
