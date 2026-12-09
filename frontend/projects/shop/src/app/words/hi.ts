@@ -186,6 +186,7 @@ export const HI = {
   'Delivery and returns': 'डिलीवरी और रिटर्न',
   'Terms of use': 'इस्तेमाल की शर्तें',
   Privacy: 'प्राइवेसी',
+  'How we sort search results': 'खोज के नतीजों का क्रम हम कैसे तय करते हैं',
   'Get the app': 'ऐप पाएँ',
   Language: 'भाषा',
   'Test shop. Products, prices and stock are samples, and nothing is sold yet.':
@@ -483,6 +484,7 @@ export const HI = {
   Departments: 'विभाग',
   All: 'सभी',
   'No adverts.': 'कोई विज्ञापन नहीं।',
+  'How we sort': 'हम क्रम कैसे तय करते हैं',
   'Show more': 'और दिखाएँ',
   'Nothing else matches. Remove a chip to see more.':
     'और कुछ मेल नहीं खाता। ज़्यादा देखने के लिए कोई फ़िल्टर हटाएँ।',
@@ -1020,6 +1022,66 @@ export const HI = {
   'Please {0}. A person answers within 48 hours, and we resolve it within one month. {1} has our phone number, our email address and our grievance officer.':
     'कृपया {0}। 48 घंटे के अंदर कोई व्यक्ति जवाब देता है, और हम एक महीने के अंदर उसे हल करते हैं। {1} पेज पर हमारा फ़ोन नंबर, हमारा ईमेल पता और हमारे शिकायत अधिकारी की जानकारी है।',
   'make a complaint': 'शिकायत करें',
+  // pages/sorting
+  'What decides the order of the things you find, from the most important to the least. Last changed on {changed}.':
+    'आपको मिलने वाली चीज़ों का क्रम किन बातों से तय होता है, सबसे ज़रूरी बात से सबसे कम ज़रूरी बात तक। आखिरी बार {changed} को बदला गया।',
+  'Nobody can pay us to show a product first, or higher up, and there are no adverts between the results.':
+    'कोई भी हमें पैसे देकर किसी प्रोडक्ट को सबसे पहले या ऊपर नहीं दिखवा सकता, और नतीजों के बीच कोई विज्ञापन नहीं होता।',
+  'Unless you choose another order, a search shows its results in this one. Each rule only decides between things that are equal in every rule above it.':
+    'जब तक आप कोई दूसरा क्रम न चुनें, खोज के नतीजे इसी क्रम में दिखते हैं। हर नियम सिर्फ़ उन चीज़ों के बीच फ़ैसला करता है जो उससे ऊपर के हर नियम में बराबर हों।',
+  'What you can buy now comes first. Sold-out things come last, in every order.':
+    'जो चीज़ें अभी खरीदी जा सकती हैं, वे पहले आती हैं। जिनका स्टॉक खत्म है, वे हर क्रम में सबसे आखिर में आती हैं।',
+  'Then what has more of what you asked for. This only counts when nothing has all of it, and we show what comes closest.':
+    'फिर वे चीज़ें, जिनमें आपकी माँगी हुई बातें ज़्यादा हैं। यह तभी गिना जाता है जब किसी चीज़ में सारी बातें न हों और हम सबसे करीब वाली चीज़ें दिखाएँ।',
+  'Then, if you asked for a low price with a word such as “cheap”, “budget” or “sasta”, the lowest price at your door comes first. If you asked for speed with a word such as “fast”, “tomorrow” or “jaldi”, what we can send soonest comes first.':
+    'फिर, अगर आपने “cheap”, “budget” या “sasta” जैसे किसी शब्द से कम कीमत माँगी, तो आपके दरवाज़े पर सबसे कम कीमत वाली चीज़ पहले आती है। अगर आपने “fast”, “tomorrow” या “jaldi” जैसे किसी शब्द से जल्दी माँगी, तो जिसे हम सबसे जल्दी भेज सकते हैं, वह पहले आती है।',
+  'Then how clearly the product says your words. A word in its name counts most. Next come the search words our staff gave it, then what it is for, who it is for, the occasion, what it is made of and its department. A word in its description counts least.':
+    'फिर यह कि प्रोडक्ट आपके शब्द कितनी साफ़ तरह से कहता है। उसके नाम में आया शब्द सबसे ज़्यादा गिना जाता है। उसके बाद हमारे स्टाफ़ के दिए खोज-शब्द, फिर वह किस काम का है, किसके लिए है, किस मौके के लिए है, किससे बना है और उसका विभाग। उसके ब्योरे में आया शब्द सबसे कम गिना जाता है।',
+  'Last, when two things are still equal: the one that came to the shop first.':
+    'आखिर में, अगर दो चीज़ें अब भी बराबर हों: जो शॉप में पहले आई, वह पहले।',
+  'When the page shows what comes closest to what your whole search means, the fourth rule is a different one: what comes closer to that meaning comes first.':
+    'जब पेज वे चीज़ें दिखाता है जो आपकी पूरी खोज के मतलब के सबसे करीब हैं, तब चौथा नियम अलग होता है: जो चीज़ उस मतलब के ज़्यादा करीब है, वह पहले आती है।',
+  'Other orders': 'दूसरे क्रम',
+  'In “{panel}” you can choose another order. Sold-out things still come last, and of two equal things, the one that came to the shop first comes first.':
+    '“{panel}” में आप कोई दूसरा क्रम चुन सकते हैं। स्टॉक खत्म वाली चीज़ें तब भी आखिर में आती हैं, और दो बराबर चीज़ों में से जो शॉप में पहले आई, वह पहले आती है।',
+  'The price at your door, with tax and delivery, lowest first.':
+    'आपके दरवाज़े पर कीमत, टैक्स और डिलीवरी समेत, सबसे कम पहले।',
+  'What we can send soonest comes first. The day it reaches you also depends on your PIN code, but the order is the same for every PIN code.':
+    'जिसे हम सबसे जल्दी भेज सकते हैं, वह पहले आता है। वह आप तक किस दिन पहुँचेगा, यह आपके पिन कोड पर भी निर्भर है, लेकिन क्रम हर पिन कोड के लिए एक जैसा रहता है।',
+  'By the country it was made in, A to Z by its name in English.':
+    'जिस देश में वह बना, उसके अंग्रेज़ी नाम के हिसाब से A से Z तक।',
+  'What you typed': 'आपने क्या लिखा',
+  'When a word looks misspelt, we search for the word we think you meant, and say so. “{keep}” searches for your words as you typed them.':
+    'जब कोई शब्द गलत लिखा लगता है, तो हम वह शब्द खोजते हैं जो हमें लगता है कि आपका मतलब था, और यह बताते हैं। “{keep}” आपके शब्दों को वैसे ही खोजता है जैसे आपने लिखे।',
+  'Words we do not understand are left out, and the page says which.':
+    'जो शब्द हम नहीं समझते, उन्हें छोड़ दिया जाता है, और पेज बताता है कि कौन से।',
+  'When nothing has everything you asked for, we show what comes closest: what has the most of it, or one thing less, and the page says so. A price you named, and who it is for, are never given up.':
+    'जब किसी चीज़ में आपकी माँगी हर बात न हो, तो हम सबसे करीब वाली चीज़ें दिखाते हैं: जिनमें सबसे ज़्यादा बातें हों, या उससे एक कम, और पेज यह बताता है। आपकी बताई कीमत और यह कि चीज़ किसके लिए है, इन्हें कभी नहीं छोड़ा जाता।',
+  'When your words find nothing, or some of them have to be left out, we also read what your whole search means, in Hindi or Hinglish too. If other things come closer to it, we show those, and the page says so.':
+    'जब आपके शब्दों से कुछ नहीं मिलता, या उनमें से कुछ शब्द छोड़ने पड़ते हैं, तो हम यह भी समझते हैं कि आपकी पूरी खोज का मतलब क्या है, हिंदी या हिंग्लिश में भी। अगर दूसरी चीज़ें उसके ज़्यादा करीब हों, तो हम वे दिखाते हैं, और पेज यह बताता है।',
+  'Without a search': 'बिना खोज के',
+  'The front page and each department show their things in the order they came to the shop, with sold-out things last.':
+    'होम पेज और हर विभाग अपनी चीज़ें उसी क्रम में दिखाते हैं जिसमें वे शॉप में आईं, और स्टॉक खत्म वाली चीज़ें आखिर में।',
+  'The tiles at the top of the front page take up to three things each from the start of that list: things that fit the tile, have a picture and are not sold out, and where possible are not on another tile already.':
+    'होम पेज पर ऊपर की हर टाइल उसी सूची की शुरुआत से तीन तक चीज़ें लेती है: जो उस टाइल में फ़िट हों, जिनकी फ़ोटो हो और जिनका स्टॉक खत्म न हो, और जहाँ हो सके, जो किसी दूसरी टाइल पर पहले से न हों।',
+  'The row “{videos}” shows the things that have a video, in the order they came to the shop.':
+    'पंक्ति “{videos}” उन चीज़ों को दिखाती है जिनका वीडियो है, उसी क्रम में जिसमें वे शॉप में आईं।',
+  'Next to a product and your cart': 'किसी प्रोडक्ट और आपके कार्ट के पास',
+  'First, “{goes}” shows the things our team chose to go with that product, in the order the team put them. Nobody pays for a place in it. Next to your cart, “{goesCart}” shows what the team chose for the newest thing in it first, then for the one before it, and so on.':
+    'पहले, “{goes}” वे चीज़ें दिखाता है जो हमारी टीम ने उस प्रोडक्ट के साथ चुनीं, उसी क्रम में जिसमें टीम ने उन्हें रखा। इसमें जगह के लिए कोई पैसे नहीं देता। आपके कार्ट के पास, “{goesCart}” पहले वह दिखाता है जो टीम ने उसमें सबसे नई चीज़ के लिए चुना, फिर उससे पहले वाली चीज़ के लिए, और इसी तरह आगे।',
+  'Next to a product, “{often}” shows what at least 3 different people bought in one order with it in the last year: what the most people bought comes first. Next to your cart, “{cart}” does the same for what is in it.':
+    'किसी प्रोडक्ट के पास, “{often}” वे चीज़ें दिखाता है जो पिछले एक साल में कम से कम 3 अलग-अलग लोगों ने उसके साथ एक ही ऑर्डर में खरीदीं: जिसे सबसे ज़्यादा लोगों ने खरीदा, वह पहले आती है। आपके कार्ट के पास, “{cart}” यही काम आपके कार्ट के सामान के लिए करता है।',
+  'Last, a row shows more things from the same department, in the order they came to the shop: for your cart, the department of the newest thing in it.':
+    'आखिर में, एक पंक्ति उसी विभाग की और चीज़ें दिखाती है, उसी क्रम में जिसमें वे शॉप में आईं: आपके कार्ट के लिए, उसमें सबसे नई चीज़ का विभाग।',
+  'These rows show only what you can buy now, nothing that is already on the page or in your cart, and each thing in one row only.':
+    'इन पंक्तियों में सिर्फ़ वही दिखता है जो आप अभी खरीद सकते हैं, ऐसा कुछ नहीं जो पेज पर या आपके कार्ट में पहले से हो, और हर चीज़ सिर्फ़ एक पंक्ति में।',
+  'What does not change the order': 'किन बातों से क्रम नहीं बदलता',
+  'Who you are, what you looked at or bought before, and your PIN code: for the same search, everybody gets the same order.':
+    'आप कौन हैं, आपने पहले क्या देखा या खरीदा, और आपका पिन कोड: एक ही खोज के लिए सबको एक जैसा क्रम मिलता है।',
+  'Reviews and stars.': 'रिव्यू और स्टार।',
+  'How much we earn on a thing.': 'किसी चीज़ पर हम कितना कमाते हैं।',
+  'When the way we sort changes, this page changes with it, and the date at the top says when.':
+    'जब क्रम तय करने का हमारा तरीका बदलता है, तो यह पेज भी साथ में बदलता है, और ऊपर की तारीख बताती है कि कब।',
   // pages/terms
   'The rules for shopping here. Placing an order means you agree to them. Last changed on {changed}.':
     'यहाँ खरीदारी के नियम। ऑर्डर करने का मतलब है कि आप इन नियमों से सहमत हैं। आखिरी बार {changed} को बदला गया।',

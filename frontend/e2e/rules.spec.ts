@@ -93,6 +93,56 @@ test('privacy says what is kept, why, for how long, and how to have it shown or 
   expect(await made.text()).toContain('What we keep, and why');
 });
 
+test('how we sort says what decides the order of what a search finds, the most important first', async ({ page }) => {
+  await fromTheFoot(page, 'How we sort search results');
+  for (const name of [
+    'Nobody pays to be first',
+    'Best match',
+    'Other orders',
+    'What you typed',
+    'Without a search',
+    'Next to a product and your cart',
+    'What does not change the order',
+  ]) {
+    await expect(page.getByRole('region', { name })).toBeVisible();
+  }
+  const rules = page.getByRole('region', { name: 'Best match' }).getByRole('listitem');
+  await expect(rules).toHaveCount(5);
+  await expect(rules.first()).toHaveText('What you can buy now comes first. Sold-out things come last, in every order.');
+  await expect(rules.last()).toHaveText('Last, when two things are still equal: the one that came to the shop first.');
+  // when the meaning of a search finds other things, closeness in meaning takes the fourth place
+  await expect(page.getByRole('region', { name: 'Best match' })).toContainText(
+    'the fourth rule is a different one',
+  );
+  // the other orders by the names the panel of a search gives them
+  const others = page.getByRole('region', { name: 'Other orders' });
+  await expect(others).toContainText('In “Filter and sort” you can choose another order.');
+  await expect(others.getByRole('term')).toHaveText(['Lowest price', 'Fastest delivery', 'Country of origin']);
+  // next to a product: the team's row first, which nobody pays for, then what people bought, then the department
+  const rows = page.getByRole('region', { name: 'Next to a product and your cart' }).getByRole('listitem');
+  await expect(rows).toHaveCount(4);
+  await expect(rows.first()).toContainText('First, “Goes well with this” shows the things our team chose');
+  await expect(rows.first()).toContainText('Nobody pays for a place in it.');
+  await expect(rows.nth(1)).toContainText('“Often bought with this”');
+  await expect(rows.nth(2)).toContainText('Last, a row shows more things from the same department');
+  await expect(page.getByRole('region', { name: 'What does not change the order' })).toContainText(
+    'for the same search, everybody gets the same order.',
+  );
+  await fine(page);
+
+  // the page also comes whole from the server, before any script runs
+  const made = await page.request.get('/how-we-sort');
+  expect(made.status()).toBe(200);
+  expect(await made.text()).toContain('Nobody can pay us to show a product first');
+});
+
+test('what a search finds links to how it is sorted', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone has no room for it next to the count, so there it is at the foot of the page');
+  await open(page, '/?q=bottle');
+  await page.getByRole('link', { name: 'How we sort', exact: true }).click();
+  await expect(heading(page)).toHaveText('How we sort search results');
+});
+
 test('a product says its own days to send it back', async ({ page }) => {
   await open(page, '/p/chai-mug-320-ml');
   await expect(

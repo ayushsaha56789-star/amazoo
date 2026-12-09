@@ -225,6 +225,11 @@ export const routes: Routes = [
     title: titled(w('Privacy')),
   },
   {
+    path: 'how-we-sort',
+    loadComponent: () => import('./pages/sorting').then((m) => m.SortingScreen),
+    title: titled(w('How we sort search results')),
+  },
+  {
     path: 'sell',
     loadComponent: () => import('./sell/page').then((m) => m.SellScreen),
     title: sellTitle,

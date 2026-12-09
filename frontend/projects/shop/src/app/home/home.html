@@ -61,7 +61,7 @@
         <p class="m">
           {{ count() }}
           @if (count()) {
-            <span>{{ 'No adverts.' | t }}</span>
+            <span>{{ 'No adverts.' | t }} <a class="lk" routerLink="/how-we-sort">{{ 'How we sort' | t }}</a></span>
           }
         </p>
         <shop-filters
@@ -112,7 +112,10 @@
       </div>
       <div>
         <h2 class="h">{{ 'Nobody pays to be first' | t }}</h2>
-        <p class="m">{{ 'Results are sorted by how well they match. No adverts sit between them.' | t }}</p>
+        <p class="m">
+          {{ 'Results are sorted by how well they match. No adverts sit between them.' | t }}
+          <a class="lk" routerLink="/how-we-sort">{{ 'How we sort' | t }}</a>
+        </p>
       </div>
       <div>
         <h2 class="h">{{ 'Pay when it arrives' | t }}</h2>

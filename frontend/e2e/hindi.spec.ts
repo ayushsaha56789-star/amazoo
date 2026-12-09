@@ -8,6 +8,7 @@ const ENGLISH = [
   'Help and contact',
   'Delivery and returns',
   'Terms of use',
+  'How we sort search results',
   'Get the app',
 ] as const;
 
@@ -105,6 +106,33 @@ test('a page in Hindi has its title and its description in Hindi', async ({
     'content',
     HI['Prices include tax and delivery. No adverts. Pay when it arrives.'],
   );
+});
+
+test('how we sort is in Hindi too, with the names the shop gives its orders', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.addCookies([{ name: 'lang', value: 'hi', url: baseURL! }]);
+  await open(page, '/how-we-sort');
+  await expect(heading(page)).toHaveText(HI['How we sort search results']);
+  await expect(page).toHaveTitle(new RegExp(`^${HI['How we sort search results']} - `));
+  const rules = page.getByRole('region', { name: HI['Best match'] }).getByRole('listitem');
+  await expect(rules.first()).toHaveText(
+    HI['What you can buy now comes first. Sold-out things come last, in every order.'],
+  );
+  const others = page.getByRole('region', { name: HI['Other orders'] });
+  await expect(others).toContainText(`“${HI['Filter and sort']}” में`);
+  await expect(others.getByRole('term')).toHaveText([
+    HI['Lowest price'],
+    HI['Fastest delivery'],
+    HI['Country of origin'],
+  ]);
+  const picks = page
+    .getByRole('region', { name: HI['Next to a product and your cart'] })
+    .getByRole('listitem');
+  await expect(picks.first()).toContainText(`“${HI['Goes well with this']}”`);
+  await expect(picks.first()).toContainText(`“${HI['Goes well with what is in your cart']}”`);
 });
 
 test.describe('when something is missing', () => {
