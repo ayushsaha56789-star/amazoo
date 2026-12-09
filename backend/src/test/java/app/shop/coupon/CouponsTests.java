@@ -44,11 +44,15 @@ class CouponsTests {
     }
 
     @Test
-    void aPercentIsRoundedDownToThePaisa() {
-        var judged = coupons.judge(percent(10, null, "0"), new BigDecimal("999.99"), null);
+    void aPercentIsRoundedDownToTheRupee() {
+        var judged = coupons.judge(percent(10, null, "0"), new BigDecimal("1299"), null);
         assertThat(judged.counts()).isTrue();
         assertThat(judged.why()).isNull();
-        assertThat(judged.off()).isEqualByComparingTo("99.99");
+        assertThat(judged.off()).isEqualTo(new BigDecimal("129.00"));
+        assertThat(coupons.judge(percent(10, null, "0"), new BigDecimal("999.99"), null).off())
+                .isEqualTo(new BigDecimal("99.00"));
+        assertThat(coupons.judge(percent(10, null, "0"), new BigDecimal("1300"), null).off())
+                .isEqualTo(new BigDecimal("130.00"));
     }
 
     @Test
@@ -60,10 +64,24 @@ class CouponsTests {
     }
 
     @Test
+    void aCouponMadeWithPaiseTakesOffWholeRupeesToo() {
+        assertThat(coupons.judge(flat("49.50", "100"), new BigDecimal("200"), null).off()).isEqualTo(new BigDecimal(
+                "49.00"));
+        assertThat(coupons.judge(percent(10, "199.99", "0"), new BigDecimal("5000"), null).off())
+                .isEqualTo(new BigDecimal("199.00"));
+        assertThat(coupons.rules(flat("49.50", "1000"))).isEqualTo("₹49 off, when your things come to ₹1,000 or more");
+        assertThat(coupons.rules(percent(10, "199.99", "0"))).isEqualTo("10% off, up to ₹199");
+        // the least the things cost is not taken off: it stays as it was made
+        assertThat(coupons.judge(flat("49.50", "998.50"), new BigDecimal("998"), null).why())
+                .isEqualTo("Add ₹0.50 more to use this coupon.");
+    }
+
+    @Test
     void neverMoreThanHalfOfTheThings() {
         assertThat(coupons.judge(flat("100", "0"), new BigDecimal("150"), null).off()).isEqualByComparingTo("75.00");
         assertThat(coupons.judge(percent(50, null, "0"), new BigDecimal("99.99"), null).off())
-                .isEqualByComparingTo("49.99");
+                .isEqualByComparingTo("49.00");
+        assertThat(coupons.judge(flat("500", "0"), new BigDecimal("999"), null).off()).isEqualByComparingTo("499.00");
         assertThat(coupons.judge(flat("100", "200"), new BigDecimal("200"), null).off())
                 .isEqualByComparingTo("100.00");
     }
@@ -77,7 +95,7 @@ class CouponsTests {
         assertThat(coupons.judge(percent(10, null, "999"), new BigDecimal("998.50"), null).why())
                 .isEqualTo("Add ₹0.50 more to use this coupon.");
         assertThat(coupons.judge(percent(10, null, "999"), new BigDecimal("999"), null).off())
-                .isEqualByComparingTo("99.90");
+                .isEqualByComparingTo("99.00");
     }
 
     @Test
@@ -86,6 +104,11 @@ class CouponsTests {
                 .isEqualTo("Add things to your cart to use this coupon.");
         assertThat(coupons.judge(percent(1, null, "0"), new BigDecimal("0.50"), null).why())
                 .isEqualTo("This coupon takes nothing off these things.");
+        // 1% of 99 is 99 paise: not a whole rupee
+        assertThat(coupons.judge(percent(1, null, "0"), new BigDecimal("99"), null).why())
+                .isEqualTo("This coupon takes nothing off these things.");
+        assertThat(coupons.judge(percent(1, null, "0"), new BigDecimal("100"), null).off())
+                .isEqualByComparingTo("1.00");
     }
 
     @Test
@@ -114,7 +137,7 @@ class CouponsTests {
     void theRulesInWords() {
         assertThat(coupons.rules(percent(10, null, "0"))).isEqualTo("10% off");
         assertThat(coupons.rules(flat("150", "0"))).isEqualTo("₹150 off");
-        assertThat(coupons.rules(flat("49.50", "1000"))).isEqualTo("₹49.50 off, when your things come to ₹1,000 or more");
+        assertThat(coupons.rules(flat("50", "1000"))).isEqualTo("₹50 off, when your things come to ₹1,000 or more");
 
         var all = new Coupon(1, "SAVE10", 10, null, new BigDecimal("200"), new BigDecimal("999"),
                 midnight(LocalDate.of(2026, 12, 10)), Coupons.endOf(LocalDate.of(2027, 1, 15)), 1, true, null, NOW);

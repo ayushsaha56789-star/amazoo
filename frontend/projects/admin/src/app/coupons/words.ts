@@ -5,9 +5,9 @@ export const CODE = 'A code has 4 to 20 capital letters and digits, such as DIWA
 export const PERCENT = 'A percent off is a whole number from 1 to 50.';
 export const MORE_THAN_0 = 'The amount must be more than 0.';
 export const AT_MOST = 'The amount can be at most ₹10,00,000.';
-export const PAISE = 'Rupees with at most 2 digits of paise.';
+export const WHOLE = 'Whole rupees, without paise, such as 100.';
 export const USES = 'The number of orders is a whole number from 1 to 10,00,000.';
-const AMOUNT = 'Write an amount in rupees, such as 100 or 49.50.';
+const AMOUNT = 'Write an amount in rupees, such as 100.';
 const MOST = 1_000_000;
 
 /** The code as the server keeps it: spaces left out, in capitals. Throws the mistake at the field. */
@@ -27,8 +27,8 @@ export function readPercent(typed: string): number {
 }
 
 /**
- * Rupees as people type them, such as "1,299" or "₹ 49.50", for the field "field": nothing when nothing is typed and
- * it may be empty. "zero" lets 0 be one.
+ * Whole rupees as people type them, such as "1,299", "₹ 500" or "100.00", for the field "field": nothing when nothing
+ * is typed and it may be empty. "zero" lets 0 be one. Paise are refused, as what a coupon takes off is whole rupees.
  */
 export function readOff(field: string, typed: string, needed: boolean, zero = false): number | undefined {
   const plain = typed.replace(/[₹,\s]/g, '').replace(/^rs\.?/i, '');
@@ -38,7 +38,7 @@ export function readOff(field: string, typed: string, needed: boolean, zero = fa
   }
   const parts = /^(\d+)(?:\.(\d+))?$/.exec(plain);
   if (!parts) throw mistake(field, AMOUNT);
-  if ((parts[2] ?? '').length > 2) throw mistake(field, PAISE);
+  if (/[1-9]/.test(parts[2] ?? '')) throw mistake(field, WHOLE);
   const amount = Number(plain);
   if (amount > MOST) throw mistake(field, AT_MOST);
   if (amount === 0 && !zero) throw mistake(field, MORE_THAN_0);

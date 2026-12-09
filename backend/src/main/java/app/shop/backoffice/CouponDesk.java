@@ -29,7 +29,7 @@ class CouponDesk {
     static final String MORE_THAN_0 = "The amount must be more than 0.";
     static final String NOT_BELOW_0 = "The amount can be 0 or more.";
     static final String AT_MOST = "The amount can be at most ₹10,00,000.";
-    static final String PAISE = "Rupees with at most 2 digits of paise.";
+    static final String WHOLE = "Whole rupees, without paise, such as 100.";
     static final String USES = "The number of orders is a whole number from 1 to 10,00,000.";
 
     private static final String SUBJECT = "coupon";
@@ -55,6 +55,9 @@ class CouponDesk {
     @Transactional
     CouponList make(CouponForm form) {
         var code = code(form.code());
+        whole("flat", form.flat());
+        whole("most", form.most());
+        whole("minItems", form.minItems());
         var percent = form.percent();
         var flat = form.flat();
         if (percent == null && flat == null) {
@@ -93,6 +96,13 @@ class CouponDesk {
                         + " already. Please choose another code: one code is one discount, for ever."));
         log.write(SUBJECT, made.id(), "Made the coupon “" + made.code() + "”: " + coupons.rules(made) + ".");
         return list();
+    }
+
+    /** A coupon's amounts are whole rupees, so that what it takes off is too; "100.00" is 100. */
+    private static void whole(String field, @Nullable BigDecimal amount) {
+        if (amount != null && amount.stripTrailingZeros().scale() > 0) {
+            throw new Refused(field, WHOLE);
+        }
     }
 
     /**

@@ -25,8 +25,8 @@ const API = '/api/admin/coupons';
       <h1 class="d">Coupons</h1>
       <p class="m intro">
         Shoppers type the code of a coupon in their cart or at the checkout. It takes a percent or an amount off the
-        things of the order, never the delivery, and at most half of the things. A coupon is never changed or deleted,
-        only stopped: one code is one discount, for ever.
+        things of the order, never the delivery, and at most half of the things. It takes off whole rupees, rounded down:
+        10% of ₹1,299 is ₹129. A coupon is never changed or deleted, only stopped: one code is one discount, for ever.
       </p>
 
       @if (trouble(); as said) {
@@ -72,7 +72,7 @@ const API = '/api/admin/coupons';
               <admin-cell
                 label="Up to, in rupees"
                 name="most"
-                inputmode="decimal"
+                inputmode="numeric"
                 [maxlength]="12"
                 hint="The most it takes off an order. Leave it empty for no limit."
                 [error]="making.at('most')"
@@ -81,7 +81,7 @@ const API = '/api/admin/coupons';
               <admin-cell
                 label="Amount off, in rupees"
                 name="flat"
-                inputmode="decimal"
+                inputmode="numeric"
                 [maxlength]="12"
                 [error]="making.at('flat')"
               />
@@ -89,7 +89,7 @@ const API = '/api/admin/coupons';
             <admin-cell
               label="The things cost at least, in rupees"
               name="minItems"
-              inputmode="decimal"
+              inputmode="numeric"
               [maxlength]="12"
               hint="Without the delivery. Leave it empty for any amount. With an amount off, at least twice that amount."
               [error]="making.at('minItems')"

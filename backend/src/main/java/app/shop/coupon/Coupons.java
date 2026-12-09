@@ -165,8 +165,9 @@ public class Coupons {
     }
 
     /**
-     * What a coupon takes off things that cost "items" now: a percent of them, rounded down to the paisa and up to its
-     * most, or its amount; at most half of them.
+     * What a coupon takes off things that cost "items" now: a percent of them up to its most, or its amount, and at
+     * most half of them; always whole rupees, rounded down, so that what is paid has no paise the coupon put there.
+     * A coupon made with paise before the admin website took only whole rupees is rounded down the same way.
      */
     public Judged judge(Coupon coupon, BigDecimal items, @Nullable UUID owner) {
         var closed = closed(coupon, clock.instant());
@@ -184,14 +185,14 @@ public class Coupons {
                     "Add " + Rupees.of(coupon.minItems().subtract(items)) + " more to use this coupon.");
         }
         var percent = coupon.percent();
-        var off = percent != null
-                ? items.multiply(BigDecimal.valueOf(percent)).divide(HUNDRED, 2, RoundingMode.DOWN)
-                : Optional.ofNullable(coupon.flat()).orElse(NOTHING).setScale(2, RoundingMode.DOWN);
+        var off = rupees(percent != null
+                ? items.multiply(BigDecimal.valueOf(percent)).divide(HUNDRED)
+                : Optional.ofNullable(coupon.flat()).orElse(NOTHING));
         var most = coupon.most();
-        if (most != null && off.compareTo(most) > 0) {
-            off = most.setScale(2, RoundingMode.DOWN);
+        if (most != null && off.compareTo(rupees(most)) > 0) {
+            off = rupees(most);
         }
-        var half = items.divide(BigDecimal.TWO, 2, RoundingMode.DOWN);
+        var half = rupees(items.divide(BigDecimal.TWO));
         if (off.compareTo(half) > 0) {
             off = half;
         }
@@ -229,17 +230,18 @@ public class Coupons {
 
     /**
      * What a coupon asks, in the words of the shop, such as "10% off, up to ₹200, when your things come to ₹999 or more,
-     * until 31 December, one order of each mobile number".
+     * until 31 December, one order of each mobile number". What it takes off is in whole rupees, as {@link #judge}
+     * takes it off.
      */
     public String rules(Coupon coupon) {
         var today = LocalDate.now(clock.withZone(INDIA));
         var parts = new ArrayList<String>();
         var percent = coupon.percent();
         parts.add(percent != null ? percent + "% off"
-                : Rupees.of(Optional.ofNullable(coupon.flat()).orElse(NOTHING)) + " off");
+                : Rupees.of(rupees(Optional.ofNullable(coupon.flat()).orElse(NOTHING))) + " off");
         var most = coupon.most();
         if (most != null) {
-            parts.add("up to " + Rupees.of(most));
+            parts.add("up to " + Rupees.of(rupees(most)));
         }
         if (coupon.minItems().signum() > 0) {
             parts.add("when your things come to " + Rupees.of(coupon.minItems()) + " or more");
@@ -408,6 +410,11 @@ public class Coupons {
             return "The coupon " + code + " starts on " + day(firstDay(coupon), today) + ".";
         }
         return null;
+    }
+
+    /** An amount in whole rupees, rounded down, such as 129.00 for 129.90. */
+    private static BigDecimal rupees(BigDecimal amount) {
+        return amount.setScale(0, RoundingMode.DOWN).setScale(2);
     }
 
     private static boolean usedUp(Coupon coupon, Counted counted) {

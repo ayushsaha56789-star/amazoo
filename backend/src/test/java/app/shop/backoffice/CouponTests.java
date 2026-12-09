@@ -118,20 +118,21 @@ class CouponTests {
                 assertThat(total.get("items").asString()).isEqualTo("498.00");
                 // 498 is under 499, so the delivery is 49, also when the coupon takes the things further down
                 assertThat(total.get("delivery").asString()).isEqualTo("49.00");
-                assertThat(total.get("door").asString()).isEqualTo("497.20");
+                // 10% of 498 is 49.80: a coupon takes off whole rupees, rounded down, so the cash has no paise
+                assertThat(total.get("door").asString()).isEqualTo("498.00");
                 var coupon = total.get("coupon");
                 assertThat(coupon.get("code").asString()).isEqualTo(code);
                 assertThat(coupon.get("rules").asString()).isEqualTo("10% off");
-                assertThat(coupon.get("off").asString()).isEqualTo("49.80");
+                assertThat(coupon.get("off").asString()).isEqualTo("49.00");
                 assertThat(none(coupon.path("why"))).isTrue();
                 assertThat(shopper.read(shopper.checkout("560001")).get("cart").get("total")).isEqualTo(total);
 
                 var placed = shopper.read(shopper.place(orderForm(cart, phone)));
                 assertThat(placed.get("total").get("items").asString()).isEqualTo("498.00");
                 assertThat(placed.get("total").get("delivery").asString()).isEqualTo("49.00");
-                assertThat(placed.get("total").get("door").asString()).isEqualTo("497.20");
+                assertThat(placed.get("total").get("door").asString()).isEqualTo("498.00");
                 assertThat(placed.get("discount").get("coupon").asString()).isEqualTo(code);
-                assertThat(placed.get("discount").get("off").asString()).isEqualTo("49.80");
+                assertThat(placed.get("discount").get("off").asString()).isEqualTo("49.00");
                 var number = placed.get("number").asString();
                 shopper.confirm(number, phone);
 
@@ -145,22 +146,22 @@ class CouponTests {
                 assertThat(page.get("discount")).isEqualTo(placed.get("discount"));
                 var line = page.get("lines").get(0);
                 assertThat(line.get("sum").asString()).isEqualTo("498.00");
-                assertThat(line.get("off").asString()).isEqualTo("49.80");
+                assertThat(line.get("off").asString()).isEqualTo("49.00");
 
                 // as it is kept, and the cash due at the door
                 var order = order(number);
                 assertThat(order.coupon()).isEqualTo(code);
-                assertThat(order.discount()).isEqualByComparingTo("49.80");
-                assertThat(order.total()).isEqualByComparingTo("497.20");
+                assertThat(order.discount()).isEqualByComparingTo("49.00");
+                assertThat(order.total()).isEqualByComparingTo("498.00");
                 assertThat(order.lines()).singleElement()
-                        .satisfies(l -> assertThat(l.discount()).isEqualByComparingTo("49.80"));
+                        .satisfies(l -> assertThat(l.discount()).isEqualByComparingTo("49.00"));
                 assertThat(jdbc.sql("select amount from payment where order_id = :id").param("id", order.id())
-                        .query(BigDecimal.class).single()).isEqualByComparingTo("497.20");
+                        .query(BigDecimal.class).single()).isEqualByComparingTo("498.00");
 
                 // and as who packs sees it
                 var packing = owner.with(Role.PACKING).get("/orders/" + number);
                 assertThat(packing.get("coupon").asString()).isEqualTo(code);
-                assertThat(packing.get("discount").asString()).isEqualTo("₹49.80");
+                assertThat(packing.get("discount").asString()).isEqualTo("₹49");
             } finally {
                 stop(owner, code);
             }
@@ -241,9 +242,9 @@ class CouponTests {
         keeping(mug, () -> {
             shopper.put(mug, 1);
             var total = shopper.coupon(stopped).get("total");
-            // 5% of 249, and the delivery of 49
-            assertThat(total.get("coupon").get("off").asString()).isEqualTo("12.45");
-            assertThat(total.get("door").asString()).isEqualTo("285.55");
+            // 5% of 249 is 12.45, so 12, and the delivery of 49
+            assertThat(total.get("coupon").get("off").asString()).isEqualTo("12.00");
+            assertThat(total.get("door").asString()).isEqualTo("286.00");
             stop(owner, stopped);
             total = shopper.cart().get("total");
             assertThat(total.get("coupon").get("why").asString())
@@ -278,7 +279,7 @@ class CouponTests {
 
                 // but not for the cart that placed it: placing again takes the place of that order
                 var cart = first.cart();
-                assertThat(cart.get("total").get("coupon").get("off").asString()).isEqualTo("12.45");
+                assertThat(cart.get("total").get("coupon").get("off").asString()).isEqualTo("12.00");
                 var again = first.read(first.place(orderForm(cart, phone))).get("number").asString();
                 assertThat(first.read(first.page(number)).get("status").asString()).isEqualTo("LAPSED");
                 assertThat(row(owner.get("/coupons"), code).get("used").asInt()).isOne();
@@ -288,7 +289,7 @@ class CouponTests {
                 assertThat(first.read(first.page(again)).get("status").asString()).isEqualTo("LAPSED");
                 assertThat(row(owner.get("/coupons"), code).get("state").asString()).isEqualTo("On");
                 var other = second.coupon(code);
-                assertThat(other.get("total").get("coupon").get("off").asString()).isEqualTo("12.45");
+                assertThat(other.get("total").get("coupon").get("off").asString()).isEqualTo("12.00");
                 second.read(second.place(orderForm(other, phone())));
 
                 // now the first cart is told, and cannot order with it
@@ -424,7 +425,14 @@ class CouponTests {
         assertThat(refused(prices, newCode(), Map.of("flat", 50, "most", 100, "minItems", 100), "most"))
                 .isEqualTo("“Up to” goes with a percent off.");
         assertThat(refused(prices, newCode(), Map.of("flat", 0), "flat")).isEqualTo(CouponDesk.MORE_THAN_0);
-        assertThat(refused(prices, newCode(), Map.of("flat", 10.555), "flat")).isEqualTo(CouponDesk.PAISE);
+        // amounts are whole rupees, so that what a coupon takes off is too
+        assertThat(refused(prices, newCode(), Map.of("flat", 10.555), "flat")).isEqualTo(CouponDesk.WHOLE);
+        assertThat(refused(prices, newCode(), Map.of("flat", 49.5, "minItems", 100), "flat"))
+                .isEqualTo(CouponDesk.WHOLE);
+        assertThat(refused(prices, newCode(), Map.of("percent", 10, "most", 199.99), "most"))
+                .isEqualTo(CouponDesk.WHOLE);
+        assertThat(refused(prices, newCode(), Map.of("percent", 10, "minItems", 998.5), "minItems"))
+                .isEqualTo(CouponDesk.WHOLE);
         assertThat(refused(prices, newCode(), Map.of("percent", 10, "minItems", -1), "minItems"))
                 .isEqualTo(CouponDesk.NOT_BELOW_0);
         assertThat(refused(prices, newCode(), Map.of("percent", 10, "startsOn", today.minusDays(1).toString()),

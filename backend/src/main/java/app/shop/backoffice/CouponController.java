@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
  * For the people of the shop who may change prices: coupons. A coupon takes a percent off the things of an order, up
  * to an amount if they like, or an amount off; it may ask for things of at least an amount, start on a later day, end
  * on a day, go to a number of orders in all, and go to one order of each mobile number. It takes at most half of the
- * things off, and never the delivery. A coupon is never changed or deleted, only stopped: one code is one discount, for
+ * things off, and never the delivery; its amounts are whole rupees, and so is what it takes off. A coupon is never changed or deleted, only stopped: one code is one discount, for
  * ever. Every answer is the whole list.
  */
 @RestController
@@ -53,11 +53,11 @@ class CouponController {
             @DecimalMin(value = "1", message = CouponDesk.PERCENT) @DecimalMax(value = "50", message = CouponDesk.PERCENT)
             @Digits(integer = 2, fraction = 0, message = CouponDesk.PERCENT) @Nullable BigDecimal percent,
             @Positive(message = CouponDesk.MORE_THAN_0) @DecimalMax(value = "1000000", message = CouponDesk.AT_MOST)
-            @Digits(integer = 7, fraction = 2, message = CouponDesk.PAISE) @Nullable BigDecimal flat,
+            @Digits(integer = 7, fraction = 2, message = CouponDesk.WHOLE) @Nullable BigDecimal flat,
             @Positive(message = CouponDesk.MORE_THAN_0) @DecimalMax(value = "1000000", message = CouponDesk.AT_MOST)
-            @Digits(integer = 7, fraction = 2, message = CouponDesk.PAISE) @Nullable BigDecimal most,
+            @Digits(integer = 7, fraction = 2, message = CouponDesk.WHOLE) @Nullable BigDecimal most,
             @PositiveOrZero(message = CouponDesk.NOT_BELOW_0) @DecimalMax(value = "1000000", message = CouponDesk.AT_MOST)
-            @Digits(integer = 7, fraction = 2, message = CouponDesk.PAISE) @Nullable BigDecimal minItems,
+            @Digits(integer = 7, fraction = 2, message = CouponDesk.WHOLE) @Nullable BigDecimal minItems,
             @Nullable LocalDate startsOn,
             @Nullable LocalDate endsOn,
             @DecimalMin(value = "1", message = CouponDesk.USES) @DecimalMax(value = "1000000", message = CouponDesk.USES)

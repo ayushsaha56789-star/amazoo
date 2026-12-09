@@ -1,5 +1,5 @@
 import { Refused } from '../core/server';
-import { AT_MOST, CODE, MORE_THAN_0, PAISE, PERCENT, readCode, readOff, readPercent, readUses, USES } from './words';
+import { AT_MOST, CODE, MORE_THAN_0, PERCENT, readCode, readOff, readPercent, readUses, USES, WHOLE } from './words';
 
 /** The message a check gives at its field. */
 function said(check: () => unknown, field: string): string {
@@ -30,16 +30,19 @@ describe('making a coupon', () => {
     expect(said(() => readPercent(''), 'percent')).toBe('Write the percent it takes off.');
   });
 
-  it('reads rupees as people type them', () => {
+  it('reads whole rupees as people type them', () => {
     expect(readOff('flat', '₹ 1,299', true)).toBe(1299);
-    expect(readOff('flat', 'Rs. 49.50', true)).toBe(49.5);
+    expect(readOff('flat', 'Rs. 50', true)).toBe(50);
+    expect(readOff('flat', '100.00', true)).toBe(100);
     expect(readOff('most', '', false)).toBeUndefined();
     expect(readOff('minItems', '0', false, true)).toBe(0);
     expect(said(() => readOff('flat', '', true), 'flat')).toBe('Write the amount it takes off.');
     expect(said(() => readOff('flat', '0', true), 'flat')).toBe(MORE_THAN_0);
-    expect(said(() => readOff('flat', '10.505', true), 'flat')).toBe(PAISE);
-    expect(said(() => readOff('most', '1000000.01', false), 'most')).toBe(AT_MOST);
-    expect(said(() => readOff('most', 'ten', false), 'most')).toBe('Write an amount in rupees, such as 100 or 49.50.');
+    expect(said(() => readOff('flat', '49.50', true), 'flat')).toBe(WHOLE);
+    expect(said(() => readOff('minItems', '998.5', false, true), 'minItems')).toBe(WHOLE);
+    expect(said(() => readOff('flat', '10.505', true), 'flat')).toBe(WHOLE);
+    expect(said(() => readOff('most', '1000001', false), 'most')).toBe(AT_MOST);
+    expect(said(() => readOff('most', 'ten', false), 'most')).toBe('Write an amount in rupees, such as 100.');
   });
 
   it('reads how many orders may use it, or no limit', () => {
