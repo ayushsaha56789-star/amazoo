@@ -3929,6 +3929,7 @@ export interface components {
         Understood: {
             chips: string[];
             leftOut: string[];
+            meaning: boolean;
             near: boolean;
             products: string[];
             repairs: string[];
@@ -3983,6 +3984,7 @@ export interface components {
             chips: components["schemas"]["Chip"][];
             filters: components["schemas"]["Filter"][];
             leftOut: string[];
+            meaning: boolean;
             more: boolean;
             near: boolean;
             repairs: components["schemas"]["Repair"][];

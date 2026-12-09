@@ -5,16 +5,22 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import app.shop.price.Prices;
 import app.shop.search.Ask.Order;
 import app.shop.search.Found.Chip;
 import app.shop.search.Found.Hit;
 import app.shop.search.Reader.Reading;
+import app.shop.search.Round.Fit;
 
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
-/** Finds products by what people say. Nobody can pay to come first: the order depends only on the words. */
+/**
+ * Finds products by what people say. Nobody can pay to come first: the order depends only on the words, and on what they
+ * mean.
+ */
 @Service
 public class Search {
 
@@ -25,14 +31,31 @@ public class Search {
     private final Shelf shelf;
     private final Prices prices;
     private final SearchLog log;
+    private final Likeness likeness;
 
-    Search(Shelf shelf, Prices prices, SearchLog log) {
+    Search(Shelf shelf, Prices prices, SearchLog log, Likeness likeness) {
         this.shelf = shelf;
         this.prices = prices;
         this.log = log;
+        this.likeness = likeness;
     }
 
+    /** Once the model can be asked, it reads the texts of the products on sale, before anybody searches. */
+    @EventListener
+    void ready(Sense.Ready ready) {
+        likeness.keep(shelf.now().items());
+    }
+
+    /**
+     * When the words alone find nothing, or leave some of the sentence out, the search also asks the model what the whole
+     * sentence means, and shows the products that come closest to it, if they are others. Without the model, or while it
+     * cannot answer, the search reads only the words.
+     */
     public Found find(Ask ask) {
+        return find(ask, true);
+    }
+
+    private Found find(Ask ask, boolean meaning) {
         var stand = shelf.now();
         var reading = read(ask.words(), stand.vocabulary(), ask.exact());
         var picked = ask.with().stream().limit(MOST_PICKS).flatMap(key -> pick(key, stand.vocabulary()).stream()).toList();
@@ -42,29 +65,55 @@ public class Search {
         var wishes = new ArrayList<>(typed);
         wishes.addAll(picked);
 
-        var pool = reading.hopeless() ? List.<Shelf.Item>of()
-                : stand.items().stream().filter(i -> ask.department() == null || i.department().equals(ask.department())).toList();
-        var round = new Round(pool, wishes, prices);
+        var department = stand.items().stream().filter(i -> ask.department() == null || i.department().equals(ask.department()))
+                .toList();
+        var round = new Round(reading.hopeless() ? List.<Shelf.Item>of() : department, wishes, prices);
         var fits = round.sorted(ask.order());
+        boolean close = false;
+        var words = cut(ask.words()).strip();
+        if (meaning && !words.isEmpty() && (fits.isEmpty() || !reading.leftOut().isEmpty())) {
+            var likeness = this.likeness.closest(words, department, stand.items());
+            if (!likeness.isEmpty()) {
+                var other = new Round(department.stream().filter(i -> likeness.containsKey(i.id())).toList(), wishes, prices);
+                var found = ask.order() == Order.MATCH ? other.sorted(likeness) : other.sorted(ask.order());
+                if (!found.isEmpty() && !ids(found).equals(ids(fits))) {
+                    round = other;
+                    fits = found;
+                    close = true;
+                }
+            }
+        }
         var hits = fits.stream().skip(ask.from()).limit(ask.most()).map(f -> new Hit(f.item().id(), f.offer().variant())).toList();
         var chips = wishes.stream().map(w -> new Chip(w.key(), w.label(), typed.contains(w))).toList();
         return new Found(hits, fits.size(), round.near(), chips, reading.repairs(), reading.leftOut(),
-                Filters.of(round, stand.vocabulary(), wishes));
+                Filters.of(round, stand.vocabulary(), wishes), close);
     }
 
-    /** Remembers a search that did not find what it asked for. The shop looks for itself, whatever a browser claims. */
+    private static Set<Long> ids(List<Fit> fits) {
+        return fits.stream().map(f -> f.item().id()).collect(Collectors.toSet());
+    }
+
+    /**
+     * Remembers a search that did not find what it asked for. The shop looks for itself, whatever a browser claims, and
+     * only with the words, so that the owner learns which words the search does not know, also when their meaning found
+     * something.
+     */
     public void missed(String words) {
         if (words.isBlank() || words.length() > LONGEST) {
             return;
         }
-        var found = find(new Ask(words, null, List.of(), Set.of(), false, Order.MATCH, 0, 1));
+        var found = find(new Ask(words, null, List.of(), Set.of(), false, Order.MATCH, 0, 1), false);
         if (found.total() == 0 || found.near() || !found.leftOut().isEmpty()) {
             log.add(words, found.leftOut());
         }
     }
 
     private static Reading read(String words, Vocabulary vocabulary, boolean exact) {
-        return Reader.read(words.substring(0, Math.min(words.length(), LONGEST)), vocabulary, exact);
+        return Reader.read(cut(words), vocabulary, exact);
+    }
+
+    private static String cut(String words) {
+        return words.substring(0, Math.min(words.length(), LONGEST));
     }
 
     /** A filter from the address of the page. What is not a filter is ignored. */

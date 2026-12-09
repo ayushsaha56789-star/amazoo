@@ -96,9 +96,10 @@ export class Home {
     return this.searched() ? { size: sizes.length === 1 ? sizes[0].key.slice('size:'.length) : undefined } : null;
   });
 
-  /** What was done with the words. */
+  /** What was done with the words. When their meaning found the products, the words alone did not matter. */
   protected readonly notes = computed(() => {
-    const { repairs = [], leftOut = [], total = 0, near = false } = this.goods() ?? {};
+    const { repairs = [], leftOut = [], total = 0, near = false, meaning = false } = this.goods() ?? {};
+    if (meaning) return this.words.t('These come closest to what you mean.');
     const notes: string[] = [];
     const list = LISTS[this.words.language()];
     if (repairs.length) {
@@ -132,7 +133,7 @@ export class Home {
     afterRenderEffect((cleanUp) => {
       const { q } = this.asked();
       const goods = this.goods();
-      if (!q || !goods || (goods.total && !goods.near && !goods.leftOut.length)) return;
+      if (!q || !goods || (goods.total && !goods.near && !goods.leftOut.length && !goods.meaning)) return;
       const timer = setTimeout(() => this.shop.missed(q), this.entered() === q ? 0 : LOOKED);
       cleanUp(() => clearTimeout(timer));
     });

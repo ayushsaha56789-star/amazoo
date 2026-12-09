@@ -166,6 +166,10 @@ the four parts running: `database`, `backend`, `website` and `door`. The door ge
 by itself, once the addresses point at the server. Open the shop's address in a browser: it asks for the test
 password.
 
+The first start also fetches the small model of the search by meaning, about 490 MB, with a fifth part, `meaning`,
+which stops when that is done. Without it the shop starts all the same: see
+[search-by-meaning.md](search-by-meaning.md).
+
 A new shop delivers nowhere until an owner says where: on the admin website, under **Where we deliver**, press
 "Deliver to all of India", or add the places one by one.
 

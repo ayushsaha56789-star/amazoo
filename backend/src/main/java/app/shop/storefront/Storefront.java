@@ -141,7 +141,8 @@ class Storefront {
         }
         var found = search.find(ask);
         return new Wall(cards(found.hits(), delivery.areaOrHome(pin)), found.total() > ask.from() + found.hits().size(),
-                found.total(), found.near(), found.chips(), found.repairs(), found.leftOut(), found.filters());
+                found.total(), found.near(), found.chips(), found.repairs(), found.leftOut(), found.filters(),
+                found.meaning());
     }
 
     ProductPage product(String slug, @Nullable String pin) {

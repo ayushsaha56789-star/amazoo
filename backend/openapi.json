@@ -4821,6 +4821,9 @@
             },
             "type" : "array"
           },
+          "meaning" : {
+            "type" : "boolean"
+          },
           "near" : {
             "type" : "boolean"
           },
@@ -4844,7 +4847,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "chips", "leftOut", "near", "products", "repairs", "total", "words" ],
+        "required" : [ "chips", "leftOut", "meaning", "near", "products", "repairs", "total", "words" ],
         "type" : "object"
       },
       "VariantRow" : {
@@ -5013,6 +5016,9 @@
             },
             "type" : "array"
           },
+          "meaning" : {
+            "type" : "boolean"
+          },
           "more" : {
             "type" : "boolean"
           },
@@ -5030,7 +5036,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "cards", "chips", "filters", "leftOut", "more", "near", "repairs", "total" ],
+        "required" : [ "cards", "chips", "filters", "leftOut", "meaning", "more", "near", "repairs", "total" ],
         "type" : "object"
       },
       "Welcome" : {

@@ -146,10 +146,11 @@ final class Forms {
 
     /**
      * How the search reads some words: what it understood, what it corrected, what it left out, and what it finds. "near"
-     * means that nothing fits all the words, and the products are the closest ones.
+     * means that nothing fits all the words, and the products are the closest ones. "meaning" means that the words alone
+     * did not find it all, and the products come closest to what the whole sentence means.
      */
     record Understood(String words, List<String> chips, List<String> repairs, List<String> leftOut, int total,
-            boolean near, List<String> products) {}
+            boolean near, List<String> products, boolean meaning) {}
 
     record MissedSearch(String words, String leftOut, int times, Instant last) {}
 

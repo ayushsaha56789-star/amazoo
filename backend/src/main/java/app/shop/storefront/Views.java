@@ -40,10 +40,11 @@ final class Views {
 
     /**
      * A wall of products and how the search was understood. "near" says that nothing fits everything and these are the
-     * closest ones. "total" counts all of them, not only the ones on this page.
+     * closest ones. "total" counts all of them, not only the ones on this page. "meaning" says that the words alone did
+     * not find it all, and these products come closest to what the whole search means.
      */
     record Wall(List<Card> cards, boolean more, int total, boolean near, List<Chip> chips, List<Repair> repairs,
-            List<String> leftOut, List<Filter> filters) {}
+            List<String> leftOut, List<Filter> filters, boolean meaning) {}
 
     /**
      * One product on a wall of products, in one colour. "variant" is what a press on + puts in the cart when there is

@@ -29,7 +29,7 @@
     @if (notes()) {
       <p class="note">
         {{ notes() | tx }}
-        @if (g.repairs.length) {
+        @if (g.repairs.length && !g.meaning) {
           @let mine = spelling();
           <a class="lk" [href]="href(mine)" (click)="tap($event, mine)">{{ 'Keep my spelling' | t }}</a>
         }

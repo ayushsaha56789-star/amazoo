@@ -107,16 +107,29 @@ final class Round {
             case ORIGIN -> Comparator.<Fit, String>comparing(f -> f.item.country());
             case MATCH -> match();
         };
+        return sorted(how);
+    }
+
+    /** As the best match, where the products that come closer in meaning to the search come first, after the conditions. */
+    List<Fit> sorted(Map<Long, Double> likeness) {
+        return sorted(match(Comparator.comparingDouble(f -> -likeness.getOrDefault(f.item.id(), 0.0))));
+    }
+
+    private List<Fit> sorted(Comparator<Fit> how) {
         return fits.stream().sorted(Comparator.<Fit, Boolean>comparing(f -> f.offer.left() == 0).thenComparing(how)
                 .thenComparingInt(f -> f.item.place())).toList();
     }
 
     private Comparator<Fit> match() {
+        return match(Comparator.comparingInt(f -> -f.score));
+    }
+
+    private Comparator<Fit> match(Comparator<Fit> then) {
         var by = Comparator.<Fit>comparingInt(f -> -f.hits);
         for (var wish : order) {
             by = by.thenComparing(wish.kind() == Kind.FAST ? fastest() : cheapest());
         }
-        return by.thenComparingInt(f -> -f.score);
+        return by.thenComparing(then);
     }
 
     private Comparator<Fit> cheapest() {

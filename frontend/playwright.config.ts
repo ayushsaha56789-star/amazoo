@@ -33,7 +33,8 @@ export default defineConfig({
     { name: 'laptop, after the shop', use: laptop, testMatch: changesTheShop, dependencies: ['phone', 'laptop'] },
   ],
   webServer: {
-    command: 'node ../infra/local/start.mjs --no-browser',
+    // the search reads only the words, the same on every computer
+    command: 'node ../infra/local/start.mjs --no-browser --no-meaning',
     url: 'http://localhost:4200/',
     reuseExistingServer: !onServer,
     timeout: 900_000,

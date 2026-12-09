@@ -513,6 +513,7 @@ export const HI = {
     'हम {words} नहीं समझ पाए, इसलिए उसे छोड़ दिया गया।',
   'Nothing matches all of that. These come closest.':
     'इन सब बातों से पूरी तरह मेल खाता कुछ नहीं मिला। ये सबसे करीब हैं।',
+  'These come closest to what you mean.': 'ये आपकी बात के सबसे करीब हैं।',
   'Prices include tax and delivery.': 'कीमतों में टैक्स और डिलीवरी शामिल हैं।',
   '1 product.': '1 प्रोडक्ट।',
   '{total} products, {order}.': '{total} प्रोडक्ट, {order}।',

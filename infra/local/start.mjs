@@ -1,15 +1,32 @@
 // Starts the whole shop on this computer: database, server, shop website and admin website.
 // Builds what has changed first. Ctrl+C stops everything again.
+// --no-browser: no browser window. --no-meaning: the search reads only the words, as in the browser tests.
 import { spawn, spawnSync } from 'node:child_process';
-import { createReadStream, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  createReadStream,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer, request } from 'node:http';
 import { dirname, extname, join, resolve, sep } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const backend = join(root, 'backend');
 const frontend = join(root, 'frontend');
 const logs = join(root, '.local');
+const meaning = join(logs, 'meaning');
 const options = new Set(process.argv.slice(2));
 const windows = process.platform === 'win32';
 
@@ -30,17 +47,21 @@ async function main() {
     if (await answers(port)) fail(`Port ${port} is in use. The shop may already be running: http://localhost:${SHOP}`);
   }
   build();
+  const sense = !options.has('--no-meaning');
+  if (sense) await fetchModel();
 
   say('Starting the database and the server...');
   const java = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin', windows ? 'java.exe' : 'java') : 'java';
   const jar = join('target', 'shop-backend-local.jar');
   const server = run('server', java, [
-    '-Xmx256m',
+    // the model that reads a search by its meaning needs about 110 MB of it
+    '-Xmx384m',
     '-XX:+UseSerialGC',
     '-jar',
     jar,
     '--spring.profiles.active=local',
     '--shop.local.lifeline=true',
+    ...(sense ? [] : ['--shop.meaning.folder=']),
   ]);
   const pages = run('website', process.execPath, [join(frontend, 'dist/shop/server/server.mjs')], {
     PORT: String(PAGES),
@@ -60,6 +81,61 @@ async function main() {
   say('');
   say('Press Ctrl+C here to stop everything.');
   if (!options.has('--no-browser')) openBrowser(`http://localhost:${SHOP}`);
+}
+
+/**
+ * Fetches the small model that reads a search by its meaning into .local/meaning, once: each file of
+ * meaning-model.txt, checked against its size and SHA-256 sum. When that does not work, the shop starts all the same,
+ * with a search that reads only the words, and the next start tries again.
+ */
+async function fetchModel() {
+  const list = join(backend, 'src/main/resources/app/shop/search/meaning-model.txt');
+  const files = readFileSync(list, 'utf8')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#'))
+    .map((line) => {
+      const [name, sum, size, from] = line.split(/\s+/);
+      return { name, sum, size: Number(size), from, file: join(meaning, name) };
+    });
+  const missing = files.filter((f) => !existsSync(f.file) || statSync(f.file).size !== f.size);
+  if (!missing.length) return;
+  const mb = Math.round(missing.reduce((all, f) => all + f.size, 0) / 1_000_000);
+  say(`Fetching the model that reads a search by its meaning, ${mb} MB, only this once...`);
+  mkdirSync(meaning, { recursive: true });
+  for (const f of missing) {
+    const part = `${f.file}.part`;
+    try {
+      const answer = await fetch(f.from, {
+        headers: { 'user-agent': 'model-fetch/1.0' },
+        signal: AbortSignal.timeout(3_600_000),
+      });
+      if (!answer.ok || !answer.body) throw new Error(`the answer was ${answer.status}`);
+      const hash = createHash('sha256');
+      let got = 0;
+      let told = 0;
+      await pipeline(
+        Readable.fromWeb(answer.body),
+        async function* (chunks) {
+          for await (const chunk of chunks) {
+            hash.update(chunk);
+            got += chunk.length;
+            const tenth = Math.floor((got * 10) / f.size);
+            if (f.size > 100_000_000 && tenth > told && tenth < 10) say(`  ${(told = tenth) * 10}%`);
+            yield chunk;
+          }
+        },
+        createWriteStream(part),
+      );
+      if (got !== f.size || hash.digest('hex') !== f.sum) throw new Error(`${f.name} is not the file it should be`);
+      renameSync(part, f.file);
+    } catch (e) {
+      rmSync(part, { force: true });
+      say(`The model could not be fetched (${e.message}): the search reads only the words. The next start tries again.`);
+      return;
+    }
+  }
+  say('The model is here.');
 }
 
 /** Builds only what is older than its source. */

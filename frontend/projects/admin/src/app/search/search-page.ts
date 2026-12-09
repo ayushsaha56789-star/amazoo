@@ -338,6 +338,10 @@ export class SearchPage {
   }
 
   protected finds(u: Understood): string {
+    if (u.meaning) {
+      const shows = count(u.total, 'product');
+      return `The words alone do not find it all. By what the whole search means, it shows ${shows}.`;
+    }
     if (u.near) return `Nothing fits all of it. The shop shows ${count(u.total, 'product')} that come close.`;
     return u.total ? `Finds ${count(u.total, 'product')}.` : 'Finds nothing.';
   }

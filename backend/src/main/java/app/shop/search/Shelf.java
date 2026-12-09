@@ -14,6 +14,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import app.shop.catalogue.Catalogue;
@@ -40,6 +42,7 @@ class Shelf {
     private static final int WORD_TAG = 3;
     private static final int TAG = 2;
     private static final int TEXT = 1;
+    private static final Pattern ENDS = Pattern.compile("[.。।]+$");
 
     private final Catalogue catalogue;
     private final Prices prices;
@@ -56,9 +59,12 @@ class Shelf {
     record Offer(long variant, String colour, String hex, String colourValue, Set<String> colours, String size,
             BigDecimal items, int left) {}
 
-    /** "says" are the keys of all wishes the product answers, and how clearly it does. */
+    /**
+     * "says" are the keys of all wishes the product answers, and how clearly it does. "about" is all it is in words, for
+     * the model that reads a search by its meaning.
+     */
     record Item(long id, String department, int place, String country, String countryValue, int dispatchDays,
-            Map<String, Integer> says, Set<String> uses, List<Offer> offers) {
+            Map<String, Integer> says, Set<String> uses, List<Offer> offers, String about) {
 
         int says(Wish wish) {
             return says.getOrDefault(wish.key(), 0);
@@ -138,7 +144,8 @@ class Shelf {
         var offers = offers(catalogue.products(List.copyOf(ids)), stand.vocabulary);
         var items = stand.items.stream().map(i -> {
             var now = offers.get(i.id);
-            return now == null ? i : new Item(i.id, i.department, i.place, i.country, i.countryValue, i.dispatchDays, i.says, i.uses, now);
+            return now == null ? i
+                    : new Item(i.id, i.department, i.place, i.country, i.countryValue, i.dispatchDays, i.says, i.uses, now, i.about);
         }).toList();
         return new Stand(items, stand.vocabulary, stand.until);
     }
@@ -185,7 +192,16 @@ class Shelf {
                 .forEach(t -> uses.add(vocabulary.value(Kind.USE, t.value())));
         var country = p.label().countryOfOrigin();
         return new Item(p.id(), p.category().slug(), place, country, Words.key(country), p.dispatchDays(), Map.copyOf(says),
-                Set.copyOf(uses), offers);
+                Set.copyOf(uses), offers, about(p));
+    }
+
+    /** Its name, what it is, its department, what is said about it, its tags and its colours, one after the other. */
+    private static String about(Product p) {
+        var tags = p.tags().stream().map(Product.Tag::value).distinct().collect(Collectors.joining(", "));
+        var colours = p.activeVariants().stream().map(Product.Variant::colour).distinct().collect(Collectors.joining(", "));
+        return Stream.of(Stream.of(p.name(), p.label().commonName(), p.category().name(), p.summary()), p.facts().stream(),
+                Stream.of(tags, colours)).flatMap(s -> s).map(s -> ENDS.matcher(s.strip()).replaceAll(""))
+                .filter(s -> !s.isEmpty()).distinct().collect(Collectors.joining(". "));
     }
 
     private static void heard(Map<String, Integer> says, Collection<String> keys, int clearly) {

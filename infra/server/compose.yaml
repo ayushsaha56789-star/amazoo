@@ -26,6 +26,19 @@ services:
     restart: unless-stopped
     logging: *logging
 
+  # Fetches the small model that reads a search by its meaning into a volume of its own, once, and checks each file
+  # against its sum (meaning.sh); then it stops. The shop asks nobody anything while it runs. When the model cannot be
+  # fetched, the shop starts all the same, and its search reads only the words. See docs/search-by-meaning.md.
+  meaning:
+    image: curlimages/curl:8.24.0
+    user: root
+    entrypoint: [sh, /fetch/meaning.sh, /fetch/meaning-model.txt, /meaning]
+    volumes:
+      - ./meaning.sh:/fetch/meaning.sh:ro
+      - ../../backend/src/main/resources/app/shop/search/meaning-model.txt:/fetch/meaning-model.txt:ro
+      - meaning:/meaning
+    logging: *logging
+
   backend:
     build:
       context: ../..
@@ -50,11 +63,15 @@ services:
       SHOP_MAIL_PASSWORD: ${SHOP_MAIL_PASSWORD:-}
       SHOP_MAIL_FROM: ${SHOP_MAIL_FROM:-}
       SHOP_MAIL_SECURITY: ${SHOP_MAIL_SECURITY:-starttls}
+      SHOP_MEANING_FOLDER: /meaning
     volumes:
       - media:/media
+      - meaning:/meaning:ro
     depends_on:
       database:
         condition: service_healthy
+      meaning:
+        condition: service_completed_successfully
     restart: unless-stopped
     logging: *logging
 
@@ -97,6 +114,8 @@ volumes:
   database:
   media:
   certificates:
+  # the model of the search by meaning, which is fetched again when it is lost: the backups leave it out
+  meaning:
 
 # IPv6 on in the shop's own network: Docker then passes on visits over IPv6 with the shopper's own address, where it
 # would otherwise give all of them the one address of its gateway (see docs/when-something-breaks.md). Its addresses

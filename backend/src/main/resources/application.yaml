@@ -101,6 +101,10 @@ shop:
     # laptop and the test website (the profiles local and samples); the shop does not start with it anywhere else, nor
     # while Razorpay's keys are set.
     pretend: ${SHOP_PRETEND_PAYMENTS:false}
+  # The small model that reads a search by its meaning, in Hindi, English and Hinglish alike: the folder that
+  # infra/server/meaning.sh fetched it into. Without it the search reads only the words. See docs/search-by-meaning.md.
+  meaning:
+    folder: ${SHOP_MEANING_FOLDER:}
 
 ---
 # The laptop: a PostgreSQL of its own, sample products, nothing to install.
@@ -146,6 +150,9 @@ shop:
     lifeline: false
   staff:
     key-file: ${shop.local.folder}/staff.key
+  meaning:
+    # fetched by infra/local/start.mjs; the tests have a fake model of their own
+    folder: ${SHOP_MEANING_FOLDER:${shop.local.folder}/meaning}
   payments:
     # the laptop pays with the pretend gateway (SHOP_PRETEND_PAYMENTS=false to try Razorpay's test keys)
     pretend: ${SHOP_PRETEND_PAYMENTS:true}

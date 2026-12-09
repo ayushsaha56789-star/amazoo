@@ -4,10 +4,12 @@ import java.util.List;
 
 /**
  * What was found and how the sentence was understood. "near" means that nothing fits everything, and these are the
- * closest products. "total" counts all of them, also those on later pages.
+ * closest products. "total" counts all of them, also those on later pages. "meaning" says that the words alone found
+ * nothing, or left some of the sentence out, and these are the products that come closest to what the whole sentence
+ * means.
  */
 public record Found(List<Hit> hits, int total, boolean near, List<Chip> chips, List<Repair> repairs, List<String> leftOut,
-        List<Filter> filters) {
+        List<Filter> filters, boolean meaning) {
 
     /** A product, and the one of its variants that fits best. */
     public record Hit(long product, long variant) {}

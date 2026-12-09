@@ -128,7 +128,7 @@ class WordDesk {
                 .map(Product::name).toList();
         return new Understood(sentence, found.chips().stream().map(Found.Chip::label).toList(),
                 found.repairs().stream().map(r -> r.typed() + " → " + r.used()).toList(), found.leftOut(), found.total(),
-                found.near(), names);
+                found.near(), names, found.meaning());
     }
 
     /** The searches that found nothing or not all of it, the most frequent first. */

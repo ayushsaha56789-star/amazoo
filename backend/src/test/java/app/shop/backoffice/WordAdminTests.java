@@ -12,6 +12,7 @@ import java.util.List;
 import app.shop.ShopTest;
 import app.shop.backoffice.Forms.DoneText;
 import app.shop.backoffice.Forms.WordText;
+import app.shop.search.FakeSense;
 import app.shop.staff.ActivityLog;
 
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,9 @@ class WordAdminTests {
 
     @Autowired
     JdbcClient jdbc;
+
+    @Autowired
+    FakeSense sense;
 
     /** The search learns only from saved words, so this test saves the line for real and takes it away at the end. */
     @Test
@@ -114,5 +118,21 @@ class WordAdminTests {
         assertThat(each(admin.get("/searches")).map(m -> m.get("words").asString())).doesNotContain("qxzzyv wrrbl");
         assertThat(log.read(null, "search", 0L, null)).extracting(e -> e.sentence())
                 .contains("Took the search “qxzzyv wrrbl” off the list of searches that found nothing.");
+    }
+
+    /** With the fake model of the tests, which knows an umbrella in Hindi. */
+    @Test
+    void tryingASentenceSaysWhenTheMeaningFoundIt() {
+        var admin = Admin.owner(mvc, json, jdbc);
+        assertThat(admin.get("/words/try?q=छाता").get("meaning").asBoolean()).isFalse();
+        sense.on();
+        try {
+            var understood = admin.get("/words/try?q=छाता");
+            assertThat(understood.get("meaning").asBoolean()).isTrue();
+            assertThat(strings(understood.get("leftOut"))).containsExactly("छाता");
+            assertThat(strings(understood.get("products"))).containsExactly("Wide umbrella, one-hand open");
+        } finally {
+            sense.off();
+        }
     }
 }
