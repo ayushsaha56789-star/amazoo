@@ -101,6 +101,10 @@ const titled =
   () =>
     `${injectWords().t(title)} - ${inject(Shop).info()?.name ?? 'Shop'}`;
 
+/** "Sell on Amazoo": the name of the shop is in the title once. */
+const sellTitle: ResolveFn<string> = () =>
+  injectWords().t('Sell on {shop}', { shop: inject(Shop).info()?.name ?? 'the shop' });
+
 /** The page itself keeps it right when the person signs in or out on it. */
 const accountTitle: ResolveFn<string> = () => {
   const words = injectWords();
@@ -219,6 +223,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/privacy').then((m) => m.PrivacyScreen),
     resolve: { help },
     title: titled(w('Privacy')),
+  },
+  {
+    path: 'sell',
+    loadComponent: () => import('./sell/page').then((m) => m.SellScreen),
+    title: sellTitle,
   },
   {
     path: 'app',

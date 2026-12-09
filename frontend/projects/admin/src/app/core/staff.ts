@@ -13,6 +13,7 @@ export const ROLE_NAMES: Readonly<Record<Role, string>> = {
   PACKING: 'Packing',
   MONEY: 'Money',
   ANSWERS: 'Answering shoppers',
+  SELLER: 'Seller',
 };
 
 /** Who uses the admin website, and how far they have come in signing in. */
@@ -24,6 +25,8 @@ export class Staff {
   readonly me = signal<Me | null>(null);
   readonly signedIn = computed(() => this.me()?.stage === 'IN');
   readonly owner = computed(() => this.may('OWNER'));
+  /** A seller sees only their own page, and their account. */
+  readonly seller = computed(() => this.me()?.roles.includes('SELLER') ?? false);
 
   async load(): Promise<Me> {
     const me = await this.server.get<Me>('/api/staff/me');

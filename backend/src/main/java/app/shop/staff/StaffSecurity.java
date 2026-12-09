@@ -1,6 +1,7 @@
 package app.shop.staff;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 
@@ -32,18 +33,23 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The admin website. Only who has done both steps gets in, and every kind of change needs its own work. Reading is open
- * to everybody signed in, except the accounts of the staff and the log, which only owners see, the orders, with the
+ * to all the staff, except the accounts of the staff and the log, which only owners see, the orders, with the
  * names, numbers and addresses of shoppers on them, which only who packs them sees, and the complaints and the
- * reviews, which only who answers shoppers sees.
+ * reviews, which only who answers shoppers sees. A seller signs in on the same website, but is no member of the staff:
+ * a seller's account reads only its own seller page, under /api/seller, and nothing under /api/admin. The applications
+ * of sellers, with their bank details, are for owners only.
  */
 @Configuration(proxyBeanMethods = false)
 class StaffSecurity {
+
+    /** Who works for the shop, whatever on: every account but a seller's. */
+    private static final String STAFF = "STAFF";
 
     @Bean
     @Order(1)
     SecurityFilterChain staff(HttpSecurity http, Tickets tickets, Accounts accounts, JsonMapper json) {
         return http
-                .securityMatcher("/api/staff/**", "/api/admin/**")
+                .securityMatcher("/api/staff/**", "/api/admin/**", "/api/seller/**")
                 .authorizeHttpRequests(a -> a
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.ASYNC).permitAll()
                         // the steps of signing in check by themselves how far somebody has come
@@ -54,8 +60,11 @@ class StaffSecurity {
                         .requestMatchers(HttpMethod.POST, "/api/staff/password", "/api/staff/spares").authenticated()
                         .requestMatchers("/api/admin/staff/**", "/api/admin/log/**", "/api/admin/shop-details",
                                 "/api/admin/shop-details/**", "/api/admin/problems", "/api/admin/problems/**",
-                                "/api/admin/delivery-areas", "/api/admin/delivery-areas/**")
+                                "/api/admin/delivery-areas", "/api/admin/delivery-areas/**", "/api/admin/sellers",
+                                "/api/admin/sellers/**")
                         .hasRole("OWNER")
+                        // a seller's own page
+                        .requestMatchers("/api/seller/**").hasRole("SELLER")
                         // the invoice is a paper for the accounts too
                         .requestMatchers(HttpMethod.GET, "/api/admin/orders/*/invoice").hasAnyRole("PACKING", "MONEY")
                         .requestMatchers("/api/admin/orders", "/api/admin/orders/**").hasRole("PACKING")
@@ -72,7 +81,7 @@ class StaffSecurity {
                         .requestMatchers("/api/admin/complaints", "/api/admin/complaints/**").hasRole("ANSWERS")
                         // reviews, read before they show (a hidden one may hold a phone number), and the shop's answers
                         .requestMatchers("/api/admin/reviews", "/api/admin/reviews/**").hasRole("ANSWERS")
-                        .requestMatchers(HttpMethod.GET, "/api/admin/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/admin/**").hasRole(STAFF)
                         .requestMatchers("/api/admin/prices/**", "/api/admin/products/*/state", "/api/admin/coupons",
                                 "/api/admin/coupons/**").hasRole("PRICES")
                         .requestMatchers("/api/admin/products/**", "/api/admin/departments/**", "/api/admin/stock/**",
@@ -123,8 +132,14 @@ class StaffSecurity {
                     .flatMap(t -> accounts.find(t.id()).filter(a -> a.active() && a.stamp().equals(t.stamp())))
                     .ifPresent(a -> {
                         var person = a.person();
-                        var work = person.roles().contains(Role.OWNER) ? EnumSet.allOf(Role.class) : person.roles();
-                        var authorities = work.stream().map(r -> new SimpleGrantedAuthority("ROLE_" + r.name())).toList();
+                        // an owner does every work of the shop, but is no seller
+                        var work = person.roles().contains(Role.OWNER) ? EnumSet.complementOf(EnumSet.of(Role.SELLER))
+                                : person.roles();
+                        var authorities = new ArrayList<SimpleGrantedAuthority>();
+                        work.forEach(r -> authorities.add(new SimpleGrantedAuthority("ROLE_" + r.name())));
+                        if (!SellerAccounts.seller(person.roles())) {
+                            authorities.add(new SimpleGrantedAuthority("ROLE_" + STAFF));
+                        }
                         var holder = SecurityContextHolder.getContextHolderStrategy();
                         var context = holder.createEmptyContext();
                         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(person, null, authorities));

@@ -1629,6 +1629,18 @@
         "required" : [ "kept" ],
         "type" : "object"
       },
+      "GstState" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "name" ],
+        "type" : "object"
+      },
       "HandOver" : {
         "properties" : {
           "courier" : {
@@ -1808,7 +1820,7 @@
           },
           "roles" : {
             "items" : {
-              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY", "ANSWERS" ],
+              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY", "ANSWERS", "SELLER" ],
               "type" : "string"
             },
             "type" : "array",
@@ -2079,7 +2091,7 @@
           },
           "roles" : {
             "items" : {
-              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY", "ANSWERS" ],
+              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY", "ANSWERS", "SELLER" ],
               "type" : "string"
             },
             "type" : "array"
@@ -2126,7 +2138,7 @@
           },
           "roles" : {
             "items" : {
-              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY", "ANSWERS" ],
+              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY", "ANSWERS", "SELLER" ],
               "type" : "string"
             },
             "type" : "array"
@@ -4118,11 +4130,377 @@
             "type" : "string"
           },
           "role" : {
-            "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY", "ANSWERS" ],
+            "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY", "ANSWERS", "SELLER" ],
             "type" : "string"
           }
         },
         "required" : [ "about", "name", "role" ],
+        "type" : "object"
+      },
+      "SellerAccount" : {
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "appliedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "approvedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "bankLast4" : {
+            "type" : "string"
+          },
+          "businessName" : {
+            "type" : "string"
+          },
+          "contactName" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "gstin" : {
+            "type" : "string"
+          },
+          "holder" : {
+            "type" : "string"
+          },
+          "ifsc" : {
+            "type" : "string"
+          },
+          "mobile" : {
+            "type" : "string"
+          },
+          "pan" : {
+            "type" : "string"
+          },
+          "pin" : {
+            "type" : "string"
+          },
+          "shownName" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "WAITING", "APPROVED", "REFUSED", "STOPPED" ],
+            "type" : "string"
+          },
+          "town" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "address", "appliedAt", "bankLast4", "businessName", "contactName", "email", "gstin", "holder", "ifsc", "mobile", "pan", "pin", "shownName", "state", "status", "town" ],
+        "type" : "object"
+      },
+      "SellerApplication" : {
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "appliedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "bankLast4" : {
+            "type" : "string"
+          },
+          "businessName" : {
+            "type" : "string"
+          },
+          "contactName" : {
+            "type" : "string"
+          },
+          "decidedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "gstin" : {
+            "type" : "string"
+          },
+          "holder" : {
+            "type" : "string"
+          },
+          "ifsc" : {
+            "type" : "string"
+          },
+          "pan" : {
+            "type" : "string"
+          },
+          "pin" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "shownName" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "WAITING", "APPROVED", "REFUSED", "STOPPED" ],
+            "type" : "string"
+          },
+          "town" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "address", "appliedAt", "bankLast4", "businessName", "contactName", "email", "gstin", "holder", "ifsc", "pan", "pin", "shownName", "state", "status", "town" ],
+        "type" : "object"
+      },
+      "SellerApproved" : {
+        "properties" : {
+          "emailed" : {
+            "type" : "boolean"
+          },
+          "seller" : {
+            "$ref" : "#/components/schemas/SellerFile"
+          },
+          "token" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "emailed", "seller", "token" ],
+        "type" : "object"
+      },
+      "SellerAsk" : {
+        "properties" : {
+          "account" : {
+            "type" : "string"
+          },
+          "accountAgain" : {
+            "type" : "string"
+          },
+          "address" : {
+            "type" : "string"
+          },
+          "businessName" : {
+            "type" : "string"
+          },
+          "contactName" : {
+            "type" : "string"
+          },
+          "gstin" : {
+            "type" : "string"
+          },
+          "holder" : {
+            "type" : "string"
+          },
+          "ifsc" : {
+            "type" : "string"
+          },
+          "pan" : {
+            "type" : "string"
+          },
+          "pin" : {
+            "type" : "string"
+          },
+          "shownName" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "town" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SellerFile" : {
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "appliedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "bankLast4" : {
+            "type" : "string"
+          },
+          "businessName" : {
+            "type" : "string"
+          },
+          "contactName" : {
+            "type" : "string"
+          },
+          "decidedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "gstin" : {
+            "type" : "string"
+          },
+          "holder" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "ifsc" : {
+            "type" : "string"
+          },
+          "login" : {
+            "$ref" : "#/components/schemas/SellerLogin"
+          },
+          "mobile" : {
+            "type" : "string"
+          },
+          "others" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SellerRow"
+            },
+            "type" : "array"
+          },
+          "pan" : {
+            "type" : "string"
+          },
+          "pin" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "selling" : {
+            "type" : "boolean"
+          },
+          "shownName" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "WAITING", "APPROVED", "REFUSED", "STOPPED" ],
+            "type" : "string"
+          },
+          "stoppedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "town" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "address", "appliedAt", "bankLast4", "businessName", "contactName", "email", "gstin", "holder", "id", "ifsc", "mobile", "others", "pan", "pin", "selling", "shownName", "state", "status", "town" ],
+        "type" : "object"
+      },
+      "SellerList" : {
+        "properties" : {
+          "rows" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SellerRow"
+            },
+            "type" : "array"
+          },
+          "waiting" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "rows", "waiting" ],
+        "type" : "object"
+      },
+      "SellerLogin" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "lastIn" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "link" : {
+            "type" : "boolean"
+          },
+          "waiting" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "active", "link", "waiting" ],
+        "type" : "object"
+      },
+      "SellerReason" : {
+        "properties" : {
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SellerRow" : {
+        "properties" : {
+          "appliedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "businessName" : {
+            "type" : "string"
+          },
+          "contactName" : {
+            "type" : "string"
+          },
+          "decidedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "shownName" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "WAITING", "APPROVED", "REFUSED", "STOPPED" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "appliedAt", "businessName", "contactName", "id", "shownName", "state", "status" ],
+        "type" : "object"
+      },
+      "SellerSignUp" : {
+        "properties" : {
+          "applications" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SellerApplication"
+            },
+            "type" : "array"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "mobile" : {
+            "type" : "string"
+          },
+          "signedIn" : {
+            "type" : "boolean"
+          },
+          "states" : {
+            "items" : {
+              "$ref" : "#/components/schemas/GstState"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "applications", "signedIn", "states" ],
         "type" : "object"
       },
       "SendingState" : {
@@ -5264,7 +5642,7 @@
           },
           "roles" : {
             "items" : {
-              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY", "ANSWERS" ],
+              "enum" : [ "OWNER", "PRODUCTS", "PRICES", "PACKING", "MONEY", "ANSWERS", "SELLER" ],
               "type" : "string"
             },
             "type" : "array",
@@ -5284,7 +5662,7 @@
   "paths" : {
     "/api/admin/cash" : {
       "get" : {
-        "operationId" : "list_8",
+        "operationId" : "list_9",
         "parameters" : [ {
           "in" : "query",
           "name" : "state",
@@ -5418,7 +5796,7 @@
     },
     "/api/admin/complaints" : {
       "get" : {
-        "operationId" : "list_7",
+        "operationId" : "list_8",
         "parameters" : [ {
           "in" : "query",
           "name" : "closed",
@@ -5631,7 +6009,7 @@
     },
     "/api/admin/coupons/{id}/stop" : {
       "post" : {
-        "operationId" : "stop",
+        "operationId" : "stop_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5990,7 +6368,7 @@
     },
     "/api/admin/orders" : {
       "get" : {
-        "operationId" : "list_6",
+        "operationId" : "list_7",
         "parameters" : [ {
           "in" : "query",
           "name" : "step",
@@ -7234,7 +7612,7 @@
     },
     "/api/admin/returns" : {
       "get" : {
-        "operationId" : "list_5",
+        "operationId" : "list_6",
         "parameters" : [ {
           "in" : "query",
           "name" : "step",
@@ -7464,7 +7842,7 @@
     },
     "/api/admin/returns/{number}/refuse" : {
       "post" : {
-        "operationId" : "refuse",
+        "operationId" : "refuse_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "number",
@@ -7713,6 +8091,202 @@
           }
         },
         "tags" : [ "word-controller" ]
+      }
+    },
+    "/api/admin/sellers" : {
+      "get" : {
+        "operationId" : "list_5",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "WAITING", "APPROVED", "REFUSED", "STOPPED" ],
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SellerList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "sellers-controller" ]
+      }
+    },
+    "/api/admin/sellers/{id}" : {
+      "get" : {
+        "operationId" : "seller",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SellerFile"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "sellers-controller" ]
+      }
+    },
+    "/api/admin/sellers/{id}/approve" : {
+      "post" : {
+        "operationId" : "approve",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "header",
+          "name" : "Origin",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SellerApproved"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "sellers-controller" ]
+      }
+    },
+    "/api/admin/sellers/{id}/link" : {
+      "post" : {
+        "operationId" : "link_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "header",
+          "name" : "Origin",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SellerApproved"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "sellers-controller" ]
+      }
+    },
+    "/api/admin/sellers/{id}/refuse" : {
+      "post" : {
+        "operationId" : "refuse",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SellerReason"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SellerFile"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "sellers-controller" ]
+      }
+    },
+    "/api/admin/sellers/{id}/stop" : {
+      "post" : {
+        "operationId" : "stop",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SellerReason"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SellerFile"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "sellers-controller" ]
       }
     },
     "/api/admin/shop-details" : {
@@ -8081,7 +8655,7 @@
     },
     "/api/admin/words" : {
       "get" : {
-        "operationId" : "page",
+        "operationId" : "page_1",
         "responses" : {
           "200" : {
             "content" : {
@@ -8210,6 +8784,24 @@
           }
         },
         "tags" : [ "word-controller" ]
+      }
+    },
+    "/api/seller/me" : {
+      "get" : {
+        "operationId" : "me_2",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SellerAccount"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-controller" ]
       }
     },
     "/api/shop" : {
@@ -9741,6 +10333,50 @@
           }
         },
         "tags" : [ "review-controller" ]
+      }
+    },
+    "/api/shop/sellers" : {
+      "get" : {
+        "operationId" : "page",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SellerSignUp"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-sign-up-controller" ]
+      },
+      "post" : {
+        "operationId" : "apply",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SellerAsk"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SellerSignUp"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-sign-up-controller" ]
       }
     },
     "/api/shop/sign-in" : {

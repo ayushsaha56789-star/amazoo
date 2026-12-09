@@ -52,6 +52,18 @@ website. It uses nothing of shoppers: not personal data.
 | What each person did, such as packing an order or answering a complaint | `audit_log`: it can only grow, nobody can change a line | 1 year, then it goes by itself |
 | Wrong sign-ins | `staff_try` | 1 day, or 7 days after a wait |
 
+## Sellers
+
+Businesses that apply on the shop's page "Sell on Amazoo": see [sellers.md](sellers.md).
+
+| What | Where | Why | How long |
+| --- | --- | --- | --- |
+| The application: the name shoppers see, the business, who we talk to, the mobile number and email address of the shop account, PAN, GSTIN, the pickup address, the name on the bank account, IFSC | `seller_application` | Deciding, picking up the parcels, paying the seller | Waiting or refused: until the shop account is deleted. Approved or stopped: while the shop works with the seller, and after it for what the law asks (**to check with the lawyer**) |
+| The bank account number | `seller_application.bank_account`, locked with a key made from `SHOP_STAFF_KEY`; `seller_application.bank_last4` for the pages | Paying the seller | The same |
+| Why it was refused or stopped | `seller_application.reason` | Telling the applicant | The same |
+| The seller's account on the admin website | `staff`, as for the staff, with the work "Seller" | Signing in to their own page | Until it is stopped, which switches it off |
+| The name shoppers see, once approved, and when the seller was stopped | `seller`, the row its products belong to | Knowing whose products they are | As long as products or orders of the seller are kept |
+
 ## Who else sees it
 
 - The courier: name, address and number of an order.
@@ -70,8 +82,8 @@ since then come back too, for a moment: the server deletes them again within the
 On their account page, under "What we keep about you", a shopper downloads a file such as
 `amazoo-your-data-2026-12-05.json`. It holds what the shop shows them: their account and what they agreed to, the
 browsers signed in, their orders, their complaints with the answers, their reviews, their alerts (when a thing is back
-and when its price comes down), wishlist with its link when it is shared, and cart, and the texts and emails of the
-last 7 days (with the codes in them hidden). Its "alsoKept" lines say what else the shop keeps, which is not in the
+and when its price comes down), wishlist with its link when it is shared, cart, their applications to sell on the shop
+(without the whole bank account number), and the texts and emails of the last 7 days (with the codes in them hidden). Its "alsoKept" lines say what else the shop keeps, which is not in the
 file: the activity log, the codes for a day, and the backups. Hashes and the browser's random number are never in it.
 
 ## Deleting an account
@@ -86,11 +98,14 @@ account page and the privacy page. Staff cannot do it for them: if somebody asks
 3. When the code is right, at once:
    - **Goes**: the account with the number and the email address, what they agreed to, every browser signed in (they
      are all signed out), complaints, reviews, alerts, price alerts, cart, wishlist with the link that shares it, and
-     the texts and emails to the number.
+     the texts and emails to the number, and
+     their applications to sell on the shop that wait or were refused.
    - **Stays, for the law only**: the orders, with their invoices, returns, refunds, credit notes and cash. They are set apart: no
      longer tied to the account or to any browser, and the shop shows them to nobody any more, not even to somebody who
      gets the same number later. Staff can still look them up, for the law. The words the shopper wrote in a return go.
      Each order gets a line in its log: "Its shopper deleted their account: the order is kept for the law only".
+   - **Stays, while the shop works with the seller**: an application that was approved or stopped, as the shop may owe
+     the seller money or need to answer for what they sold. **To check with the lawyer**.
    - **Stays its time**: the codes (1 day, so that deleting cannot undo the limits on them), the activity log (1 year)
      and the backups (up to 13 months).
 4. The same number can make a new account at any time. It starts empty.

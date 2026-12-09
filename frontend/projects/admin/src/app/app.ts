@@ -22,10 +22,18 @@ export class App {
   private readonly messages = inject(Messages);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
 
-  protected readonly places = computed(() => [
-    { path: '/', label: 'Overview' },
-    ...MENU.filter((p) => (!p.owners || this.staff.owner()) && (!p.work || this.staff.may(p.work))).map((p) => ({ path: `/${p.path}`, label: p.label })),
-  ]);
+  /** A seller sees only their own page; the staff see the shop's work that is theirs. */
+  protected readonly places = computed(() =>
+    this.staff.seller()
+      ? [{ path: '/seller', label: 'Your seller account' }]
+      : [
+          { path: '/', label: 'Overview' },
+          ...MENU.filter((p) => (!p.owners || this.staff.owner()) && (!p.work || this.staff.may(p.work))).map((p) => ({
+            path: `/${p.path}`,
+            label: p.label,
+          })),
+        ],
+  );
 
   constructor() {
     effect(() => {

@@ -1,0 +1,83 @@
+# Sellers
+
+Other businesses may sell on the shop. They apply on the shop's page **Sell on Amazoo** (`/sell`). The owner reads each
+application on the admin website, on the page **Sellers**, and approves or refuses it. This is the first step of
+selling: what a seller can do once approved comes in the next steps of phase 9.
+
+## Who does what
+
+- **A business** applies on `/sell`. It signs in on the shop with its mobile number first, as a shopper does, and needs
+  a confirmed email address on its account page: the link to the seller account comes by email.
+- **The owner** reads the applications, and approves, refuses or stops. Only owners see the Sellers page. The other
+  staff do not.
+- **An approved seller** signs in on the admin website, with a password and the phone app for codes, as the staff do.
+  They see only **Your seller account** and their account page, nothing of the shop's work.
+- Every step goes into the log, with who did it.
+
+## The form
+
+| Box | What the shop checks, on the page and again on the server |
+| --- | --- |
+| Name shoppers see | Up to 60 letters. No web or email addresses and no phone numbers, as shoppers see it |
+| Name of the business | Up to 100 letters, as the GST certificate has it |
+| Name of who we talk to | Up to 80 letters |
+| PAN of the business | 5 letters, 4 digits and a letter. The 4th letter is one of A, B, C, F, G, H, J, L, P and T |
+| GSTIN | 15 characters. The last one is a check character, which catches a typing mistake. Characters 3 to 12 are the PAN above. The first 2 digits are the state of the pickup address |
+| Pickup address, town, state and PIN code | The address up to 200 letters, a state of India, a PIN code of 6 digits |
+| Name on the bank account | Up to 100 letters |
+| Account number, typed twice | 9 to 18 digits, both the same |
+| IFSC | 4 letters, a 0, and 6 letters or digits, such as SBIN0001234 |
+
+The mobile number and the email address are those of the shop account: both were confirmed with a code.
+
+The shop checks how these numbers are written. It does not ask the government or the bank whether they are real. **The
+owner checks that**, before approving: look the GSTIN up on the GST portal ("Search Taxpayer"), and check that the name
+of the business and the state are the same.
+
+## Limits
+
+- A mobile number, a PAN and a GSTIN have **one application at a time** that is waiting or approved.
+- A mobile number applies **at most 3 times in 30 days**, so that nobody floods the owner.
+- One internet connection sends at most 20 applications an hour, its neighbourhood 60, and everybody together 600.
+
+## What happens next
+
+- After sending, the page says **Application received**. It promises no time: the owner answers when they can.
+- **Approve**: the shop makes the seller's account on the admin website, with the work "Seller" only, and emails the
+  seller a link to choose a password and set up the phone app. The Sellers page also shows the link once, to send it
+  another way if the email does not arrive. It works once, for 3 days. **Make a new link** gives a new one, for example
+  for a lost phone; the old one stops working.
+- **Refuse**: needs a reason. The applicant reads it in an email and on `/sell`, and may apply again.
+- **Stop**: needs a reason. The seller's account is switched off at once, and the seller reads the reason in an email.
+  A stopped seller may apply again, as a new application.
+- **The commission**: what the shop takes of what a seller sells. It is the setting `marketplace.commission`, with no number in
+  the code, and it is not set at first. Approving does not wait for it, so applications can be answered, but **no
+  seller sells before it is set**: the Sellers page then says "Not selling yet". The shop itself always sells.
+- Seller accounts are not on the Staff page, and the Staff page cannot give anybody the work "Seller".
+
+## In the database
+
+- `seller_application` keeps every application, with how it stands: waiting, approved, refused or stopped.
+- `seller` is the table the products belong to (`product.seller_id`). Its first row is the shop itself, Amazoo, which
+  sells its own products: it stays as it is. Approving an application adds a row to `seller`, under the name shoppers
+  see, and the application keeps which row it made (`seller_application.seller_id`). Stopping the seller fills in
+  `seller.stopped_at`; while it is empty, the seller sells.
+- The seller's account on the admin website is a row of `staff`, and the application keeps which one
+  (`seller_application.account_id`).
+
+## What is kept, and for how long
+
+See [personal-data.md](personal-data.md), under "Sellers". The bank account number is locked with a key made from
+`SHOP_STAFF_KEY`: a stolen copy of the database does not show it, and the pages show only its last 4 digits. When the
+key changes, the locked numbers can no longer be read.
+
+## Open questions
+
+- **For the lawyer**: the seller agreement. What sellers agree to before they sell (who answers to the shopper for a
+  product, returns, the shop's commission, stopping a seller), and where they agree to it. Until it is written, an
+  approved seller only sees their own page: they cannot sell yet.
+- **For the lawyer**: how long to keep an application that was approved or stopped, once the seller deletes their shop
+  account. Today it stays.
+- **For the accountant**: GST and TCS. A marketplace collects TCS on what sellers sell through it and files GSTR-8 every
+  month; it may also need to deduct TDS under section 194-O. Which applies to the shop, from when, and what the invoices
+  must say.

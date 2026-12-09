@@ -7,6 +7,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -640,7 +641,7 @@ class StaffTests {
     /** The rules of StaffSecurity, written out once more. */
     private static Set<Role> allowed(RequestMethod method, String path) {
         var owner = Set.of(Role.OWNER);
-        if (path.matches("/api/admin/(staff|log|shop-details|problems|delivery-areas)(/.*)?")) {
+        if (path.matches("/api/admin/(staff|log|shop-details|problems|delivery-areas|sellers)(/.*)?")) {
             return owner;
         }
         if (method == RequestMethod.GET && path.matches("/api/admin/orders/[^/]+/invoice")) {
@@ -665,7 +666,8 @@ class StaffTests {
             return Set.of(Role.OWNER, Role.ANSWERS);
         }
         if (method == RequestMethod.GET) {
-            return Set.of(Role.values());
+            // all the staff; a seller is none
+            return EnumSet.complementOf(EnumSet.of(Role.SELLER));
         }
         if (path.matches("/api/admin/(prices|coupons)(/.*)?") || path.matches("/api/admin/products/[^/]+/state")) {
             return Set.of(Role.OWNER, Role.PRICES);

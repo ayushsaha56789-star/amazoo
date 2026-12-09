@@ -9,7 +9,7 @@ import { when } from '../core/time';
 const PAGE = 50;
 
 /** The words for what a change was about, where the server's own word is not one for people. */
-const THINGS: Readonly<Record<string, string>> = { staff: 'staff account' };
+const THINGS: Readonly<Record<string, string>> = { staff: 'staff account', seller: 'seller application' };
 
 interface Ask {
   staff: string;

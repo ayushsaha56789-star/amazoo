@@ -62,7 +62,7 @@ export class Server {
     }
     if (!response.ok) {
       const problem: { detail?: string; fields?: Record<string, string> } = await response.json().catch(() => ({}));
-      if (response.status === 401 && path.startsWith('/api/admin/')) this.gone.update((n) => n + 1);
+      if (response.status === 401 && /^\/api\/(admin|seller)\//.test(path)) this.gone.update((n) => n + 1);
       throw new Refused(response.status, problem.detail || TROUBLE, problem.fields ?? {});
     }
     if (response.status === 204) return undefined as T;

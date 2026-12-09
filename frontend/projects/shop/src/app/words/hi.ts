@@ -856,6 +856,9 @@ export const HI = {
   '{0}, only if you do: a link, and the name you gave the list. Whoever has the link sees the things on your list and their prices, never your name or your number. The link stops working when you stop sharing, or delete your account.':
     '{0}, सिर्फ़ तब जब आप शेयर करें: एक लिंक, और वह नाम जो आपने लिस्ट को दिया। जिसके पास भी लिंक हो, वह आपकी लिस्ट का सामान और उसकी कीमतें देखता है, आपका नाम या नंबर कभी नहीं। जब आप शेयर करना बंद करते हैं, या अपना अकाउंट डिलीट करते हैं, तो लिंक काम करना बंद कर देता है।',
   'A wishlist you share': 'आपकी शेयर की हुई विशलिस्ट',
+  '{0}, only if you send one: the name shoppers would see, the business with its PAN and GSTIN, who we talk to, the address the courier picks up from, and the bank account we pay into, to decide and, once we say yes, to pick up and to pay. The account number is kept locked, and our pages show only its last 4 digits.':
+    '{0}, सिर्फ़ तब जब आप भेजें: खरीदारों को दिखने वाला नाम, PAN और GSTIN के साथ बिज़नेस, जिनसे हम बात करें, वह पता जहाँ से कूरियर सामान लेगा, और वह बैंक खाता जिसमें हम पेमेंट भेजें; फ़ैसला करने के लिए, और हाँ कहने के बाद सामान लेने और पेमेंट भेजने के लिए। खाता नंबर लॉक करके रखा जाता है, और हमारे पेजों पर सिर्फ़ उसके आखिरी 4 अंक दिखते हैं।',
+  'An application to sell here': 'यहाँ बेचने का आवेदन',
   '{0}: when you agree to something, we keep what you agreed to, and the day.':
     '{0}: जब आप किसी बात के लिए हाँ कहते हैं, तो हम रखते हैं कि आपने किस बात के लिए हाँ कहा, और किस दिन।',
   'Your yes': 'आपकी हाँ',
@@ -891,12 +894,14 @@ export const HI = {
     'आपके ब्राउज़र ने कहाँ से बताया कि कोई पेज ठीक से नहीं चला: 1 दिन।',
   'Your cart and wishlist before you sign in: 30 days after you last changed them.':
     'साइन इन करने से पहले का आपका कार्ट और विशलिस्ट: आपके आखिरी बदलाव के 30 दिन बाद तक।',
+  'An application to sell here: while it waits or after it was refused, until you delete your account. Once we said yes, while we work together, and after that what the law asks us to keep.':
+    'यहाँ बेचने का आवेदन: जब तक वह इंतज़ार में है, या नामंज़ूर होने के बाद, आपके अकाउंट डिलीट करने तक। हमारे हाँ कहने के बाद, जब तक हम साथ काम करते हैं, और उसके बाद उतना, जितना रखने को कानून कहता है।',
   'The record of what happens on our computers: 1 year.':
     'हमारे कंप्यूटरों पर जो होता है, उसका रिकॉर्ड: 1 साल।',
   'The copies of the whole shop we make in case something breaks: up to 13 months, locked. They are never used to bring one account back: if the whole shop is ever brought back from an older copy, the accounts deleted since then are deleted again.':
     'कुछ बिगड़ जाए तो उसके लिए हम पूरी शॉप की जो कॉपियाँ बनाते हैं: 13 महीने तक, लॉक करके। उनसे कभी किसी एक अकाउंट को वापस नहीं लाया जाता: अगर कभी पूरी शॉप को किसी पुरानी कॉपी से वापस लाया जाए, तो उसके बाद डिलीट हुए अकाउंट फिर से डिलीट कर दिए जाते हैं।',
-  'When you delete your account, we delete what is kept for it at once, except what the law asks us to keep: your orders, set apart, so that the shop shows them to nobody any more.':
-    'जब आप अपना अकाउंट डिलीट करते हैं, तो हम उसके लिए रखी गई जानकारी तुरंत डिलीट कर देते हैं, सिवाय उसके जिसे रखने को कानून हमसे कहता है: आपके ऑर्डर, अलग रखकर, ताकि शॉप उन्हें अब किसी को न दिखाए।',
+  'When you delete your account, we delete what is kept for it at once, except what the law asks us to keep: your orders, set apart, so that the shop shows them to nobody any more, and an application to sell here that we said yes to.':
+    'जब आप अपना अकाउंट डिलीट करते हैं, तो हम उसके लिए रखी गई जानकारी तुरंत डिलीट कर देते हैं, सिवाय उसके जिसे रखने को कानून हमसे कहता है: आपके ऑर्डर, अलग रखकर, ताकि शॉप उन्हें अब किसी को न दिखाए, और यहाँ बेचने का वह आवेदन जिसे हमने मंज़ूर किया।',
   'Who else sees it': 'इसे और कौन देखता है',
   'The courier: your name, address and mobile number, to bring your parcel and to collect a return.':
     'कूरियर: आपका नाम, पता और मोबाइल नंबर, आपका पार्सल लाने और रिटर्न का सामान ले जाने के लिए।',
@@ -1233,6 +1238,76 @@ export const HI = {
   Clear: 'साफ़ करें',
   'Show 1 product': '1 प्रोडक्ट दिखाएँ',
   'Show {count} products': '{count} प्रोडक्ट दिखाएँ',
+  // sell/checks
+  'Please type the PAN of the business.': 'कृपया बिज़नेस का PAN टाइप करें।',
+  'A PAN has 10 characters: 5 letters, 4 digits and a letter. The PAN card shows it.':
+    'PAN में 10 कैरेक्टर होते हैं: 5 अक्षर, 4 अंक और फिर एक अक्षर। यह PAN कार्ड पर लिखा होता है।',
+  'This is no PAN: its 4th letter is one of A, B, C, F, G, H, J, L, P and T.':
+    'यह PAN नहीं है: PAN का चौथा अक्षर A, B, C, F, G, H, J, L, P या T में से कोई एक होता है।',
+  'Please type the GSTIN of the business.': 'कृपया बिज़नेस का GSTIN टाइप करें।',
+  'A GSTIN has 15 characters: 2 digits, the PAN of the business, a digit or a letter, Z, and one more. The GST certificate shows it.':
+    'GSTIN में 15 कैरेक्टर होते हैं: 2 अंक, बिज़नेस का PAN, एक अंक या अक्षर, Z, और एक और। यह GST सर्टिफ़िकेट पर लिखा होता है।',
+  'This GSTIN has a typing mistake: its last character does not fit the others. Please type it again from the GST certificate.':
+    'इस GSTIN में टाइपिंग की गलती है: इसका आखिरी कैरेक्टर बाकी से मेल नहीं खाता। कृपया इसे GST सर्टिफ़िकेट से देखकर फिर से टाइप करें।',
+  'A GSTIN holds the PAN of the business, from its 3rd to its 12th character. This one holds another PAN.':
+    'GSTIN के तीसरे से बारहवें कैरेक्टर तक बिज़नेस का PAN होता है। इस GSTIN में कोई दूसरा PAN है।',
+  'This GSTIN is of {of}. Please type the GSTIN of the business in {state}, where the courier picks up.':
+    'यह GSTIN {of} का है। कृपया बिज़नेस का {state} वाला GSTIN टाइप करें, जहाँ से कूरियर सामान लेगा।',
+  'This GSTIN has no state we know. Please type the GSTIN of the business in {state}, where the courier picks up.':
+    'इस GSTIN का राज्य हमें नहीं पता। कृपया बिज़नेस का {state} वाला GSTIN टाइप करें, जहाँ से कूरियर सामान लेगा।',
+  'Please type the PIN code.': 'कृपया पिन कोड टाइप करें।',
+  'Please write the name the shop shows for you.': 'कृपया वह नाम लिखें जो शॉप आपके लिए दिखाए।',
+  'Please leave web and email addresses out of the name: shoppers see it.':
+    'कृपया नाम में वेब या ईमेल पता न लिखें: इसे खरीदार देखते हैं।',
+  'Please leave phone numbers out of the name: shoppers see it.':
+    'कृपया नाम में फ़ोन नंबर न लिखें: इसे खरीदार देखते हैं।',
+  'Please write the name of the business, as the GST certificate has it.':
+    'कृपया बिज़नेस का नाम वैसे ही लिखें, जैसा GST सर्टिफ़िकेट में लिखा है।',
+  'Please write the name of who we talk to.': 'कृपया उनका नाम लिखें जिनसे हम बात करें।',
+  'Please write the address the courier picks up from.': 'कृपया वह पता लिखें जहाँ से कूरियर सामान लेगा।',
+  'Please write the name on the bank account.': 'कृपया बैंक खाते में दर्ज नाम लिखें।',
+  // sell/page
+  'Sell on {shop}': '{shop} पर बेचें',
+  'Businesses with a GSTIN may apply to sell their products here. We read every application, and email you what we decided.':
+    'जिन बिज़नेस के पास GSTIN है, वे यहाँ अपने प्रोडक्ट बेचने के लिए आवेदन कर सकते हैं। हम हर आवेदन पढ़ते हैं, और अपना फ़ैसला आपको ईमेल से बताते हैं।',
+  'We know sellers by their mobile number, as we know shoppers.':
+    'खरीदारों की तरह, हम सेलर को भी उनके मोबाइल नंबर से पहचानते हैं।',
+  'Application received': 'आवेदन मिल गया',
+  'Thank you. We read it, and email you at {email} when we have decided.':
+    'धन्यवाद। हम इसे पढ़ेंगे, और फ़ैसला होने पर आपको {email} पर ईमेल करेंगे।',
+  'Your application was approved': 'आपका आवेदन मंज़ूर हो गया',
+  'Your application is waiting': 'आपका आवेदन इंतज़ार में है',
+  'We emailed a link to {email}. Open it to set up your seller account. It works for 3 days: if it no longer works, ask us for a new one on the {0}.':
+    'हमने {email} पर एक लिंक ईमेल किया है। अपना सेलर अकाउंट सेट अप करने के लिए उसे खोलें। वह 3 दिन तक काम करता है: अगर वह अब काम नहीं करता, तो {0} पर हमसे नया लिंक माँगें।',
+  'help page': 'मदद पेज',
+  'We read it, and email you at {email} when we have decided.':
+    'हम इसे पढ़ेंगे, और फ़ैसला होने पर आपको {email} पर ईमेल करेंगे।',
+  'Please add your email address first.': 'कृपया पहले अपना ईमेल पता जोड़ें।',
+  'The link to your seller account comes by email. Add the address on your account page.':
+    'आपके सेलर अकाउंट का लिंक ईमेल से आता है। अपने अकाउंट पेज पर ईमेल पता जोड़ें।',
+  'We call you on {mobile} and email you at {email}. To change them, go to {0}.':
+    'हम आपको {mobile} पर फ़ोन करेंगे और {email} पर ईमेल करेंगे। इन्हें बदलने के लिए {0} पर जाएँ।',
+  'your account': 'अपने अकाउंट',
+  'The business': 'बिज़नेस',
+  'Name shoppers see': 'खरीदारों को दिखने वाला नाम',
+  'On the pages of your products. No web or email addresses, no phone numbers.':
+    'आपके प्रोडक्ट के पेजों पर। इसमें वेब या ईमेल पता और फ़ोन नंबर न लिखें।',
+  'Name of the business, as the GST certificate has it': 'बिज़नेस का नाम, जैसा GST सर्टिफ़िकेट में लिखा है',
+  'Name of who we talk to': 'जिनसे हम बात करें, उनका नाम',
+  'PAN of the business': 'बिज़नेस का PAN',
+  'Where the courier picks up': 'कूरियर सामान कहाँ से लेगा',
+  'Where we pay you': 'हम आपको पेमेंट कहाँ भेजें',
+  'Name on the bank account': 'बैंक खाते में दर्ज नाम',
+  'We use these details to decide, to pick up your parcels and to pay you. We show shoppers only the name they see. The {0} says what we keep and for how long.':
+    'हम इन जानकारियों का इस्तेमाल फ़ैसला करने, आपके पार्सल लेने और आपको पेमेंट भेजने के लिए करते हैं। खरीदारों को हम सिर्फ़ वह नाम दिखाते हैं जो उनके लिए है। हम क्या रखते हैं और कितने समय तक, यह {0} पर लिखा है।',
+  'privacy page': 'प्राइवेसी पेज',
+  'Send the application': 'आवेदन भेजें',
+  'Your applications': 'आपके आवेदन',
+  'Sent {day}.': '{day} को भेजा गया।',
+  'Waiting for an answer.': 'जवाब का इंतज़ार है।',
+  'Approved on {day}.': '{day} को मंज़ूर हुआ।',
+  'Not approved on {day}.': '{day} को मंज़ूर नहीं हुआ।',
+  'Stopped on {day}.': '{day} को बंद किया गया।',
   // videos/reel
   'by {day}': '{day} तक आएगा',
   ', with {delivery} delivery': ', डिलीवरी चार्ज {delivery}',
@@ -1456,6 +1531,23 @@ export const HI = {
     'हमारी तरफ़ से कुछ गड़बड़ हो गई। कृपया थोड़ी देर में फिर से कोशिश करें।',
   'Please check the marked fields.': 'कृपया निशान लगी जगहें जाँच लें।',
   'This file is too large.': 'यह फ़ाइल बहुत बड़ी है।',
+  'Please sign in first: we know sellers by their mobile number.':
+    'कृपया पहले साइन इन करें: हम सेलर को उनके मोबाइल नंबर से पहचानते हैं।',
+  'Please add your email address on your account page first: the link to your seller account comes by email.':
+    'कृपया पहले अपने अकाउंट पेज पर अपना ईमेल पता जोड़ें: आपके सेलर अकाउंट का लिंक ईमेल से आता है।',
+  'Too many applications came from your internet connection this hour. Please try again later.':
+    'इस घंटे आपके इंटरनेट कनेक्शन से बहुत ज़्यादा आवेदन आए हैं। कृपया बाद में फिर से कोशिश करें।',
+  'Your application is waiting for an answer already. We email you when there is one.':
+    'आपका आवेदन पहले से जवाब के इंतज़ार में है। जवाब आने पर हम आपको ईमेल करेंगे।',
+  'This mobile number has a seller account already.': 'इस मोबाइल नंबर का सेलर अकाउंट पहले से है।',
+  'A business with this PAN has applied already, or sells here already.':
+    'इस PAN वाला बिज़नेस पहले ही आवेदन कर चुका है, या यहाँ पहले से बेचता है।',
+  'A business with this GSTIN has applied already, or sells here already.':
+    'इस GSTIN वाला बिज़नेस पहले ही आवेदन कर चुका है, या यहाँ पहले से बेचता है।',
+  'This mobile number applied {count} times in the last 30 days. Please wait a few days before you apply again.':
+    'इस मोबाइल नंबर से पिछले 30 दिनों में {count} बार आवेदन हुआ है। दोबारा आवेदन करने से पहले कृपया कुछ दिन रुकें।',
+  'A business with this PAN or GSTIN applied at the same moment. Please load the page again.':
+    'इसी PAN या GSTIN वाले किसी बिज़नेस ने ठीक इसी समय आवेदन किया है। कृपया पेज फिर से खोलें।',
   // parts of sentences, and sentences put together in code or by the server
   'The coupon {code} is not given any more.': 'कूपन {code} अब नहीं दिया जाता।',
   'The coupon {code} ended on {day}.': 'कूपन {code} {day} को खत्म हो गया।',

@@ -142,6 +142,9 @@ footer .in {
 }
 footer .lk {
   color: var(--ink);
+  /* as wide as a finger at least, however short the words are in Hindi */
+  min-width: var(--tap);
+  justify-content: center;
 }
 footer p {
   margin: 0;

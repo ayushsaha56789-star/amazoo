@@ -71,6 +71,9 @@ import { T } from '../words/t';
             <ui-t [text]="'{0}, only if you do: a link, and the name you gave the list. Whoever has the link sees the things on your list and their prices, never your name or your number. The link stops working when you stop sharing, or delete your account.' | t"><ng-template><strong>{{ 'A wishlist you share' | t }}</strong></ng-template></ui-t>
           </li>
           <li>
+            <ui-t [text]="'{0}, only if you send one: the name shoppers would see, the business with its PAN and GSTIN, who we talk to, the address the courier picks up from, and the bank account we pay into, to decide and, once we say yes, to pick up and to pay. The account number is kept locked, and our pages show only its last 4 digits.' | t"><ng-template><strong>{{ 'An application to sell here' | t }}</strong></ng-template></ui-t>
+          </li>
+          <li>
             <ui-t [text]="'{0}: when you agree to something, we keep what you agreed to, and the day.' | t"><ng-template><strong>{{ 'Your yes' | t }}</strong></ng-template></ui-t>
           </li>
           <li>
@@ -104,13 +107,16 @@ import { T } from '../words/t';
           <li>{{ 'Where you started a cart, or searched for something we do not have: 1 hour.' | t }}</li>
           <li>{{ 'Where your browser told us that a page went wrong: 1 day.' | t }}</li>
           <li>{{ 'Your cart and wishlist before you sign in: 30 days after you last changed them.' | t }}</li>
+          <li>
+            {{ 'An application to sell here: while it waits or after it was refused, until you delete your account. Once we said yes, while we work together, and after that what the law asks us to keep.' | t }}
+          </li>
           <li>{{ 'The record of what happens on our computers: 1 year.' | t }}</li>
           <li>
             {{ 'The copies of the whole shop we make in case something breaks: up to 13 months, locked. They are never used to bring one account back: if the whole shop is ever brought back from an older copy, the accounts deleted since then are deleted again.' | t }}
           </li>
         </ul>
         <p>
-          {{ 'When you delete your account, we delete what is kept for it at once, except what the law asks us to keep: your orders, set apart, so that the shop shows them to nobody any more.' | t }}
+          {{ 'When you delete your account, we delete what is kept for it at once, except what the law asks us to keep: your orders, set apart, so that the shop shows them to nobody any more, and an application to sell here that we said yes to.' | t }}
         </p>
       </section>
 

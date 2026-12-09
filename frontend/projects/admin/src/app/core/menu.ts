@@ -69,6 +69,12 @@ export const MENU: readonly Place[] = [
     owners: true,
     load: () => import('../texts/texts-page').then((m) => m.TextsPage),
   },
+  {
+    path: 'sellers',
+    label: 'Sellers',
+    owners: true,
+    load: () => import('../sellers/sellers-page').then((m) => m.SellersPage),
+  },
   { path: 'staff', label: 'Staff', owners: true, load: () => import('../staff/staff-page').then((m) => m.StaffPage) },
   { path: 'log', label: 'Log', owners: true, load: () => import('../log/log-page').then((m) => m.LogPage) },
   {

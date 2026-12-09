@@ -158,7 +158,7 @@ class AccountTests {
             // all over now
             var deleting = read(browser.send(mvc.get().uri(DELETE)));
             assertThat(deleting.hasNonNull("notYet")).isFalse();
-            assertThat(deleting.get("stays")).hasSize(4);
+            assertThat(deleting.get("stays")).hasSize(5);
             assertThat(read(browser.post(DELETE + "/code", Map.of())).get("again").asInt()).isPositive();
         });
     }

@@ -35,6 +35,23 @@ public final class SignedIn {
         return session;
     }
 
+    /** The session of an account that is there already, such as a seller's, as if it had done both steps. */
+    public static MockHttpSession of(JdbcClient jdbc, long account) {
+        var stamp = jdbc.sql("select stamp from staff where id = :id").param("id", account).query(UUID.class).single();
+        var session = new MockHttpSession();
+        session.setAttribute(Tickets.TICKET, new Ticket(account, stamp, Instant.now(), true));
+        return session;
+    }
+
+    /** The code that the app for the codes shows now, for the phone that this session is setting up. */
+    public static String phoneCode(MockHttpSession session) {
+        var secret = (byte[]) session.getAttribute(Tickets.TICKET + ".phone");
+        if (secret == null) {
+            throw new IllegalStateException("This session sets up no phone.");
+        }
+        return Totp.digits(secret, Totp.step(Instant.now()));
+    }
+
     /** The id of the account of such a session, as the log names it in "staffId". */
     public static long account(MockHttpSession session) {
         return ((Ticket) session.getAttribute(Tickets.TICKET)).id();

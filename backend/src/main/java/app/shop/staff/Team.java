@@ -17,11 +17,15 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** What an owner does with the accounts of the others. Nobody can lock themselves out, and one owner always remains. */
+/**
+ * What an owner does with the accounts of the others. Nobody can lock themselves out, and one owner always remains. The
+ * accounts of sellers are no part of the staff: they are made and switched off on the Sellers page, never here.
+ */
 @Service
 class Team {
 
     private static final String GONE = "This account does not exist.";
+    private static final String SELLERS = "This is the account of a seller. It is looked after on the Sellers page.";
 
     private final Accounts accounts;
     private final ActivityLog activity;
@@ -45,7 +49,7 @@ class Team {
     }
 
     View view() {
-        var people = accounts.all().stream()
+        var people = accounts.all().stream().filter(a -> !SellerAccounts.seller(a.roles()))
                 .map(a -> new Member(a.id(), a.name(), a.email(), a.roles().stream().sorted().toList(), a.active(),
                         a.password() == null, a.secret() != null, accounts.waitsForLink(a.id()), a.lastIn()))
                 .toList();
@@ -67,7 +71,7 @@ class Team {
 
     @Transactional
     void change(Person who, long id, String name, Set<Role> roles) {
-        var a = accounts.find(id).orElseThrow(() -> new NotFound(GONE));
+        var a = staff(id);
         var clean = SignIn.name(name);
         needsRoles(roles);
         if (who.id() == id && !roles.equals(a.roles())) {
@@ -92,7 +96,7 @@ class Team {
 
     @Transactional
     void active(Person who, long id, boolean active) {
-        var a = accounts.find(id).orElseThrow(() -> new NotFound(GONE));
+        var a = staff(id);
         if (a.active() == active) {
             return;
         }
@@ -113,7 +117,7 @@ class Team {
     /** For a forgotten password, or with "phone" also for a lost phone. The old password works until the link is used. */
     @Transactional
     Link link(long id, boolean phone) {
-        var a = accounts.find(id).orElseThrow(() -> new NotFound(GONE));
+        var a = staff(id);
         if (!a.active()) {
             throw new Refused("active", "Please switch the account on first.");
         }
@@ -122,8 +126,18 @@ class Team {
         return new Link(id, accounts.link(id, phone || a.secret() == null));
     }
 
+    /** A member of the staff: never a seller's account. */
+    private Account staff(long id) {
+        var a = accounts.find(id).orElseThrow(() -> new NotFound(GONE));
+        if (SellerAccounts.seller(a.roles())) {
+            throw new Refused("roles", SELLERS);
+        }
+        return a;
+    }
+
+    /** The work of the staff; a seller's is given on the Sellers page. */
     private List<RoleInfo> roles() {
-        return jdbc.sql("select code, name, about from role order by position")
+        return jdbc.sql("select code, name, about from role where code <> 'seller' order by position")
                 .query((rs, n) -> new RoleInfo(Role.of(rs.getString("code")), rs.getString("name"), rs.getString("about")))
                 .list();
     }
@@ -138,6 +152,9 @@ class Team {
     private static void needsRoles(Set<Role> roles) {
         if (roles.isEmpty()) {
             throw new Refused("roles", "Please choose what this person works on.");
+        }
+        if (roles.contains(Role.SELLER)) {
+            throw new Refused("roles", "A seller's account is made on the Sellers page, from the seller's application.");
         }
     }
 }

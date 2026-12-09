@@ -1,4 +1,4 @@
-import { backTo } from './guards';
+import { backTo, sellerMayOpen } from './guards';
 
 describe('where to go after signing in', () => {
   it.each([
@@ -14,5 +14,21 @@ describe('where to go after signing in', () => {
     [undefined, '/'],
   ])('%s leads to %s', (wanted, to) => {
     expect(backTo(wanted)).toBe(to);
+  });
+});
+
+describe('where a seller may go', () => {
+  it.each([
+    ['/seller', true],
+    ['/account', true],
+    ['/account?step=phone', true],
+    ['/', false],
+    ['/sellers', false],
+    ['/sellers/1', false],
+    ['/orders', false],
+    ['/accounts', false],
+    ['/log?subject=seller', false],
+  ])('%s: %s', (url, may) => {
+    expect(sellerMayOpen(url)).toBe(may);
   });
 });

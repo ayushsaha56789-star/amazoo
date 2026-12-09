@@ -7,12 +7,18 @@ import { type Role, Staff } from './staff';
 export const backTo = (wanted: unknown): string =>
   typeof wanted === 'string' && /^\/(?![/\\])/.test(wanted) && !/^\/(sign-in|invitation)\b/.test(wanted) ? wanted : '/';
 
-/** Everything but signing in needs both steps done. Who has not, signs in first and then comes back here. */
+/** A seller opens only their own page and their account. */
+export const sellerMayOpen = (url: string): boolean => /^\/(seller|account)(?=[/?#]|$)/.test(url);
+
+/**
+ * Everything but signing in needs both steps done. Who has not, signs in first and then comes back here. A seller goes
+ * to their own page from everywhere else.
+ */
 export const signedIn: CanActivateChildFn = async (_route, state) => {
   const staff = inject(Staff);
   const router = inject(Router);
   const me = staff.me() ?? (await staff.load().catch(() => null));
-  if (me?.stage === 'IN') return true;
+  if (me?.stage === 'IN') return !staff.seller() || sellerMayOpen(state.url) || router.parseUrl('/seller');
   return router.createUrlTree(['/sign-in'], { queryParams: state.url === '/' ? {} : { back: state.url } });
 };
 
@@ -29,6 +35,9 @@ export const working =
   (work: Role | readonly Role[]): CanActivateFn =>
   () =>
     inject(Staff).may(work) || inject(Router).createUrlTree(['/']);
+
+/** The page of a seller is only for sellers. */
+export const sellers: CanActivateFn = () => inject(Staff).seller() || inject(Router).createUrlTree(['/']);
 
 /** The staff and the log are only for owners. */
 export const owners: CanActivateFn = () => inject(Staff).owner() || inject(Router).createUrlTree(['/']);

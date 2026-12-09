@@ -1,6 +1,6 @@
 import type { Routes } from '@angular/router';
 
-import { owners, signedIn, signedOut, working } from './core/guards';
+import { owners, sellers, signedIn, signedOut, working } from './core/guards';
 import { MENU } from './core/menu';
 
 /** Signing in is open to everybody; everything else needs both steps, and the places of the menu come from MENU. */
@@ -30,6 +30,12 @@ export const routes: Routes = [
         path: 'account',
         title: 'Your account · Admin',
         loadComponent: () => import('./account/account-page').then((m) => m.AccountPage),
+      },
+      {
+        path: 'seller',
+        title: 'Your seller account · Admin',
+        canActivate: [sellers],
+        loadComponent: () => import('./seller/seller-page').then((m) => m.SellerPage),
       },
       ...MENU.map((place) => ({
         path: place.path,

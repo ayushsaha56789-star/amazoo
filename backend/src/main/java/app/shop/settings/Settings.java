@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -124,6 +125,15 @@ public class Settings {
                 }
             });
         }
+    }
+
+    /**
+     * What the shop takes of what a seller sells, once the owner sets it. Empty while it is not set, as it is at first:
+     * the code has no number for it, and no seller sells before it is set.
+     */
+    public Optional<BigDecimal> commission() {
+        var value = values().get("marketplace.commission");
+        return value == null || value.isBlank() ? Optional.empty() : Optional.of(new BigDecimal(value.strip()));
     }
 
     /** Sentences the home page offers to try. */

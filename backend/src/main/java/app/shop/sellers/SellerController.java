@@ -1,0 +1,36 @@
+package app.shop.sellers;
+
+import java.time.Instant;
+
+import app.shop.customer.Phone;
+import app.shop.platform.NotFound;
+import app.shop.staff.Person;
+
+import org.jspecify.annotations.Nullable;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** The seller's own page on the admin website: the details the shop keeps, with only the end of the bank account. */
+@RestController
+class SellerController {
+
+    /** "mobile" as people read it: +91 98765 43210. "bankLast4" are the last 4 digits of the account number. */
+    record SellerAccount(Sellers.SellerStatus status, String shownName, String businessName, String contactName,
+            String mobile, String email, String pan, String gstin, String address, String town, String state,
+            String pin, String holder, String bankLast4, String ifsc, Instant appliedAt, @Nullable Instant approvedAt) {}
+
+    private final Sellers sellers;
+
+    SellerController(Sellers sellers) {
+        this.sellers = sellers;
+    }
+
+    @GetMapping("/api/seller/me")
+    SellerAccount me(@AuthenticationPrincipal Person person) {
+        var s = sellers.ofAccount(person.id()).orElseThrow(() -> new NotFound("This account belongs to no seller."));
+        return new SellerAccount(s.status(), s.shownName(), s.businessName(), s.contactName(),
+                new Phone(s.mobile()).shown(), s.email(), s.pan(), s.gstin(), s.address(), s.town(), s.state(), s.pin(),
+                s.holder(), s.bankLast4(), s.ifsc(), s.createdAt(), s.decidedAt());
+    }
+}

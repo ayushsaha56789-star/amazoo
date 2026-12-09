@@ -10,6 +10,7 @@ import app.shop.messages.Outbox;
 import app.shop.orders.Orders;
 import app.shop.orders.Returns;
 import app.shop.platform.Refused;
+import app.shop.sellers.Sellers;
 import app.shop.staff.ActivityLog;
 import app.shop.wishlist.Wishes;
 
@@ -21,7 +22,9 @@ import org.springframework.transaction.annotation.Transactional;
  * to keep stays: their orders with the invoices, returns, refunds and cash, for about 8 years, set apart so that the
  * shop never shows them to a shopper again, not even to somebody who gets the same mobile number later. Everything
  * else goes at once: the account with what its shopper agreed to, the browsers it is signed in on, its alerts and
- * complaints, its cart and wishlist, and the texts and emails to its number. The codes the number was sent stay their
+ * complaints, its cart and wishlist, its applications to sell on the shop that wait or were refused, and the texts and
+ * emails to its number. The application of a seller who was approved stays, as the shop's record of whom it worked
+ * with. The codes the number was sent stay their
  * one day, so that deleting an account cannot undo the limits on them.
  */
 @Service
@@ -42,9 +45,10 @@ class Leaving {
     private final Outbox outbox;
     private final Customers customers;
     private final ActivityLog log;
+    private final Sellers sellers;
 
     Leaving(Orders orders, Returns returns, Complaints complaints, Carts carts, Wishes wishes, Outbox outbox,
-            Customers customers, ActivityLog log) {
+            Customers customers, ActivityLog log, Sellers sellers) {
         this.orders = orders;
         this.returns = returns;
         this.complaints = complaints;
@@ -53,6 +57,7 @@ class Leaving {
         this.outbox = outbox;
         this.customers = customers;
         this.log = log;
+        this.sellers = sellers;
     }
 
     /** Refused while an order of the account is on its way, or a return or a complaint of it is not over yet. */
@@ -93,6 +98,7 @@ class Leaving {
         returns.forget(kept);
         wishes.forget(owner);
         carts.forget(owner);
+        sellers.forget(phone);
         outbox.forget(phone);
         customers.forget(customer);
         kept.forEach(order -> log.write("order", order, KEPT));

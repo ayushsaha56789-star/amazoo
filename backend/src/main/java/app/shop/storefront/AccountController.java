@@ -20,6 +20,7 @@ import app.shop.delivery.Delivery;
 import app.shop.messages.Outbox;
 import app.shop.platform.Refused;
 import app.shop.reviews.Reviews;
+import app.shop.sellers.Sellers;
 import app.shop.settings.Settings;
 import app.shop.storefront.Checkout.OrderPage;
 import app.shop.storefront.ComplaintController.ComplaintPage;
@@ -55,13 +56,14 @@ class AccountController {
     /**
      * Everything the shop keeps about a shopper, as a file for them: their account with what they agreed to, the
      * browsers signed in to it, their orders, complaints, alerts, price alerts, reviews, wishlist with its link when
-     * it is shared, and cart, and the texts and emails of the last week, with the codes in them hidden. "alsoKept" says
-     * what else the shop keeps, which is not in the file.
+     * it is shared, cart, applications to sell on the shop, and the texts and emails of the last week, with the codes
+     * in them hidden. "alsoKept" says what else the shop keeps, which is not in the file.
      */
     record YourData(String shop, Instant madeAt, Customers.About account, List<Sessions.Device> signedIn,
             List<OrderPage> orders, List<ComplaintPage> complaints, List<Alerts.Kept> alerts,
             List<PriceAlerts.KeptPriceAlert> priceAlerts, List<Reviews.KeptReview> reviews, WishlistPage wishlist,
-            ListSharing wishlistSharing, CartPage cart, List<Message> messages, List<String> alsoKept) {}
+            ListSharing wishlistSharing, CartPage cart, List<SellerSignUpController.SellerApplication> sellerApplications,
+            List<Message> messages, List<String> alsoKept) {}
 
     /** A text or an email to the shopper. "channel" is "text" or "email"; "email" is the address an email went to. */
     record Message(String channel, @Nullable String email, String purpose, String body, Instant at,
@@ -86,12 +88,15 @@ class AccountController {
             + " kept for a year, so that mistakes and misuse can be found. Then it goes.";
     static final String CODES_STAY = "The codes we texted you are kept for a day, scrambled so that nobody can read"
             + " them, so that nobody can ask for too many. Then they go.";
+    static final String SELLER_STAYS = "If you sell on the shop, or did, your application with the details of your"
+            + " business stays, as the shop's record of whom it worked with. Applications that wait for an answer or"
+            + " were refused go.";
     static final String BACKUPS_STAY = "Our backups keep everything for up to 13 months, locked so that only the shop"
             + " can open them. They are never used to bring one account back: if the whole shop is ever brought back"
             + " from an older backup, the accounts deleted since then are deleted again.";
 
     /** What the shop keeps when an account is deleted. */
-    static final List<String> STAYS = List.of(ORDERS_STAY, RECORD_STAYS, CODES_STAY, BACKUPS_STAY);
+    static final List<String> STAYS = List.of(ORDERS_STAY, RECORD_STAYS, CODES_STAY, SELLER_STAYS, BACKUPS_STAY);
 
     /** What the shop keeps besides the file: the orders are in it. */
     static final List<String> ALSO_KEPT = List.of(RECORD_STAYS, CODES_STAY, BACKUPS_STAY);
@@ -108,6 +113,7 @@ class AccountController {
     private final PriceAlerts priceAlerts;
     private final Reviews reviews;
     private final Shares shares;
+    private final Sellers sellers;
     private final Storefront storefront;
     private final Outbox outbox;
     private final Settings settings;
@@ -116,8 +122,8 @@ class AccountController {
 
     AccountController(Shoppers shoppers, Guests guests, Codes codes, Leaving leaving, Customers customers,
             Sessions sessions, Checkout checkout, Complaints complaints, Alerts alerts, PriceAlerts priceAlerts,
-            Reviews reviews, Shares shares, Storefront storefront, Outbox outbox, Settings settings, JsonMapper json,
-            Clock clock) {
+            Reviews reviews, Shares shares, Sellers sellers, Storefront storefront, Outbox outbox, Settings settings,
+            JsonMapper json, Clock clock) {
         this.shoppers = shoppers;
         this.guests = guests;
         this.codes = codes;
@@ -130,6 +136,7 @@ class AccountController {
         this.priceAlerts = priceAlerts;
         this.reviews = reviews;
         this.shares = shares;
+        this.sellers = sellers;
         this.storefront = storefront;
         this.outbox = outbox;
         this.settings = settings;
@@ -194,7 +201,8 @@ class AccountController {
                 checkout.every(session), complaints.everyOf(customer).stream().map(ComplaintController::page).toList(),
                 alerts.everyOf(customer), priceAlerts.everyOf(customer), reviews.everyOf(customer),
                 storefront.wishlist(session.owner()), WishlistShareController.sharing(shares.of(session.owner())),
-                storefront.cart(session.owner(), null), messages, ALSO_KEPT);
+                storefront.cart(session.owner(), null),
+                SellerSignUpController.applications(sellers.mine(session.phone().number())), messages, ALSO_KEPT);
     }
 
     static String fileName(String shop, LocalDate day) {

@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_8"];
+        get: operations["list_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -59,7 +59,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_7"];
+        get: operations["list_8"];
         put?: never;
         post?: never;
         delete?: never;
@@ -157,7 +157,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["stop"];
+        post: operations["stop_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -267,7 +267,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_6"];
+        get: operations["list_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -763,7 +763,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -877,7 +877,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["refuse"];
+        post: operations["refuse_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -990,6 +990,102 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["done"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/sellers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_5"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/sellers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["seller"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/sellers/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/sellers/{id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["link_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/sellers/{id}/refuse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["refuse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/sellers/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["stop"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1163,7 +1259,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["page"];
+        get: operations["page_1"];
         put?: never;
         post: operations["add_1"];
         delete?: never;
@@ -1196,6 +1292,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["understand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/seller/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["me_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1919,6 +2031,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["removeReviewPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/sellers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["page"];
+        put?: never;
+        post: operations["apply"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2853,6 +2981,10 @@ export interface components {
             /** Format: int32 */
             kept: number;
         };
+        GstState: {
+            code: string;
+            name: string;
+        };
         Handed: {
             /** Format: date-time */
             at: string;
@@ -2913,7 +3045,7 @@ export interface components {
         Invite: {
             email: string;
             name: string;
-            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY" | "ANSWERS")[];
+            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY" | "ANSWERS" | "SELLER")[];
         };
         LabelLine: {
             name: string;
@@ -3004,7 +3136,7 @@ export interface components {
             email?: string;
             first: boolean;
             name?: string;
-            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY" | "ANSWERS")[];
+            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY" | "ANSWERS" | "SELLER")[];
             sample: boolean;
             /** Format: int32 */
             spares: number;
@@ -3021,7 +3153,7 @@ export interface components {
             link: boolean;
             name: string;
             phone: boolean;
-            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY" | "ANSWERS")[];
+            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY" | "ANSWERS" | "SELLER")[];
             waiting: boolean;
         };
         Missed: {
@@ -3707,7 +3839,137 @@ export interface components {
             about: string;
             name: string;
             /** @enum {string} */
-            role: "OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY" | "ANSWERS";
+            role: "OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY" | "ANSWERS" | "SELLER";
+        };
+        SellerAccount: {
+            address: string;
+            /** Format: date-time */
+            appliedAt: string;
+            /** Format: date-time */
+            approvedAt?: string;
+            bankLast4: string;
+            businessName: string;
+            contactName: string;
+            email: string;
+            gstin: string;
+            holder: string;
+            ifsc: string;
+            mobile: string;
+            pan: string;
+            pin: string;
+            shownName: string;
+            state: string;
+            /** @enum {string} */
+            status: "WAITING" | "APPROVED" | "REFUSED" | "STOPPED";
+            town: string;
+        };
+        SellerApplication: {
+            address: string;
+            /** Format: date-time */
+            appliedAt: string;
+            bankLast4: string;
+            businessName: string;
+            contactName: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            email: string;
+            gstin: string;
+            holder: string;
+            ifsc: string;
+            pan: string;
+            pin: string;
+            reason?: string;
+            shownName: string;
+            state: string;
+            /** @enum {string} */
+            status: "WAITING" | "APPROVED" | "REFUSED" | "STOPPED";
+            town: string;
+        };
+        SellerApproved: {
+            emailed: boolean;
+            seller: components["schemas"]["SellerFile"];
+            token: string;
+        };
+        SellerAsk: {
+            account?: string;
+            accountAgain?: string;
+            address?: string;
+            businessName?: string;
+            contactName?: string;
+            gstin?: string;
+            holder?: string;
+            ifsc?: string;
+            pan?: string;
+            pin?: string;
+            shownName?: string;
+            state?: string;
+            town?: string;
+        };
+        SellerFile: {
+            address: string;
+            /** Format: date-time */
+            appliedAt: string;
+            bankLast4: string;
+            businessName: string;
+            contactName: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            email: string;
+            gstin: string;
+            holder: string;
+            /** Format: int64 */
+            id: number;
+            ifsc: string;
+            login?: components["schemas"]["SellerLogin"];
+            mobile: string;
+            others: components["schemas"]["SellerRow"][];
+            pan: string;
+            pin: string;
+            reason?: string;
+            selling: boolean;
+            shownName: string;
+            state: string;
+            /** @enum {string} */
+            status: "WAITING" | "APPROVED" | "REFUSED" | "STOPPED";
+            /** Format: date-time */
+            stoppedAt?: string;
+            town: string;
+        };
+        SellerList: {
+            rows: components["schemas"]["SellerRow"][];
+            /** Format: int32 */
+            waiting: number;
+        };
+        SellerLogin: {
+            active: boolean;
+            /** Format: date-time */
+            lastIn?: string;
+            link: boolean;
+            waiting: boolean;
+        };
+        SellerReason: {
+            reason?: string;
+        };
+        SellerRow: {
+            /** Format: date-time */
+            appliedAt: string;
+            businessName: string;
+            contactName: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            /** Format: int64 */
+            id: number;
+            shownName: string;
+            state: string;
+            /** @enum {string} */
+            status: "WAITING" | "APPROVED" | "REFUSED" | "STOPPED";
+        };
+        SellerSignUp: {
+            applications: components["schemas"]["SellerApplication"][];
+            email?: string;
+            mobile?: string;
+            signedIn: boolean;
+            states: components["schemas"]["GstState"][];
         };
         SendingState: {
             email: boolean;
@@ -4083,7 +4345,7 @@ export interface components {
         };
         Work: {
             name: string;
-            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY" | "ANSWERS")[];
+            roles: ("OWNER" | "PRODUCTS" | "PRICES" | "PACKING" | "MONEY" | "ANSWERS" | "SELLER")[];
         };
     };
     responses: never;
@@ -4166,6 +4428,7 @@ export type First = components['schemas']['First'];
 export type GoesWithList = components['schemas']['GoesWithList'];
 export type GoesWithRow = components['schemas']['GoesWithRow'];
 export type Gone = components['schemas']['Gone'];
+export type GstState = components['schemas']['GstState'];
 export type Handed = components['schemas']['Handed'];
 export type HandOver = components['schemas']['HandOver'];
 export type Help = components['schemas']['Help'];
@@ -4266,6 +4529,16 @@ export type ReviewStart = components['schemas']['ReviewStart'];
 export type ReviewSummary = components['schemas']['ReviewSummary'];
 export type ReviewToWrite = components['schemas']['ReviewToWrite'];
 export type RoleInfo = components['schemas']['RoleInfo'];
+export type SellerAccount = components['schemas']['SellerAccount'];
+export type SellerApplication = components['schemas']['SellerApplication'];
+export type SellerApproved = components['schemas']['SellerApproved'];
+export type SellerAsk = components['schemas']['SellerAsk'];
+export type SellerFile = components['schemas']['SellerFile'];
+export type SellerList = components['schemas']['SellerList'];
+export type SellerLogin = components['schemas']['SellerLogin'];
+export type SellerReason = components['schemas']['SellerReason'];
+export type SellerRow = components['schemas']['SellerRow'];
+export type SellerSignUp = components['schemas']['SellerSignUp'];
 export type SendingState = components['schemas']['SendingState'];
 export type SendingTrouble = components['schemas']['SendingTrouble'];
 export type SentText = components['schemas']['SentText'];
@@ -4317,7 +4590,7 @@ export type WordText = components['schemas']['WordText'];
 export type Work = components['schemas']['Work'];
 export type $defs = Record<string, never>;
 export interface operations {
-    list_8: {
+    list_9: {
         parameters: {
             query?: {
                 page?: number;
@@ -4413,7 +4686,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    list_8: {
         parameters: {
             query?: {
                 closed?: boolean;
@@ -4577,7 +4850,7 @@ export interface operations {
             };
         };
     };
-    stop: {
+    stop_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -4856,7 +5129,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    list_7: {
         parameters: {
             query?: {
                 page?: number;
@@ -5773,7 +6046,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_6: {
         parameters: {
             query?: {
                 page?: number;
@@ -5941,7 +6214,7 @@ export interface operations {
             };
         };
     };
-    refuse: {
+    refuse_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -6129,6 +6402,150 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_5: {
+        parameters: {
+            query?: {
+                status?: "WAITING" | "APPROVED" | "REFUSED" | "STOPPED" | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SellerList"];
+                };
+            };
+        };
+    };
+    seller: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SellerFile"];
+                };
+            };
+        };
+    };
+    approve: {
+        parameters: {
+            query?: never;
+            header?: {
+                Origin?: string | null;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SellerApproved"];
+                };
+            };
+        };
+    };
+    link_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                Origin?: string | null;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SellerApproved"];
+                };
+            };
+        };
+    };
+    refuse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SellerReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SellerFile"];
+                };
+            };
+        };
+    };
+    stop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SellerReason"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SellerFile"];
+                };
             };
         };
     };
@@ -6448,7 +6865,7 @@ export interface operations {
             };
         };
     };
-    page: {
+    page_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -6558,6 +6975,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["Understood"];
+                };
+            };
+        };
+    };
+    me_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SellerAccount"];
                 };
             };
         };
@@ -7779,6 +8216,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["MyReview"];
+                };
+            };
+        };
+    };
+    page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SellerSignUp"];
+                };
+            };
+        };
+    };
+    apply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SellerAsk"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SellerSignUp"];
                 };
             };
         };
