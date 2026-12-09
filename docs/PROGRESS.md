@@ -6,7 +6,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 <!-- table:start -->
 | Phase | What | Built | Share | Waits for you | State |
 | --- | --- | --- | --- | --- | --- |
-| 0 | Design and foundation | 13 of 14 | 92 % | 3 | in work |
+| 0 | Design and foundation | 13 of 14 | 92 % | 2 | in work |
 | 1 | Browse and search | 17 of 17 | 100 % | 2 | built, waits for you |
 | 2 | Cart, wishlist, account | 11 of 11 | 100 % | 1 | built, waits for you |
 | 3 | Checkout with cash on delivery | 9 of 9 | 100 % | 0 | finished |
@@ -14,9 +14,9 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | 5 | Get ready | 6 of 9 | 66 % | 7 | in work |
 | 6 | Launch small, cash on delivery only | 0 of 3 | 0 % | 2 | not started |
 | 7 | Online payment | 4 of 4 | 100 % | 1 | built, waits for you |
-| 8 | Grow | 6 of 8 | 75 % | 0 | in work |
+| 8 | Grow | 7 of 8 | 87 % | 0 | in work |
 | 9 | Other sellers | 0 of 5 | 0 % | 1 | not started |
-|  | **Whole project** | 76 of 90 | **84 %** | 19 |  |
+|  | **Whole project** | 77 of 90 | **85 %** | 18 |  |
 <!-- table:end -->
 
 ## Phase 0: Design and foundation
@@ -37,7 +37,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 - [ ] A change reaches the private test website by itself
 - [x] **(you)** Let the GitHub login of this laptop write to the repository
 - [ ] **(you)** A small server for the private test website
-- [ ] **(you)** Check whether the name may be used
+- [x] **(you)** Check whether the name may be used: no live trademark called Amazoo on the official search of India (9 December 2026)
 - [ ] **(you)** First list of products
 
 ## Phase 1: Browse and search
@@ -150,7 +150,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 - [x] Price alerts
 - [x] A wishlist that can be shared
 - [x] Recommendations that say why
-- [ ] More languages, Hindi first
+- [x] More languages, Hindi first
 - [ ] Meaning-based search
 - [x] The installable app
 - [x] **(you)** The order of these steps: you left it to Claude, so they are built from top to bottom (5 December 2026)
