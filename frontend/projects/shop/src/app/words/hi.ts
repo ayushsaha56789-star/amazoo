@@ -173,10 +173,12 @@ export const HI = {
   'We will text you once when it is back.': 'इसके वापस आने पर हम आपको एक बार मैसेज (SMS) भेजेंगे।',
   // alerts/tell-me
   'We will tell you once': 'हम आपको एक बार बताएँगे',
-  // app
+  // app, and its menu
   'Skip to the page': 'सीधे पेज पर जाएँ',
   Search: 'खोजें',
   Main: 'मुख्य',
+  Shop: 'शॉप',
+  Orders: 'ऑर्डर',
   Cart: 'कार्ट',
   Wishlist: 'विशलिस्ट',
   Account: 'अकाउंट',

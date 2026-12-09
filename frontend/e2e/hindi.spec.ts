@@ -81,6 +81,14 @@ test('the shop speaks Hindi once it is chosen, from the first paint on, and afte
   await expect(page.locator('html')).toHaveAttribute('lang', 'hi-IN');
   await expect(footer.getByRole('link', { name: HI['Delivery and returns'] })).toBeVisible();
   expect(await englishSeen(page)).toEqual([]);
+  // the menu, at the top on a laptop and at the bottom on a phone, names every place in Hindi
+  await expect(page.getByRole('navigation', { name: HI['Main'] }).getByRole('link')).toContainText([
+    HI['Shop'],
+    HI['Videos'],
+    HI['Wishlist'],
+    HI['Orders'],
+    HI['Cart'],
+  ]);
   await usableByEverybody(page);
 });
 

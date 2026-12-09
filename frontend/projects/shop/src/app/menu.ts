@@ -1,9 +1,12 @@
 import type { IconName } from 'ui';
 
+import type { Key } from './words/t';
+
 /** A place in the menu at the top, on the phone at the bottom. */
 export interface MenuPlace {
   to: string;
-  name: string;
+  /** Its name in English, which also finds its Hindi: a name without Hindi does not build. */
+  name: Key;
   icon: IconName;
 }
 

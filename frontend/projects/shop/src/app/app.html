@@ -31,7 +31,7 @@
           </a>
         } @else {
           <a [routerLink]="p.to" [attr.aria-current]="place() === p.to ? 'page' : null">
-            <ui-icon [name]="p.icon" />{{ p.name }}
+            <ui-icon [name]="p.icon" />{{ p.name | t }}
           </a>
         }
       }
