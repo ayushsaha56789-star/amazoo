@@ -8,7 +8,8 @@ import { injectWords } from '../words/t';
 const PATIENCE = 10_000;
 
 /**
- * Other things to look at: what other shoppers often bought in one order with a product, then more of its department.
+ * Other things to look at: what the shop's team chose to go with a product, what other shoppers often bought in one
+ * order with it, then more of its department.
  * Next to a product they are the same for everybody, so they are kept a minute like the page of the product, and come
  * along with it from the server. Next to the cart they are those of this browser's cart, which the server knows by its
  * cookie, so what is in a cart is never written in an address; they are asked for anew every time.

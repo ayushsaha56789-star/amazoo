@@ -114,6 +114,15 @@ final class Forms {
     /** All ids of a list, in their new order. */
     record Sequence(@NotNull List<@NotNull Long> ids) {}
 
+    /**
+     * A product chosen to go well with another. "state" is draft, live or stopped: the shop shows it only while it is on
+     * sale and can be bought.
+     */
+    record GoesWithRow(long id, String name, String department, String state, @Nullable Image photo) {}
+
+    /** What goes well with a product, in the order the shop shows it, and how many there may be at most. */
+    record GoesWithList(List<GoesWithRow> rows, int most) {}
+
     record PriceText(
             @NotNull(message = "Please give a price.") @Positive(message = "The price must be more than 0.")
             @DecimalMax(value = "1000000", message = "The price can be at most ₹10,00,000.")

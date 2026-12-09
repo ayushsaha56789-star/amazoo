@@ -1581,6 +1581,44 @@
         "required" : [ "code", "email", "name", "password" ],
         "type" : "object"
       },
+      "GoesWithList" : {
+        "properties" : {
+          "most" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "rows" : {
+            "items" : {
+              "$ref" : "#/components/schemas/GoesWithRow"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "most", "rows" ],
+        "type" : "object"
+      },
+      "GoesWithRow" : {
+        "properties" : {
+          "department" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "photo" : {
+            "$ref" : "#/components/schemas/Image"
+          },
+          "state" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "department", "id", "name", "state" ],
+        "type" : "object"
+      },
       "Gone" : {
         "properties" : {
           "kept" : {
@@ -2861,7 +2899,7 @@
             "type" : "array"
           },
           "reason" : {
-            "enum" : [ "TOGETHER", "DEPARTMENT" ],
+            "enum" : [ "CHOSEN", "TOGETHER", "DEPARTMENT" ],
             "type" : "string"
           },
           "title" : {
@@ -6720,6 +6758,68 @@
           }
         },
         "tags" : [ "product-controller" ]
+      }
+    },
+    "/api/admin/products/{id}/goes-with" : {
+      "get" : {
+        "operationId" : "goesWith",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GoesWithList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "goes-with-controller" ]
+      },
+      "put" : {
+        "operationId" : "chooseGoesWith",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Sequence"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GoesWithList"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "goes-with-controller" ]
       }
     },
     "/api/admin/products/{id}/photos" : {

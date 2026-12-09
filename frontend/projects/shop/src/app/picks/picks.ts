@@ -4,13 +4,15 @@ import type { Picks as PickList } from 'ui';
 import { Cart } from '../core/cart';
 import { Picking } from '../core/picks';
 import { Pin } from '../core/pin';
+import { Shop } from '../core/shop';
 import { Card } from '../wall/card';
-import { Tx } from '../words/t';
+import { injectWords, Tx } from '../words/t';
 
 /**
- * Other things to look at, each row sliding sideways and saying why its things are there: next to a product what other
- * shoppers often bought with it, then more of its department; next to the cart the same for what is in it. It is
- * something extra: while nothing fits, or the shop cannot be reached, there is nothing at all.
+ * Other things to look at, each row sliding sideways and saying why its things are there: next to a product first what
+ * the shop's team chose to go with it, then what other shoppers often bought with it, then more of its department; next
+ * to the cart the same for what is in it. It is something extra: while nothing fits, or the shop cannot be reached,
+ * there is nothing at all.
  */
 @Component({
   selector: 'shop-picks',
@@ -20,6 +22,9 @@ import { Tx } from '../words/t';
     @for (row of rows(); track row.reason) {
       <section [attr.aria-labelledby]="'picks-' + row.reason.toLowerCase()">
         <h2 class="h" [id]="'picks-' + row.reason.toLowerCase()">{{ row.title | tx }}</h2>
+        @if (row.reason === 'CHOSEN') {
+          <p class="m why">{{ chosenBy() }}</p>
+        }
         <ul class="cards" [class.dim]="picks.isLoading()">
           @for (c of row.cards; track c.slug) {
             <li><shop-card [card]="c" sizes="(max-width: 524px) 42vw, 204px" /></li>
@@ -43,6 +48,9 @@ import { Tx } from '../words/t';
     h2,
     ul {
       margin: 0;
+    }
+    .why {
+      margin: 4px 0 0;
     }
     /* a row that slides from edge to edge of the screen, its first thing in line with the page */
     .cards {
@@ -85,6 +93,8 @@ export class Picks {
   private readonly picking = inject(Picking);
   private readonly cart = inject(Cart);
   private readonly pin = inject(Pin);
+  private readonly shop = inject(Shop);
+  private readonly words = injectWords();
 
   /**
    * Next to the cart, they come once there is something in it, and again for another PIN code, not with every change:
@@ -119,4 +129,17 @@ export class Picks {
   });
 
   protected readonly rows = computed(() => this.shown()?.rows ?? []);
+
+  /** Why the first row is there, in one line: people chose it, not a count of orders. */
+  protected readonly chosenBy = computed(() => {
+    const name = this.shop.info()?.name;
+    if (this.slug()) {
+      return name
+        ? this.words.t('Chosen by the {name} team to go with this.', { name })
+        : this.words.t('Chosen by our team to go with this.');
+    }
+    return name
+      ? this.words.t('Chosen by the {name} team to go with what is in your cart.', { name })
+      : this.words.t('Chosen by our team to go with what is in your cart.');
+  });
 }

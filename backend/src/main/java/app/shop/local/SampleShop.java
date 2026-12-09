@@ -20,6 +20,7 @@ import app.shop.catalogue.Product.Tag;
 import app.shop.catalogue.Product.Tax;
 import app.shop.delivery.Delivery;
 import app.shop.media.MediaStore;
+import app.shop.picks.GoesWith;
 import app.shop.price.Prices;
 import app.shop.stock.Stock;
 
@@ -50,6 +51,7 @@ class SampleShop implements ApplicationRunner {
     private final Stock stock;
     private final MediaStore media;
     private final Delivery delivery;
+    private final GoesWith goesWith;
     private final Clock clock;
 
     record Samples(List<Area> areas, List<String> departments, Label label, List<Sample> products) {}
@@ -58,7 +60,8 @@ class SampleShop implements ApplicationRunner {
 
     record Sample(String name, String department, String commonName, String netQuantity, String summary, List<String> facts,
             int dispatchDays, BigDecimal mrp, List<Past> prices, List<Colour> colours, List<String> sizes,
-            List<String> soldOutSizes, List<Tag> tags, @Nullable Film video, @Nullable Tax tax) {}
+            List<String> soldOutSizes, List<Tag> tags, @Nullable Film video, @Nullable Tax tax,
+            @Nullable List<String> goesWith) {}
 
     record Film(String file, String caption) {}
 
@@ -70,7 +73,7 @@ class SampleShop implements ApplicationRunner {
     record Shot(String photo, String alt) {}
 
     SampleShop(JsonMapper json, Catalogue catalogue, CatalogueEditor editor, Prices prices, Stock stock, MediaStore media,
-            Delivery delivery, Clock clock) {
+            Delivery delivery, GoesWith goesWith, Clock clock) {
         this.json = json;
         this.catalogue = catalogue;
         this.editor = editor;
@@ -78,6 +81,7 @@ class SampleShop implements ApplicationRunner {
         this.stock = stock;
         this.media = media;
         this.delivery = delivery;
+        this.goesWith = goesWith;
         this.clock = clock;
     }
 
@@ -106,6 +110,36 @@ class SampleShop implements ApplicationRunner {
                 }
             }
         }
+        if (goesWith.none()) {
+            chooseGoesWith(samples);
+        }
+    }
+
+    /**
+     * While no product has anything that goes well with it, each sample product gets the samples the file names for it,
+     * as the team would choose them in the admin. A list somebody made in the admin is never touched.
+     */
+    private void chooseGoesWith(Samples samples) {
+        var ids = new HashMap<String, Long>();
+        for (var p : catalogue.live(null, 0, Integer.MAX_VALUE)) {
+            if (p.label().makerName().equals(samples.label.makerName())) {
+                ids.put(p.name(), p.id());
+            }
+        }
+        int chosen = 0;
+        for (var s : samples.products) {
+            var id = ids.get(s.name);
+            if (id == null || s.goesWith == null) {
+                continue;
+            }
+            var others = s.goesWith.stream().map(ids::get).filter(o -> o != null && !o.equals(id)).distinct()
+                    .limit(GoesWith.MOST).toList();
+            if (!others.isEmpty()) {
+                goesWith.choose(id, others);
+                chosen++;
+            }
+        }
+        log.info("{} sample products have what goes well with them", chosen);
     }
 
     private void create(Sample s, long department, Label l) throws IOException {

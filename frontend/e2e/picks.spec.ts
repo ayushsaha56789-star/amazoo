@@ -1,5 +1,6 @@
 import type { Browser, Locator, Page } from '@playwright/test';
 
+import { ADMIN, asSampleOwner } from './admin';
 import { addMug, MUG, newNumber, order, putInCart, restock } from './buying';
 import {
   bigEnoughToPress,
@@ -14,9 +15,9 @@ import {
 } from './test';
 
 /**
- * Other things to look at, next to a product and next to the cart: what at least 3 shoppers bought with it, then more
- * of its department. The orders of other tests may make a row of things bought together, so a test finds the row it
- * means by its words, and a thing by its name in any row.
+ * Other things to look at, next to a product and next to the cart: what the shop's team chose to go with it, what at
+ * least 3 shoppers bought with it, then more of its department. The orders of other tests may make a row of things
+ * bought together, so a test finds the row it means by its words, and a thing by its name in any row.
  */
 
 const MUG_PAGE = '/p/chai-mug-320-ml';
@@ -26,6 +27,24 @@ const WATCH = 'Fitness watch';
 /** No other test buys these two, so what is bought with them is only what this one buys. */
 const HEADPHONES_SLUG = 'wireless-headphones';
 const WATCH_SLUG = 'fitness-watch';
+/** What the sample shop chose to go with the headphones, in its order. */
+const WITH_HEADPHONES = ['Rainproof backpack, 24 L', BOTTLE, 'Everyday shoes', 'Reading lamp, warm light'];
+const UMBRELLA = 'Wide umbrella, one-hand open';
+/** The products of the sample shop; other tests put products of their own on sale for a while. */
+const SAMPLES = [
+  UMBRELLA,
+  BOTTLE,
+  'Reading lamp, warm light',
+  'Everyday shoes',
+  'Table plant with clay pot',
+  MUG,
+  'Rainproof backpack, 24 L',
+  'Cotton kurta',
+  'Wooden toy train',
+  'Wireless headphones',
+  'Iron kadhai, 24 cm',
+  WATCH,
+];
 
 const picks = (page: Page) => page.locator('shop-picks');
 /** A row of other things, by the words above it. */
@@ -112,6 +131,109 @@ test('what 3 shoppers bought with a thing comes first, next to it and next to th
     // the next run finds the sample shop as it was
     await restock(browser, headphones);
     await restock(browser, watch);
+  }
+});
+
+test('next to every product comes first what the team chose to go with it, and it says so', async ({ page }) => {
+  // every product of the sample shop has its own, so no page is without other things to look at
+  const wall = await page.request.get('/api/shop/products');
+  expect(wall.ok(), await wall.text()).toBe(true);
+  const cards: { slug: string; name: string }[] = (await wall.json()).cards;
+  const slugs = cards.filter((c) => SAMPLES.includes(c.name)).map((c) => c.slug);
+  expect(slugs).toHaveLength(SAMPLES.length);
+  for (const slug of slugs) {
+    const answer = await page.request.get(`/api/shop/products/${slug}/picks`);
+    expect(answer.ok(), await answer.text()).toBe(true);
+    const first = (await answer.json()).rows[0];
+    expect(first?.reason, slug).toBe('CHOSEN');
+    expect(first.cards.length, slug).toBeGreaterThanOrEqual(3);
+  }
+
+  await open(page, `/p/${HEADPHONES_SLUG}`);
+  const chosen = row(page, 'Goes well with this');
+  await expect(picks(page).locator('h2').first()).toHaveText('Goes well with this');
+  await expect(chosen.getByText('Chosen by the Amazoo team to go with this.')).toBeVisible();
+  for (const [i, name] of WITH_HEADPHONES.entries()) {
+    await expect(chosen.locator('shop-card').nth(i)).toContainText(name);
+    // a thing is in one row only
+    await expect(pick(picks(page), name)).toHaveCount(1);
+  }
+
+  // next to the cart, what goes with what is in it
+  await putInCart(page, await firstKind(page, HEADPHONES_SLUG), 1);
+  await open(page, '/cart');
+  const withCart = row(page, 'Goes well with what is in your cart');
+  await expect(withCart.getByText('Chosen by the Amazoo team to go with what is in your cart.')).toBeVisible();
+  await expect(withCart.locator('shop-card').first()).toContainText(WITH_HEADPHONES[0]);
+});
+
+test('the team chooses what goes with a product on the admin website, and the shop shows it', async ({
+  page,
+  browser,
+  isMobile,
+}) => {
+  test.slow();
+  // the phone and the laptop run at the same time: each changes a product of its own
+  const product = isMobile ? 'Iron kadhai, 24 cm' : 'Table plant with clay pot';
+  const slug = isMobile ? 'iron-kadhai-24-cm' : 'table-plant-with-clay-pot';
+  const desk = await browser.newContext();
+  const staff = await desk.newPage();
+  await asSampleOwner(staff);
+  const key = async () =>
+    decodeURIComponent((await desk.cookies(ADMIN)).find((c) => c.name === 'XSRF-TOKEN')?.value ?? '');
+  const found = await staff.request.get(`${ADMIN}/api/admin/products?${new URLSearchParams({ q: product })}`);
+  expect(found.ok(), await found.text()).toBe(true);
+  const id: number = (await found.json()).rows.find((r: { name: string }) => r.name === product).id;
+  const path = `${ADMIN}/api/admin/products/${id}/goes-with`;
+  const before: { id: number; name: string }[] = (await (await staff.request.get(path)).json()).rows;
+  expect(before.length).toBeGreaterThanOrEqual(3);
+  const [a, b, c] = before.map((r) => r.name);
+  // one not in the list yet, the umbrella if it can be
+  const extra = SAMPLES.find((n) => n !== product && !before.some((r) => r.name === n))!;
+  try {
+    await open(staff, `${ADMIN}/products/${id}`);
+    const parts = staff.getByRole('navigation', { name: 'Parts of the product' });
+    await parts.getByRole('link', { name: 'Goes well with this' }).click();
+    const part = staff.getByRole('region', { name: 'Goes well with this' });
+    await expect(part.getByRole('heading', { level: 2 })).toBeFocused();
+    const chosen = part.getByRole('list', { name: 'Goes well with this, in its order' }).getByRole('listitem');
+    await expect(chosen).toHaveCount(before.length);
+    await expect(chosen.first()).toContainText(a);
+
+    // the second comes first, and the focus stays on the button that moved it
+    await part.getByRole('button', { name: `Move “${b}” earlier` }).click();
+    await expect(chosen.first()).toContainText(b);
+    await expect(chosen.nth(1)).toContainText(a);
+    await expect(part.getByRole('button', { name: `Move “${b}” later` })).toBeFocused();
+
+    // another one is found by its name and added at the end, and the third goes; the list never has fewer than 3, as
+    // the test of every product may look at it meanwhile
+    await part.getByLabel('Find a product by its name').fill(extra);
+    await part.getByLabel('Find a product by its name').press('Enter');
+    await part.getByRole('button', { name: `Add “${extra}”` }).click();
+    await expect(chosen.last()).toContainText(extra);
+    await expect(chosen).toHaveCount(before.length + 1);
+    await part.getByRole('button', { name: `Take away “${c}”` }).click();
+    await expect(chosen).toHaveCount(before.length);
+    await expect(part.getByText(c)).toHaveCount(0);
+    await usableByEverybody(staff);
+
+    // the shop shows them in the new order
+    await open(page, `/p/${slug}`);
+    const shown = row(page, 'Goes well with this').locator('shop-card');
+    await expect(shown.nth(0)).toContainText(b);
+    await expect(shown.nth(1)).toContainText(a);
+    await expect(shown).toHaveCount(before.length);
+    await expect(shown.last()).toContainText(extra);
+    await expect(row(page, 'Goes well with this').getByText(c)).toHaveCount(0);
+  } finally {
+    // the next run finds the sample shop as it was
+    const back = await staff.request.put(path, {
+      data: { ids: before.map((r) => r.id) },
+      headers: { 'x-xsrf-token': await key() },
+    });
+    expect(back.ok(), await back.text()).toBe(true);
+    await desk.close();
   }
 });
 

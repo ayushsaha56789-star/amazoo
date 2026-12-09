@@ -67,14 +67,15 @@ final class Views {
     record Picks(List<PickRow> rows) {}
 
     /**
-     * A row of other things, as cards of things that can be bought now. TOGETHER: what at least 3 different shoppers
+     * A row of other things, as cards of things that can be bought now. CHOSEN: what the shop's team chose to go well
+     * with the product, or with the things in the cart, in the team's order. TOGETHER: what at least 3 different shoppers
      * bought in one order with the product, or with a thing in the cart, those of the most shoppers first. DEPARTMENT:
      * more of the department of the product, or of the newest thing in the cart, in the shop's order. "title" says why
-     * in words.
+     * in words. A thing is in one row only.
      */
     record PickRow(PickReason reason, String title, List<Card> cards) {}
 
-    enum PickReason { TOGETHER, DEPARTMENT }
+    enum PickReason { CHOSEN, TOGETHER, DEPARTMENT }
 
     record ProductPage(String slug, String name, String summary, Department department, List<Colour> colours,
             List<String> sizes, List<Choice> choices, List<String> facts, int returnDays, List<LabelLine> label,

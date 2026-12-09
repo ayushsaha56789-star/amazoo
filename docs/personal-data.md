@@ -41,6 +41,8 @@ numbers bought in one order with it, counted from the orders of the last year th
 their code, cancelled, or come back to the shop). The orders of a deleted account do not count (`orders.hidden_at`).
 Only the count is used: no number is shown, nothing new is kept, and what a person looks at is not followed. **To check
 with the lawyer**: that counting the orders this way needs no consent of its own, beyond the line on the privacy page.
+"Goes well with this" (`goes_with`) comes before it: the other products the team chose for each product, in the admin
+website. It uses nothing of shoppers: not personal data.
 
 ## Staff
 

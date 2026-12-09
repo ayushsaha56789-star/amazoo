@@ -11,6 +11,7 @@ import app.shop.catalogue.Catalogue;
 import app.shop.catalogue.Category;
 import app.shop.catalogue.Product;
 import app.shop.delivery.Delivery;
+import app.shop.picks.GoesWith;
 import app.shop.picks.Together;
 import app.shop.platform.NotFound;
 import app.shop.storefront.Views.PickReason;
@@ -21,9 +22,10 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
- * Other things to look at, next to a product or the cart: first what shoppers often bought with it, then more of its
- * department. Never what is already on the page or in the cart, and only what can be bought now. Nothing is kept for
- * them, and what somebody looks at is not followed: they come from the orders alone, see {@link Together}.
+ * Other things to look at, next to a product or the cart: first what the shop's team chose to go well with it, then
+ * what shoppers often bought with it, then more of its department. Never what is already on the page or in the cart,
+ * nor one thing twice, and only what can be bought now. Nothing is kept for them, and what somebody looks at is not
+ * followed: they come from the team's choice and the orders alone, see {@link GoesWith} and {@link Together}.
  */
 @Service
 class Picking {
@@ -35,20 +37,24 @@ class Picking {
     private final Carts carts;
     private final Delivery delivery;
     private final Together together;
+    private final GoesWith goesWith;
     private final Storefront storefront;
 
-    Picking(Catalogue catalogue, Carts carts, Delivery delivery, Together together, Storefront storefront) {
+    Picking(Catalogue catalogue, Carts carts, Delivery delivery, Together together, GoesWith goesWith,
+            Storefront storefront) {
         this.catalogue = catalogue;
         this.carts = carts;
         this.delivery = delivery;
         this.together = together;
+        this.goesWith = goesWith;
         this.storefront = storefront;
     }
 
     /** Next to a product on sale. */
     Picks product(String slug, @Nullable String pin) {
         var p = catalogue.live(slug).orElseThrow(() -> new NotFound("This product is not in the shop any more."));
-        return picks(Set.of(p.id()), p.category(), "Often bought with this", pin);
+        return picks(Set.of(p.id()), goesWith.of(p.id()), p.category(), "Goes well with this", "Often bought with this",
+                pin);
     }
 
     /**
@@ -61,23 +67,36 @@ class Picking {
             return new Picks(List.of());
         }
         var inCart = Set.copyOf(catalogue.productsOf(lines.stream().map(Carts.Line::variant).toList()));
-        var department = catalogue.products(List.copyOf(catalogue.productsOf(List.of(lines.getFirst().variant()))))
-                .stream().map(Product::category).findFirst().orElse(null);
-        return picks(inCart, department, "Often bought with what is in your cart", pin);
+        var newest = catalogue.productsOf(List.of(lines.getFirst().variant()));
+        var department = catalogue.products(List.copyOf(newest)).stream().map(Product::category).findFirst().orElse(null);
+        // what goes with the newest thing in the cart first, then with the one before it, and so on
+        var inOrder = new ArrayList<Long>();
+        lines.stream().flatMap(l -> catalogue.productsOf(List.of(l.variant())).stream()).distinct().forEach(inOrder::add);
+        var chosen = goesWith.of(inOrder);
+        var withThem = inOrder.stream().flatMap(p -> chosen.getOrDefault(p, List.of()).stream()).distinct().toList();
+        return picks(inCart, withThem, department, "Goes well with what is in your cart",
+                "Often bought with what is in your cart", pin);
     }
 
-    private Picks picks(Set<Long> shown, @Nullable Category department, String title, @Nullable String pin) {
+    private Picks picks(Set<Long> shown, List<Long> chosen, @Nullable Category department, String chosenTitle,
+            String boughtTitle, @Nullable String pin) {
         var area = delivery.areaOrHome(pin);
         var rows = new ArrayList<PickRow>();
+        var taken = new HashSet<String>();
+        var goes = storefront.buyable(chosen.stream().filter(p -> !shown.contains(p)).toList(), area).stream()
+                .limit(ROW).toList();
+        if (!goes.isEmpty()) {
+            rows.add(new PickRow(PickReason.CHOSEN, chosenTitle, goes));
+            goes.forEach(c -> taken.add(c.slug()));
+        }
         var bought = storefront.buyable(together.boughtWith(shown).stream().map(Together.Pair::product).toList(), area)
-                .stream().limit(ROW).toList();
+                .stream().filter(c -> !taken.contains(c.slug())).limit(ROW).toList();
         if (!bought.isEmpty()) {
-            rows.add(new PickRow(PickReason.TOGETHER, title, bought));
+            rows.add(new PickRow(PickReason.TOGETHER, boughtTitle, bought));
+            bought.forEach(c -> taken.add(c.slug()));
         }
         if (department != null) {
-            var taken = new HashSet<String>();
-            bought.forEach(c -> taken.add(c.slug()));
-            var more = catalogue.live(department.slug(), 0, ROW + shown.size() + bought.size()).stream()
+            var more = catalogue.live(department.slug(), 0, ROW + shown.size() + taken.size()).stream()
                     .filter(p -> !shown.contains(p.id()) && !taken.contains(p.slug())).map(Product::id).toList();
             var cards = storefront.buyable(more, area).stream().limit(ROW).toList();
             if (!cards.isEmpty()) {

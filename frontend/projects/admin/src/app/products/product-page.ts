@@ -8,6 +8,7 @@ import { listed, stateName } from '../catalogue/words';
 import { about, Refused, Server, why } from '../core/server';
 import { Staff } from '../core/staff';
 import { ProductDetails } from './product-details';
+import { ProductGoesWith } from './product-goes-with';
 import { ProductPhotos } from './product-photos';
 import { ProductVariants } from './product-variants';
 import { ProductVideos } from './product-videos';
@@ -18,15 +19,17 @@ const PARTS = [
   { id: 'sizes', name: 'Sizes and colours' },
   { id: 'photos', name: 'Photos' },
   { id: 'videos', name: 'Videos' },
+  { id: 'goes-with', name: 'Goes well with this' },
 ] as const;
 
 /**
- * One product with all its parts: its words, its sizes and colours, its photos and videos, and whether it is on sale.
+ * One product with all its parts: its words, its sizes and colours, its photos and videos, what goes well with it, and
+ * whether it is on sale.
  * A new product starts with its words only: the other parts need it to be there first.
  */
 @Component({
   selector: 'admin-product-page',
-  imports: [RouterLink, ProductDetails, ProductVariants, ProductPhotos, ProductVideos],
+  imports: [RouterLink, ProductDetails, ProductVariants, ProductPhotos, ProductVideos, ProductGoesWith],
   template: `
     <div class="in page">
       <a class="lk back" routerLink="/products">All products</a>
@@ -123,6 +126,11 @@ const PARTS = [
         <section class="part" id="videos" aria-labelledby="videos-h">
           <h2 class="h" id="videos-h" tabindex="-1">Videos</h2>
           <admin-product-videos [product]="p" [mayChange]="mayChange()" (saved)="product.set($event)" />
+        </section>
+
+        <section class="part" id="goes-with" aria-labelledby="goes-with-h">
+          <h2 class="h" id="goes-with-h" tabindex="-1">Goes well with this</h2>
+          <admin-product-goes-with [product]="p" [mayChange]="mayChange()" />
         </section>
       } @else if (wrongAddress()) {
         <h1 class="d">Product</h1>

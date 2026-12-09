@@ -23,9 +23,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Other things to look at, next to a product and next to the cart: what at least 3 different shoppers bought in one
- * order with it, and more of its department. Each test hides the orders that other tests left behind and makes its
- * own; as each test is one transaction, all of that goes again at its end.
+ * Other things to look at, next to a product and next to the cart: what the shop's team chose to go well with it, what
+ * at least 3 different shoppers bought in one order with it, and more of its department. Each test hides the orders
+ * that other tests left behind and takes away what the sample shop chose to go with its products, and makes its own;
+ * as each test is one transaction, all of that comes back at its end.
  */
 @ShopTest
 @Transactional
@@ -38,6 +39,9 @@ class PicksTests {
     private static final String UMBRELLA = "wide-umbrella-one-hand-open";
     private static final String BACKPACK = "rainproof-backpack-24-l";
     private static final String HEADPHONES = "wireless-headphones";
+    private static final String WATCH = "fitness-watch";
+    private static final String LAMP = "reading-lamp-warm-light";
+    private static final String TRAIN = "wooden-toy-train";
 
     @Autowired
     MockMvcTester mvc;
@@ -49,8 +53,66 @@ class PicksTests {
     JdbcClient jdbc;
 
     @BeforeEach
-    void withoutTheOrdersOfOtherTests() {
+    void withoutTheOrdersOfOtherTestsNorTheSamplesChoices() {
         jdbc.sql("update orders set hidden_at = now() where hidden_at is null").update();
+        jdbc.sql("delete from goes_with").update();
+    }
+
+    @Test
+    void whatTheTeamChoseComesFirstThenWhatShoppersBoughtThenTheDepartment() {
+        choose(HEADPHONES, BACKPACK, WATCH, MUG);
+        for (int i = 0; i < 3; i++) {
+            order("+91980000005" + i, "delivered", 2, HEADPHONES, WATCH, LAMP);
+        }
+        order("+919800000059", "delivered", 2, HEADPHONES, WATCH);
+        // what is in an earlier row is not in a later one, so the department has nothing left to show
+        assertThat(rows(product(HEADPHONES))).containsExactly(
+                "CHOSEN Goes well with this: " + BACKPACK + ", " + WATCH + ", " + MUG,
+                "TOGETHER Often bought with this: " + LAMP);
+        choose(HEADPHONES, BACKPACK, MUG);
+        assertThat(rows(product(HEADPHONES))).containsExactly(
+                "CHOSEN Goes well with this: " + BACKPACK + ", " + MUG,
+                "TOGETHER Often bought with this: " + WATCH + ", " + LAMP);
+        choose(WATCH, MUG);
+        assertThat(rows(product(WATCH))).containsExactly(
+                "CHOSEN Goes well with this: " + MUG,
+                "TOGETHER Often bought with this: " + HEADPHONES + ", " + LAMP);
+
+        // a product alone in its department, and nothing bought with it: what goes with it is all there is
+        assertThat(rows(product(TRAIN))).isEmpty();
+        choose(TRAIN, BOTTLE, LAMP);
+        assertThat(rows(product(TRAIN))).containsExactly("CHOSEN Goes well with this: " + BOTTLE + ", " + LAMP);
+
+        // only what can be bought now; the list stays as the team made it, for when they can be bought again
+        stop(BOTTLE);
+        jdbc.sql("""
+                update stock set quantity = 0
+                where variant_id in (select v.id from product_variant v join product p on p.id = v.product_id
+                                     where p.slug = :slug)
+                """).param("slug", LAMP).update();
+        assertThat(rows(product(TRAIN))).isEmpty();
+        assertThat(jdbc.sql("select count(*) from goes_with g join product p on p.id = g.product_id where p.slug = :slug")
+                .param("slug", TRAIN).query(Long.class).single()).isEqualTo(2);
+    }
+
+    @Test
+    void nextToTheCartComesWhatGoesWithItsThingsTheNewestFirst() {
+        choose(MUG, LAMP, UMBRELLA, KADHAI);
+        choose(UMBRELLA, WATCH, LAMP, MUG);
+        var browser = new Browser();
+        var mug = variant(MUG);
+        browser.put(mug, 1);
+        assertThat(rows(browser.picks())).containsExactly(
+                "CHOSEN Goes well with what is in your cart: " + LAMP + ", " + UMBRELLA + ", " + KADHAI,
+                "DEPARTMENT More in Kitchen: " + BOTTLE);
+
+        // the umbrella is newer, so what goes with it comes first; what is in the cart is not shown
+        browser.put(variant(UMBRELLA), 1);
+        jdbc.sql("update cart_line set added_at = added_at - interval '1 minute' where variant_id = :v")
+                .param("v", mug).update();
+        assertThat(rows(browser.picks())).containsExactly(
+                "CHOSEN Goes well with what is in your cart: " + WATCH + ", " + LAMP + ", " + KADHAI,
+                "DEPARTMENT More in Carry: " + BACKPACK);
     }
 
     @Test
@@ -163,6 +225,19 @@ class PicksTests {
 
         JsonNode picks() {
             return read(send(mvc.get().uri(SHOP + "/cart/picks")));
+        }
+    }
+
+    /** What the team chose to go with a product, in this order, in place of what it had. */
+    private void choose(String slug, String... others) {
+        jdbc.sql("delete from goes_with where product_id = (select id from product where slug = :slug)")
+                .param("slug", slug).update();
+        for (int i = 0; i < others.length; i++) {
+            jdbc.sql("""
+                    insert into goes_with (product_id, other_id, position)
+                    values ((select id from product where slug = :slug), (select id from product where slug = :other),
+                            :at)
+                    """).param("slug", slug).param("other", others[i]).param("at", i).update();
         }
     }
 

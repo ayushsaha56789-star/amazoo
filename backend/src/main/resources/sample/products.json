@@ -147,7 +147,13 @@
    "video": {
     "file": "media/umbrella.mp4",
     "caption": "One hand, two seconds, two people dry."
-   }
+   },
+   "goesWith": [
+    "Everyday shoes",
+    "Steel bottle, 750 ml",
+    "Fitness watch",
+    "Cotton kurta"
+   ]
   },
   {
    "name": "Steel bottle, 750 ml",
@@ -266,7 +272,13 @@
    "video": {
     "file": "media/bottle.mp4",
     "caption": "Cold in the morning, still cold on the way home."
-   }
+   },
+   "goesWith": [
+    "Rainproof backpack, 24 L",
+    "Fitness watch",
+    "Everyday shoes",
+    "Wide umbrella, one-hand open"
+   ]
   },
   {
    "name": "Reading lamp, warm light",
@@ -373,7 +385,12 @@
    "video": {
     "file": "media/lamp.mp4",
     "caption": "Tap once to read, tap again to sleep."
-   }
+   },
+   "goesWith": [
+    "Chai mug, 320 ml",
+    "Wireless headphones",
+    "Steel bottle, 750 ml"
+   ]
   },
   {
    "name": "Everyday shoes",
@@ -476,7 +493,13 @@
    "video": {
     "file": "media/sneaker.mp4",
     "caption": "Light on the stairs, soft on the road."
-   }
+   },
+   "goesWith": [
+    "Fitness watch",
+    "Rainproof backpack, 24 L",
+    "Wide umbrella, one-hand open",
+    "Steel bottle, 750 ml"
+   ]
   },
   {
    "name": "Table plant with clay pot",
@@ -579,7 +602,12 @@
    "video": {
     "file": "media/planter.mp4",
     "caption": "A living plant for the table, water twice a week."
-   }
+   },
+   "goesWith": [
+    "Chai mug, 320 ml",
+    "Steel bottle, 750 ml",
+    "Wooden toy train"
+   ]
   },
   {
    "name": "Chai mug, 320 ml",
@@ -682,7 +710,12 @@
    "video": {
     "file": "media/mug.mp4",
     "caption": "Two cups of chai, one mug."
-   }
+   },
+   "goesWith": [
+    "Reading lamp, warm light",
+    "Table plant with clay pot",
+    "Wireless headphones"
+   ]
   },
   {
    "name": "Rainproof backpack, 24 L",
@@ -827,7 +860,13 @@
    "video": {
     "file": "media/backpack.mp4",
     "caption": "Rain on the outside, a dry laptop on the inside."
-   }
+   },
+   "goesWith": [
+    "Steel bottle, 750 ml",
+    "Wireless headphones",
+    "Everyday shoes",
+    "Fitness watch"
+   ]
   },
   {
    "name": "Cotton kurta",
@@ -948,7 +987,12 @@
    "video": {
     "file": "media/kurta.mp4",
     "caption": "Soft cotton for every day, bright enough for festivals."
-   }
+   },
+   "goesWith": [
+    "Wide umbrella, one-hand open",
+    "Rainproof backpack, 24 L",
+    "Fitness watch"
+   ]
   },
   {
    "name": "Wooden toy train",
@@ -1031,7 +1075,12 @@
    "video": {
     "file": "media/train.mp4",
     "caption": "Wheels that really roll, edges that never scratch."
-   }
+   },
+   "goesWith": [
+    "Steel bottle, 750 ml",
+    "Rainproof backpack, 24 L",
+    "Reading lamp, warm light"
+   ]
   },
   {
    "name": "Wireless headphones",
@@ -1138,7 +1187,13 @@
    "video": {
     "file": "media/headphones.mp4",
     "caption": "Thirty hours of music, then a cable if you need it."
-   }
+   },
+   "goesWith": [
+    "Rainproof backpack, 24 L",
+    "Steel bottle, 750 ml",
+    "Everyday shoes",
+    "Reading lamp, warm light"
+   ]
   },
   {
    "name": "Iron kadhai, 24 cm",
@@ -1226,7 +1281,12 @@
    "video": {
     "file": "media/kadhai.mp4",
     "caption": "Heavy iron for gas or induction, seasoned and ready."
-   }
+   },
+   "goesWith": [
+    "Chai mug, 320 ml",
+    "Table plant with clay pot",
+    "Reading lamp, warm light"
+   ]
   },
   {
    "name": "Fitness watch",
@@ -1333,7 +1393,12 @@
    "video": {
     "file": "media/watch.mp4",
     "caption": "Steps, sleep and heart rate, a week on one charge."
-   }
+   },
+   "goesWith": [
+    "Everyday shoes",
+    "Steel bottle, 750 ml",
+    "Rainproof backpack, 24 L"
+   ]
   }
  ]
 }

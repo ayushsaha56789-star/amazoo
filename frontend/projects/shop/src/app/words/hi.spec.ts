@@ -35,6 +35,7 @@ describe('the Hindi of the shop', () => {
 
   it('names the buttons on the privacy page as the shop shows them', () => {
     expect(HI['"Often bought with this"']).toBe(`"${HI['Often bought with this']}"`);
+    expect(HI['"Goes well with this"']).toBe(`"${HI['Goes well with this']}"`);
     expect(HI['"Tell me when the price comes down"']).toBe(
       `"${HI['Tell me when the price comes down']}"`,
     );

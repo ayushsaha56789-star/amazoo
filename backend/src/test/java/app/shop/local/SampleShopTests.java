@@ -3,6 +3,7 @@ package app.shop.local;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import app.shop.ShopTest;
 
@@ -29,6 +30,25 @@ class SampleShopTests {
     record Tax(String hsn, @Nullable BigDecimal rate) {}
 
     @Test
+    void whileNoProductHasAnythingThatGoesWithItEachSampleGetsItsOwnAndAListOfTheTeamStays() throws Exception {
+        var headphones = List.of("rainproof-backpack-24-l", "steel-bottle-750-ml", "everyday-shoes",
+                "reading-lamp-warm-light");
+        assertThat(goesWith("wireless-headphones")).isEqualTo(headphones);
+        var counts = jdbc.sql("select count(*) from goes_with group by product_id").query(Long.class).list();
+        assertThat(counts).as("every sample product, with 3 to 6").hasSize(12).allSatisfy(n -> assertThat(n).isBetween(3L, 6L));
+
+        jdbc.sql("delete from goes_with").update();
+        start();
+        assertThat(goesWith("wireless-headphones")).isEqualTo(headphones);
+
+        // once the team has made a list, even an empty one for some product, the samples leave all of them as they are
+        jdbc.sql("delete from goes_with where product_id = (select id from product where slug = 'wireless-headphones')")
+                .update();
+        start();
+        assertThat(goesWith("wireless-headphones")).isEmpty();
+    }
+
+    @Test
     void aSampleWithoutTaxGetsTheOneSuggestedForItAndOneWithItsOwnKeepsIt() throws Exception {
         // none at all: the suggestion, for the accountant to check
         taxed("", null);
@@ -50,6 +70,14 @@ class SampleShopTests {
     /** As when the shop starts again. */
     private void start() throws Exception {
         samples.run(new DefaultApplicationArguments());
+    }
+
+    /** What goes well with a product, as the web addresses of the others, in their order. */
+    private List<String> goesWith(String slug) {
+        return jdbc.sql("""
+                select o.slug from goes_with g join product p on p.id = g.product_id join product o on o.id = g.other_id
+                where p.slug = :slug order by g.position
+                """).param("slug", slug).query(String.class).list();
     }
 
     private void taxed(String hsn, @Nullable BigDecimal rate) {

@@ -53,6 +53,7 @@ import { T } from '../words/t';
           </li>
           <li>
             <ui-t [text]="'{0}: next to a product and next to your cart, we show what at least 3 different people bought in one order with it in the last year. We only count the orders: we never show who bought what, keep nothing more for it, or follow what you look at. The orders of a deleted account do not count.' | t"><ng-template><strong>{{ '"Often bought with this"' | t }}</strong></ng-template></ui-t>
+            &ngsp;<ui-t [text]="'{0} is chosen by our team for each product and uses nothing about you.' | t"><ng-template><strong>{{ '"Goes well with this"' | t }}</strong></ng-template></ui-t>
           </li>
           <li>
             <ui-t [text]="'{0}, only if you write one: everybody can read a review once it shows, with the name you chose for it, never your number. We keep nothing the camera wrote into a photo, such as where it was taken. A review goes when you delete it, or your account.' | t"><ng-template><strong>{{ 'Your reviews and their photos' | t }}</strong></ng-template></ui-t>

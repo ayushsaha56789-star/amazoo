@@ -628,6 +628,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/products/{id}/goes-with": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["goesWith"];
+        put: operations["chooseGoesWith"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/products/{id}/photos": {
         parameters: {
             query?: never;
@@ -2820,6 +2836,19 @@ export interface components {
             name: string;
             password: string;
         };
+        GoesWithList: {
+            /** Format: int32 */
+            most: number;
+            rows: components["schemas"]["GoesWithRow"][];
+        };
+        GoesWithRow: {
+            department: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            photo?: components["schemas"]["Image"];
+            state: string;
+        };
         Gone: {
             /** Format: int32 */
             kept: number;
@@ -3258,7 +3287,7 @@ export interface components {
         PickRow: {
             cards: components["schemas"]["Card"][];
             /** @enum {string} */
-            reason: "TOGETHER" | "DEPARTMENT";
+            reason: "CHOSEN" | "TOGETHER" | "DEPARTMENT";
             title: string;
         };
         Picks: {
@@ -4134,6 +4163,8 @@ export type EmailCodeSent = components['schemas']['EmailCodeSent'];
 export type EmailTry = components['schemas']['EmailTry'];
 export type Filter = components['schemas']['Filter'];
 export type First = components['schemas']['First'];
+export type GoesWithList = components['schemas']['GoesWithList'];
+export type GoesWithRow = components['schemas']['GoesWithRow'];
 export type Gone = components['schemas']['Gone'];
 export type Handed = components['schemas']['Handed'];
 export type HandOver = components['schemas']['HandOver'];
@@ -5403,6 +5434,54 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ProductForm"];
+                };
+            };
+        };
+    };
+    goesWith: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GoesWithList"];
+                };
+            };
+        };
+    };
+    chooseGoesWith: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Sequence"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GoesWithList"];
                 };
             };
         };

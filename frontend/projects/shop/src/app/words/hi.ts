@@ -837,6 +837,9 @@ export const HI = {
   '{0}: next to a product and next to your cart, we show what at least 3 different people bought in one order with it in the last year. We only count the orders: we never show who bought what, keep nothing more for it, or follow what you look at. The orders of a deleted account do not count.':
     '{0}: किसी प्रोडक्ट के पास और आपके कार्ट के पास हम दिखाते हैं कि पिछले एक साल में कम से कम 3 अलग-अलग लोगों ने एक ही ऑर्डर में उसके साथ क्या खरीदा। हम सिर्फ़ ऑर्डर गिनते हैं: हम कभी नहीं दिखाते कि किसने क्या खरीदा, इसके लिए और कुछ नहीं रखते, और न ही इस पर नज़र रखते हैं कि आप क्या देखते हैं। डिलीट किए गए अकाउंट के ऑर्डर नहीं गिने जाते।',
   '"Often bought with this"': '"अक्सर इसके साथ खरीदे गए"',
+  '{0} is chosen by our team for each product and uses nothing about you.':
+    '{0} हर प्रोडक्ट के लिए हमारी टीम चुनती है, और इसमें आपके बारे में कुछ भी इस्तेमाल नहीं होता।',
+  '"Goes well with this"': '"इसके साथ अच्छे लगेंगे"',
   '{0}, only if you write one: everybody can read a review once it shows, with the name you chose for it, never your number. We keep nothing the camera wrote into a photo, such as where it was taken. A review goes when you delete it, or your account.':
     '{0}, सिर्फ़ तब जब आप कोई रिव्यू लिखें: रिव्यू दिखने लगने के बाद उसे हर कोई पढ़ सकता है, उस नाम के साथ जो आपने उसके लिए चुना, आपके नंबर के साथ कभी नहीं। कैमरा फ़ोटो में जो कुछ लिख देता है, जैसे फ़ोटो कहाँ ली गई, उसमें से हम कुछ नहीं रखते। जब आप रिव्यू या अपना अकाउंट डिलीट करते हैं, तो रिव्यू हट जाता है।',
   'Your reviews and their photos': 'आपके रिव्यू और उनकी फ़ोटो',
@@ -1549,6 +1552,14 @@ export const HI = {
   'Up to ₹{to}': '₹{to} तक',
   'Price at your door': 'आपके दरवाज़े पर कीमत',
   'What it is for': 'किस काम के लिए',
+  'Goes well with this': 'इसके साथ अच्छे लगेंगे',
+  'Goes well with what is in your cart': 'आपके कार्ट के सामान के साथ अच्छे लगेंगे',
+  'Chosen by the {name} team to go with this.': '{name} टीम ने इन्हें इसके साथ के लिए चुना है।',
+  'Chosen by our team to go with this.': 'हमारी टीम ने इन्हें इसके साथ के लिए चुना है।',
+  'Chosen by the {name} team to go with what is in your cart.':
+    '{name} टीम ने इन्हें आपके कार्ट के सामान के साथ के लिए चुना है।',
+  'Chosen by our team to go with what is in your cart.':
+    'हमारी टीम ने इन्हें आपके कार्ट के सामान के साथ के लिए चुना है।',
   'Often bought with this': 'अक्सर इसके साथ खरीदे गए',
   'Often bought with what is in your cart': 'आपके कार्ट के सामान के साथ अक्सर खरीदे गए',
   'More in {department}': '{department} में और',
