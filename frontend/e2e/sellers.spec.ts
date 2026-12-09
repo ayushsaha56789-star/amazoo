@@ -133,8 +133,8 @@ test('a business applies, the owner approves, and the seller sees only their own
     await expect(address).toHaveText(new RegExp(String.raw`^${ADMIN}/invitation#\S+$`));
     link = (await address.textContent())?.trim() ?? '';
     await expect(owner.page.getByText(`We e-mailed it to ${b.contactName}.`, { exact: false })).toBeVisible();
-    // the commission is not set, so the approved seller sells nothing yet
-    await expect(owner.page.getByText('Not selling yet: the commission for sellers is not set.')).toBeVisible();
+    // the commission is not set, nor how shoppers reach the seller, so the approved seller sells nothing yet
+    await expect(owner.page.getByText('Not selling yet.', { exact: false })).toBeVisible();
     await fine(owner.page);
   } finally {
     await owner.close();
@@ -184,6 +184,27 @@ test('a business applies, the owner approves, and the seller sees only their own
     await menu.getByRole('link', { name: 'Your orders' }).click();
     await expect(heading(p)).toHaveText('Your orders');
     await expect(p.getByText('No orders with your things yet.')).toBeVisible();
+    await fine(p);
+
+    // nothing of theirs is on sale before they write how shoppers reach them, which the shop then shows
+    await menu.getByRole('link', { name: 'Your seller account' }).click();
+    await expect(heading(p)).toHaveText('Your seller account');
+    const waiting = p.getByText('Please write below how shoppers reach you.', { exact: false });
+    await expect(waiting).toBeVisible();
+    const contact = p.getByRole('region', { name: 'How shoppers reach you' });
+    const phone = contact.getByRole('textbox', { name: 'Customer care phone' });
+    await phone.fill('12345');
+    await contact.getByRole('button', { name: 'Save how shoppers reach you' }).click();
+    await expect(phone).toHaveAccessibleDescription(/a phone number of India/);
+    await fine(p);
+    await phone.fill('98765 43210');
+    await contact.getByRole('textbox', { name: 'Customer care email' }).fill('care@test.invalid');
+    await contact.getByRole('textbox', { name: 'Grievance officer' }).fill('Test Officer');
+    await contact.getByRole('textbox', { name: 'Their designation' }).fill('Owner');
+    await contact.getByRole('textbox', { name: 'Their email' }).fill('grievance@test.invalid');
+    await contact.getByRole('button', { name: 'Save how shoppers reach you' }).click();
+    await expect(p.getByText('How shoppers reach you is saved.')).toBeVisible();
+    await expect(waiting).toHaveCount(0);
     await fine(p);
 
     // every other page of the admin website leads back to theirs, and its server says no
@@ -250,4 +271,22 @@ test('a business that chose Hindi finds "Sell on …" at the foot of the page, a
   await expect(page.getByText(HI['Please sign in first.'])).toBeVisible();
   await expect(page.getByText(HI['We know sellers by their mobile number, as we know shoppers.'])).toBeVisible();
   await fine(page);
+});
+
+test.describe('the page of a seller', () => {
+  test.use({ expected: /\b404\b/});
+
+  test("of a seller the shop does not know says so; the shop's own products lead to the help page", async ({ page }) => {
+    const answer = await page.goto('/seller/999999999');
+    expect(answer?.status()).toBe(404);
+    await expect(heading(page)).toHaveText('This seller is not here');
+    await fine(page);
+
+    await open(page, '/p/chai-mug-320-ml');
+    const by = page.locator('shop-sold-by');
+    await expect(by).toContainText('Sold by:');
+    await by.getByRole('link').click();
+    await expect(page).toHaveURL(/\/help$/);
+    await expect(heading(page)).toHaveText('Help and contact');
+  });
 });

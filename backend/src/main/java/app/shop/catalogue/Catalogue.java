@@ -31,12 +31,14 @@ public class Catalogue {
 
     /**
      * Whether the seller "s" may sell now: it was never stopped, and it is the shop itself (the first row of seller), or
-     * the owner has set the commission. The same rule as Sellers.sells, read with the products, so a seller who is
-     * stopped, or a commission taken away, takes their products off sale at once, also in carts and wishlists.
+     * the owner has set the commission and the seller has written how shoppers reach them (seller_contact). The same
+     * rule as Sellers.sells, read with the products, so a seller who is stopped, or a commission taken away, takes their
+     * products off sale at once, also in carts and wishlists.
      */
     static final String SELLS = """
-            (s.stopped_at is null and (s.id = (select min(id) from seller) or exists (
-              select 1 from shop_setting k where k.key = 'marketplace.commission' and btrim(k.value) <> '')))""";
+            (s.stopped_at is null and (s.id = (select min(id) from seller) or (exists (
+              select 1 from shop_setting k where k.key = 'marketplace.commission' and btrim(k.value) <> '')
+              and exists (select 1 from seller_contact sc where sc.seller_id = s.id))))""";
 
     /** Whether the product "p" of the seller "s" is on sale: put on sale, and its seller sells. */
     static final String ON_SALE = "(p.state = 'live' and " + SELLS + ")";

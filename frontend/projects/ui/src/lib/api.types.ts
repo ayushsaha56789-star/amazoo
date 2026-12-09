@@ -1348,6 +1348,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/seller/me/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["contact"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/seller/orders": {
         parameters: {
             query?: never;
@@ -2292,6 +2308,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shop/sellers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sellerPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop/sign-in": {
         parameters: {
             query?: never;
@@ -2761,6 +2793,7 @@ export interface components {
             picture?: components["schemas"]["Picture"];
             /** Format: int32 */
             quantity: number;
+            seller?: string;
             size: string;
             slug: string;
             /** @enum {string} */
@@ -3034,6 +3067,26 @@ export interface components {
             at: string;
             body: string;
             fromShop: boolean;
+        };
+        Contact: {
+            careEmail: string;
+            carePhone: string;
+            officerDesignation: string;
+            officerEmail: string;
+            officerName: string;
+            officerPhone: string;
+            udyam: string;
+            website: string;
+        };
+        ContactForm: {
+            careEmail?: string;
+            carePhone?: string;
+            officerDesignation?: string;
+            officerEmail?: string;
+            officerName?: string;
+            officerPhone?: string;
+            udyam?: string;
+            website?: string;
         };
         CouponCode: {
             code?: string;
@@ -3821,6 +3874,7 @@ export interface components {
             place: components["schemas"]["Place"];
             /** Format: int32 */
             returnDays: number;
+            seller: components["schemas"]["SoldBy"];
             sizes: string[];
             slug: string;
             summary: string;
@@ -4100,6 +4154,7 @@ export interface components {
             approvedAt?: string;
             bankLast4: string;
             businessName: string;
+            contact?: components["schemas"]["Contact"];
             contactName: string;
             email: string;
             gstin: string;
@@ -4232,6 +4287,25 @@ export interface components {
             /** @enum {string} */
             status: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "RETURNING" | "BACK" | "CANCELLED" | "LAPSED";
             sum: string;
+        };
+        SellerPage: {
+            address: string;
+            business: string;
+            careEmail: string;
+            carePhone: string;
+            gstin: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            officerDesignation: string;
+            officerEmail: string;
+            officerName: string;
+            officerPhone: string;
+            selling: boolean;
+            /** Format: date */
+            since?: string;
+            udyam: string;
+            website: string;
         };
         SellerReason: {
             reason?: string;
@@ -4369,6 +4443,12 @@ export interface components {
         };
         SignOut: {
             everywhere?: boolean;
+        };
+        SoldBy: {
+            /** Format: int64 */
+            id?: number;
+            name: string;
+            place: string;
         };
         Spares: {
             codes: string[];
@@ -4689,6 +4769,8 @@ export type ComplaintPage = components['schemas']['ComplaintPage'];
 export type ComplaintReply = components['schemas']['ComplaintReply'];
 export type ComplaintRow = components['schemas']['ComplaintRow'];
 export type ComplaintSaid = components['schemas']['ComplaintSaid'];
+export type Contact = components['schemas']['Contact'];
+export type ContactForm = components['schemas']['ContactForm'];
 export type CouponCode = components['schemas']['CouponCode'];
 export type CouponForm = components['schemas']['CouponForm'];
 export type CouponList = components['schemas']['CouponList'];
@@ -4828,6 +4910,7 @@ export type SellerLogin = components['schemas']['SellerLogin'];
 export type SellerOrderLine = components['schemas']['SellerOrderLine'];
 export type SellerOrderList = components['schemas']['SellerOrderList'];
 export type SellerOrderRow = components['schemas']['SellerOrderRow'];
+export type SellerPage = components['schemas']['SellerPage'];
 export type SellerReason = components['schemas']['SellerReason'];
 export type SellerRow = components['schemas']['SellerRow'];
 export type SellerSignUp = components['schemas']['SellerSignUp'];
@@ -4845,6 +4928,7 @@ export type ShopDetailsText = components['schemas']['ShopDetailsText'];
 export type ShopInfo = components['schemas']['ShopInfo'];
 export type Shopper = components['schemas']['Shopper'];
 export type SignOut = components['schemas']['SignOut'];
+export type SoldBy = components['schemas']['SoldBy'];
 export type Spares = components['schemas']['Spares'];
 export type StaffReview = components['schemas']['StaffReview'];
 export type StarCount = components['schemas']['StarCount'];
@@ -7356,6 +7440,30 @@ export interface operations {
             };
         };
     };
+    contact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Contact"];
+                };
+            };
+        };
+    };
     sellerOrders: {
         parameters: {
             query?: {
@@ -9100,6 +9208,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SellerSignUp"];
+                };
+            };
+        };
+    };
+    sellerPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SellerPage"];
                 };
             };
         };

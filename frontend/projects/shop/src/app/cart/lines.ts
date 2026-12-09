@@ -65,6 +65,9 @@ interface Gone {
                   <span class="t">{{ l.name }}<span class="unseen">,</span></span>
                   <span class="m">{{ l.colour }}@if (l.size) {<!---->{{ ', size {size}' | t: { size: l.size } }}}</span>
                 </a>
+                @if (l.seller; as seller) {
+                  <span class="m">{{ 'Sold by {seller}' | t: { seller } }}</span>
+                }
                 @if (l.quantity > 1 && counted(l)) {
                   <span class="m">{{ '{each} each' | t: { each: (l.each | rupees) } }}</span>
                 }

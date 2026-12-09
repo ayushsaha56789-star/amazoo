@@ -65,9 +65,11 @@ of the business and the state are the same.
 - **Stock and prices** is the shop's stock page, again with the seller's own products only.
 - A seller picks a department of the shop and never adds one. What goes well with a product, the search words, coupons
   and the shop's settings stay the shop's work.
-- A seller's product **is on sale only when all of these hold**: it is put on sale, the seller is not stopped, and the
-  owner has set the commission. Until the commission is set, the product page tells the seller "Amazoo has not set its
-  commission yet" and that the product goes on sale by itself once it is set.
+- A seller's product **is on sale only when all of these hold**: it is put on sale, the seller is not stopped, the
+  owner has set the commission, and the seller has written how shoppers reach them (below). Until the commission is
+  set, the product page tells the seller "Amazoo has not set its commission yet"; until the seller writes how shoppers
+  reach them, it says shoppers cannot see yet how to reach its seller. Either way the product goes on sale by itself
+  once that is done. The Sellers page says "Not selling yet" for both.
 - **Stopping a seller** takes all their products off sale at once: shoppers no longer find them, their pages say "not
   found", and a cart that has one says it can no longer be bought, so nobody orders it.
 - The owner and the staff see every product, with **Sold by** and the seller's name, and can show one seller's products
@@ -85,8 +87,37 @@ of the business and the state are the same.
 - The page only shows. The shop packs and sends the parcels as before: one order is one parcel today, and a seller
   sending their own parcels waits for the courier company the owner picks later.
 
+## How shoppers reach a seller
+
+The e-commerce rules ask the shop to show, next to everything another seller sells, who the seller is and how to reach
+them. So a seller writes, on their own page of the admin website, under **How shoppers reach you**:
+
+- a **customer care phone** and **email**, a **website** if they have one (it must start with https) and their
+  **Udyam number** if they have one, such as UDYAM-MH-01-0001234;
+- their **grievance officer**, who answers complaints: a name, what they are in the business (such as Owner), and a
+  phone, an email address or both.
+
+The page checks each of them, and the server checks them again. The log says which of them changed, never what they say.
+Until they are written, nothing of the seller's is on sale.
+
+What shoppers see:
+
+- On every product page, **Sold by** with the seller's name and town. It links to the seller's page, `/seller/` and the
+  seller's number. A cart line of another seller says "Sold by" and the name too.
+- The **seller's page** shows the name shoppers see, since when they sell here, the business with its address and
+  GSTIN, the Udyam number, the customer care phone, email and website, and the grievance officer. It also says the
+  shopper may complain to the shop itself, which answers within 48 hours, with a link to the complaints page.
+- It never shows the seller's PAN, bank account, mobile number, sign-in email or who the shop talks to, and nothing
+  about the seller's shoppers.
+- A stopped seller's page still shows, with "This seller does not sell here any more", so a shopper with an order from
+  them can still reach them. A number that is not a seller, or the shop's own row, says "This seller is not here".
+- The shop's own products say "Sold by Amazoo" and link to the help page, where the admin settings give the shop's own
+  details.
+
 ## In the database
 
+- `seller_contact` keeps how shoppers reach a seller, one row a seller, written by the seller. The shop's own row has
+  none.
 - `seller_application` keeps every application, with how it stands: waiting, approved, refused or stopped.
 - `seller` is the table the products belong to (`product.seller_id`). Its first row is the shop itself, Amazoo, which
   sells its own products: it stays as it is. Approving an application adds a row to `seller`, under the name shoppers

@@ -66,6 +66,7 @@ placed them: no name, phone number or address.
 | Why it was refused or stopped | `seller_application.reason` | Telling the applicant | The same |
 | The seller's account on the admin website | `staff`, as for the staff, with the work "Seller" | Signing in to their own page | Until it is stopped, which switches it off |
 | The name shoppers see, once approved, and when the seller was stopped | `seller`, the row its products belong to | Knowing whose products they are | As long as products or orders of the seller are kept |
+| How shoppers reach the seller: the customer care phone and email, the website, the Udyam number, the grievance officer's name, what they are in the business, their phone and email | `seller_contact`, written by the seller | Showing them on the seller's page and next to their products, as the e-commerce rules ask | The same, and the seller changes them whenever they like |
 
 ## Who else sees it
 

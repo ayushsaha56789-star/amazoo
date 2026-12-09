@@ -11,7 +11,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * The checks of what a seller types: the PAN, the GSTIN, the IFSC, the bank account number and the PIN code. Each takes
  * what was typed, leaves out spaces, writes letters as capitals, and gives it back as it is kept; or says what is wrong
- * with it. The page of the shop makes the same checks before it sends anything.
+ * with it. The page of the shop makes the same checks before it sends anything. Below, the checks of how shoppers reach
+ * a seller: phone numbers, email addresses, a website and the Udyam number.
  */
 public final class Checks {
 
@@ -27,6 +28,22 @@ public final class Checks {
     private static final Pattern ACCOUNT = Pattern.compile("[0-9]{9,18}");
     private static final Pattern PIN = Pattern.compile("[1-9][0-9]{5}");
     private static final String CHARACTERS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    /**
+     * A phone number of India, without its spaces, dashes and brackets: a mobile, a landline with its area code, or a
+     * toll-free number. The same as the shop's own customer care.
+     */
+    private static final Pattern PHONE =
+            Pattern.compile("\\+91[1-9][0-9]{9}|0[1-9][0-9]{9}|[6-9][0-9]{9}|18[06]0[0-9]{6,7}");
+    private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s.]+(\\.[^@\\s.]+)+");
+    /** A website of its own: https, a name with a dot, and nothing that could hide where it goes. */
+    private static final Pattern WEBSITE = Pattern.compile(
+            "https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(/[^\\s<>\"]*)?");
+    /** The Udyam registration number of a small business: UDYAM, its state, its district, and 7 digits. */
+    private static final Pattern UDYAM = Pattern.compile("UDYAM-[A-Z]{2}-[0-9]{2}-[0-9]{7}");
+    private static final Pattern UNSEEN = Pattern.compile("[\\p{Cc}\\p{Cf}\\p{Z}\\s]+");
+
+    static final String NOT_A_PHONE = "Please write a phone number of India, such as 98765 43210, 080 4123 4567 or 1800 123"
+            + " 4567.";
 
     private Checks() {}
 
@@ -125,6 +142,75 @@ public final class Checks {
             sum += product / 36 + product % 36;
         }
         return CHARACTERS.charAt((36 - sum % 36) % 36);
+    }
+
+    /** A phone number as it was written, with single spaces; empty stays empty, unless "needed" says what to write. */
+    public static String phone(String field, @Nullable String typed, @Nullable String needed) {
+        var phone = tidy(typed);
+        if (phone.isEmpty() && needed != null) {
+            throw new Refused(field, needed);
+        }
+        if (!phone.isEmpty() && (phone.length() > 30 || !PHONE.matcher(phone.replaceAll("[\\s().-]", "")).matches())) {
+            throw new Refused(field, NOT_A_PHONE);
+        }
+        return phone;
+    }
+
+    /** An email address in small letters; empty stays empty, unless "needed" says what to write. */
+    public static String email(String field, @Nullable String typed, @Nullable String needed) {
+        var email = tidy(typed).toLowerCase(Locale.ROOT);
+        if (email.isEmpty() && needed != null) {
+            throw new Refused(field, needed);
+        }
+        if (!email.isEmpty() && (email.length() > 120 || !EMAIL.matcher(email).matches())) {
+            throw new Refused(field, "This does not look like an email address, such as help@example.com.");
+        }
+        return email;
+    }
+
+    /** A website, or nothing: https:// is added when it is left out, and the name is written in small letters. */
+    public static String website(@Nullable String typed) {
+        var site = bare(typed);
+        if (site.isEmpty()) {
+            return "";
+        }
+        if (!site.toLowerCase(Locale.ROOT).startsWith("http")) {
+            site = "https://" + site;
+        }
+        int path = site.indexOf('/', "https://".length());
+        site = path < 0 ? site.toLowerCase(Locale.ROOT)
+                : site.substring(0, path).toLowerCase(Locale.ROOT) + site.substring(path);
+        if (site.length() > 200 || !WEBSITE.matcher(site).matches()) {
+            throw new Refused("website", "Please write the address of your website, such as https://www.example.com."
+                    + " It has to start with https.");
+        }
+        return site;
+    }
+
+    /** The Udyam registration number, or nothing: UDYAM-XX-00-0000000, as the certificate says it. */
+    public static String udyam(@Nullable String typed) {
+        var udyam = bare(typed).toUpperCase(Locale.ROOT);
+        if (!udyam.isEmpty() && !UDYAM.matcher(udyam).matches()) {
+            throw new Refused("udyam", "A Udyam number looks like UDYAM-MH-01-0001234: UDYAM, 2 letters, 2 digits and"
+                    + " 7 digits. The Udyam certificate shows it.");
+        }
+        return udyam;
+    }
+
+    /** One line of words, with single spaces, at most "most" letters; "needed" says what to write when it is empty. */
+    public static String words(String field, @Nullable String typed, int most, String needed) {
+        var text = tidy(typed);
+        if (text.isEmpty()) {
+            throw new Refused(field, needed);
+        }
+        if (text.length() > most) {
+            throw new Refused(field, "Please keep this under " + most + " letters.");
+        }
+        return text;
+    }
+
+    private static String tidy(@Nullable String typed) {
+        return typed == null ? "" : UNSEEN.matcher(typed).replaceAll(" ").strip();
     }
 
     private static String bare(@Nullable String typed) {

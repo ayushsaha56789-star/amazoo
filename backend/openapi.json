@@ -335,6 +335,9 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "seller" : {
+            "type" : "string"
+          },
           "size" : {
             "type" : "string"
           },
@@ -1084,6 +1087,65 @@
           }
         },
         "required" : [ "at", "body", "fromShop" ],
+        "type" : "object"
+      },
+      "Contact" : {
+        "properties" : {
+          "careEmail" : {
+            "type" : "string"
+          },
+          "carePhone" : {
+            "type" : "string"
+          },
+          "officerDesignation" : {
+            "type" : "string"
+          },
+          "officerEmail" : {
+            "type" : "string"
+          },
+          "officerName" : {
+            "type" : "string"
+          },
+          "officerPhone" : {
+            "type" : "string"
+          },
+          "udyam" : {
+            "type" : "string"
+          },
+          "website" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "careEmail", "carePhone", "officerDesignation", "officerEmail", "officerName", "officerPhone", "udyam", "website" ],
+        "type" : "object"
+      },
+      "ContactForm" : {
+        "properties" : {
+          "careEmail" : {
+            "type" : "string"
+          },
+          "carePhone" : {
+            "type" : "string"
+          },
+          "officerDesignation" : {
+            "type" : "string"
+          },
+          "officerEmail" : {
+            "type" : "string"
+          },
+          "officerName" : {
+            "type" : "string"
+          },
+          "officerPhone" : {
+            "type" : "string"
+          },
+          "udyam" : {
+            "type" : "string"
+          },
+          "website" : {
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "CouponCode" : {
@@ -3395,6 +3457,9 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "seller" : {
+            "$ref" : "#/components/schemas/SoldBy"
+          },
           "sizes" : {
             "items" : {
               "type" : "string"
@@ -3414,7 +3479,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "arrival", "choices", "colours", "department", "facts", "label", "name", "place", "returnDays", "sizes", "slug", "summary", "videos" ],
+        "required" : [ "arrival", "choices", "colours", "department", "facts", "label", "name", "place", "returnDays", "seller", "sizes", "slug", "summary", "videos" ],
         "type" : "object"
       },
       "ProductRow" : {
@@ -4192,6 +4257,9 @@
           "businessName" : {
             "type" : "string"
           },
+          "contact" : {
+            "$ref" : "#/components/schemas/Contact"
+          },
           "contactName" : {
             "type" : "string"
           },
@@ -4563,6 +4631,59 @@
           }
         },
         "required" : [ "arrivesOn", "confirmedAt", "lines", "number", "status", "sum" ],
+        "type" : "object"
+      },
+      "SellerPage" : {
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "business" : {
+            "type" : "string"
+          },
+          "careEmail" : {
+            "type" : "string"
+          },
+          "carePhone" : {
+            "type" : "string"
+          },
+          "gstin" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "officerDesignation" : {
+            "type" : "string"
+          },
+          "officerEmail" : {
+            "type" : "string"
+          },
+          "officerName" : {
+            "type" : "string"
+          },
+          "officerPhone" : {
+            "type" : "string"
+          },
+          "selling" : {
+            "type" : "boolean"
+          },
+          "since" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "udyam" : {
+            "type" : "string"
+          },
+          "website" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "address", "business", "careEmail", "carePhone", "gstin", "id", "name", "officerDesignation", "officerEmail", "officerName", "officerPhone", "selling", "udyam", "website" ],
         "type" : "object"
       },
       "SellerReason" : {
@@ -4978,6 +5099,22 @@
             "type" : "boolean"
           }
         },
+        "type" : "object"
+      },
+      "SoldBy" : {
+        "properties" : {
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "place" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "place" ],
         "type" : "object"
       },
       "Spares" : {
@@ -9008,6 +9145,34 @@
         "tags" : [ "seller-controller" ]
       }
     },
+    "/api/seller/me/contact" : {
+      "put" : {
+        "operationId" : "contact",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContactForm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Contact"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-controller" ]
+      }
+    },
     "/api/seller/orders" : {
       "get" : {
         "operationId" : "sellerOrders",
@@ -11302,6 +11467,33 @@
           }
         },
         "tags" : [ "seller-sign-up-controller" ]
+      }
+    },
+    "/api/shop/sellers/{id}" : {
+      "get" : {
+        "operationId" : "sellerPage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SellerPage"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "storefront-controller" ]
       }
     },
     "/api/shop/sign-in" : {

@@ -35,6 +35,7 @@ import app.shop.price.Prices;
 import app.shop.search.Ask;
 import app.shop.search.Found.Hit;
 import app.shop.search.Search;
+import app.shop.sellers.Sellers;
 import app.shop.settings.Settings;
 import app.shop.stock.Stock;
 import app.shop.storefront.Views.Arrival;
@@ -56,7 +57,9 @@ import app.shop.storefront.Views.PricePoint;
 import app.shop.storefront.Views.ProductPage;
 import app.shop.storefront.Views.Reel;
 import app.shop.storefront.Views.Reels;
+import app.shop.storefront.Views.SellerPage;
 import app.shop.storefront.Views.ShopInfo;
+import app.shop.storefront.Views.SoldBy;
 import app.shop.storefront.Views.Stand;
 import app.shop.storefront.Views.Wall;
 import app.shop.storefront.Views.WishRow;
@@ -87,6 +90,7 @@ class Storefront {
     private final Orders orders;
     private final Payments payments;
     private final Coupons coupons;
+    private final Sellers sellers;
 
     /** No money, to the paisa, as prices are kept. */
     private static final BigDecimal NOTHING = BigDecimal.ZERO.setScale(2);
@@ -101,7 +105,8 @@ class Storefront {
             @Nullable LocalDate arrivesOn, @Nullable String coupon, BigDecimal discount) {}
 
     Storefront(Catalogue catalogue, Prices prices, Stock stock, Delivery delivery, MediaStore media, Settings settings,
-            Search search, Carts carts, Wishes wishes, Orders orders, Payments payments, Coupons coupons) {
+            Search search, Carts carts, Wishes wishes, Orders orders, Payments payments, Coupons coupons,
+            Sellers sellers) {
         this.catalogue = catalogue;
         this.prices = prices;
         this.stock = stock;
@@ -114,6 +119,7 @@ class Storefront {
         this.orders = orders;
         this.payments = payments;
         this.coupons = coupons;
+        this.sellers = sellers;
     }
 
     ShopInfo shop(@Nullable String pin) {
@@ -163,7 +169,33 @@ class Storefront {
         var sizes = sellable.stream().map(Product.Variant::size).filter(s -> !s.isEmpty()).distinct().toList();
         return new ProductPage(p.slug(), p.name(), p.summary(), department(p.category()), List.copyOf(colours.values()),
                 sizes, choices, p.facts(), p.returnDays(), label(p.label()), arrival(area, p.dispatchDays()), place(area),
-                facts.clips(p));
+                facts.clips(p), soldBy(p.seller()));
+    }
+
+    /**
+     * Who sells a product, as its page says it: the shop itself, with no number, whose details are on the help page; or
+     * another seller, with the town and state their parcels come from and the number of their own page.
+     */
+    private SoldBy soldBy(long seller) {
+        if (seller == catalogue.shopSeller()) {
+            return new SoldBy(null, settings.shopName(), "");
+        }
+        return new SoldBy(seller, catalogue.sellers().getOrDefault(seller, ""),
+                sellers.places().getOrDefault(seller, ""));
+    }
+
+    /**
+     * What a shopper reads of another seller, as the e-commerce rules ask: their names, the address their parcels come
+     * from, their GSTIN and Udyam number, customer care, website and grievance officer, and since when they sell here.
+     * Never anything of the shoppers who bought from them.
+     */
+    SellerPage seller(long id) {
+        var s = sellers.shown(id).orElseThrow(() -> new NotFound("There is no such seller on the shop."));
+        var c = s.contact();
+        return new SellerPage(s.seller(), s.shownName(), s.businessName(),
+                s.address() + ", " + s.town() + ", " + s.state() + " " + s.pin(), s.gstin(), c.udyam(), c.carePhone(),
+                c.careEmail(), c.website(), c.officerName(), c.officerDesignation(), c.officerPhone(), c.officerEmail(),
+                s.since() == null ? null : LocalDate.ofInstant(s.since(), Delivery.INDIA), s.selling());
     }
 
     Reels videos(@Nullable String start, int from, @Nullable String pin) {
@@ -209,6 +241,8 @@ class Storefront {
         var kinds = new HashMap<Long, Product>();
         products.forEach(p -> p.variants().forEach(v -> kinds.put(v.id(), p)));
         int most = settings.mostOfOne();
+        var names = catalogue.sellers();
+        long shop = catalogue.shopSeller();
         var lines = new ArrayList<CartLine>();
         var ordered = new ArrayList<Orders.Line>();
         var items = BigDecimal.ZERO;
@@ -237,7 +271,8 @@ class Storefront {
             lines.add(new CartLine(v.id(), p.slug(), p.name(), v.colour(), v.size(),
                     facts.pictures(p, v.colour()).stream().findFirst().orElse(null), line.quantity(), Math.min(most, left),
                     text(each), text(sum), price == null || price.compareTo(line.price()) == 0 ? null : text(line.price()),
-                    left > 0 && left < most ? left : null, stand));
+                    left > 0 && left < most ? left : null, stand,
+                    p.seller() == shop ? null : names.getOrDefault(p.seller(), null)));
         }
         var door = prices.atTheDoor(items);
         var free = settings.freeDeliveryFrom();

@@ -77,9 +77,26 @@ final class Views {
 
     enum PickReason { CHOSEN, TOGETHER, DEPARTMENT }
 
+    /** "seller" says who sells it, as the e-commerce rules ask every product page to say. */
     record ProductPage(String slug, String name, String summary, Department department, List<Colour> colours,
             List<String> sizes, List<Choice> choices, List<String> facts, int returnDays, List<LabelLine> label,
-            Arrival arrival, Place place, List<Clip> videos) {}
+            Arrival arrival, Place place, List<Clip> videos, SoldBy seller) {}
+
+    /**
+     * Who sells a product. The shop itself has no "id": how to reach it is on the help page. Another seller has the
+     * number of their own page, and "place" says the town and the state their parcels come from.
+     */
+    record SoldBy(@Nullable Long id, String name, String place) {}
+
+    /**
+     * Another seller as shoppers see them, as the e-commerce rules ask: the name on their products and the business
+     * behind it, the address their parcels come from, the GSTIN, the Udyam number and the website ("" when they have
+     * none), customer care, and the grievance officer, with a phone, an email address or both. "since" is the day the
+     * shop approved them; "selling" says whether they sell now.
+     */
+    record SellerPage(long id, String name, String business, String address, String gstin, String udyam,
+            String carePhone, String careEmail, String website, String officerName, String officerDesignation,
+            String officerPhone, String officerEmail, @Nullable LocalDate since, boolean selling) {}
 
     /** A short video without sound. The caption says what it shows. */
     record Clip(UUID id, String caption, int seconds, int width, int height, List<Integer> widths, Picture poster) {}
@@ -110,10 +127,12 @@ final class Views {
     /**
      * One thing in the cart. "each" is today's price, and "was" the price when it was put in, only when that was
      * different. "sum" counts only what can be sent. "left" is only said when it is fewer than a person may order;
-     * "most" is how many the cart takes now.
+     * "most" is how many the cart takes now. "seller" is the name of another seller who sells it, not said when the
+     * shop sells it itself.
      */
     record CartLine(long variant, String slug, String name, String colour, String size, @Nullable Picture picture,
-            int quantity, int most, String each, String sum, @Nullable String was, @Nullable Integer left, Stand stand) {}
+            int quantity, int most, String each, String sum, @Nullable String was, @Nullable Integer left, Stand stand,
+            @Nullable String seller) {}
 
     /** FEW: fewer are left than are in the cart, and only those are counted. STOPPED: not sold any more. */
     enum Stand { OK, FEW, SOLD_OUT, STOPPED }

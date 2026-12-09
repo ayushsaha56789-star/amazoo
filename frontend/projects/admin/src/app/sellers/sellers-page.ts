@@ -81,7 +81,8 @@ const API = '/api/admin/sellers';
           }
           @if (f.status === 'APPROVED' && !f.selling) {
             <p class="why">
-              Not selling yet: the commission for sellers is not set. Their products go on sale only once it is.
+              Not selling yet. Their products go on sale once the commission for sellers is set on the Shop page, and
+              they have written how shoppers reach them on their own page.
             </p>
           }
           @if (f.others.length) {

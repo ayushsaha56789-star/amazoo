@@ -1,18 +1,21 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { SellerAccount } from 'ui';
+import type { Contact, ContactForm, SellerAccount } from 'ui';
+import { Messages } from 'ui';
 
+import { Field, FormState } from '../core/forms';
 import { Server, why } from '../core/server';
 import { when } from '../core/time';
 
 /**
- * The one page of a seller: how their seller account stands, and the details the shop has of them. The bank account
- * shows only its last 4 digits. To change a detail, the seller asks the shop; their password and their phone are on
- * their account page.
+ * The one page of a seller: how their seller account stands, the details the shop has of them, and how shoppers reach
+ * them, which the seller writes here: the e-commerce rules ask the shop to show it next to everything they sell, so
+ * nothing of theirs is on sale until it is written. The bank account shows only its last 4 digits. To change a detail,
+ * the seller asks the shop; their password and their phone are on their account page.
  */
 @Component({
   selector: 'admin-seller-page',
-  imports: [RouterLink],
+  imports: [RouterLink, Field],
   template: `
     <div class="in page">
       <h1 class="d">Your seller account</h1>
@@ -26,6 +29,11 @@ import { when } from '../core/time';
             Your seller account is stopped.
           }
         </p>
+        @if (s.status === 'APPROVED' && !s.contact) {
+          <p class="warn" role="status">
+            Please write below how shoppers reach you. Until you do, nothing of yours is on sale.
+          </p>
+        }
         @if (s.status === 'APPROVED') {
           <p>
             Add your products, with their sizes, photos and videos, and set their prices and stock:
@@ -63,6 +71,98 @@ import { when } from '../core/time';
             <a class="lk" routerLink="/account">your account page</a>.
           </p>
         </section>
+        @if (s.status === 'APPROVED') {
+          @let c = s.contact;
+          <section class="panel" aria-labelledby="contact-title">
+            <h2 class="h" id="contact-title">How shoppers reach you</h2>
+            <p class="m">
+              The shop shows these on your page, which every product of yours links to, with your name shoppers see,
+              your business, your pickup address and your GSTIN. The e-commerce rules ask for your customer care and a
+              grievance officer who answers complaints within 48 hours and resolves them within one month.
+            </p>
+            <form class="form" novalidate aria-labelledby="contact-title" (submit)="saveContact($event)">
+              <admin-field
+                label="Customer care phone"
+                name="carePhone"
+                type="tel"
+                inputmode="tel"
+                hint="Such as 98765 43210, 080 4123 4567 or 1800 123 4567."
+                [value]="c?.carePhone ?? ''"
+                [maxlength]="30"
+                [error]="contactForm.at('carePhone')"
+              />
+              <admin-field
+                label="Customer care email"
+                name="careEmail"
+                type="email"
+                inputmode="email"
+                hint="Such as help@example.com"
+                [value]="c?.careEmail ?? ''"
+                [maxlength]="120"
+                [plain]="true"
+                [error]="contactForm.at('careEmail')"
+              />
+              <admin-field
+                label="Website"
+                name="website"
+                hint="If you have one, such as https://www.example.com"
+                [value]="c?.website ?? ''"
+                [maxlength]="200"
+                [plain]="true"
+                [error]="contactForm.at('website')"
+              />
+              <admin-field
+                label="Udyam registration number"
+                name="udyam"
+                hint="If the business has one, such as UDYAM-RJ-17-0012345."
+                [value]="c?.udyam ?? ''"
+                [maxlength]="19"
+                [plain]="true"
+                [error]="contactForm.at('udyam')"
+              />
+              <admin-field
+                label="Grievance officer"
+                name="officerName"
+                hint="The person who answers complaints: their full name."
+                [value]="c?.officerName ?? ''"
+                [maxlength]="80"
+                [error]="contactForm.at('officerName')"
+              />
+              <admin-field
+                label="Their designation"
+                name="officerDesignation"
+                hint="What they are in the business, such as: Owner, or Customer care manager."
+                [value]="c?.officerDesignation ?? ''"
+                [maxlength]="80"
+                [error]="contactForm.at('officerDesignation')"
+              />
+              <admin-field
+                label="Their phone"
+                name="officerPhone"
+                type="tel"
+                inputmode="tel"
+                hint="A phone number, an email address below, or both."
+                [value]="c?.officerPhone ?? ''"
+                [maxlength]="30"
+                [error]="contactForm.at('officerPhone')"
+              />
+              <admin-field
+                label="Their email"
+                name="officerEmail"
+                type="email"
+                inputmode="email"
+                [value]="c?.officerEmail ?? ''"
+                [maxlength]="120"
+                [plain]="true"
+                [error]="contactForm.at('officerEmail')"
+              />
+              @if (contactForm.general(); as said) {
+                <p class="err" role="alert">{{ said }}</p>
+              }
+              <div><button class="btn p" [disabled]="contactForm.busy()">Save how shoppers reach you</button></div>
+            </form>
+          </section>
+        }
       } @else {
         <p class="m" role="status">Asking the server.</p>
       }
@@ -70,6 +170,7 @@ import { when } from '../core/time';
   `,
   styles: `
     .state,
+    .warn,
     .panel {
       max-width: 720px;
     }
@@ -97,13 +198,25 @@ import { when } from '../core/time';
     .code {
       letter-spacing: 0.04em;
     }
+    .warn {
+      padding: 10px 14px;
+      border: 1px solid var(--line);
+      border-left: 6px solid var(--pop);
+      border-radius: var(--radius);
+      background: var(--s2);
+    }
+    .form {
+      max-width: 640px;
+    }
   `,
 })
 export class SellerPage {
   private readonly server = inject(Server);
+  private readonly messages = inject(Messages);
 
   protected readonly me = signal<SellerAccount | null>(null);
   protected readonly trouble = signal('');
+  protected readonly contactForm = new FormState();
   protected readonly when = when;
 
   constructor() {
@@ -111,5 +224,24 @@ export class SellerPage {
       .get<SellerAccount>('/api/seller/me')
       .then((me) => this.me.set(me))
       .catch((e: unknown) => this.trouble.set(why(e)));
+  }
+
+  protected async saveContact(event: Event): Promise<void> {
+    const done = await this.contactForm.send(event, async (v) => {
+      // the server tidies the spaces and the capital letters, and says what is wrong field by field
+      const form: ContactForm = {
+        carePhone: v.text('carePhone'),
+        careEmail: v.text('careEmail'),
+        website: v.text('website'),
+        udyam: v.text('udyam'),
+        officerName: v.text('officerName'),
+        officerDesignation: v.text('officerDesignation'),
+        officerPhone: v.text('officerPhone'),
+        officerEmail: v.text('officerEmail'),
+      };
+      const contact = await this.server.send<Contact>('PUT', '/api/seller/me/contact', form);
+      this.me.update((me) => (me ? { ...me, contact } : me));
+    });
+    if (done) this.messages.say('How shoppers reach you is saved.');
   }
 }

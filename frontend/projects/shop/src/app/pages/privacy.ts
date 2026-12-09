@@ -74,6 +74,9 @@ import { T } from '../words/t';
             <ui-t [text]="'{0}, only if you send one: the name shoppers would see, the business with its PAN and GSTIN, who we talk to, the address the courier picks up from, and the bank account we pay into, to decide and, once we say yes, to pick up and to pay. The account number is kept locked, and our pages show only its last 4 digits.' | t"><ng-template><strong>{{ 'An application to sell here' | t }}</strong></ng-template></ui-t>
           </li>
           <li>
+            <ui-t [text]="'{0}, once we said yes to a seller: the customer care phone and email, the website, the Udyam number and the grievance officer the seller writes, to show them on the seller\\'s page and next to their products, as the e-commerce rules ask. The seller changes them whenever they like.' | t"><ng-template><strong>{{ 'How shoppers reach a seller' | t }}</strong></ng-template></ui-t>
+          </li>
+          <li>
             <ui-t [text]="'{0}: when you agree to something, we keep what you agreed to, and the day.' | t"><ng-template><strong>{{ 'Your yes' | t }}</strong></ng-template></ui-t>
           </li>
           <li>

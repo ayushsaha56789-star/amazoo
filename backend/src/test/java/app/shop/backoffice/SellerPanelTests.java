@@ -117,8 +117,21 @@ class SellerPanelTests {
         assertThat(mvc.get().uri("/api/shop/products/" + slug)).hasStatus(HttpStatus.NOT_FOUND);
 
         owner.put("/shop-details/commission", new CommissionText(new BigDecimal("4.25")));
+        // nor has the seller written how shoppers reach them: it waits for that too
+        assertThat(seller.get("/products/" + id).get("notOnSale").asString())
+                .startsWith("Shoppers cannot see yet how to reach its seller").contains("goes on sale by itself");
+        assertThat(mvc.get().uri("/api/shop/products/" + slug)).hasStatus(HttpStatus.NOT_FOUND);
+        seller.put("/me/contact", contact());
         assertThat(seller.get("/products/" + id).hasNonNull("notOnSale")).isFalse();
         assertThat(mvc.get().uri("/api/shop/products/" + slug)).hasStatusOk();
+        // the product says who sells it and where from, with their page; the shop's own say the shop
+        var soldBy = owner.read(mvc.get().uri("/api/shop/products/" + slug).exchange()).get("seller");
+        assertThat(soldBy.get("id").asLong()).isEqualTo(sellerRow);
+        assertThat(soldBy.get("name").asString()).isEqualTo(shownName());
+        assertThat(soldBy.get("place").asString()).isEqualTo("Bengaluru, Karnataka");
+        var own = owner.read(mvc.get().uri("/api/shop/products/chai-mug-320-ml").exchange()).get("seller");
+        assertThat(own.hasNonNull("id")).isFalse();
+        assertThat(own.get("name").asString()).isEqualTo("Amazoo");
 
         // what the seller did is in the log, as their own work
         assertThat(log.read(null, "product", id, null)).extracting(e -> e.sentence())
@@ -183,6 +196,7 @@ class SellerPanelTests {
     @Test
     void stoppingASellerTakesTheirProductsOffSaleAtOnceEvenInACart() {
         owner.put("/shop-details/commission", new CommissionText(new BigDecimal("3")));
+        seller.put("/me/contact", contact());
         var slug = onSale("Zqs steel tiffin");
         long variant = jdbc.sql("select v.id from product_variant v join product p on p.id = v.product_id"
                 + " where p.slug = :slug").param("slug", slug).query(Long.class).single();
@@ -190,6 +204,7 @@ class SellerPanelTests {
         var cart = new Cart();
         cart.set(variant, 1);
         assertThat(cart.line(slug).get("stand").asString()).isEqualTo("OK");
+        assertThat(cart.line(slug).get("seller").asString()).isEqualTo(shownName());
 
         owner.post("/sellers/" + application + "/stop", Map.of("reason", "Parcels went out late again and again."));
 
@@ -208,6 +223,7 @@ class SellerPanelTests {
     @Test
     void aSellerSeesTheOrdersThatHoldTheirThingsWithThoseThingsOnly() {
         owner.put("/shop-details/commission", new CommissionText(new BigDecimal("3")));
+        seller.put("/me/contact", contact());
         long mine = variantOf(onSale("Zqs clay diya"));
         long shops = variantOf("chai-mug-320-ml");
         assertThat(seller.get("/orders").get("rows")).isEmpty();
@@ -306,8 +322,14 @@ class SellerPanelTests {
                 "#ff8800", "", new BigDecimal("1299"))));
     }
 
+    /** How shoppers reach the seller, made up for the test. */
+    static Sellers.ContactForm contact() {
+        return new Sellers.ContactForm("98765 43210", "care@test.invalid", "", "", "Test Officer", "Owner", "",
+                "grievance@test.invalid");
+    }
+
     /** An application of a firm in Karnataka, with a PAN and a GSTIN made up for it. */
-    private static Sellers.Form form() {
+    static Sellers.Form form() {
         var random = ThreadLocalRandom.current();
         var pan = new StringBuilder();
         for (int i = 0; i < 3; i++) {

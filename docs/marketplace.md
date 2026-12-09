@@ -50,8 +50,10 @@ gets a number to follow it by (5(3)(b)), and from 2027 a copy of the complaint a
   complaint shows everything the shopper and the shop wrote. The admin lists open complaints with the nearest
   deadline first.
 - **To check with the lawyer:** is the page of the complaint copy enough for a shopper without an email address?
+- **Done (phase 9):** each seller names their own grievance officer (rule 6), with a phone, an email address or both,
+  and the seller's page shows them. A seller who has not named one sells nothing.
 - **Open (phase 9):** a complaint about a seller's thing still comes to the shop's grievance officer, who may ask the
-  seller. Each seller also names their own grievance officer (rule 6), shown on the seller's page.
+  seller.
 
 ## The National Consumer Helpline
 
@@ -111,10 +113,15 @@ what sellers must tell about their things (5(3)(e) and rule 6), from 2027 with t
 Every seller promises that their descriptions and pictures are accurate and match the thing (5(2)), and has a written
 contract with the shop (rule 6).
 
-- **Today:** the shop is the only seller, and its details are those of "The shop's own details".
-- **Open (phase 9):** the seller sign-up asks for these details, checks them, and takes the seller's promise. The
-  product page and the cart say who sells a thing, with a page for each seller and their grievance officer. Ratings
-  come from buyers whose order arrived.
+- **Today:** the shop's own things say "Sold by" with the shop's name, linked to the help page and its "About the
+  shop".
+- **Done (phase 9):** the seller sign-up asks for the business with its PAN, GSTIN and address, and checks them. Each
+  seller writes, on their own page, a customer care phone and email, a website and a Udyam number if they have one,
+  and their grievance officer; until they do, nothing of theirs is on sale. The product page and the cart say "Sold
+  by" with the seller's name, and the product page links to a page for each seller (`/seller/` and its number) with
+  all of it, the address, the GSTIN and since when they sell here. See [sellers.md](sellers.md).
+- **Open (phase 9):** the seller's promise that descriptions and pictures are accurate, and ratings from buyers whose
+  order arrived, shown on the seller's page.
 - **Open (the owner, with the lawyer):** the seller agreement.
 
 ## Returns, delivery, payment and the label
@@ -182,8 +189,9 @@ June 2025.
 - A seller sees only what sending their orders needs: the seller panel shows a seller only their own orders.
 - The details of a seller who is a person, such as a sole owner's name, address, PAN and bank account, are personal
   data too.
-- **Open (phase 9):** [personal-data.md](personal-data.md) gets a part for sellers, and its "Who else sees it" gets the
-  sellers, when they come; the privacy page says the same.
+- **Done (phase 9):** [personal-data.md](personal-data.md) has a part for sellers, with what a seller shows shoppers,
+  and the privacy page says the same.
+- **Open (phase 9):** its "Who else sees it" gets the sellers, once they see their buyers' details for an order.
 - **To check with the lawyer:** under the DPDP law, is each seller a data fiduciary of its own for its buyers' details,
   or does the shop process them for the seller?
 

@@ -14,6 +14,7 @@ import app.shop.storefront.Views.Help;
 import app.shop.storefront.Views.Place;
 import app.shop.storefront.Views.ProductPage;
 import app.shop.storefront.Views.Reels;
+import app.shop.storefront.Views.SellerPage;
 import app.shop.storefront.Views.ShopInfo;
 import app.shop.storefront.Views.Wall;
 
@@ -91,6 +92,12 @@ class StorefrontController {
     @GetMapping("/products/{slug}")
     ProductPage product(@PathVariable String slug, @RequestParam(required = false) @Nullable String pin) {
         return storefront.product(slug, pin);
+    }
+
+    /** The page of another seller: who they are and how shoppers reach them. */
+    @GetMapping("/sellers/{id:[0-9]{1,18}}")
+    SellerPage sellerPage(@PathVariable long id) {
+        return storefront.seller(id);
     }
 
     /** One video of every product that has one. "start" is the product somebody wants to see first, the others follow. */

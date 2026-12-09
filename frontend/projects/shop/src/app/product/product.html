@@ -110,6 +110,7 @@
               <li>{{ 'Cannot be sent back, unless it arrives damaged, wrong, or different from its photos.' | t }}</li>
             }
           </ul>
+          <shop-sold-by [by]="p.seller" />
         </div>
         @if (shown(); as c) {
           <div class="panel">

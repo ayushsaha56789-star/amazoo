@@ -1734,4 +1734,20 @@ export const HI = {
   'This address got 3 codes today. You can ask for another in {again}, or use another address.':
     'इस पते पर आज 3 कोड भेजे जा चुके हैं। आप {again} बाद दूसरा कोड माँग सकते हैं, या कोई दूसरा पता इस्तेमाल करें।',
   'bank account ending {digits}': 'आखिरी अंक {digits} वाले बैंक खाते',
+  // cart/lines, sell/seller
+  'Sold by {seller}': 'विक्रेता: {seller}',
+  'This seller is not here': 'यह विक्रेता नहीं मिला',
+  'The address may have a mistake in it.': 'हो सकता है कि वेब पते में कोई गलती हो।',
+  'Sells on {shop} since {since}.': '{since} से {shop} पर बेचते हैं।',
+  'This seller does not sell here any more. Orders you have from them are still looked after.':
+    'यह विक्रेता अब यहाँ नहीं बेचते। उनसे किए गए आपके ऑर्डर का ध्यान अब भी रखा जाता है।',
+  Business: 'बिज़नेस',
+  'Udyam number': 'उद्यम नंबर',
+  'Talk to the seller': 'विक्रेता से बात करें',
+  Website: 'वेबसाइट',
+  'You may also make a complaint to us about anything you ordered here: a person answers within 48 hours.':
+    'यहाँ ऑर्डर किए गए किसी भी सामान के बारे में आप हमसे भी शिकायत कर सकते हैं: 48 घंटे के अंदर कोई व्यक्ति जवाब देता है।',
+  "{0}, once we said yes to a seller: the customer care phone and email, the website, the Udyam number and the grievance officer the seller writes, to show them on the seller's page and next to their products, as the e-commerce rules ask. The seller changes them whenever they like.":
+    '{0}, जब हम किसी विक्रेता को हाँ कह चुके हों: विक्रेता का लिखा कस्टमर केयर फ़ोन और ईमेल, वेबसाइट, उद्यम नंबर और शिकायत अधिकारी, ताकि ई-कॉमर्स के नियमों के अनुसार उन्हें विक्रेता के पेज पर और उनके सामान के पास दिखाया जा सके। विक्रेता इन्हें जब चाहें बदल सकते हैं।',
+  'How shoppers reach a seller': 'खरीदार विक्रेता तक कैसे पहुँचें',
 };

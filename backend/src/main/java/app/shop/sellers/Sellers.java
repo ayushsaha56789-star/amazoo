@@ -8,8 +8,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -106,6 +109,26 @@ public class Sellers {
 
     /** The seller's account has a link to choose a password: shown this one time, and emailed when "emailed". */
     public record Invited(Seller seller, String token, boolean emailed) {}
+
+    /**
+     * How shoppers reach a seller, as the e-commerce rules ask the shop to show: customer care, the website and the
+     * Udyam number when the seller has them ("" when not), and the grievance officer who answers complaints, with a
+     * phone, an email address or both.
+     */
+    public record Contact(String carePhone, String careEmail, String website, String udyam, String officerName,
+            String officerDesignation, String officerPhone, String officerEmail) {}
+
+    /** How shoppers reach a seller, as the seller typed it. */
+    public record ContactForm(@Nullable String carePhone, @Nullable String careEmail, @Nullable String website,
+            @Nullable String udyam, @Nullable String officerName, @Nullable String officerDesignation,
+            @Nullable String officerPhone, @Nullable String officerEmail) {}
+
+    /**
+     * A seller as shoppers see them: "seller" is the row their products belong to, the address is where their parcels
+     * come from, "since" when the shop approved them, and "selling" whether they sell now.
+     */
+    public record Shown(long seller, String shownName, String businessName, String address, String town, String state,
+            String pin, String gstin, Contact contact, @Nullable Instant since, boolean selling) {}
 
     Sellers(JdbcClient jdbc, BankNumbers banks, SellerAccounts accounts, ActivityLog log, Outbox outbox,
             Settings settings, CatalogueEditor catalogue, Clock clock) {
@@ -308,6 +331,124 @@ public class Sellers {
     }
 
     /**
+     * How shoppers reach the seller of an account, as they last wrote it; empty until they first do. An account that
+     * belongs to no seller, or to one who is stopped, has none to write.
+     */
+    public Optional<Contact> contact(long account) {
+        return ofAccount(account).filter(s -> s.sellerId() != null).flatMap(s -> contactOf(s.sellerId()));
+    }
+
+    /**
+     * The seller of an account writes how shoppers reach them. The customer care phone and email, and the grievance
+     * officer with their designation and a phone, an email address or both, are needed; the website and the Udyam
+     * number are written only when the seller has them. The first time, the seller's products that were put on sale go
+     * on sale, once the owner has set the commission. Every change goes into the log.
+     */
+    @Transactional
+    public Contact writeContact(long account, ContactForm form) {
+        var seller = ofAccount(account).filter(s -> s.status() == SellerStatus.APPROVED && s.sellerId() != null)
+                .orElseThrow(() -> new NotFound("This account belongs to no seller who sells."));
+        var contact = new Contact(
+                Checks.phone("carePhone", form.carePhone(), "Please write the phone number shoppers call."),
+                Checks.email("careEmail", form.careEmail(), "Please write the email address shoppers write to."),
+                Checks.website(form.website()), Checks.udyam(form.udyam()),
+                Checks.words("officerName", form.officerName(), CONTACT,
+                        "Please write the full name of the person who answers complaints."),
+                Checks.words("officerDesignation", form.officerDesignation(), CONTACT,
+                        "Please write what they are in the business, such as: Owner, or Customer care manager."),
+                Checks.phone("officerPhone", form.officerPhone(), null),
+                Checks.email("officerEmail", form.officerEmail(), null));
+        if (contact.officerPhone().isEmpty() && contact.officerEmail().isEmpty()) {
+            throw new Refused("officerEmail", "Please write how shoppers reach the grievance officer: an email address,"
+                    + " a phone number, or both.");
+        }
+        long sellerId = seller.sellerId();
+        var before = contactOf(sellerId);
+        if (before.filter(contact::equals).isPresent()) {
+            return contact;
+        }
+        jdbc.sql("""
+                insert into seller_contact (seller_id, care_phone, care_email, website, udyam, officer_name,
+                  officer_designation, officer_phone, officer_email, changed_at)
+                values (:seller, :carePhone, :careEmail, :website, :udyam, :officerName, :officerDesignation,
+                  :officerPhone, :officerEmail, :now)
+                on conflict (seller_id) do update set care_phone = excluded.care_phone,
+                  care_email = excluded.care_email, website = excluded.website, udyam = excluded.udyam,
+                  officer_name = excluded.officer_name, officer_designation = excluded.officer_designation,
+                  officer_phone = excluded.officer_phone, officer_email = excluded.officer_email,
+                  changed_at = excluded.changed_at
+                """).param("seller", sellerId).param("carePhone", contact.carePhone())
+                .param("careEmail", contact.careEmail()).param("website", contact.website())
+                .param("udyam", contact.udyam()).param("officerName", contact.officerName())
+                .param("officerDesignation", contact.officerDesignation())
+                .param("officerPhone", contact.officerPhone()).param("officerEmail", contact.officerEmail())
+                .param("now", now()).update();
+        if (before.isEmpty()) {
+            // its products that were put on sale may go on sale now (Catalogue.SELLS); the search reads them again
+            catalogue.sellingChanged(sellerId);
+        }
+        log.write("seller", seller.id(), seller.shownName() + (before.isEmpty() ? " wrote" : " changed")
+                + " how shoppers reach them: " + changed(before.orElse(null), contact) + ".");
+        return contact;
+    }
+
+    /**
+     * What a shopper reads of a seller who was approved: the names, the address the parcels come from, the GSTIN, how
+     * to reach them, when they started, and whether they sell now. Empty for the shop's own row, for a seller who never
+     * wrote how shoppers reach them, and for anything else.
+     */
+    public Optional<Shown> shown(long sellerId) {
+        return jdbc.sql(SELECT + " where seller_id = :seller and status in ('approved', 'stopped')")
+                .param("seller", sellerId).query(Sellers::seller).optional()
+                .flatMap(s -> contactOf(sellerId).map(c -> new Shown(sellerId, s.shownName(), s.businessName(),
+                        s.address(), s.town(), s.state(), s.pin(), s.gstin(), c, s.decidedAt(), sells(sellerId))));
+    }
+
+    /** Where the parcels of each row of seller come from, "town, state", for the products of other sellers only. */
+    public Map<Long, String> places() {
+        var places = new HashMap<Long, String>();
+        jdbc.sql("select seller_id, town, state from seller_application where seller_id is not null").query(rs -> {
+            places.put(rs.getLong("seller_id"), rs.getString("town") + ", " + rs.getString("state"));
+        });
+        return places;
+    }
+
+    private Optional<Contact> contactOf(long sellerId) {
+        return jdbc.sql("select * from seller_contact where seller_id = :seller").param("seller", sellerId)
+                .query((rs, n) -> new Contact(rs.getString("care_phone"), rs.getString("care_email"),
+                        rs.getString("website"), rs.getString("udyam"), rs.getString("officer_name"),
+                        rs.getString("officer_designation"), rs.getString("officer_phone"),
+                        rs.getString("officer_email")))
+                .optional();
+    }
+
+    /** What changed, in words for the log: the names of the details, never the numbers and addresses themselves. */
+    private static String changed(@Nullable Contact before, Contact after) {
+        var names = new ArrayList<String>();
+        if (before == null || !before.carePhone().equals(after.carePhone())) {
+            names.add("customer care phone");
+        }
+        if (before == null || !before.careEmail().equals(after.careEmail())) {
+            names.add("customer care email");
+        }
+        if (before == null || !before.website().equals(after.website())) {
+            names.add("website");
+        }
+        if (before == null || !before.udyam().equals(after.udyam())) {
+            names.add("Udyam number");
+        }
+        if (before == null || !before.officerName().equals(after.officerName())
+                || !before.officerDesignation().equals(after.officerDesignation())) {
+            names.add("grievance officer");
+        }
+        if (before == null || !before.officerPhone().equals(after.officerPhone())
+                || !before.officerEmail().equals(after.officerEmail())) {
+            names.add("grievance officer's phone and email");
+        }
+        return String.join(", ", names);
+    }
+
+    /**
      * When the shopper of a mobile number deletes their account: the applications that are waiting or were refused go.
      * Those of a seller who was approved stay, as the record of whom the shop worked with.
      */
@@ -344,15 +485,31 @@ public class Sellers {
 
     /**
      * Whether the products of a row of seller may be sold. The shop's own row, the first one, sells. Another seller
-     * sells once approved, until stopped, and only while the owner has set the commission: approving does not wait for
-     * it, so the owner can answer the applications, but the seller sells nothing before it is set.
+     * sells once approved, until stopped, only while the owner has set the commission, and once they have written how
+     * shoppers reach them: approving does not wait for it, so the owner can answer the applications, but the seller
+     * sells nothing before both are there. The same rule as Catalogue.SELLS.
      */
     public boolean sells(long sellerId) {
         return jdbc.sql("""
-                select id = (select min(id) from seller) as own, stopped_at is null as going from seller where id = :id
+                select id = (select min(id) from seller) as own, stopped_at is null as going,
+                       exists (select 1 from seller_contact c where c.seller_id = seller.id) as reachable
+                from seller where id = :id
                 """).param("id", sellerId)
-                .query((rs, n) -> rs.getBoolean("going") && (rs.getBoolean("own") || settings.commission().isPresent()))
+                .query((rs, n) -> rs.getBoolean("going") && (rs.getBoolean("own")
+                        || settings.commission().isPresent() && rs.getBoolean("reachable")))
                 .optional().orElse(false);
+    }
+
+    /** Whether a row of seller was stopped. */
+    public boolean stopped(long sellerId) {
+        return jdbc.sql("select stopped_at is not null from seller where id = :id").param("id", sellerId)
+                .query(Boolean.class).optional().orElse(false);
+    }
+
+    /** Whether the seller of a row has written how shoppers reach them. The shop's own row needs not. */
+    public boolean reachable(long sellerId) {
+        return jdbc.sql("select exists (select 1 from seller_contact where seller_id = :id)").param("id", sellerId)
+                .query(Boolean.class).single();
     }
 
     private Seller locked(long id) {

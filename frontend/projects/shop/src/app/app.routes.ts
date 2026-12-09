@@ -7,7 +7,7 @@ import {
   type UrlMatchResult,
   type UrlSegment,
 } from '@angular/router';
-import type { Help, ProductPage, Reel, SharedList } from 'ui';
+import type { Help, ProductPage, Reel, SellerPage, SharedList } from 'ui';
 
 import { Account } from './core/account';
 import { Api, Refused } from './core/api';
@@ -104,6 +104,19 @@ const titled =
 /** "Sell on Amazoo": the name of the shop is in the title once. */
 const sellTitle: ResolveFn<string> = () =>
   injectWords().t('Sell on {shop}', { shop: inject(Shop).info()?.name ?? 'the shop' });
+
+/** Another business that sells on the shop. Null for a number the shop does not know, and for the shop itself. */
+const seller: ResolveFn<SellerPage | null> = (route) =>
+  orNothing(inject(Api).get<SellerPage>(`/api/shop/sellers/${route.params['id']}`));
+
+/** "Test Crafts - Amazoo": the seller's name, as shoppers see it. */
+const sellerTitle: ResolveFn<string> = (route) => {
+  const name = inject(Shop).info()?.name ?? 'Shop';
+  const words = injectWords();
+  return orNothing(inject(Api).get<SellerPage>(`/api/shop/sellers/${route.params['id']}`)).then(
+    (s) => `${s ? s.name : words.t('Not found')} - ${name}`,
+  );
+};
 
 /** The page itself keeps it right when the person signs in or out on it. */
 const accountTitle: ResolveFn<string> = () => {
@@ -233,6 +246,12 @@ export const routes: Routes = [
     path: 'sell',
     loadComponent: () => import('./sell/page').then((m) => m.SellScreen),
     title: sellTitle,
+  },
+  {
+    path: 'seller/:id',
+    loadComponent: () => import('./sell/seller').then((m) => m.SellerScreen),
+    resolve: { seller },
+    title: sellerTitle,
   },
   {
     path: 'app',

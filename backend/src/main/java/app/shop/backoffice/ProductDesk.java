@@ -40,6 +40,7 @@ import app.shop.media.Photo;
 import app.shop.platform.NotFound;
 import app.shop.platform.Refused;
 import app.shop.price.Prices;
+import app.shop.sellers.Sellers;
 import app.shop.settings.Settings;
 import app.shop.staff.ActivityLog;
 import app.shop.staff.ActivityLog.Change;
@@ -67,9 +68,10 @@ class ProductDesk {
     private final MediaStore media;
     private final Settings settings;
     private final ActivityLog log;
+    private final Sellers sellers;
 
     ProductDesk(Catalogue catalogue, CatalogueEditor editor, Prices prices, Stock stock, MediaStore media,
-            Settings settings, ActivityLog log) {
+            Settings settings, ActivityLog log, Sellers sellers) {
         this.catalogue = catalogue;
         this.editor = editor;
         this.prices = prices;
@@ -77,6 +79,7 @@ class ProductDesk {
         this.media = media;
         this.settings = settings;
         this.log = log;
+        this.sellers = sellers;
     }
 
     /** Pages count from 1. A page past the end shows the last one. */
@@ -402,6 +405,10 @@ class ProductDesk {
         if (settings.commission().isEmpty()) {
             return settings.shopName() + " has not set its commission yet, so nothing of other sellers is on sale. It"
                     + " goes on sale by itself once it is set.";
+        }
+        if (!sellers.stopped(p.seller()) && !sellers.reachable(p.seller())) {
+            return "Shoppers cannot see yet how to reach its seller, so it is not on sale. It goes on sale by itself once"
+                    + " the seller writes it on their page.";
         }
         return "Its seller is stopped, so it is not on sale.";
     }
