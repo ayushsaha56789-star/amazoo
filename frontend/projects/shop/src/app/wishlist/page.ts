@@ -18,6 +18,7 @@ import { named } from '../core/alerts';
 import { Cart } from '../core/cart';
 import { rowId, Wishlist } from '../core/wishlist';
 import { ShareList } from './share';
+import { T, Tx, injectWords } from '../words/t';
 
 /** How long a thing that was taken out offers to come back. */
 const UNDO = 6000;
@@ -47,23 +48,23 @@ interface Shown {
  */
 @Component({
   selector: 'shop-wishlist',
-  imports: [RouterLink, Icon, Photo, Rupees, TellMe, ShareList],
+  imports: [RouterLink, Icon, Photo, Rupees, TellMe, ShareList, T, Tx],
   template: `
     <div class="in">
       <div class="top">
-        <h1 class="d" tabindex="-1">Wishlist</h1>
+        <h1 class="d" tabindex="-1">{{ 'Wishlist' | t }}</h1>
         <shop-share [things]="wishlist.rows().length" />
         @if (movable().length > 1) {
-          <button class="btn s" type="button" animate.enter="appear" (click)="moveAll()">Move all to cart</button>
+          <button class="btn s" type="button" animate.enter="appear" (click)="moveAll()">{{ 'Move all to cart' | t }}</button>
         }
       </div>
       @if (!wishlist.page()) {
-        <p class="m wait">One moment…</p>
+        <p class="m wait">{{ 'One moment…' | t }}</p>
       } @else if (!rows().length) {
         <div class="none">
-          <p class="h">Nothing saved yet.</p>
-          <p class="m">Tap the heart on anything you like. It will wait for you here.</p>
-          <a class="btn p" routerLink="/">Go to the shop</a>
+          <p class="h">{{ 'Nothing saved yet.' | t }}</p>
+          <p class="m">{{ 'Tap the heart on anything you like. It will wait for you here.' | t }}</p>
+          <a class="btn p" routerLink="/">{{ 'Go to the shop' | t }}</a>
         </div>
       } @else {
         <ul>
@@ -72,8 +73,8 @@ interface Shown {
             <li [attr.data-id]="r.id" animate.leave="going">
               @if (r.gone) {
                 <div class="gone" animate.enter="appear">
-                  <span>{{ row.name }} was taken out.</span>
-                  <button class="lk" type="button" (click)="back(row)">Undo</button>
+                  <span>{{ '{name} was taken out.' | t: { name: row.name } }}</span>
+                  <button class="lk" type="button" (click)="back(row)">{{ 'Undo' | t }}</button>
                 </div>
               } @else {
                 <a class="pic" tabindex="-1" aria-hidden="true" [routerLink]="['/p', row.slug]" [queryParams]="kind(row)">
@@ -85,45 +86,45 @@ interface Shown {
                   <!-- the name and the kind are one link: big enough to press, and two colours of one thing are told apart -->
                   <a class="nm" [routerLink]="['/p', row.slug]" [queryParams]="kind(row)">
                     <span class="t">{{ row.name }}<span class="unseen">,</span></span>
-                    <span class="m">{{ row.colour }}@if (row.size) {<!---->, size {{ row.size }}}</span>
+                    <span class="m">{{ row.colour }}@if (row.size) {<!---->{{ ', size {size}' | t: { size: row.size } }}}</span>
                   </a>
                   @if (row.price; as price) {
-                    <b class="pr">{{ row.variant ? '' : 'from ' }}{{ price | rupees }}</b>
+                    <b class="pr">{{ row.variant ? (price | rupees) : ('from {price}' | t: { price: (price | rupees) }) }}</b>
                   }
                   @if (news(row); as n) {
                     <span class="news">{{ n }}</span>
                   }
                   @if (note(row); as n) {
-                    <span class="note">{{ n }}</span>
+                    <span class="note">{{ n | tx }}</span>
                   }
                   @if (row.stand === 'SOLD_OUT' && row.variant) {
                     <shop-tell-me class="tell" [variant]="row.variant" [name]="named(row.name, row.colour, row.size)" />
                   }
                   @if (r.action === 'cart') {
-                    <span class="note">In your cart.</span>
+                    <span class="note">{{ 'In your cart.' | t }}</span>
                   }
                 </div>
                 <div class="end">
                   @switch (r.action) {
                     @case ('move') {
-                      <button class="btn s" type="button" (click)="move(row, $index)">Move to cart</button>
+                      <button class="btn s" type="button" (click)="move(row, $index)">{{ 'Move to cart' | t }}</button>
                     }
                     @case ('size') {
                       <button class="btn s" type="button" aria-haspopup="dialog" (click)="chooseSize(row, $index)">
-                        {{ row.size ? 'Choose another size' : 'Choose size' }}
+                        {{ row.size ? ('Choose another size' | t) : ('Choose size' | t) }}
                       </button>
                     }
                     @case ('cart') {
-                      <button class="btn s" type="button" aria-haspopup="dialog" (click)="cart.open.set(true)">View cart</button>
+                      <button class="btn s" type="button" aria-haspopup="dialog" (click)="cart.open.set(true)">{{ 'View cart' | t }}</button>
                     }
                     @case ('similar') {
-                      <a class="btn s" routerLink="/" [queryParams]="{ q: row.name }">Show similar things</a>
+                      <a class="btn s" routerLink="/" [queryParams]="{ q: row.name }">{{ 'Show similar things' | t }}</a>
                     }
                   }
                   <button
                     class="ib bin"
                     type="button"
-                    [attr.aria-label]="'Take ' + row.name + ' out of the wishlist'"
+                    [attr.aria-label]="'Take {name} out of the wishlist' | t: { name: row.name }"
                     (click)="out(row, $index)"
                   >
                     <ui-icon name="bin" />
@@ -270,6 +271,8 @@ interface Shown {
   `,
 })
 export class WishlistScreen {
+  private readonly words = injectWords();
+
   protected readonly wishlist = inject(Wishlist);
   protected readonly cart = inject(Cart);
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
@@ -315,11 +318,11 @@ export class WishlistScreen {
   protected note(row: WishRow): string | null {
     switch (row.stand) {
       case 'STOPPED':
-        return 'No longer sold.';
+        return this.words.t('No longer sold.');
       case 'SOLD_OUT':
-        return row.size ? `Size ${row.size} is sold out.` : 'Sold out.';
+        return row.size ? this.words.t('Size {size} is sold out.', { size: row.size }) : this.words.t('Sold out.');
       default:
-        return row.left ? `Only ${row.left} left.` : null;
+        return row.left ? this.words.t('Only {left} left.', { left: row.left }) : null;
     }
   }
 
@@ -328,8 +331,8 @@ export class WishlistScreen {
     if (!row.was || !row.price) return null;
     const less = paise(row.was) - paise(row.price);
     return less > 0
-      ? `${rupees(text(less))} less than when you saved it.`
-      : `The price went up from ${rupees(row.was)} to ${rupees(row.price)}.`;
+      ? this.words.t('{less} less than when you saved it.', { less: rupees(text(less)) })
+      : this.words.t('The price went up from {was} to {price}.', { was: rupees(row.was), price: rupees(row.price) });
   }
 
   protected move(row: WishRow, at: number): void {

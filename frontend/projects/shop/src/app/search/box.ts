@@ -4,6 +4,7 @@ import { Icon, Messages } from 'ui';
 import { Pages } from '../core/pages';
 import { LONGEST, tidy } from './asked';
 import { Speech } from './speech';
+import { T, w } from '../words/t';
 
 const PAUSE = 250;
 const ALLOWED = 'speech-explained';
@@ -11,7 +12,7 @@ const ALLOWED = 'speech-explained';
 /** The search box. It is asked in normal words, typed or spoken, and answers while somebody types. */
 @Component({
   selector: 'shop-box',
-  imports: [Icon],
+  imports: [Icon, T],
   templateUrl: './box.html',
   styleUrl: './box.css',
 })
@@ -140,12 +141,12 @@ export class Box {
 function excuse(trouble: string): string {
   switch (trouble) {
     case 'not-allowed':
-      return 'The microphone is switched off for this website. You can type instead.';
+      return w('The microphone is switched off for this website. You can type instead.');
     case '':
     case 'no-speech':
-      return 'We did not hear anything. Try again, or type.';
+      return w('We did not hear anything. Try again, or type.');
     default:
-      return 'Speaking does not work right now. You can type instead.';
+      return w('Speaking does not work right now. You can type instead.');
   }
 }
 

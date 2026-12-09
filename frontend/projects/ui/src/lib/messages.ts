@@ -1,5 +1,7 @@
 import { Component, inject, Service, signal } from '@angular/core';
 
+import { Words } from './words';
+
 export interface Message {
   text: string;
   /** What the button says and does, for example "Undo". */
@@ -9,16 +11,23 @@ export interface Message {
 const SHORT = 4000;
 const WITH_BUTTON = 6000;
 
-/** One message at a time, at the bottom. A new one takes the place of the old one. */
+/**
+ * One message at a time, at the bottom. A new one takes the place of the old one. It is said in the language the shop
+ * speaks, also when the shop's server wrote it.
+ */
 @Service()
 export class Messages {
+  private readonly words = inject(Words);
   readonly now = signal<Message | null>(null);
   readonly shown = signal(false);
   private timer?: ReturnType<typeof setTimeout>;
 
   say(text: string, action?: Message['action']): void {
     clearTimeout(this.timer);
-    this.now.set({ text, action });
+    this.now.set({
+      text: this.words.tx(text),
+      action: action && { ...action, label: this.words.tx(action.label) },
+    });
     this.shown.set(true);
     this.timer = setTimeout(() => this.hide(), action ? WITH_BUTTON : SHORT);
   }

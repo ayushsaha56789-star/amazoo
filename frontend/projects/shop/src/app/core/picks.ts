@@ -3,6 +3,7 @@ import type { Picks } from 'ui';
 
 import { API_BASE, Api, Refused } from './api';
 import { Pin } from './pin';
+import { injectWords } from '../words/t';
 
 const PATIENCE = 10_000;
 
@@ -14,6 +15,8 @@ const PATIENCE = 10_000;
  */
 @Service()
 export class Picking {
+  private readonly words = injectWords();
+
   private readonly api = inject(Api);
   private readonly base = inject(API_BASE);
   private readonly pin = inject(Pin);
@@ -34,11 +37,19 @@ export class Picking {
         signal: abort ? AbortSignal.any([abort, late]) : late,
       });
     } catch {
-      throw new Refused(0, 'We cannot reach the shop. Check your connection and try again.');
+      throw new Refused(
+        0,
+        this.words.t('We cannot reach the shop. Check your connection and try again.'),
+      );
     }
     if (response.ok) return response.json();
     const problem: { detail?: string } = await response.json().catch(() => ({}));
-    throw new Refused(response.status, problem.detail ?? 'That did not work. Please try again.');
+    throw new Refused(
+      response.status,
+      problem.detail
+        ? this.words.tx(problem.detail)
+        : this.words.t('That did not work. Please try again.'),
+    );
   }
 
   /** Prices and days are those for the PIN code of the person. */

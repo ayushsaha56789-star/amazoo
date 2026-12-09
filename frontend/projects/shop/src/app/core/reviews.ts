@@ -3,6 +3,7 @@ import type { MyReview, MyReviews, ReviewForm, ReviewsPage, ReviewStart } from '
 
 import { API_BASE, Refused } from './api';
 import { Wrong } from './orders';
+import { injectWords, w } from '../words/t';
 
 const PATIENCE = 15_000;
 /** A photo may take a while on a slow mobile connection. */
@@ -16,6 +17,8 @@ const LONGEST_SIDE = 2048;
  */
 @Service()
 export class Reviews {
+  private readonly words = injectWords();
+
   private readonly base = inject(API_BASE);
 
   /** A page of the shown reviews of a product, newest first; with stars, only those with so many. */
@@ -84,12 +87,12 @@ export class Reviews {
         signal: abort ? AbortSignal.any([abort, late]) : late,
       });
     } catch {
-      throw new Refused(0, 'We cannot reach the shop. Check your connection and try again.');
+      throw new Refused(0, this.words.t('We cannot reach the shop. Check your connection and try again.'));
     }
     if (response.ok) return response.json();
-    if (response.status === 413) throw new Wrong(413, 'This photo is too large. Please choose a smaller one.', {});
+    if (response.status === 413) throw new Wrong(413, this.words.t('This photo is too large. Please choose a smaller one.'), {});
     const problem: { detail?: string; fields?: Record<string, string> } = await response.json().catch(() => ({}));
-    throw new Wrong(response.status, problem.detail ?? 'That did not work. Please try again.', problem.fields ?? {});
+    throw new Wrong(response.status, problem.detail ? this.words.tx(problem.detail) : this.words.t('That did not work. Please try again.'), this.words.txEach(problem.fields ?? {}));
   }
 }
 
@@ -102,7 +105,7 @@ async function smaller(file: Blob): Promise<Blob> {
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
   } catch {
-    throw new Wrong(415, 'This photo cannot be read here. Please choose a JPG, PNG or WebP photo.', {});
+    throw new Wrong(415, w('This photo cannot be read here. Please choose a JPG, PNG or WebP photo.'), {});
   }
   try {
     const { width, height } = bitmap;

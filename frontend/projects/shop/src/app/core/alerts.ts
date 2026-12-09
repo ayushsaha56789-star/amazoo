@@ -4,6 +4,7 @@ import type { AlertChange, AlertOffer, AlertsPage } from 'ui';
 
 import { Account } from './account';
 import { API_BASE, Refused } from './api';
+import { injectWords, w } from '../words/t';
 
 const PATIENCE = 10_000;
 
@@ -21,12 +22,12 @@ export function named(product: string, colour: string, size: string): string {
 
 /** What went wrong, as a sentence for people. */
 export function why(e: unknown): string {
-  return e instanceof Refused ? e.message : 'That did not work. Please try again.';
+  return e instanceof Refused ? e.message : w('That did not work. Please try again.');
 }
 
 /** What is said once an alert is stopped, to an account with an email address or without. */
 export function stopped(email?: string): string {
-  return email ? 'Stopped. No text or email will come for it.' : 'Stopped. No text will come for it.';
+  return email ? w('Stopped. No text or email will come for it.') : w('Stopped. No text will come for it.');
 }
 
 /**
@@ -37,6 +38,8 @@ export function stopped(email?: string): string {
  */
 @Service()
 export class Alerts {
+  private readonly words = injectWords();
+
   private readonly base = inject(API_BASE);
   private readonly account = inject(Account);
   private readonly document = inject(DOCUMENT);
@@ -141,10 +144,10 @@ export class Alerts {
         signal: AbortSignal.timeout(PATIENCE),
       });
     } catch {
-      throw new Refused(0, 'We cannot reach the shop. Check your connection and try again.');
+      throw new Refused(0, this.words.t('We cannot reach the shop. Check your connection and try again.'));
     }
     if (response.ok) return response.json();
     const problem: { detail?: string } = await response.json().catch(() => ({}));
-    throw new Refused(response.status, problem.detail ?? 'That did not work. Please try again.');
+    throw new Refused(response.status, problem.detail ? this.words.tx(problem.detail) : this.words.t('That did not work. Please try again.'));
   }
 }

@@ -4,16 +4,17 @@ import type { Reel } from 'ui';
 
 import { Pages } from '../core/pages';
 import { Film, mayStart } from '../videos/film';
+import { T } from '../words/t';
 
 /** A row of products as they move. Each one plays while the mouse or the keyboard is on it. */
 @Component({
   selector: 'shop-strip',
-  imports: [RouterLink, Film],
+  imports: [RouterLink, Film, T],
   template: `
     <section class="in" aria-labelledby="move">
       <div class="top">
-        <h2 class="h" id="move">See it move before you buy</h2>
-        <a class="lk" routerLink="/videos">All videos</a>
+        <h2 class="h" id="move">{{ 'See it move before you buy' | t }}</h2>
+        <a class="lk" routerLink="/videos">{{ 'All videos' | t }}</a>
       </div>
       <ul>
         @for (r of reels(); track r.card.slug) {
@@ -35,7 +36,7 @@ import { Film, mayStart } from '../videos/film';
                 [quiet]="true"
                 sizes="(max-width: 640px) 31vw, 190px"
               />
-              <span class="name">{{ r.card.name }}<span class="unseen">, video of {{ r.clip.seconds }} seconds</span></span>
+              <span class="name">{{ r.card.name }}<span class="unseen">{{ ', video of {seconds} seconds' | t: { seconds: r.clip.seconds } }}</span></span>
             </a>
           </li>
         }

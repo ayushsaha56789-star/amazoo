@@ -5,6 +5,7 @@ import { Cart } from '../core/cart';
 import { Picking } from '../core/picks';
 import { Pin } from '../core/pin';
 import { Card } from '../wall/card';
+import { Tx } from '../words/t';
 
 /**
  * Other things to look at, each row sliding sideways and saying why its things are there: next to a product what other
@@ -14,11 +15,11 @@ import { Card } from '../wall/card';
 @Component({
   selector: 'shop-picks',
   host: { '[class.none]': '!rows().length' },
-  imports: [Card],
+  imports: [Card, Tx],
   template: `
     @for (row of rows(); track row.reason) {
       <section [attr.aria-labelledby]="'picks-' + row.reason.toLowerCase()">
-        <h2 class="h" [id]="'picks-' + row.reason.toLowerCase()">{{ row.title }}</h2>
+        <h2 class="h" [id]="'picks-' + row.reason.toLowerCase()">{{ row.title | tx }}</h2>
         <ul class="cards" [class.dim]="picks.isLoading()">
           @for (c of row.cards; track c.slug) {
             <li><shop-card [card]="c" sizes="(max-width: 524px) 42vw, 204px" /></li>

@@ -12,11 +12,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { type InboxText, Messages } from 'ui';
+import { type InboxText, Messages, Sentence } from 'ui';
 
 import { Account } from '../core/account';
 import { Refused } from '../core/api';
 import { inWords, pick } from '../core/typed';
+import { T, Tx, injectWords } from '../words/t';
 
 type View = 'wait' | 'failed' | 'guest' | 'ready' | 'code' | 'gone';
 
@@ -28,47 +29,45 @@ type View = 'wait' | 'failed' | 'guest' | 'ready' | 'code' | 'gone';
  */
 @Component({
   selector: 'shop-delete',
-  imports: [RouterLink],
+  imports: [RouterLink, T, Sentence, Tx],
   template: `
     <div class="in page">
       <h1 #heading class="d" tabindex="-1">
-        {{ view() === 'gone' ? 'Your account is deleted' : 'Delete your account' }}
+        {{ view() === 'gone' ? ('Your account is deleted' | t) : ('Delete your account' | t) }}
       </h1>
       @switch (view()) {
         @case ('wait') {
-          <p class="m wait">One moment…</p>
+          <p class="m wait">{{ 'One moment…' | t }}</p>
         }
         @case ('failed') {
           <section class="panel" animate.enter="rise">
-            <p class="err" role="status">{{ error() }}</p>
-            <button class="btn" type="button" (click)="load()">Try again</button>
+            <p class="err" role="status">{{ error() | tx }}</p>
+            <button class="btn" type="button" (click)="load()">{{ 'Try again' | t }}</button>
           </section>
         }
         @case ('guest') {
           <section class="panel" animate.enter="rise">
-            <p>Please sign in first: your account is kept with your mobile number.</p>
-            <a class="btn p" routerLink="/account">Sign in</a>
+            <p>{{ 'Please sign in first: your account is kept with your mobile number.' | t }}</p>
+            <a class="btn p" routerLink="/account">{{ 'Sign in' | t }}</a>
           </section>
         }
         @case ('gone') {
           <section class="panel" animate.enter="rise">
             <p>
-              You are signed out on all your devices. Your mobile number can make a new account at any time, which starts
-              empty.
+              {{ 'You are signed out on all your devices. Your mobile number can make a new account at any time, which starts empty.' | t }}
             </p>
             @if (kept(); as count) {
               <p>
-                {{ count === 1 ? 'Your order stays' : 'Your ' + count + ' orders stay' }} for the law only, set apart:
-                nobody sees {{ count === 1 ? 'it' : 'them' }} in the shop any more.
+                {{ count === 1 ? ('Your order stays for the law only, set apart: nobody sees it in the shop any more.' | t) : ('Your {count} orders stay for the law only, set apart: nobody sees them in the shop any more.' | t: { count }) }}
               </p>
             }
-            <h2 class="h">What we keep all the same</h2>
+            <h2 class="h">{{ 'What we keep all the same' | t }}</h2>
             <ul class="stays">
               @for (stay of stays(); track $index) {
-                <li>{{ stay }}</li>
+                <li>{{ stay | tx }}</li>
               }
             </ul>
-            <a class="btn p" routerLink="/">Back to the shop</a>
+            <a class="btn p" routerLink="/">{{ 'Back to the shop' | t }}</a>
           </section>
         }
         @default {
@@ -76,85 +75,84 @@ type View = 'wait' | 'failed' | 'guest' | 'ready' | 'code' | 'gone';
             <section class="panel" animate.enter="rise">
               @if (notYet(); as words) {
                 <div class="not-yet" role="status">
-                  <p>{{ words }}</p>
+                  <p>{{ words | tx }}</p>
                   <div class="chips">
-                    <a class="chip" routerLink="/orders">Your orders</a>
-                    <a class="chip" routerLink="/complaints">Your complaints</a>
+                    <a class="chip" routerLink="/orders">{{ 'Your orders' | t }}</a>
+                    <a class="chip" routerLink="/complaints">{{ 'Your complaints' | t }}</a>
                   </div>
                 </div>
               }
-              <h2 class="h">What goes</h2>
+              <h2 class="h">{{ 'What goes' | t }}</h2>
               <ul class="stays">
-                <li>Your account: your mobile number, your email address and what you agreed to.</li>
-                <li>Your cart, your wishlist and its link if you shared it, and your alerts.</li>
-                <li>Your complaints, once they are closed.</li>
-                <li>The texts and emails we sent you.</li>
-                <li>You are signed out on all your devices. This cannot be undone.</li>
+                <li>{{ 'Your account: your mobile number, your email address and what you agreed to.' | t }}</li>
+                <li>{{ 'Your cart, your wishlist and its link if you shared it, and your alerts.' | t }}</li>
+                <li>{{ 'Your complaints, once they are closed.' | t }}</li>
+                <li>{{ 'The texts and emails we sent you.' | t }}</li>
+                <li>{{ 'You are signed out on all your devices. This cannot be undone.' | t }}</li>
               </ul>
-              <h2 class="h">What we keep all the same</h2>
+              <h2 class="h">{{ 'What we keep all the same' | t }}</h2>
               <ul class="stays">
                 @for (stay of stays(); track $index) {
-                  <li>{{ stay }}</li>
+                  <li>{{ stay | tx }}</li>
                 }
               </ul>
               <p class="m small">
-                Want a copy first? <a class="lk" routerLink="/account">Download it on your account page</a>.
+                <ui-t [text]="'Want a copy first? {0}.' | t"><ng-template><a class="lk" routerLink="/account">{{ 'Download it on your account page' | t }}</a></ng-template></ui-t>
               </p>
               @if (!notYet()) {
                 @if (view() === 'code') {
                   <form class="step" novalidate (submit)="$event.preventDefault(); remove()">
                     <p>
-                      We texted a code to <b>{{ sentTo() }}</b>. The text calls it your sign-in code. Type it here to
-                      delete your account.
+                      <ui-t [text]="'We texted a code to {0}. The text calls it your sign-in code. Type it here to delete your account.' | t"><ng-template><b>{{ sentTo() }}</b></ng-template></ui-t>
                     </p>
                     <div class="field">
-                      <label class="l" for="code">The code from the text</label>
+                      <label class="l" for="code">{{ 'The code from the text' | t }}</label>
                       <input
                         #codeBox
                         id="code"
                         class="field-in code"
                         inputmode="numeric"
                         autocomplete="one-time-code"
-                        placeholder="6 digits"
+                        [placeholder]="'6 digits' | t"
                         [value]="code()"
                         (input)="code.set(codeBox.value)"
                         [attr.aria-invalid]="error() ? true : null"
                         aria-describedby="code-error"
                       />
                     </div>
-                    <p class="err" id="code-error" role="status">{{ error() }}</p>
-                    <button class="btn del" [disabled]="busy()">Delete my account</button>
+                    <p class="err" id="code-error" role="status">{{ error() | tx }}</p>
+                    <button class="btn del" [disabled]="busy()">{{ 'Delete my account' | t }}</button>
                     <p class="again">
                       @if (wait(); as left) {
-                        <span class="m">You can ask for a new code in {{ left }}.</span>
+                        <span class="m">{{ 'You can ask for a new code in {left}.' | t: { left: (left | tx) } }}</span>
                       } @else {
                         <button class="lk" type="button" [disabled]="busy()" (click)="ask(true)">
-                          Send a new code
+                          {{ 'Send a new code' | t }}
                         </button>
                       }
                     </p>
                   </form>
                 } @else {
-                  <p class="err" role="status">{{ error() }}</p>
+                  <p class="err" role="status">{{ error() | tx }}</p>
                   <button class="btn del" type="button" [disabled]="busy()" (click)="ask()">
-                    Text me a code to delete
+                    {{ 'Text me a code to delete' | t }}
                   </button>
                 }
               }
             </section>
             @if (view() === 'code' && account.me()?.testInbox) {
               <aside class="panel inbox" aria-labelledby="inbox" animate.enter="rise">
-                <h2 class="h" id="inbox">Test inbox</h2>
-                <p class="m small">This test shop does not send texts yet. It shows them here instead.</p>
+                <h2 class="h" id="inbox">{{ 'Test inbox' | t }}</h2>
+                <p class="m small">{{ 'This test shop does not send texts yet. It shows them here instead.' | t }}</p>
                 @if (texts()[0]; as text) {
                   <p class="text">{{ text.body }}</p>
                   @if (codeIn(text); as found) {
                     <button class="btn s" type="button" [disabled]="busy()" (click)="code.set(found)">
-                      Use this code
+                      {{ 'Use this code' | t }}
                     </button>
                   }
                 } @else {
-                  <p class="m">No text yet.</p>
+                  <p class="m">{{ 'No text yet.' | t }}</p>
                 }
               </aside>
             }
@@ -263,6 +261,8 @@ type View = 'wait' | 'failed' | 'guest' | 'ready' | 'code' | 'gone';
   `,
 })
 export class DeleteScreen {
+  private readonly words = injectWords();
+
   protected readonly account = inject(Account);
   private readonly messages = inject(Messages);
   private readonly injector = inject(Injector);
@@ -313,7 +313,7 @@ export class DeleteScreen {
         this.view.set('guest');
         return;
       }
-      this.error.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+      this.error.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
       this.view.set('failed');
     }
   }
@@ -331,7 +331,7 @@ export class DeleteScreen {
       this.tick();
       this.code.set('');
       this.texts.set([]);
-      if (again) this.messages.say('A new code is on its way.');
+      if (again) this.messages.say(this.words.t('A new code is on its way.'));
       this.view.set('code');
       this.after(() => this.codeBox()?.nativeElement.focus());
       await this.readInbox();
@@ -354,7 +354,7 @@ export class DeleteScreen {
       this.code.set('');
       this.texts.set([]);
       this.view.set('gone');
-      this.messages.say('Your account is deleted.');
+      this.messages.say(this.words.t('Your account is deleted.'));
       this.after(() => this.heading().nativeElement.focus());
     } catch (e) {
       this.refuse(e, this.codeBox());
@@ -378,7 +378,7 @@ export class DeleteScreen {
   }
 
   private refuse(e: unknown, box?: ElementRef<HTMLInputElement>): void {
-    this.error.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+    this.error.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
     this.after(() => pick(box));
   }
 

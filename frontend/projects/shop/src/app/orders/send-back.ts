@@ -1,6 +1,6 @@
 import { afterNextRender, Component, computed, inject, Injector, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { type OrderLine, type OrderPage, type ReturnAsk, rupees, Rupees } from 'ui';
+import { type OrderLine, type OrderPage, type ReturnAsk, rupees, Rupees, Sentence } from 'ui';
 
 import { text } from '../cart/money';
 import { Account } from '../core/account';
@@ -8,18 +8,19 @@ import { Refused } from '../core/api';
 import { Orders, Wrong } from '../core/orders';
 import { paid } from './money-back';
 import { onDay } from './when';
+import { T, Tx, injectWords, w } from '../words/t';
 
 type Reason = NonNullable<ReturnAsk['reason']>;
 type To = NonNullable<ReturnAsk['refundTo']>;
 type Note = NonNullable<OrderPage['returning']>;
 
 const REASONS: readonly (readonly [Reason, string])[] = [
-  ['DAMAGED', 'It came broken or damaged'],
-  ['WRONG', 'It is not what I ordered'],
-  ['DIFFERENT', 'It looks different from the photos'],
-  ['FIT', 'It does not fit'],
-  ['MIND', 'I changed my mind'],
-  ['OTHER', 'Something else'],
+  ['DAMAGED', w('It came broken or damaged')],
+  ['WRONG', w('It is not what I ordered')],
+  ['DIFFERENT', w('It looks different from the photos')],
+  ['FIT', w('It does not fit')],
+  ['MIND', w('I changed my mind')],
+  ['OTHER', w('Something else')],
 ];
 
 /** The boxes of the form, in the order they are on the page: the first one that is wrong gets the focus. */
@@ -38,57 +39,56 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
  */
 @Component({
   selector: 'shop-send-back',
-  imports: [RouterLink, Rupees],
+  imports: [RouterLink, Rupees, T, Sentence, Tx],
   template: `
     @let o = order();
     @if (o.returning; as r) {
       <section class="panel back" aria-labelledby="return" animate.enter="rise">
-        <h2 class="h" id="return">{{ TITLES[r.step] }}</h2>
+        <h2 class="h" id="return">{{ TITLES[r.step] | tx }}</h2>
         @switch (r.step) {
           @case ('ASKED') {
-            <p>We text you when a courier comes to collect it. Please keep the things unused, in their box.</p>
+            <p>{{ 'We text you when a courier comes to collect it. Please keep the things unused, in their box.' | t }}</p>
           }
           @case ('COLLECTING') {
             <p>
-              {{ r.pickup?.courier }} comes to collect it, parcel number <b>{{ r.pickup?.tracking }}</b>. Please have
-              the things ready in their box.
+              <ui-t [text]="'{courier} comes to collect it, parcel number {0}. Please have the things ready in their box.' | t: { courier: (r.pickup?.courier) }"><ng-template><b>{{ r.pickup?.tracking }}</b></ng-template></ui-t>
             </p>
             @if (r.pickup?.link; as link) {
-              <a class="lk" [href]="link" target="_blank" rel="noopener">Follow the pickup</a>
+              <a class="lk" [href]="link" target="_blank" rel="noopener">{{ 'Follow the pickup' | t }}</a>
             }
           }
           @case ('RECEIVED') {
-            <p>It is back with us and fine. We send <b>{{ r.money | rupees }}</b> {{ goesTo(r) }} soon.</p>
+            <p><ui-t [text]="'It is back with us and fine. We send {0} {goesTo} soon.' | t: { goesTo: goesTo(r) }"><ng-template><b>{{ r.money | rupees }}</b></ng-template></ui-t></p>
           }
           @case ('REFUNDED') {
-            <p>We sent <b>{{ r.money | rupees }}</b> {{ goesTo(r) }}.</p>
+            <p><ui-t [text]="'We sent {0} {goesTo}.' | t: { goesTo: goesTo(r) }"><ng-template><b>{{ r.money | rupees }}</b></ng-template></ui-t></p>
             @if (online()) {
-              <p class="m small">Your bank shows it within 5 to 7 working days.</p>
+              <p class="m small">{{ 'Your bank shows it within 5 to 7 working days.' | t }}</p>
             } @else {
-              <p class="m small">The bank's reference is {{ r.reference }}.</p>
+              <p class="m small">{{ 'The bank\\'s reference is {reference}.' | t: { reference: r.reference } }}</p>
             }
           }
           @case ('REFUSED') {
-            <p>We are sorry, we cannot take these things back. {{ r.refusedBecause }}</p>
+            <p>{{ 'We are sorry, we cannot take these things back. {refusedBecause}' | t: { refusedBecause: r.refusedBecause } }}</p>
           }
         }
         @if (r.step === 'ASKED' || r.step === 'COLLECTING') {
           <p class="m">
-            When the things are back with us and checked, we send {{ r.money | rupees }} {{ goesTo(r) }}.
+            {{ 'When the things are back with us and checked, we send {money} {goesTo}.' | t: { money: (r.money | rupees), goesTo: goesTo(r) } }}
           </p>
         }
         @if (r.step !== 'REFUSED') {
-          <ol class="track" aria-label="Where your return is">
+          <ol class="track" [attr.aria-label]="'Where your return is' | t">
             @for (s of r.track; track s.step) {
               <li [class.done]="s.done">
                 <span class="dot" aria-hidden="true"></span>
-                <span>{{ TRACK[s.step] }}</span>
-                <span class="unseen">{{ s.done ? ', done' : ', still to come' }}</span>
+                <span>{{ TRACK[s.step] | tx }}</span>
+                <span class="unseen">{{ s.done ? (', done' | t) : (', still to come' | t) }}</span>
               </li>
             }
           </ol>
         }
-        <ul class="what" aria-label="What goes back">
+        <ul class="what" [attr.aria-label]="'What goes back' | t">
           @for (p of r.things; track p.position) {
             @if (o.lines[p.position]; as l) {
               <li>{{ p.quantity }} × {{ l.name }}<span class="m">{{ kind(l) }}</span></li>
@@ -97,54 +97,52 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
         </ul>
         @if (r.canWithdraw) {
           @if (stopping()) {
-            <div class="ask" role="group" aria-label="Stop this return?">
-              <p>Stop this return? You keep the things.</p>
-              <button class="btn" type="button" (click)="stop()" [disabled]="busy()">Yes, stop it</button>
-              <button class="btn p" type="button" (click)="stopping.set(false)">No, send them back</button>
+            <div class="ask" role="group" [attr.aria-label]="'Stop this return?' | t">
+              <p>{{ 'Stop this return? You keep the things.' | t }}</p>
+              <button class="btn" type="button" (click)="stop()" [disabled]="busy()">{{ 'Yes, stop it' | t }}</button>
+              <button class="btn p" type="button" (click)="stopping.set(false)">{{ 'No, send them back' | t }}</button>
             </div>
           } @else {
-            <button class="btn" type="button" (click)="stopping.set(true)">Stop the return</button>
+            <button class="btn" type="button" (click)="stopping.set(true)">{{ 'Stop the return' | t }}</button>
           }
         }
         @if (wrong(); as w) {
-          <p class="err" role="status">{{ w }}</p>
+          <p class="err" role="status">{{ w | tx }}</p>
         }
       </section>
     } @else if (o.returnBy; as last) {
       <section class="panel back" aria-labelledby="return" animate.enter="rise">
-        <h2 class="h" id="return">Send things back</h2>
+        <h2 class="h" id="return">{{ 'Send things back' | t }}</h2>
         @if (stopped()) {
-          <p role="status">Your return is stopped. You keep the things.</p>
+          <p role="status">{{ 'Your return is stopped. You keep the things.' | t }}</p>
         }
         @if (!o.canReturn) {
-          <p class="m">The days to send things back ended on {{ onDay(last) }}.</p>
+          <p class="m">{{ 'The days to send things back ended on {onDay}.' | t: { onDay: onDay(last) } }}</p>
         } @else if (!open()) {
           <p>
-            You can send things back until <b>{{ onDay(last) }}</b>: unused, with their tags, in their box. A courier
-            collects them, and {{ howBack() }}.
+            <ui-t [text]="'You can send things back until {0}: unused, with their tags, in their box. A courier collects them, and {howBack}.' | t: { howBack: howBack() }"><ng-template><b>{{ onDay(last) | tx }}</b></ng-template></ui-t>
           </p>
           @if (ownDays()) {
-            <p class="m">Some things have days of their own: you see them when you choose what goes back.</p>
+            <p class="m">{{ 'Some things have days of their own: you see them when you choose what goes back.' | t }}</p>
           }
           @if (shopper.signedIn()) {
-            <button class="btn" type="button" (click)="start()">Send things back</button>
+            <button class="btn" type="button" (click)="start()">{{ 'Send things back' | t }}</button>
           } @else {
             <p class="m">
-              First sign in with the number of this order, {{ o.phone }}, so that only you can
-              {{ online() ? 'send its things back' : 'say where your money goes' }}. We text you a code.
+              {{ online() ? ('First sign in with the number of this order, {phone}, so that only you can send its things back. We text you a code.' | t: { phone: o.phone }) : ('First sign in with the number of this order, {phone}, so that only you can say where your money goes. We text you a code.' | t: { phone: o.phone }) }}
             </p>
             <a class="btn" routerLink="/account" [state]="{ phone: o.phone, then: '/orders/' + o.number }">
-              Sign in to send things back
+              {{ 'Sign in to send things back' | t }}
             </a>
           }
           @if (wrong(); as w) {
-            <p class="err" role="status">{{ w }}</p>
+            <p class="err" role="status">{{ w | tx }}</p>
           }
         } @else {
           @let s = said();
           <form class="form" novalidate (submit)="$event.preventDefault(); send()">
             <fieldset id="back-things" tabindex="-1" aria-describedby="back-things-said">
-              <legend class="l">What do you send back?</legend>
+              <legend class="l">{{ 'What do you send back?' | t }}</legend>
               @for (l of o.lines; track $index; let i = $index) {
                 @let n = picked()[i] ?? 0;
                 @let note = days(l, last);
@@ -159,11 +157,11 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
                       (change)="tick(i, l.quantity, box.checked)"
                     />
                     <span class="name">{{ l.name }}<span class="m">{{ kind(l) }}</span></span>
-                    <span class="m money">{{ l.each | rupees }}{{ l.quantity > 1 ? ' each' : '' }}</span>
+                    <span class="m money">{{ l.quantity > 1 ? ('{each} each' | t: { each: (l.each | rupees) }) : (l.each | rupees) }}</span>
                   </label>
                   @if (l.quantity > 1 && n > 0) {
                     <label class="how">
-                      <span class="l">How many</span>
+                      <span class="l">{{ 'How many' | t }}</span>
                       <select #many class="field-in pick-n" (change)="count(i, +many.value)">
                         @for (k of upTo(l.quantity); track k) {
                           <option [value]="k" [selected]="k === n">{{ k }}</option>
@@ -172,16 +170,16 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
                     </label>
                   }
                   @if (note) {
-                    <p class="m small days" [id]="'back-days-' + i">{{ note }}</p>
+                    <p class="m small days" [id]="'back-days-' + i">{{ note | tx }}</p>
                   }
                 </div>
               }
-              <p class="err said" id="back-things-said">{{ s['things'] }}</p>
+              <p class="err said" id="back-things-said">{{ s['things'] | tx }}</p>
             </fieldset>
 
             <div class="field">
               <label class="l" for="back-reason">
-                {{ needsWhy() ? 'Why? Please say what was wrong' : 'Why? You may leave this out' }}
+                {{ needsWhy() ? ('Why? Please say what was wrong' | t) : ('Why? You may leave this out' | t) }}
               </label>
               <select
                 #why
@@ -191,16 +189,16 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
                 [attr.aria-invalid]="s['reason'] ? true : null"
                 aria-describedby="back-reason-said"
               >
-                <option value="" [selected]="!reason()">Choose, if you like…</option>
+                <option value="" [selected]="!reason()">{{ 'Choose, if you like…' | t }}</option>
                 @for (w of REASONS; track w[0]) {
-                  <option [value]="w[0]" [selected]="w[0] === reason()">{{ w[1] }}</option>
+                  <option [value]="w[0]" [selected]="w[0] === reason()">{{ w[1] | tx }}</option>
                 }
               </select>
-              <p class="err said" id="back-reason-said">{{ s['reason'] }}</p>
+              <p class="err said" id="back-reason-said">{{ s['reason'] | tx }}</p>
             </div>
 
             <div class="field">
-              <label class="l" for="back-words">Anything to add? You may leave this out</label>
+              <label class="l" for="back-words">{{ 'Anything to add? You may leave this out' | t }}</label>
               <textarea
                 #more
                 id="back-words"
@@ -212,18 +210,18 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
                 [attr.aria-invalid]="s['words'] ? true : null"
                 aria-describedby="back-words-said"
               ></textarea>
-              <p class="err said" id="back-words-said">{{ s['words'] }}</p>
+              <p class="err said" id="back-words-said">{{ s['words'] | tx }}</p>
             </div>
 
             @if (online()) {
               <div class="field" id="back-refundTo" tabindex="-1">
-                <p class="l">Where does the money go?</p>
-                <p>Back to how you paid. Your bank shows it within 5 to 7 working days after we send it.</p>
-                <p class="err said" id="back-refundTo-said">{{ s['refundTo'] }}</p>
+                <p class="l">{{ 'Where does the money go?' | t }}</p>
+                <p>{{ 'Back to how you paid. Your bank shows it within 5 to 7 working days after we send it.' | t }}</p>
+                <p class="err said" id="back-refundTo-said">{{ s['refundTo'] | tx }}</p>
               </div>
             } @else {
               <fieldset id="back-refundTo" tabindex="-1" aria-describedby="back-refundTo-said back-kept">
-                <legend class="l">Where should the money go?</legend>
+                <legend class="l">{{ 'Where should the money go?' | t }}</legend>
                 <div class="opts">
                   <label class="opt">
                     <input
@@ -233,7 +231,7 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
                       [checked]="to() === 'UPI'"
                       (change)="to.set('UPI')"
                     />
-                    <span>UPI ID</span>
+                    <span>{{ 'UPI ID' | t }}</span>
                   </label>
                   <label class="opt">
                     <input
@@ -243,13 +241,13 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
                       [checked]="to() === 'BANK'"
                       (change)="to.set('BANK')"
                     />
-                    <span>Bank account</span>
+                    <span>{{ 'Bank account' | t }}</span>
                   </label>
                 </div>
-                <p class="err said" id="back-refundTo-said">{{ s['refundTo'] }}</p>
+                <p class="err said" id="back-refundTo-said">{{ s['refundTo'] | tx }}</p>
                 @if (to() === 'UPI') {
                   <div class="field">
-                    <label class="l" for="back-upi">UPI ID</label>
+                    <label class="l" for="back-upi">{{ 'UPI ID' | t }}</label>
                     <input
                       #upiBox
                       id="back-upi"
@@ -264,12 +262,12 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
                       [attr.aria-invalid]="s['upi'] ? true : null"
                       aria-describedby="back-upi-said"
                     />
-                    <p class="err said" id="back-upi-said">{{ s['upi'] }}</p>
+                    <p class="err said" id="back-upi-said">{{ s['upi'] | tx }}</p>
                   </div>
                 } @else if (to() === 'BANK') {
                   <div class="boxes">
                     <div class="field">
-                      <label class="l" for="back-account">Account number</label>
+                      <label class="l" for="back-account">{{ 'Account number' | t }}</label>
                       <input
                         #accountBox
                         id="back-account"
@@ -282,10 +280,10 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
                         [attr.aria-invalid]="s['account'] ? true : null"
                         aria-describedby="back-account-said"
                       />
-                      <p class="err said" id="back-account-said">{{ s['account'] }}</p>
+                      <p class="err said" id="back-account-said">{{ s['account'] | tx }}</p>
                     </div>
                     <div class="field">
-                      <label class="l" for="back-accountAgain">Account number again</label>
+                      <label class="l" for="back-accountAgain">{{ 'Account number again' | t }}</label>
                       <input
                         #againBox
                         id="back-accountAgain"
@@ -298,10 +296,10 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
                         [attr.aria-invalid]="s['accountAgain'] ? true : null"
                         aria-describedby="back-accountAgain-said"
                       />
-                      <p class="err said" id="back-accountAgain-said">{{ s['accountAgain'] }}</p>
+                      <p class="err said" id="back-accountAgain-said">{{ s['accountAgain'] | tx }}</p>
                     </div>
                     <div class="field half">
-                      <label class="l" for="back-ifsc">IFSC of the branch</label>
+                      <label class="l" for="back-ifsc">{{ 'IFSC of the branch' | t }}</label>
                       <input
                         #ifscBox
                         id="back-ifsc"
@@ -316,10 +314,10 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
                         [attr.aria-invalid]="s['ifsc'] ? true : null"
                         aria-describedby="back-ifsc-said"
                       />
-                      <p class="err said" id="back-ifsc-said">{{ s['ifsc'] }}</p>
+                      <p class="err said" id="back-ifsc-said">{{ s['ifsc'] | tx }}</p>
                     </div>
                     <div class="field half">
-                      <label class="l" for="back-holder">Name on the account</label>
+                      <label class="l" for="back-holder">{{ 'Name on the account' | t }}</label>
                       <input
                         #holderBox
                         id="back-holder"
@@ -331,23 +329,23 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
                         [attr.aria-invalid]="s['holder'] ? true : null"
                         aria-describedby="back-holder-said"
                       />
-                      <p class="err said" id="back-holder-said">{{ s['holder'] }}</p>
+                      <p class="err said" id="back-holder-said">{{ s['holder'] | tx }}</p>
                     </div>
                   </div>
                 }
                 <p class="m small" id="back-kept">
-                  We use it only to send your money back, and do not keep it once the money is sent.
+                  {{ 'We use it only to send your money back, and do not keep it once the money is sent.' | t }}
                 </p>
               </fieldset>
             }
 
             <p class="total" aria-live="polite">{{ sentence() }}</p>
             <div class="go">
-              <button class="btn p" type="submit" [disabled]="busy()">Confirm the return</button>
-              <button class="btn" type="button" (click)="open.set(false)">Not now</button>
+              <button class="btn p" type="submit" [disabled]="busy()">{{ 'Confirm the return' | t }}</button>
+              <button class="btn" type="button" (click)="open.set(false)">{{ 'Not now' | t }}</button>
             </div>
             @if (wrong(); as w) {
-              <p class="err" role="status">{{ w }}</p>
+              <p class="err" role="status">{{ w | tx }}</p>
             }
           </form>
         }
@@ -562,6 +560,8 @@ export class SendBack {
   private readonly injector = inject(Injector);
   /** Who is shopping: only the account of the order sends things back. */
   protected readonly shopper = inject(Account);
+  /** The shop's words: "words" are the ones typed here. */
+  private readonly wording = injectWords();
 
   protected readonly open = signal(false);
   /** How many of each thing of the order go back, by its place in the order; none when not there. */
@@ -584,18 +584,18 @@ export class SendBack {
 
   protected readonly REASONS = REASONS;
   protected readonly TITLES: Readonly<Record<string, string>> = {
-    ASKED: 'Your return is asked for',
-    COLLECTING: 'A courier collects your return',
-    RECEIVED: 'Your return is back with us',
-    REFUNDED: 'Your money is sent back',
-    REFUSED: 'We could not take your return',
-    WITHDRAWN: 'Your return is stopped',
+    ASKED: w('Your return is asked for'),
+    COLLECTING: w('A courier collects your return'),
+    RECEIVED: w('Your return is back with us'),
+    REFUNDED: w('Your money is sent back'),
+    REFUSED: w('We could not take your return'),
+    WITHDRAWN: w('Your return is stopped'),
   };
   protected readonly TRACK: Readonly<Record<string, string>> = {
-    ASKED: 'Asked',
-    COLLECTING: 'Pickup booked',
-    RECEIVED: 'Back with us',
-    REFUNDED: 'Money sent',
+    ASKED: w('Asked'),
+    COLLECTING: w('Pickup booked'),
+    RECEIVED: w('Back with us'),
+    REFUNDED: w('Money sent'),
   };
   protected readonly onDay = onDay;
 
@@ -607,7 +607,7 @@ export class SendBack {
 
   /** How the money comes back, said before a return is asked. */
   protected readonly howBack = computed(() =>
-    this.online() ? 'the money goes back to how you paid' : 'we send the money to your UPI ID or bank account',
+    this.online() ? w('the money goes back to how you paid') : w('we send the money to your UPI ID or bank account'),
   );
 
   /** What goes back is worth this much, in paise: what was paid for it, so less its share of a coupon. */
@@ -620,11 +620,11 @@ export class SendBack {
   private readonly where = computed(() => {
     if (this.to() === 'UPI') {
       const id = this.upi().replace(/\s+/g, '').toLowerCase();
-      return id ? `the UPI ID ${id}` : 'your UPI ID';
+      return id ? this.wording.t('the UPI ID {id}', { id }) : this.wording.t('your UPI ID');
     }
     if (this.to() === 'BANK') {
       const digits = this.account().replace(/\D/g, '');
-      return digits.length >= 4 ? `the bank account ending ${digits.slice(-4)}` : 'your bank account';
+      return digits.length >= 4 ? this.wording.t('the bank account ending {digits}', { digits: digits.slice(-4) }) : this.wording.t('your bank account');
     }
     return '';
   });
@@ -632,17 +632,17 @@ export class SendBack {
   /** How much comes back and where, said before the return is confirmed. */
   protected readonly sentence = computed(() => {
     const worth = this.worth();
-    if (!worth) return 'Tick what you send back, and we say here how much comes back to you.';
+    if (!worth) return this.wording.t('Tick what you send back, and we say here how much comes back to you.');
     const money = rupees(text(worth));
     // the prices of the list are before the coupon: what comes back is what was paid
-    const coupon = this.order().discount ? ' That is what you paid for them, after the coupon.' : '';
+    const coupon = this.order().discount ? ' ' + this.wording.t('That is what you paid for them, after the coupon.') : '';
     if (this.online()) {
-      return `We send ${money} back to how you paid when the things are back with us and checked.${coupon}`;
+      return this.wording.t('We send {money} back to how you paid when the things are back with us and checked.', { money }) + coupon;
     }
     const where = this.where();
     return where
-      ? `We send ${money} to ${where} when the things are back with us and checked.${coupon}`
-      : `We send ${money} back when the things are back with us and checked.${coupon} Choose where it goes.`;
+      ? this.wording.t('We send {money} to {where} when the things are back with us and checked.', { money, where }) + coupon
+      : this.wording.t('We send {money} back when the things are back with us and checked.', { money }) + coupon + ' ' + this.wording.t('Choose where it goes.');
   });
 
   /** Some things of the order have days of their own, or cannot be sent back. */
@@ -684,27 +684,27 @@ export class SendBack {
    * comes back only when something was wrong with it, or that it cannot go back any more. Nothing for the rest.
    */
   protected days(l: OrderLine, last: string): string {
-    const fault = 'when it arrived damaged, wrong, or different from its photos';
+    const fault = w('when it arrived damaged, wrong, or different from its photos');
     switch (l.back) {
       case 'NO':
-        return l.returnBy ? `Its days to send it back ended on ${onDay(l.returnBy)}.` : 'It cannot be sent back.';
+        return l.returnBy ? this.wording.t('Its days to send it back ended on {returnBy}.', { returnBy: onDay(l.returnBy) }) : this.wording.t('It cannot be sent back.');
       case 'FAULT':
         return l.returnBy
-          ? `Its ${l.returnDays} days to send it back ended on ${onDay(l.returnBy)}. It can still come back ${fault}.`
-          : `It cannot be sent back, only ${fault}.`;
+          ? this.wording.t('Its {returnDays} days to send it back ended on {returnBy}. It can still come back {fault}.', { returnDays: l.returnDays, returnBy: onDay(l.returnBy), fault })
+          : this.wording.t('It cannot be sent back, only {fault}.', { fault });
       default:
-        return l.returnBy && l.returnBy !== last ? `It can go back until ${onDay(l.returnBy)}.` : '';
+        return l.returnBy && l.returnBy !== last ? this.wording.t('It can go back until {returnBy}.', { returnBy: onDay(l.returnBy) }) : '';
     }
   }
 
   /** Where the money of the return goes: "back to how you paid", or "to your UPI ID as***@okaxis". */
   protected goesTo(r: Note): string {
-    return this.online() ? 'back to how you paid' : `to your ${r.sentTo}`;
+    return this.online() ? w('back to how you paid') : this.wording.t('to your {sentTo}', { sentTo: this.wording.tx(r.sentTo) });
   }
 
   /** ", Pink, size M", or nothing for a thing that comes in one kind only. */
   protected kind(l: OrderLine): string {
-    return [l.colour, l.size ? `size ${l.size}` : ''].filter((k) => k).map((k) => `, ${k}`).join('');
+    return [l.colour, l.size ? this.wording.t('size {size}', { size: l.size }) : ''].filter((k) => k).map((k) => `, ${k}`).join('');
   }
 
   protected async send(): Promise<void> {
@@ -746,7 +746,7 @@ export class SendBack {
         this.wrong.set(step);
         void this.fresh();
       } else {
-        this.wrong.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+        this.wrong.set(e instanceof Refused ? e.message : this.wording.t('That did not work. Please try again.'));
       }
     } finally {
       this.busy.set(false);
@@ -764,7 +764,7 @@ export class SendBack {
       this.changed.emit(page);
     } catch (e) {
       const step = e instanceof Wrong ? e.fields['step'] : undefined;
-      this.wrong.set(step ?? (e instanceof Refused ? e.message : 'That did not work. Please try again.'));
+      this.wrong.set(step ?? (e instanceof Refused ? e.message : this.wording.t('That did not work. Please try again.')));
       this.stopping.set(false);
       void this.fresh();
     } finally {

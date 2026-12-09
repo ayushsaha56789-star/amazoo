@@ -3,16 +3,17 @@ import { type Filter, Icon, type Option } from 'ui';
 
 import type { Sort } from './asked';
 import { Panel } from './panel';
+import { T } from '../words/t';
 
 /** The button that opens the panel with everything that can be picked (panel.ts). */
 @Component({
   selector: 'shop-filters',
-  imports: [Icon, Panel],
+  imports: [Icon, Panel, T],
   template: `
     <button class="btn s" type="button" aria-haspopup="dialog" [disabled]="!filters().length" (click)="shown.set(true)">
-      <ui-icon name="filter" />Filter and sort
+      <ui-icon name="filter" />{{ 'Filter and sort' | t }}
       @if (on(); as n) {
-        <span class="n">{{ n }}<span class="unseen"> picked</span></span>
+        <span class="n">{{ n }}<span class="unseen"> {{ 'picked' | t }}</span></span>
       }
     </button>
     <!-- the panel comes after the first page: while the shop is idle, or at once when the button is pressed -->

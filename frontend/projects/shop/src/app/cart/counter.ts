@@ -13,6 +13,7 @@ import { Icon, Messages } from 'ui';
 
 import { Cart } from '../core/cart';
 import { Shop } from '../core/shop';
+import { T, injectWords } from '../words/t';
 
 /** A second tap this soon after the first one is the same wish, not a second mug. */
 const SETTLE = 300;
@@ -25,43 +26,43 @@ const SETTLE = 300;
  */
 @Component({
   selector: 'shop-counter',
-  imports: [Icon],
+  imports: [Icon, T],
   template: `
     @let n = quantity();
     @if (n === 0 && look() !== 'line') {
       <button
         class="add"
         type="button"
-        [attr.aria-label]="look() === 'round' ? 'Add ' + name() + ' to the cart' : null"
+        [attr.aria-label]="look() === 'round' ? ('Add {name} to the cart' | t: { name: name() }) : null"
         (click)="add()"
       >
         <ui-icon name="plus" />
         @if (look() === 'wide') {
-          Add to cart
+          {{ 'Add to cart' | t }}
         }
       </button>
     } @else {
-      <div class="pill" role="group" [attr.aria-label]="name() + ' in the cart'" animate.enter="widen">
+      <div class="pill" role="group" [attr.aria-label]="'{name} in the cart' | t: { name: name() }" animate.enter="widen">
         <button
           class="less"
           type="button"
-          [attr.aria-label]="n > 1 ? 'One less' : 'Take it out'"
+          [attr.aria-label]="n > 1 ? ('One less' | t) : ('Take it out' | t)"
           (click)="less()"
         >
           <ui-icon [name]="n > 1 ? 'minus' : 'bin'" />
         </button>
-        <output aria-live="polite" [attr.aria-label]="n + ' in the cart'">
+        <output aria-live="polite" [attr.aria-label]="'{name} in the cart' | t: { name: n }">
           @for (shown of [n]; track shown) {
             <span animate.enter="tick">{{ shown }}</span>
           }
           @if (look() === 'wide') {
-            <span class="in">in the cart</span>
+            <span class="in">{{ 'in the cart' | t }}</span>
           }
         </output>
         <button
           class="more"
           type="button"
-          [attr.aria-label]="n < top() ? 'One more' : 'No more can be ordered'"
+          [attr.aria-label]="n < top() ? ('One more' | t) : ('No more can be ordered' | t)"
           [attr.aria-disabled]="n >= top() || null"
           (click)="more()"
         >
@@ -183,6 +184,8 @@ const SETTLE = 300;
 })
 export class Counter {
   /** The kind that goes in. Null while a size still has to be chosen: then "Add to cart" asks for it. */
+  private readonly words = injectWords();
+
   readonly variant = input.required<number | null>();
   /** The name of the product, for the words a screen reader says and for "… was taken out". */
   readonly name = input.required<string>();
@@ -227,7 +230,7 @@ export class Counter {
     if (v === null || performance.now() < this.settled) return;
     const top = this.top();
     if (this.quantity() >= top) {
-      this.messages.say(top < this.usual() ? `Only ${top} left.` : `${top} is the most of one thing in one order.`);
+      this.messages.say(top < this.usual() ? this.words.t('Only {top} left.', { top }) : this.words.t('{top} is the most of one thing in one order.', { top }));
       return;
     }
     this.cart.set(v, this.quantity() + 1);

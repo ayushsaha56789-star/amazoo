@@ -4,6 +4,7 @@ import { Icon, Messages } from 'ui';
 
 import { Account } from '../core/account';
 import { Refused } from '../core/api';
+import { T, Tx, injectWords } from '../words/t';
 
 /** How long the browser may take to save the file before its copy in the page is let go. */
 const SAVING = 60_000;
@@ -14,18 +15,18 @@ const SAVING = 60_000;
  */
 @Component({
   selector: 'shop-data',
-  imports: [RouterLink, Icon],
+  imports: [RouterLink, Icon, T, Tx],
   template: `
     <section class="panel" aria-labelledby="data-h" animate.enter="rise">
-      <h2 class="h" id="data-h">What we keep about you</h2>
+      <h2 class="h" id="data-h">{{ 'What we keep about you' | t }}</h2>
       <p class="m small">
-        Your account, orders, complaints, alerts, wishlist and cart, and the texts we sent you this week, in one file.
+        {{ 'Your account, orders, complaints, alerts, wishlist and cart, and the texts we sent you this week, in one file.' | t }}
       </p>
       <button class="btn" type="button" [disabled]="busy()" (click)="download()">
-        <ui-icon name="download" />Download a copy
+        <ui-icon name="download" />{{ 'Download a copy' | t }}
       </button>
-      <p class="err" role="status">{{ error() }}</p>
-      <a class="lk" routerLink="/account/delete">Delete your account</a>
+      <p class="err" role="status">{{ error() | tx }}</p>
+      <a class="lk" routerLink="/account/delete">{{ 'Delete your account' | t }}</a>
     </section>
   `,
   styles: `
@@ -52,6 +53,8 @@ const SAVING = 60_000;
   `,
 })
 export class DataBox {
+  private readonly words = injectWords();
+
   private readonly account = inject(Account);
   private readonly messages = inject(Messages);
   private readonly document = inject(DOCUMENT);
@@ -71,9 +74,9 @@ export class DataBox {
       link.download = name;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), SAVING);
-      this.messages.say('Your copy is downloading.');
+      this.messages.say(this.words.t('Your copy is downloading.'));
     } catch (e) {
-      this.error.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+      this.error.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
     } finally {
       this.busy.set(false);
     }

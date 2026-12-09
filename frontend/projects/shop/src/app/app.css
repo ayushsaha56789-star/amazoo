@@ -146,6 +146,21 @@ footer .lk {
 footer p {
   margin: 0;
 }
+footer .langs {
+  display: inline-flex;
+  gap: 16px;
+}
+/* as wide as a finger at least, however short the name of the language */
+footer .langs .lk {
+  min-width: var(--tap);
+  justify-content: center;
+}
+/* the language the shop speaks now */
+footer .langs [aria-pressed='true'] {
+  text-decoration: none;
+  font-weight: 700;
+  cursor: default;
+}
 
 @media (hover: hover) {
   nav a:not([aria-current]):hover,

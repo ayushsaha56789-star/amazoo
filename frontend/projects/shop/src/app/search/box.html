@@ -6,14 +6,14 @@
     type="text"
     autocomplete="off"
     enterkeyhint="search"
-    aria-label="Search in your own words"
-    [placeholder]="speech.listening() ? 'Listening. Say what you need.' : 'Say it in your own words'"
+    [attr.aria-label]="'Search in your own words' | t"
+    [placeholder]="speech.listening() ? ('Listening. Say what you need.' | t) : ('Say it in your own words' | t)"
     [attr.maxlength]="longest"
     [value]="text()"
     (input)="type(field.value)"
   />
   @if (text()) {
-    <button class="ib" type="button" aria-label="Clear the search" (click)="clear()"><ui-icon name="close" /></button>
+    <button class="ib" type="button" [attr.aria-label]="'Clear the search' | t" (click)="clear()"><ui-icon name="close" /></button>
   }
   @if (speech.possible()) {
     <button
@@ -21,7 +21,7 @@
       class="ib mic"
       type="button"
       [class.on]="speech.listening()"
-      [attr.aria-label]="speech.listening() ? 'Stop listening' : 'Speak instead of typing'"
+      [attr.aria-label]="speech.listening() ? ('Stop listening' | t) : ('Speak instead of typing' | t)"
       [attr.aria-expanded]="explaining() || null"
       (click)="speak()"
     >
@@ -33,16 +33,15 @@
     </button>
   }
 </form>
-<p class="unseen" role="status">{{ speech.listening() ? 'Listening. Say what you need.' : '' }}</p>
+<p class="unseen" role="status">{{ speech.listening() ? ('Listening. Say what you need.' | t) : '' }}</p>
 @if (explaining()) {
   <div class="panel tell" animate.enter="rising">
     <p>
-      Your browser turns your voice into words. To do that, it may send the sound to the company that makes the browser.
-      We only get the words, and you see them before anything is searched.
+      {{ 'Your browser turns your voice into words. To do that, it may send the sound to the company that makes the browser. We only get the words, and you see them before anything is searched.' | t }}
     </p>
     <div class="chips">
-      <button class="btn s" type="button" (click)="agree()"><ui-icon name="mic" />Speak</button>
-      <button class="btn s" type="button" (click)="refuse()">Type instead</button>
+      <button class="btn s" type="button" (click)="agree()"><ui-icon name="mic" />{{ 'Speak' | t }}</button>
+      <button class="btn s" type="button" (click)="refuse()">{{ 'Type instead' | t }}</button>
     </div>
   </div>
 }

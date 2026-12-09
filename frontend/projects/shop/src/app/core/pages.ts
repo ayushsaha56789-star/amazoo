@@ -13,6 +13,7 @@ import {
 import { calm, Messages } from 'ui';
 
 import { PageErrors } from './page-errors';
+import { injectWords } from '../words/t';
 
 /**
  * What a navigation says about itself: "stay" changes the goods under the eyes of the person, so the page does not move.
@@ -23,6 +24,8 @@ export type How = 'stay' | 'box';
 /** How one page becomes the next: the photo grows, the keyboard and the scroll position go along, trouble is explained. */
 @Service()
 export class Pages {
+  private readonly words = injectWords();
+
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
@@ -80,7 +83,7 @@ export class Pages {
     if (this.browser && /dynamically imported module|Importing a module script/i.test(String(error.error))) {
       this.document.location.assign(error.url); // a newer version of the shop is online
     } else if (this.browser && this.started) {
-      this.messages.say('We cannot reach the shop. Check your connection and try again.');
+      this.messages.say(this.words.t('We cannot reach the shop. Check your connection and try again.'));
     } else {
       return new RedirectCommand(this.router.parseUrl('/trouble'), { skipLocationChange: true });
     }

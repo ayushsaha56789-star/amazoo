@@ -1,8 +1,9 @@
 import type { MyReview } from 'ui';
+import { w } from '../words/t';
 
-/** Where a review is, in the words the shopper reads. */
+/** Where a review is, in the words the shopper reads: shown with | tx. */
 export const STATES: Readonly<Record<MyReview['state'], string>> = {
-  WAITING: 'Waiting to be read',
-  SHOWN: 'Shown',
-  HIDDEN: 'Not shown',
+  WAITING: w('Waiting to be read'),
+  SHOWN: w('Shown'),
+  HIDDEN: w('Not shown'),
 };

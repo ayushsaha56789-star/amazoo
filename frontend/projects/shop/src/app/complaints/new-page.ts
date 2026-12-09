@@ -19,6 +19,7 @@ import { Complaints } from '../core/complaints';
 import { Orders, Wrong } from '../core/orders';
 import { placedOn } from '../orders/when';
 import { type About, ABOUTS } from './words';
+import { T, Tx, injectWords } from '../words/t';
 
 /** The boxes of the form, in the order they are on the page: the first one that is wrong gets the focus. */
 const BOXES = ['about', 'order', 'words'] as const;
@@ -33,28 +34,26 @@ const LONGEST = 2000;
  */
 @Component({
   selector: 'shop-new-complaint',
-  imports: [RouterLink, Icon],
+  imports: [RouterLink, Icon, T, Tx],
   template: `
     <div class="in page">
-      <a class="lk back" routerLink="/complaints"><ui-icon name="back" />Your complaints</a>
-      <h1 class="d" tabindex="-1">Make a complaint</h1>
+      <a class="lk back" routerLink="/complaints"><ui-icon name="back" />{{ 'Your complaints' | t }}</a>
+      <h1 class="d" tabindex="-1">{{ 'Make a complaint' | t }}</h1>
       @if (!account.signedIn()) {
         <div class="panel lone" animate.enter="rise">
-          <p class="h">Please sign in first.</p>
-          <p class="m">Your complaints are kept with your mobile number, and we text you about each one.</p>
-          <a class="btn p" routerLink="/account">Sign in</a>
+          <p class="h">{{ 'Please sign in first.' | t }}</p>
+          <p class="m">{{ 'Your complaints are kept with your mobile number, and we text you about each one.' | t }}</p>
+          <a class="btn p" routerLink="/account">{{ 'Sign in' | t }}</a>
         </div>
       } @else {
         @let s = said();
         <form class="panel form" novalidate (submit)="$event.preventDefault(); send()" animate.enter="rise">
           <p>
-            Tell us what went wrong. We text you the number of your complaint at once{{
-              account.me()?.email ? ', and email you a copy of it' : ''
-            }}. A person answers within 48 hours, and we resolve it within one month.
+            {{ account.me()?.email ? ('Tell us what went wrong. We text you the number of your complaint at once, and email you a copy of it. A person answers within 48 hours, and we resolve it within one month.' | t) : ('Tell us what went wrong. We text you the number of your complaint at once. A person answers within 48 hours, and we resolve it within one month.' | t) }}
           </p>
 
           <fieldset id="complaint-about" tabindex="-1" aria-describedby="complaint-about-said">
-            <legend class="l">What is it about?</legend>
+            <legend class="l">{{ 'What is it about?' | t }}</legend>
             <div class="opts">
               @for (a of ABOUTS; track a[0]) {
                 <label class="opt">
@@ -65,15 +64,15 @@ const LONGEST = 2000;
                     [checked]="about() === a[0]"
                     (change)="about.set(a[0])"
                   />
-                  <span>{{ a[1] }}</span>
+                  <span>{{ a[1] | tx }}</span>
                 </label>
               }
             </div>
-            <p class="err said" id="complaint-about-said">{{ s['about'] }}</p>
+            <p class="err said" id="complaint-about-said">{{ s['about'] | tx }}</p>
           </fieldset>
 
           <div class="field">
-            <label class="l" for="complaint-order">Which order? You may leave this out</label>
+            <label class="l" for="complaint-order">{{ 'Which order? You may leave this out' | t }}</label>
             <select
               #which
               id="complaint-order"
@@ -82,16 +81,16 @@ const LONGEST = 2000;
               [attr.aria-invalid]="s['order'] ? true : null"
               aria-describedby="complaint-order-said"
             >
-              <option value="" [selected]="!chosen()">None</option>
+              <option value="" [selected]="!chosen()">{{ 'None' | t }}</option>
               @for (o of choices(); track o.number) {
                 <option [value]="o.number" [selected]="o.number === chosen()">{{ o.label }}</option>
               }
             </select>
-            <p class="err said" id="complaint-order-said">{{ s['order'] }}</p>
+            <p class="err said" id="complaint-order-said">{{ s['order'] | tx }}</p>
           </div>
 
           <div class="field">
-            <label class="l" for="complaint-words">What happened?</label>
+            <label class="l" for="complaint-words">{{ 'What happened?' | t }}</label>
             <textarea
               #more
               id="complaint-words"
@@ -104,18 +103,18 @@ const LONGEST = 2000;
               aria-describedby="complaint-words-said complaint-words-hint"
             ></textarea>
             <p class="m small" id="complaint-words-hint">
-              Up to 2,000 letters. Please leave out card numbers and passwords: we never ask for them.
+              {{ 'Up to 2,000 letters. Please leave out card numbers and passwords: we never ask for them.' | t }}
             </p>
-            <p class="err said" id="complaint-words-said">{{ s['words'] }}</p>
+            <p class="err said" id="complaint-words-said">{{ s['words'] | tx }}</p>
           </div>
 
           <div class="go">
-            <button class="btn p" type="submit" [disabled]="busy()">Send the complaint</button>
+            <button class="btn p" type="submit" [disabled]="busy()">{{ 'Send the complaint' | t }}</button>
           </div>
           @if (s['phone']; as p) {
-            <p class="err" role="status">{{ p }} <a class="lk" routerLink="/account">Sign in</a></p>
+            <p class="err" role="status">{{ p }} <a class="lk" routerLink="/account">{{ 'Sign in' | t }}</a></p>
           } @else if (wrong(); as w) {
-            <p class="err" role="status">{{ w }}</p>
+            <p class="err" role="status">{{ w | tx }}</p>
           }
         </form>
       }
@@ -229,6 +228,8 @@ export class NewComplaintScreen {
   private readonly messages = inject(Messages);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
+  /** The shop's words: "words" are the ones typed here. */
+  private readonly wording = injectWords();
 
   protected readonly about = signal<About | ''>('');
   /** The number of the order it is about, or nothing. */
@@ -239,7 +240,7 @@ export class NewComplaintScreen {
 
   /** The orders to choose from; one chosen in the address is there while the list is on its way. */
   protected readonly choices = computed(() => {
-    const list = this.placed().map((o) => ({ number: o.number, label: `${o.number}, placed ${placedOn(o.placedAt)}` }));
+    const list = this.placed().map((o) => ({ number: o.number, label: this.wording.t('{number}, placed {placedOn}', { number: o.number, placedOn: placedOn(o.placedAt) }) }));
     const chosen = this.chosen();
     return chosen && !list.some((o) => o.number === chosen) ? [{ number: chosen, label: chosen }, ...list] : list;
   });
@@ -273,8 +274,11 @@ export class NewComplaintScreen {
         order: this.chosen(),
         words: this.words(),
       });
-      const copy = this.account.me()?.email ? ', and emailed you a copy' : '';
-      this.messages.say(`Thank you. We texted you the number of your complaint, ${made.number}${copy}.`);
+      this.messages.say(
+        this.account.me()?.email
+          ? this.wording.t('Thank you. We texted you the number of your complaint, {number}, and emailed you a copy.', { number: made.number })
+          : this.wording.t('Thank you. We texted you the number of your complaint, {number}.', { number: made.number }),
+      );
       void this.router.navigate(['/complaints', made.number], { replaceUrl: true });
     } catch (e) {
       const fields = e instanceof Wrong ? e.fields : {};
@@ -282,7 +286,7 @@ export class NewComplaintScreen {
         this.said.set(fields);
         this.focus(BOXES.find((b) => fields[b]));
       } else {
-        this.wrong.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+        this.wrong.set(e instanceof Refused ? e.message : this.wording.t('That did not work. Please try again.'));
       }
     } finally {
       this.busy.set(false);

@@ -16,6 +16,7 @@ import { RouterLink } from '@angular/router';
 import { type Clip, Icon } from 'ui';
 
 import { Film, mayStart, type Mode } from '../videos/film';
+import { T } from '../words/t';
 
 /** It plays while at least this much of it is on the screen. */
 const SEEN = 0.5;
@@ -27,7 +28,7 @@ const SEEN = 0.5;
  */
 @Component({
   selector: 'shop-moving',
-  imports: [RouterLink, Icon, Film],
+  imports: [RouterLink, Icon, Film, T],
   template: `
     <div class="frame" #frame (click)="toggle()">
       @for (c of clips(); track c.id) {
@@ -37,14 +38,14 @@ const SEEN = 0.5;
         class="ib"
         type="button"
         [hidden]="server"
-        [attr.aria-label]="(stopped() ? 'Play the video of ' : 'Stop the video of ') + name()"
+        [attr.aria-label]="(stopped() ? ('Play the video of ' | t) : ('Stop the video of ' | t)) + name()"
       >
         <ui-icon [name]="stopped() ? 'start' : 'pause'" />
       </button>
     </div>
     <a class="watch" [routerLink]="['/videos', slug()]">
-      <ui-icon name="play" /><span class="say">Watch it move</span
-      ><span class="unseen">, video of {{ clip().seconds }} seconds</span>
+      <ui-icon name="play" /><span class="say">{{ 'Watch it move' | t }}</span
+      ><span class="unseen">{{ ', video of {seconds} seconds' | t: { seconds: clip().seconds } }}</span>
     </a>
   `,
   styleUrl: './moving.css',

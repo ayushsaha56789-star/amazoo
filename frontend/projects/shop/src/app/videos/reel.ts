@@ -12,10 +12,11 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Icon, isZero, type Reel as ReelView, Rupees } from 'ui';
+import { Icon, isZero, type Reel as ReelView, Rupees, Sentence } from 'ui';
 
 import { Shop } from '../core/shop';
 import { Film, mayStart, type Mode } from './film';
+import { T } from '../words/t';
 
 /** It plays while at least this much of it is on the screen. */
 const SEEN = 0.6;
@@ -23,7 +24,7 @@ const SEEN = 0.6;
 /** One video of the feed, and the product next to it. */
 @Component({
   selector: 'shop-reel',
-  imports: [RouterLink, Icon, Rupees, Film],
+  imports: [RouterLink, Icon, Rupees, Film, T, Sentence],
   templateUrl: './reel.html',
   styleUrl: './reel.css',
 })

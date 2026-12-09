@@ -1,1 +1,16 @@
 /* The shared styles are in projects/ui/src/styles, listed in angular.json. */
+
+/* Hindi: after the letters of the computer's own font, the Devanagari of a font made for it on each kind of device
+   (Windows, Apple, Android and Linux), so that prices and names keep their look and every Hindi letter shows */
+:root:lang(hi) body {
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    'Nirmala UI',
+    'Kohinoor Devanagari',
+    'Noto Sans Devanagari',
+    Mangal,
+    sans-serif;
+}

@@ -15,6 +15,7 @@ import { type AlertOffer, Icon, Messages, Sheet } from 'ui';
 import { Account } from '../core/account';
 import { Alerts, type Asking, stopped, why } from '../core/alerts';
 import { Refused } from '../core/api';
+import { T, Tx, injectWords } from '../words/t';
 
 /** A guest who went to sign in comes back to the words when that was soon: a code works 10 minutes. */
 const SOON = 15 * 60_000;
@@ -29,57 +30,55 @@ const page = (url: string) => url.split(/[?#]/)[0];
  */
 @Component({
   selector: 'shop-alert-sheet',
-  imports: [Sheet, Icon],
+  imports: [Sheet, Icon, T, Tx],
   template: `
     @let me = account.me();
-    <ui-sheet #sheet name="Tell me when it is back" (closed)="alerts.asking.set(null)">
+    <ui-sheet #sheet [name]="'Tell me when it is back' | t" (closed)="alerts.asking.set(null)">
       @if (shown(); as thing) {
-        <p class="for">{{ thing.name }}</p>
+        <p class="for">{{ thing.name | tx }}</p>
         @if (!me) {
-          <p class="m wait">One moment…</p>
+          <p class="m wait">{{ 'One moment…' | t }}</p>
         } @else if (!me.phone) {
           <p>
-            We send one text to the phone you sign in with, as soon as it can be bought again, and the same by email if
-            your account has an email address. Nothing else.
+            {{ 'We send one text to the phone you sign in with, as soon as it can be bought again, and the same by email if your account has an email address. Nothing else.' | t }}
           </p>
-          <p class="m">To sign in, we text you a code. There is no password.</p>
+          <p class="m">{{ 'To sign in, we text you a code. There is no password.' | t }}</p>
         } @else if (offer(); as o) {
           @if (o.waiting) {
-            <p class="said"><ui-icon name="tick" />We will tell you once.</p>
+            <p class="said"><ui-icon name="tick" />{{ 'We will tell you once.' | t }}</p>
             <p class="m">
-              {{ me.email ? 'One text and one email' : 'One text' }}, as soon as it can be bought again. You can stop it
-              here or in your account.
+              {{ me.email ? ('One text and one email, as soon as it can be bought again. You can stop it here or in your account.' | t) : ('One text, as soon as it can be bought again. You can stop it here or in your account.' | t) }}
             </p>
           } @else {
-            <p class="m">Please read what you agree to:</p>
+            <p class="m">{{ 'Please read what you agree to:' | t }}</p>
             <blockquote class="words">{{ o.words }}</blockquote>
-            <p class="m">You can stop it any time, here or in your account.</p>
+            <p class="m">{{ 'You can stop it any time, here or in your account.' | t }}</p>
           }
         } @else if (trouble()) {
-          <p class="trouble">{{ trouble() }}</p>
+          <p class="trouble">{{ trouble() | tx }}</p>
         } @else {
-          <p class="m wait">One moment…</p>
+          <p class="m wait">{{ 'One moment…' | t }}</p>
         }
       }
       <div class="acts" foot>
         @if (shown(); as thing) {
           @if (me && !me.phone) {
-            <button class="btn p" type="button" (click)="signIn(thing)">Sign in with your phone</button>
-            <button class="lk" type="button" (click)="close()">No, thank you</button>
+            <button class="btn p" type="button" (click)="signIn(thing)">{{ 'Sign in with your phone' | t }}</button>
+            <button class="lk" type="button" (click)="close()">{{ 'No, thank you' | t }}</button>
           } @else if (offer(); as o) {
             @if (o.waiting) {
-              <button class="btn" type="button" [disabled]="busy()" (click)="stop(o)">Stop</button>
-              <button class="lk" type="button" (click)="close()">Keep it</button>
+              <button class="btn" type="button" [disabled]="busy()" (click)="stop(o)">{{ 'Stop' | t }}</button>
+              <button class="lk" type="button" (click)="close()">{{ 'Keep it' | t }}</button>
             } @else {
               <button class="btn p" type="button" [disabled]="busy()" (click)="yes(o)">
-                {{ me?.email ? 'Yes, tell me once' : 'Yes, text me once' }}
+                {{ me?.email ? ('Yes, tell me once' | t) : ('Yes, text me once' | t) }}
               </button>
-              <button class="lk" type="button" (click)="close()">No, thank you</button>
+              <button class="lk" type="button" (click)="close()">{{ 'No, thank you' | t }}</button>
             }
           } @else if (trouble()) {
-            <button class="btn" type="button" (click)="close()">Close</button>
+            <button class="btn" type="button" (click)="close()">{{ 'Close' | t }}</button>
           }
-          <p class="err" role="status">{{ error() }}</p>
+          <p class="err" role="status">{{ error() | tx }}</p>
         }
       </div>
     </ui-sheet>
@@ -123,6 +122,8 @@ const page = (url: string) => url.split(/[?#]/)[0];
   `,
 })
 export class AlertSheet {
+  private readonly words = injectWords();
+
   protected readonly alerts = inject(Alerts);
   protected readonly account = inject(Account);
   private readonly messages = inject(Messages);
@@ -192,9 +193,11 @@ export class AlertSheet {
     try {
       await this.alerts.want(offer.variant, offer.words);
       this.close();
-      const by = this.account.me()?.email ? 'text and email' : 'text';
-      this.messages.say(`We will ${by} you once when it is back.`, {
-        label: 'Undo',
+      const said = this.account.me()?.email
+        ? this.words.t('We will text and email you once when it is back.')
+        : this.words.t('We will text you once when it is back.');
+      this.messages.say(said, {
+        label: this.words.t('Undo'),
         run: () => void this.alerts.stop(offer.variant).catch((e) => this.messages.say(why(e))),
       });
     } catch (e) {

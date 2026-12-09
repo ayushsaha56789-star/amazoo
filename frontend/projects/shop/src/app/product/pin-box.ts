@@ -1,17 +1,19 @@
 import { afterNextRender, Component, ElementRef, inject, Injector, input, output, signal, viewChild } from '@angular/core';
-import type { Arrival, Place } from 'ui';
+import { type Arrival, type Place, Sentence } from 'ui';
 
 import { Refused } from '../core/api';
 import { Pin } from '../core/pin';
 import { Shop } from '../core/shop';
+import { T, Tx, injectWords } from '../words/t';
 
 /** The day it arrives, and where. The PIN code can be changed in place. */
 @Component({
   selector: 'shop-pin-box',
+  imports: [T, Sentence, Tx],
   template: `
     @if (editing()) {
       <form novalidate (submit)="$event.preventDefault(); check(code.value.trim())">
-        <label class="l" for="pin">PIN code</label>
+        <label class="l" for="pin">{{ 'PIN code' | t }}</label>
         <input
           #code
           id="pin"
@@ -23,14 +25,14 @@ import { Shop } from '../core/shop';
           [attr.aria-invalid]="error() ? true : null"
           [attr.aria-describedby]="error() ? 'pin-error' : null"
         />
-        <button class="btn s" [disabled]="busy()">Check</button>
+        <button class="btn s" [disabled]="busy()">{{ 'Check' | t }}</button>
       </form>
-      <p class="err" id="pin-error" role="status">{{ error() }}</p>
+      <p class="err" id="pin-error" role="status">{{ error() | tx }}</p>
     } @else {
       <span
-        >Arrives <b>{{ arrival().label }}</b> in {{ place().name }} {{ place().pin }}</span
+        ><ui-t [text]="'Arrives {0} in {name} {pin}' | t: { name: place().name, pin: place().pin }"><ng-template><b>{{ arrival().label | tx }}</b></ng-template></ui-t></span
       >
-      <button #change type="button" class="lk" (click)="edit()">Change</button>
+      <button #change type="button" class="lk" (click)="edit()">{{ 'Change' | t }}</button>
     }
   `,
   styles: `
@@ -58,6 +60,8 @@ import { Shop } from '../core/shop';
   `,
 })
 export class PinBox {
+  private readonly words = injectWords();
+
   readonly place = input.required<Place>();
   readonly arrival = input.required<Arrival>();
   /** The person gave another PIN code that we deliver to. */
@@ -80,7 +84,7 @@ export class PinBox {
   }
 
   protected async check(code: string): Promise<void> {
-    if (!/^[1-9]\d{5}$/.test(code)) return this.refuse('A PIN code has 6 digits.');
+    if (!/^[1-9]\d{5}$/.test(code)) return this.refuse(this.words.t('A PIN code has 6 digits.'));
     this.busy.set(true);
     try {
       await this.shop.place(code);
@@ -89,7 +93,7 @@ export class PinBox {
       this.editing.set(false);
       this.afterwards(() => this.change()?.nativeElement.focus({ preventScroll: true }));
     } catch (e) {
-      this.refuse(e instanceof Refused ? e.message : 'We cannot reach the shop. Check your connection and try again.');
+      this.refuse(e instanceof Refused ? e.message : this.words.t('We cannot reach the shop. Check your connection and try again.'));
     } finally {
       this.busy.set(false);
     }

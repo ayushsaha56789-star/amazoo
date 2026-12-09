@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { type Card, Icon, Photo } from 'ui';
 
 import { address, NOTHING } from '../search/asked';
+import { injectWords } from '../words/t';
 
 /** A bold tile at the top of the front page: a short promise, a few of the things it holds, and a tap to see them all. */
 interface Deal {
@@ -221,6 +222,8 @@ const shown = (c: Card) => !!c.picture && !c.soldOut;
   `,
 })
 export class Deals {
+  private readonly words = injectWords();
+
   readonly cards = input.required<readonly Card[]>();
 
   protected readonly deals = computed<Deal[]>(() => {
@@ -230,29 +233,29 @@ export class Deals {
     const tiles: Deal[] = [
       {
         look: 'a',
-        title: 'Under ₹499',
-        line: 'Small price, big mood',
+        title: this.words.t('Under ₹499'),
+        line: this.words.t('Small price, big mood'),
         query: address({ ...NOTHING, q: 'under 499' }),
         cards: all.filter((c) => door(c) <= 499),
       },
       {
         look: 'b',
-        title: 'Gifts under ₹999',
-        line: 'Birthday? Sorted.',
+        title: this.words.t('Gifts under ₹999'),
+        line: this.words.t('Birthday? Sorted.'),
         query: address({ ...NOTHING, q: 'gifts under 999' }),
         cards: all.filter((c) => door(c) > 499 && door(c) <= 999),
       },
       {
         look: 'c',
-        title: '₹1,000 and up',
-        line: 'Treat yourself, pay at the door',
+        title: this.words.t('₹1,000 and up'),
+        line: this.words.t('Treat yourself, pay at the door'),
         query: address({ ...NOTHING, q: 'above 1000' }),
         cards: all.filter((c) => door(c) >= 1000),
       },
       {
         look: 'd',
-        title: day ? `Here by ${day}` : 'Here soonest',
-        line: 'The fastest to your door',
+        title: day ? this.words.t('Here by {day}', { day }) : this.words.t('Here soonest'),
+        line: this.words.t('The fastest to your door'),
         query: address({ ...NOTHING, sort: 'fast' }),
         cards: all.filter((c) => c.arrival.date === first),
       },

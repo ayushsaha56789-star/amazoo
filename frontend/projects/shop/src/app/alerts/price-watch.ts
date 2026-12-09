@@ -1,9 +1,10 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { Icon, Messages, Rupees } from 'ui';
+import { Icon, Messages, Rupees, Sentence } from 'ui';
 
 import { Account } from '../core/account';
 import { stopped, why } from '../core/alerts';
 import { PriceAlerts } from '../core/price-alerts';
+import { T } from '../words/t';
 
 /**
  * "Tell me when the price comes down", under the prices of the last 30 days on a product page. Once a price alert waits
@@ -12,18 +13,18 @@ import { PriceAlerts } from '../core/price-alerts';
  */
 @Component({
   selector: 'shop-price-watch',
-  imports: [Icon, Rupees],
+  imports: [Icon, Rupees, T, Sentence],
   template: `
     @if (row(); as r) {
-      <span class="said"><ui-icon name="tick" />We tell you once when it costs {{ r.atMost | rupees }} or less</span>
+      <span class="said"><ui-icon name="tick" />{{ 'We tell you once when it costs {atMost} or less' | t: { atMost: (r.atMost | rupees) } }}</span>
       <span class="also">
-        <button class="lk" type="button" (click)="open()">Change<span class="unseen"> the price</span></button>
+        <button class="lk" type="button" (click)="open()"><ui-t [text]="'Change{0}' | t"><ng-template><span class="unseen"> {{ 'the price' | t }}</span></ng-template></ui-t></button>
         <button class="lk" type="button" [disabled]="busy()" (click)="stop()">
-          Stop<span class="unseen"> the price alert</span>
+          <ui-t [text]="'Stop{0}' | t"><ng-template><span class="unseen"> {{ 'the price alert' | t }}</span></ng-template></ui-t>
         </button>
       </span>
     } @else {
-      <button class="lk" type="button" (click)="open()">Tell me when the price comes down</button>
+      <button class="lk" type="button" (click)="open()">{{ 'Tell me when the price comes down' | t }}</button>
     }
   `,
   styles: `

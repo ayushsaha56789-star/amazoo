@@ -18,6 +18,7 @@ import { calm } from 'ui';
 import { Pages } from '../core/pages';
 import { type Feed, Shop } from '../core/shop';
 import { Reel } from './reel';
+import { T } from '../words/t';
 
 const STEPS: Record<string, number> = { ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1 };
 
@@ -27,20 +28,20 @@ const EARLY = 3;
 /** One video fills the screen. The next one is one swipe, one turn of the wheel or one key away. */
 @Component({
   selector: 'shop-videos',
-  imports: [RouterLink, Reel],
+  imports: [RouterLink, Reel, T],
   template: `
     @if (list().length) {
-      <div #scroller class="feed" tabindex="0" role="region" aria-label="Product videos" (scroll)="scrolled()">
-        <h1 class="unseen" tabindex="-1">Product videos</h1>
+      <div #scroller class="feed" tabindex="0" role="region" [attr.aria-label]="'Product videos' | t" (scroll)="scrolled()">
+        <h1 class="unseen" tabindex="-1">{{ 'Product videos' | t }}</h1>
         @for (r of list(); track r.card.slug; let i = $index) {
           <shop-reel [reel]="r" [here]="i === at()" [first]="i === 0" />
         }
       </div>
     } @else {
       <div class="in plain">
-        <h1 class="d" tabindex="-1">Product videos</h1>
-        <p class="m">No product has a video yet.</p>
-        <a class="btn p" routerLink="/">Go to the shop</a>
+        <h1 class="d" tabindex="-1">{{ 'Product videos' | t }}</h1>
+        <p class="m">{{ 'No product has a video yet.' | t }}</p>
+        <a class="btn p" routerLink="/">{{ 'Go to the shop' | t }}</a>
       </div>
     }
   `,

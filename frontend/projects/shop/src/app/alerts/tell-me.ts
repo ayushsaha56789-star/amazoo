@@ -3,6 +3,7 @@ import { Icon, Messages } from 'ui';
 
 import { Account } from '../core/account';
 import { Alerts, stopped, why } from '../core/alerts';
+import { T } from '../words/t';
 
 /**
  * "Tell me when it is back", for one kind of a product that is sold out: on the product page, in the cart and in the
@@ -10,14 +11,16 @@ import { Alerts, stopped, why } from '../core/alerts';
  */
 @Component({
   selector: 'shop-tell-me',
-  imports: [Icon],
+  imports: [Icon, T],
   template: `
     @if (waits()) {
-      <span class="said"><ui-icon name="tick" />We will tell you once</span>
-      <button class="lk" type="button" [disabled]="busy()" (click)="stop()">Stop</button>
+      <span class="said"><ui-icon name="tick" />{{ 'We will tell you once' | t }}</span>
+      <button class="lk" type="button" [disabled]="busy()" (click)="stop()">
+        {{ 'Stop' | t }}
+      </button>
     } @else {
       <button class="btn" type="button" [class.p]="main()" [class.s]="!main()" (click)="open()">
-        Tell me when it is back
+        {{ 'Tell me when it is back' | t }}
       </button>
     }
   `,

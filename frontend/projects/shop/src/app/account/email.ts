@@ -13,12 +13,13 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { type InboxMail, Messages } from 'ui';
+import { type InboxMail, Messages, Sentence } from 'ui';
 
 import { dayAndTime } from '../complaints/words';
 import { Account } from '../core/account';
 import { Refused } from '../core/api';
 import { inWords, pick, sixDigits } from '../core/typed';
+import { T, Tx, injectWords } from '../words/t';
 
 /** How many emails the test mailbox shows. */
 const SHOWN = 5;
@@ -31,75 +32,76 @@ const SHOWN = 5;
  */
 @Component({
   selector: 'shop-email',
+  imports: [T, Tx, Sentence],
   template: `
     @let me = account.me();
     @if (me) {
       <div class="two">
         <section class="panel" aria-labelledby="email-h" animate.enter="rise">
-          <h2 #heading class="h" id="email-h" tabindex="-1">Email</h2>
+          <h2 #heading class="h" id="email-h" tabindex="-1">{{ 'Email' | t }}</h2>
           @if (view() === 'code') {
             <form class="step" novalidate (submit)="$event.preventDefault(); keep()">
               <p>
-                We emailed a code to <b class="address">{{ sentTo() }}</b>.
-                <button class="lk" type="button" (click)="toAddress()">Change address</button>
+                <ui-t [text]="'We emailed a code to {0}.' | t"><ng-template><b class="address">{{ sentTo() }}</b></ng-template></ui-t>
+                <button class="lk" type="button" (click)="toAddress()">{{ 'Change address' | t }}</button>
               </p>
               <div class="field">
-                <label class="l" for="email-code">The code from the email</label>
+                <label class="l" for="email-code">{{ 'The code from the email' | t }}</label>
                 <input
                   #codeBox
                   id="email-code"
                   class="field-in code"
                   inputmode="numeric"
                   autocomplete="one-time-code"
-                  placeholder="6 digits"
+                  [placeholder]="'6 digits' | t"
                   [value]="code()"
                   (input)="typed(codeBox.value)"
                   [attr.aria-invalid]="error() ? true : null"
                   aria-describedby="email-code-error"
                 />
               </div>
-              <p class="err" id="email-code-error" role="status">{{ error() }}</p>
-              <button class="btn p" [disabled]="busy()">Add this address</button>
+              <p class="err" id="email-code-error" role="status">{{ error() | tx }}</p>
+              <button class="btn p" [disabled]="busy()">{{ 'Add this address' | t }}</button>
               <p class="again">
                 @if (wait(); as left) {
-                  <span class="m">You can ask for a new code in {{ left }}.</span>
+                  <span class="m">{{ 'You can ask for a new code in {left}.' | t: { left: (left | tx) } }}</span>
                 } @else {
-                  <button class="lk" type="button" [disabled]="busy()" (click)="send(true)">Send a new code</button>
+                  <button class="lk" type="button" [disabled]="busy()" (click)="send(true)">{{ 'Send a new code' | t }}</button>
                 }
               </p>
             </form>
           } @else if (view() === 'kept' && me.email) {
             <div class="step">
-              <p>We email you a copy of our texts at <b class="address">{{ me.email }}</b>.</p>
+              <p><ui-t [text]="'We email you a copy of our texts at {0}.' | t"><ng-template><b class="address">{{ me.email }}</b></ng-template></ui-t></p>
               <div class="row">
-                <button class="btn" type="button" [disabled]="busy()" (click)="remove(me.email)">Remove</button>
-                <button class="lk" type="button" [disabled]="busy()" (click)="toAddress()">Use another address</button>
+                <button class="btn" type="button" [disabled]="busy()" (click)="remove(me.email)">{{ 'Remove' | t }}</button>
+                <button class="lk" type="button" [disabled]="busy()" (click)="toAddress()">{{ 'Use another address' | t }}</button>
               </div>
-              <p class="err" role="status">{{ error() }}</p>
-              <p class="m small">{{ me.emailNotice }}</p>
+              <p class="err" role="status">{{ error() | tx }}</p>
+              <p class="m small">{{ me.emailNotice | tx }}</p>
             </div>
           } @else {
             <form class="step" novalidate (submit)="$event.preventDefault(); send()">
-              <p>Add an email address if you like, to keep a copy of every text we send you.</p>
+              <p>{{ 'Add an email address if you like, to keep a copy of every text we send you.' | t }}</p>
               <div class="field">
-                <label class="l" for="email">Email address</label>
+                <label class="l" for="email">{{ 'Email address' | t }}</label>
                 <input
                   #addressBox
                   id="email"
                   class="field-in"
                   type="email"
                   autocomplete="email"
-                  placeholder="name@example.com"
+                  [placeholder]="'name@example.com' | t"
                   [value]="address()"
                   (input)="address.set(addressBox.value)"
                   [attr.aria-invalid]="error() ? true : null"
                   aria-describedby="email-error email-notice"
                 />
               </div>
-              <p class="err" id="email-error" role="status">{{ error() }}</p>
-              <button class="btn p" [disabled]="busy()">Send code</button>
+              <p class="err" id="email-error" role="status">{{ error() | tx }}</p>
+              <button class="btn p" [disabled]="busy()">{{ 'Send code' | t }}</button>
               @if (me.email) {
-                <button class="lk" type="button" (click)="cancel()">Keep {{ me.email }}</button>
+                <button class="lk" type="button" (click)="cancel()">{{ 'Keep {email}' | t: { email: me.email } }}</button>
               }
               <p class="m small" id="email-notice">{{ me.emailNotice }}</p>
             </form>
@@ -107,27 +109,27 @@ const SHOWN = 5;
         </section>
         @if (me.testInbox && mailFor()) {
           <aside class="panel inbox" aria-labelledby="mailbox-h" animate.enter="rise">
-            <h2 class="h" id="mailbox-h">Test mailbox</h2>
-            <p class="m small">This test shop does not send emails yet. It shows them here instead.</p>
+            <h2 class="h" id="mailbox-h">{{ 'Test mailbox' | t }}</h2>
+            <p class="m small">{{ 'This test shop does not send emails yet. It shows them here instead.' | t }}</p>
             @if (view() === 'code') {
               @if (mails()[0]; as mail) {
                 <p class="text">{{ mail.body }}</p>
                 @if (codeIn(mail); as found) {
-                  <button class="btn s" type="button" [disabled]="busy()" (click)="use(found)">Use this code</button>
+                  <button class="btn s" type="button" [disabled]="busy()" (click)="use(found)">{{ 'Use this code' | t }}</button>
                 }
               } @else {
-                <p class="m">No email yet.</p>
+                <p class="m">{{ 'No email yet.' | t }}</p>
               }
             } @else {
               @for (mail of mails(); track $index; let first = $first) {
                 <details [open]="first">
                   <summary>
-                    <b>{{ mail.subject }}</b><span class="m"><span class="unseen">,</span> {{ when(mail.at) }}</span>
+                    <b>{{ mail.subject }}</b><span class="m"><span class="unseen">,</span> {{ when(mail.at) | tx }}</span>
                   </summary>
                   <p class="text">{{ mail.body }}</p>
                 </details>
               } @empty {
-                <p class="m">No email yet.</p>
+                <p class="m">{{ 'No email yet.' | t }}</p>
               }
             }
           </aside>
@@ -226,6 +228,8 @@ const SHOWN = 5;
   `,
 })
 export class EmailBox {
+  private readonly words = injectWords();
+
   protected readonly account = inject(Account);
   private readonly messages = inject(Messages);
   private readonly injector = inject(Injector);
@@ -294,7 +298,7 @@ export class EmailBox {
       this.tick();
       this.code.set('');
       this.tried = '';
-      if (again) this.messages.say('A new code is on its way.');
+      if (again) this.messages.say(this.words.t('A new code is on its way.'));
       this.step.set('code');
       this.fresh.update((n) => n + 1);
       this.after(() => this.codeBox()?.nativeElement.focus());
@@ -324,7 +328,7 @@ export class EmailBox {
     this.error.set('');
     try {
       await this.account.keepEmail(this.sentTo(), this.code());
-      this.messages.say('Your email address is added. From now on we email you a copy of our texts.');
+      this.messages.say(this.words.t('Your email address is added. From now on we email you a copy of our texts.'));
       this.start();
       this.after(() => this.heading()?.nativeElement.focus());
     } catch (e) {
@@ -343,8 +347,8 @@ export class EmailBox {
       // another tab may have put a new address in its place meanwhile: that one stays
       this.messages.say(
         this.account.me()?.email
-          ? 'That address was not on your account any more.'
-          : 'The address is removed. No more emails go to it.',
+          ? this.words.t('That address was not on your account any more.')
+          : this.words.t('The address is removed. No more emails go to it.'),
       );
       this.start();
       this.after(() => this.heading()?.nativeElement.focus());
@@ -401,7 +405,7 @@ export class EmailBox {
   }
 
   private refuse(e: unknown, box?: ElementRef<HTMLInputElement>): void {
-    this.error.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+    this.error.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
     if (box) this.after(() => pick(box));
   }
 

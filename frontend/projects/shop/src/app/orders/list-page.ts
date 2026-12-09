@@ -1,12 +1,13 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Component, effect, inject, PLATFORM_ID, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Icon, type OrderPage, Photo, Rupees, type Shopper } from 'ui';
+import { Icon, type OrderPage, Photo, Rupees, type Shopper, Sentence } from 'ui';
 
 import { Account } from '../core/account';
 import { Refused } from '../core/api';
 import { Orders } from '../core/orders';
 import { arrives, placedOn, things } from './when';
+import { T, Tx, injectWords } from '../words/t';
 
 /** How many photos a card shows; the rest are a number. */
 const PHOTOS = 4;
@@ -17,38 +18,36 @@ const PHOTOS = 4;
  */
 @Component({
   selector: 'shop-orders',
-  imports: [RouterLink, Icon, Photo, Rupees],
+  imports: [RouterLink, Icon, Photo, Rupees, T, Sentence, Tx],
   template: `
     <div class="in page">
-      <h1 class="d" tabindex="-1">Your orders</h1>
+      <h1 class="d" tabindex="-1">{{ 'Your orders' | t }}</h1>
       @let list = orders();
       @if (!list) {
         @if (failed(); as f) {
           <div class="panel lone" animate.enter="rise">
-            <p class="err" role="status">{{ f }}</p>
-            <button class="btn" type="button" (click)="load()">Try again</button>
+            <p class="err" role="status">{{ f | tx }}</p>
+            <button class="btn" type="button" (click)="load()">{{ 'Try again' | t }}</button>
           </div>
         } @else {
-          <p class="m wait">One moment…</p>
+          <p class="m wait">{{ 'One moment…' | t }}</p>
         }
       } @else if (!list.length) {
         <div class="panel lone" animate.enter="rise">
           <span class="mark" aria-hidden="true"><ui-icon name="box" /></span>
-          <p class="h">No orders yet.</p>
-          <p class="m">What you order shows here, with the day it arrives.</p>
+          <p class="h">{{ 'No orders yet.' | t }}</p>
+          <p class="m">{{ 'What you order shows here, with the day it arrives.' | t }}</p>
           @if (!account.signedIn()) {
             <p class="m">
-              Ordered on another phone or computer, or long ago?
-              <a class="lk" routerLink="/account">Sign in</a> with the same number to see it here.
+              <ui-t [text]="'Ordered on another phone or computer, or long ago? {0} with the same number to see it here.' | t"><ng-template><a class="lk" routerLink="/account">{{ 'Sign in' | t }}</a></ng-template></ui-t>
             </p>
           }
-          <a class="btn p" routerLink="/">Go to the shop</a>
+          <a class="btn p" routerLink="/">{{ 'Go to the shop' | t }}</a>
         </div>
       } @else {
         @if (!account.signedIn()) {
           <p class="m hint" animate.enter="rise">
-            These are the orders placed on this browser. Each one stays here until 30 days after it was delivered or
-            cancelled. <a class="lk" routerLink="/account">Sign in</a> to see all of them, on every device.
+            <ui-t [text]="'These are the orders placed on this browser. Each one stays here until 30 days after it was delivered or cancelled. {0} to see all of them, on every device.' | t"><ng-template><a class="lk" routerLink="/account">{{ 'Sign in' | t }}</a></ng-template></ui-t>
           </p>
         }
         <ol class="cards">
@@ -57,12 +56,12 @@ const PHOTOS = 4;
               <div class="top">
                 <h2 class="h">
                   <a class="go" [routerLink]="['/orders', o.number]">
-                    Order <span class="number">{{ o.number }}</span>
+                    <ui-t [text]="'Order {0}' | t"><ng-template><span class="number">{{ o.number }}</span></ng-template></ui-t>
                   </a>
                 </h2>
                 <b class="money">{{ o.total.door | rupees }}</b>
               </div>
-              <p class="m small">Placed {{ placedOn(o.placedAt) }} · {{ things(o.lines) }}</p>
+              <p class="m small">{{ 'Placed {placedOn} · {things}' | t: { placedOn: placedOn(o.placedAt), things: (things(o.lines) | tx) } }}</p>
               <div class="pics" aria-hidden="true">
                 @for (l of o.lines.slice(0, PHOTOS); track $index) {
                   <span class="pic">
@@ -79,20 +78,20 @@ const PHOTOS = 4;
                 @switch (o.status) {
                   @case ('DELIVERED') {
                     <ui-icon name="tick" />
-                    <span>Delivered</span>
+                    <span>{{ 'Delivered' | t }}</span>
                   }
                   @case ('CANCELLED') {
-                    <span>Cancelled: nothing to pay</span>
+                    <span>{{ 'Cancelled: nothing to pay' | t }}</span>
                   }
                   @case ('RETURNING') {
-                    <span>Not delivered: nothing to pay</span>
+                    <span>{{ 'Not delivered: nothing to pay' | t }}</span>
                   }
                   @case ('BACK') {
-                    <span>Not delivered: nothing to pay</span>
+                    <span>{{ 'Not delivered: nothing to pay' | t }}</span>
                   }
                   @default {
                     <ui-icon name="van" />
-                    <span>{{ arrives(o.arrival.date) }} <b>{{ o.arrival.label }}</b></span>
+                    <span><ui-t [text]="arrives(o.arrival.date) === 'Arrives' ? ('Arrives {0}' | t) : ('Due {0}' | t)"><ng-template><b>{{ o.arrival.label | tx }}</b></ng-template></ui-t></span>
                   }
                 }
               </p>
@@ -234,6 +233,8 @@ const PHOTOS = 4;
   `,
 })
 export class OrdersScreen {
+  private readonly words = injectWords();
+
   protected readonly account = inject(Account);
   private readonly shop = inject(Orders);
 
@@ -270,7 +271,7 @@ export class OrdersScreen {
     } catch (e) {
       if (mine !== this.asked) return;
       // a list that was there stays; only a page with none says what went wrong
-      if (!this.orders()) this.failed.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+      if (!this.orders()) this.failed.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
     }
   }
 }

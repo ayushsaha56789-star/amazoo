@@ -22,12 +22,13 @@ import { why } from '../core/alerts';
 import { Wrong } from '../core/orders';
 import { Sharing } from '../core/sharing';
 import { pick } from '../core/typed';
+import { T, Tx, injectWords, w } from '../words/t';
 
 /** A guest who went to sign in comes back to the sheet when that was soon: a code works 10 minutes. */
 const SOON = 15 * 60_000;
 
 /** The server could not say whether the list is shared. */
-const UNSURE = 'We cannot say now whether your list is shared. Please try again.';
+const UNSURE = w('We cannot say now whether your list is shared. Please try again.');
 
 /** The name of a list on one line, as the server keeps it. */
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
@@ -39,29 +40,28 @@ const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
  */
 @Component({
   selector: 'shop-share',
-  imports: [Sheet, Icon],
+  imports: [Sheet, Icon, T, Tx],
   template: `
     @let me = account.me();
     @let state = sharing.sharing();
     @if (things() || state?.shared) {
-      <button #opener class="btn s" type="button" aria-haspopup="dialog" (click)="open()">Share this list</button>
+      <button #opener class="btn s" type="button" aria-haspopup="dialog" (click)="open()">{{ 'Share this list' | t }}</button>
     }
-    <ui-sheet name="Share your wishlist" (closed)="opened.set(false)">
+    <ui-sheet [name]="'Share your wishlist' | t" (closed)="opened.set(false)">
       @if (!me || (me.phone && !state)) {
         @if (!error()) {
-          <p class="m wait">One moment…</p>
+          <p class="m wait">{{ 'One moment…' | t }}</p>
         }
       } @else if (!me.phone) {
         <p>
-          A list is shared from an account. Sign in, and we make a link to your wishlist: whoever has it sees the things
-          on your list and their prices today, never your name or your number.
+          {{ 'A list is shared from an account. Sign in, and we make a link to your wishlist: whoever has it sees the things on your list and their prices today, never your name or your number.' | t }}
         </p>
-        <p class="m">To sign in, we text you a code. There is no password.</p>
+        <p class="m">{{ 'To sign in, we text you a code. There is no password.' | t }}</p>
       } @else {
         @if (state?.shared) {
-          <p class="said"><ui-icon name="tick" />Your wishlist is shared.</p>
+          <p class="said"><ui-icon name="tick" />{{ 'Your wishlist is shared.' | t }}</p>
           <div class="field">
-            <label class="l" for="share-link">The link</label>
+            <label class="l" for="share-link">{{ 'The link' | t }}</label>
             <input
               #link
               id="share-link"
@@ -73,17 +73,16 @@ const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
             />
           </div>
           <p class="m">
-            Whoever has the link sees the things on your list and their prices today, never your name or your number.
+            {{ 'Whoever has the link sees the things on your list and their prices today, never your name or your number.' | t }}
           </p>
         } @else {
           <p>
-            We make a link to your wishlist. Whoever has it sees the things on your list and their prices today, never
-            your name or your number.
+            {{ 'We make a link to your wishlist. Whoever has it sees the things on your list and their prices today, never your name or your number.' | t }}
           </p>
-          <p class="m">You can stop sharing at any time, and then the link shows nothing any more.</p>
+          <p class="m">{{ 'You can stop sharing at any time, and then the link shows nothing any more.' | t }}</p>
         }
         <div class="field">
-          <label class="l" for="share-title">A name for the list (if you like)</label>
+          <label class="l" for="share-title">{{ 'A name for the list (if you like)' | t }}</label>
           <input
             #box
             id="share-title"
@@ -96,28 +95,28 @@ const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
             [attr.aria-invalid]="wrong() ? true : null"
             aria-describedby="share-title-hint share-title-error"
           />
-          <p class="m hint" id="share-title-hint">Such as "Diwali gifts". Everybody with the link sees it.</p>
-          <p class="err" id="share-title-error" role="status">{{ wrong() }}</p>
+          <p class="m hint" id="share-title-hint">{{ 'Such as "Diwali gifts". Everybody with the link sees it.' | t }}</p>
+          <p class="err" id="share-title-error" role="status">{{ wrong() | tx }}</p>
         </div>
       }
       <div class="acts" foot>
         @if (me && !me.phone) {
-          <button class="btn p" type="button" (click)="signIn()">Sign in with your phone</button>
-          <button class="lk" type="button" (click)="close()">No, thank you</button>
+          <button class="btn p" type="button" (click)="signIn()">{{ 'Sign in with your phone' | t }}</button>
+          <button class="lk" type="button" (click)="close()">{{ 'No, thank you' | t }}</button>
         } @else if (state?.shared) {
-          <button class="btn p" type="button" (click)="copy()">Copy link</button>
+          <button class="btn p" type="button" (click)="copy()">{{ 'Copy link' | t }}</button>
           @if (canSend) {
-            <button class="btn" type="button" (click)="send()">Send in an app</button>
+            <button class="btn" type="button" (click)="send()">{{ 'Send in an app' | t }}</button>
           }
           @if (renamed()) {
-            <button class="btn" type="button" [disabled]="busy()" (click)="rename()">Save the name</button>
+            <button class="btn" type="button" [disabled]="busy()" (click)="rename()">{{ 'Save the name' | t }}</button>
           }
-          <button class="lk" type="button" [disabled]="busy()" (click)="stop()">Stop sharing</button>
+          <button class="lk" type="button" [disabled]="busy()" (click)="stop()">{{ 'Stop sharing' | t }}</button>
         } @else if (me && state) {
-          <button class="btn p" type="button" [disabled]="busy()" (click)="make()">Make a link</button>
-          <button class="lk" type="button" (click)="close()">No, thank you</button>
+          <button class="btn p" type="button" [disabled]="busy()" (click)="make()">{{ 'Make a link' | t }}</button>
+          <button class="lk" type="button" (click)="close()">{{ 'No, thank you' | t }}</button>
         }
-        <p class="err" role="status">{{ error() }}</p>
+        <p class="err" role="status">{{ error() | tx }}</p>
       </div>
     </ui-sheet>
   `,
@@ -165,6 +164,8 @@ const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
 })
 export class ShareList {
   /** How many things are on the list. An empty list that is not shared has nothing to share. */
+  private readonly words = injectWords();
+
   readonly things = input(0);
 
   protected readonly sharing = inject(Sharing);
@@ -271,21 +272,21 @@ export class ShareList {
     // the button went away with the change: the focus stays with the name
     this.box()?.nativeElement.focus();
     const title = this.sharing.sharing()?.title;
-    this.messages.say(title ? `The list is called "${title}" now.` : 'The list has no name now.');
+    this.messages.say(title ? this.words.t('The list is called "{title}" now.', { title }) : this.words.t('The list has no name now.'));
   }
 
   protected async copy(): Promise<void> {
     try {
       await navigator.clipboard.writeText(this.sharing.link());
-      this.messages.say('The link is copied. Paste it in a message to whoever you like.');
+      this.messages.say(this.words.t('The link is copied. Paste it in a message to whoever you like.'));
     } catch {
       pick(this.linkBox());
-      this.messages.say('Copying did not work here. The link is chosen: please copy it.');
+      this.messages.say(this.words.t('Copying did not work here. The link is chosen: please copy it.'));
     }
   }
 
   protected async send(): Promise<void> {
-    const title = this.sharing.sharing()?.title || 'My wishlist';
+    const title = this.sharing.sharing()?.title || this.words.t('My wishlist');
     try {
       await navigator.share({ title, url: this.sharing.link() });
     } catch {
@@ -307,7 +308,7 @@ export class ShareList {
         },
         { injector: this.injector },
       );
-      this.messages.say('Stopped. The link shows nothing any more.');
+      this.messages.say(this.words.t('Stopped. The link shows nothing any more.'));
     } catch (e) {
       this.error.set(why(e));
     } finally {

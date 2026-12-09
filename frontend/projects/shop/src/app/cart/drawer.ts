@@ -5,13 +5,14 @@ import { Sheet } from 'ui';
 import { Cart } from '../core/cart';
 import { Lines } from './lines';
 import { Total } from './total';
+import { T } from '../words/t';
 
 /** The cart over the page, from the side or on a phone from the bottom, so shopping goes on where it was. */
 @Component({
   selector: 'shop-cart-drawer',
-  imports: [Sheet, Lines, Total],
+  imports: [Sheet, Lines, Total, T],
   template: `
-    <ui-sheet #sheet name="Cart" (closed)="cart.open.set(false)">
+    <ui-sheet #sheet [name]="'Cart' | t" (closed)="cart.open.set(false)">
       @if (sheet.used()) {
         <shop-cart-lines />
       }

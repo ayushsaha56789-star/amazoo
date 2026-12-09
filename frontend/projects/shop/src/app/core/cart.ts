@@ -4,6 +4,7 @@ import { type CartLine, type CartPage, Messages, type WishRow } from 'ui';
 import { Refused } from './api';
 import { Lists, newKey } from './lists';
 import { Pin } from './pin';
+import { injectWords } from '../words/t';
 
 /** A thing whose size is being chosen: after "+" on the wall, or after "Choose size" in the wishlist. */
 export interface Choosing {
@@ -20,6 +21,8 @@ export interface Choosing {
  */
 @Service()
 export class Cart {
+  private readonly words = injectWords();
+
   private readonly lists = inject(Lists);
   private readonly pin = inject(Pin);
   private readonly messages = inject(Messages);
@@ -89,14 +92,14 @@ export class Cart {
   /** Puts one in, and says so with a way to the cart. */
   add(variant: number): void {
     this.set(variant, this.quantity(variant) + 1);
-    this.messages.say('Added to your cart.', { label: 'View cart', run: () => this.open.set(true) });
+    this.messages.say(this.words.t('Added to your cart.'), { label: this.words.t('View cart'), run: () => this.open.set(true) });
   }
 
   /** Takes a thing out, and says so with a way to put it back as it was. */
   remove(variant: number, name: string): void {
     const had = this.quantity(variant);
     this.set(variant, 0);
-    this.messages.say(`${name} was taken out.`, { label: 'Undo', run: () => this.set(variant, had) });
+    this.messages.say(this.words.t('{name} was taken out.', { name }), { label: this.words.t('Undo'), run: () => this.set(variant, had) });
   }
 
   /**
@@ -117,7 +120,7 @@ export class Cart {
       await this.lists.now(method, '/api/shop/cart/coupon', body);
       return '';
     } catch (e) {
-      return e instanceof Refused ? e.message : 'We cannot reach the shop. Please try again.';
+      return e instanceof Refused ? e.message : this.words.t('We cannot reach the shop. Please try again.');
     }
   }
 

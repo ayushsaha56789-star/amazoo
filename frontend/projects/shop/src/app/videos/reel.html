@@ -15,7 +15,7 @@
     class="ib"
     type="button"
     [hidden]="server"
-    [attr.aria-label]="(stopped() ? 'Play the video of ' : 'Stop the video of ') + c.name"
+    [attr.aria-label]="(stopped() ? ('Play the video of ' | t) : ('Stop the video of ' | t)) + c.name"
   >
     <ui-icon [name]="stopped() ? 'start' : 'pause'" />
   </button>
@@ -23,11 +23,9 @@
 <div class="side">
   <div class="who">
     <h2 class="h">{{ c.name }}</h2>
-    <p class="price">{{ c.price.door | rupees }} <span class="m">at your door</span></p>
+    <p class="price">{{ c.price.door | rupees }} <span class="m">{{ 'at your door' | t }}</span></p>
     <p class="m when">
-      by {{ c.arrival.day
-      }}@if (!isZero(c.price.delivery)) {<!---->, with {{ c.price.delivery | rupees }} delivery}@if (c.soldOut) {<!---->.
-      Sold out now}
+      {{ 'by {day}' | t: { day: c.arrival.day } }}@if (!isZero(c.price.delivery)) {<!---->{{ ', with {delivery} delivery' | t: { delivery: (c.price.delivery | rupees) } }}}@if (c.soldOut) {<!---->{{ '. Sold out now' | t }}}
     </p>
   </div>
   <p class="cap">{{ reel().clip.caption }}</p>
@@ -36,6 +34,6 @@
     [routerLink]="['/p', c.slug]"
     (pointerenter)="shop.prepareProduct(c.slug)"
     (pointerdown)="shop.prepareProduct(c.slug)"
-    >See the product<span class="unseen">: {{ c.name }}</span></a
+    ><ui-t [text]="'See the product{0}' | t"><ng-template><span class="unseen">: {{ c.name }}</span></ng-template></ui-t></a
   >
 </div>

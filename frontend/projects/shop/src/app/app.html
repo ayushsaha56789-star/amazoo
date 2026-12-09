@@ -1,15 +1,15 @@
-<button class="skip btn p" type="button" (click)="main.focus()">Skip to the page</button>
+<button class="skip btn p" type="button" (click)="main.focus()">{{ 'Skip to the page' | t }}</button>
 <header>
   <div class="in">
     <a class="logo" routerLink="/"><span class="mark" aria-hidden="true"><ui-icon name="cart" /></span>{{ name() }}</a>
-    <a class="ib find" href="/" aria-label="Search" [class.off]="!pages.boxGone()" (click)="toBox($event)">
+    <a class="ib find" href="/" [attr.aria-label]="'Search' | t" [class.off]="!pages.boxGone()" (click)="toBox($event)">
       <ui-icon name="search" />
     </a>
-    <nav aria-label="Main">
+    <nav [attr.aria-label]="'Main' | t">
       @for (p of places(); track p.to) {
         @if (p.to === '/cart') {
           <a href="/cart" [attr.aria-current]="onCart() ? 'page' : null" [attr.aria-label]="cartName()" (click)="toCart($event)">
-            <ui-icon name="cart" />Cart
+            <ui-icon name="cart" />{{ 'Cart' | t }}
             @if (cart.count(); as n) {
               @for (shown of [n]; track shown) {
                 <span class="n" aria-hidden="true" animate.enter="bump">{{ shown }}</span>
@@ -22,7 +22,7 @@
             [attr.aria-current]="place() === '/wishlist' ? 'page' : null"
             [attr.aria-label]="wishlistName()"
           >
-            <ui-icon name="heart" />Wishlist
+            <ui-icon name="heart" />{{ 'Wishlist' | t }}
             @if (wishlist.count(); as n) {
               @for (shown of [n]; track shown) {
                 <span class="n" aria-hidden="true" animate.enter="bump">{{ shown }}</span>
@@ -37,7 +37,7 @@
       }
     </nav>
     <a class="me" routerLink="/account" [attr.aria-current]="onAccount() ? 'page' : null">
-      <ui-icon name="person" />{{ account.signedIn() ? 'Account' : 'Sign in' }}
+      <ui-icon name="person" />{{ account.signedIn() ? ('Account' | t) : ('Sign in' | t) }}
     </a>
     <!-- the light and dark switch comes once the first page is there; index.html already put back the kept colours -->
     @defer (on idle) {
@@ -56,12 +56,20 @@
 @if (!full()) {
   <footer>
     <div class="in">
-      <a class="lk" routerLink="/help">Help and contact</a>
-      <a class="lk" routerLink="/returns">Delivery and returns</a>
-      <a class="lk" routerLink="/terms">Terms of use</a>
-      <a class="lk" routerLink="/privacy">Privacy</a>
-      <a class="lk" routerLink="/app">Get the app</a>
-      <p>Test shop. Products, prices and stock are samples, and nothing is sold yet.</p>
+      <a class="lk" routerLink="/help">{{ 'Help and contact' | t }}</a>
+      <a class="lk" routerLink="/returns">{{ 'Delivery and returns' | t }}</a>
+      <a class="lk" routerLink="/terms">{{ 'Terms of use' | t }}</a>
+      <a class="lk" routerLink="/privacy">{{ 'Privacy' | t }}</a>
+      <a class="lk" routerLink="/app">{{ 'Get the app' | t }}</a>
+      <!-- each language in its own words, so that a person finds theirs whatever the page speaks now -->
+      <span class="langs" role="group" [attr.aria-label]="'Language' | t">
+        @for (l of languages; track l.code) {
+          <button type="button" class="lk" [lang]="l.code" [attr.aria-pressed]="words.language() === l.code" (click)="choose(l.code)">
+            {{ l.name }}
+          </button>
+        }
+      </span>
+      <p>{{ 'Test shop. Products, prices and stock are samples, and nothing is sold yet.' | t }}</p>
     </div>
   </footer>
 }

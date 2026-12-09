@@ -1,9 +1,10 @@
 import type { ParamMap, Params } from '@angular/router';
 import type { Chip, Option } from 'ui';
+import { w } from '../words/t';
 
 export const LONGEST = 120;
 
-export const SORTS = { match: 'Best match', price: 'Lowest price', fast: 'Fastest delivery', origin: 'Country of origin' };
+export const SORTS = { match: w('Best match'), price: w('Lowest price'), fast: w('Fastest delivery'), origin: w('Country of origin') };
 export type Sort = keyof typeof SORTS;
 
 /** What a person asked for. All of it stands in the address of the page, so it can be shared and "Back" works. */

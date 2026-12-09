@@ -4,6 +4,7 @@ import { type CartLine, Messages, type WishRow } from 'ui';
 
 import { canHave, Cart } from './cart';
 import { type Change, Lists, newKey, wishId } from './lists';
+import { injectWords } from '../words/t';
 
 /** What a heart saves: a product in one colour, with its size when one is chosen. */
 export interface Saving {
@@ -21,6 +22,8 @@ export const rowId = (row: { slug: string; colour: string }): string => wishId(r
  */
 @Service()
 export class Wishlist {
+  private readonly words = injectWords();
+
   private readonly lists = inject(Lists);
   private readonly cart = inject(Cart);
   private readonly messages = inject(Messages);
@@ -84,10 +87,10 @@ export class Wishlist {
     if (this.saved(thing.slug, thing.colour)) {
       this.set(thing, false);
       // the server keeps the size, the day and the price of saving for a while, and gives them back
-      this.messages.say('Removed from your wishlist.', { label: 'Undo', run: () => this.set({ ...thing, size: '' }, true) });
+      this.messages.say(this.words.t('Removed from your wishlist.'), { label: this.words.t('Undo'), run: () => this.set({ ...thing, size: '' }, true) });
     } else {
       this.set(thing, true);
-      this.messages.say('Saved to your wishlist.', { label: 'View', run: () => this.router.navigateByUrl('/wishlist') });
+      this.messages.say(this.words.t('Saved to your wishlist.'), { label: this.words.t('View'), run: () => this.router.navigateByUrl('/wishlist') });
     }
   }
 
@@ -106,7 +109,7 @@ export class Wishlist {
   /** "Move to cart": one of the kind leaves the wishlist and goes into the cart, in one step, and Undo moves it back. */
   move(row: WishRow, variant: number, size: string): void {
     this.lists.add(this.moving(row, variant, size, 1));
-    this.messages.say('Moved to your cart.', { label: 'Undo', run: () => this.back(row, variant, 1) });
+    this.messages.say(this.words.t('Moved to your cart.'), { label: this.words.t('Undo'), run: () => this.back(row, variant, 1) });
   }
 
   /** "Move all to cart": every thing whose kind is known goes in one step, and one Undo moves them all back. */
@@ -114,8 +117,12 @@ export class Wishlist {
     const moved = rows.flatMap((row) => (row.variant ? [{ row, variant: row.variant }] : []));
     if (!moved.length) return;
     for (const { row, variant } of moved) this.lists.add(this.moving(row, variant, row.size, 1));
-    this.messages.say(`Moved ${things(moved.length)} to your cart.`, {
-      label: 'Undo',
+    const said =
+      moved.length === 1
+        ? this.words.t('Moved 1 thing to your cart.')
+        : this.words.t('Moved {n} things to your cart.', { n: moved.length });
+    this.messages.say(said, {
+      label: this.words.t('Undo'),
       run: () => moved.forEach(({ row, variant }) => this.back(row, variant, 1)),
     });
   }
@@ -159,8 +166,4 @@ export class Wishlist {
       sets: false,
     });
   }
-}
-
-function things(n: number): string {
-  return n === 1 ? '1 thing' : `${n} things`;
 }

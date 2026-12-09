@@ -15,6 +15,7 @@ import { sharedList } from './core/sharing';
 import { type Feed, type Goods, Shop } from './core/shop';
 import { Home } from './home/home';
 import { asked, searching } from './search/asked';
+import { injectWords, type Key, w } from './words/t';
 
 /** The front page and the departments are one page: the goods move to their new places in place of a new page. */
 export function goods(segments: UrlSegment[]): UrlMatchResult | null {
@@ -80,8 +81,9 @@ const list: ResolveFn<SharedList | null> = (route) =>
 /** "Diwali gifts - Amazoo": the name its owner gave the list. */
 const listTitle: ResolveFn<string> = (route) => {
   const name = inject(Shop).info()?.name ?? 'Shop';
+  const words = injectWords();
   return orNothing(inject(Api).get<SharedList>(sharedList(route.params['token']))).then(
-    (l) => `${l ? l.title || 'A wishlist' : 'Not shared any more'} - ${name}`,
+    (l) => `${l ? l.title || words.t('A wishlist') : words.t('Not shared any more')} - ${name}`,
   );
 };
 
@@ -93,22 +95,25 @@ function orNothing<T>(answer: Promise<T>): Promise<T | null> {
   });
 }
 
+/** "Your orders - Amazoo", in the language the shop speaks. */
 const titled =
-  (title: string): ResolveFn<string> =>
+  (title: Key): ResolveFn<string> =>
   () =>
-    `${title} - ${inject(Shop).info()?.name ?? 'Shop'}`;
+    `${injectWords().t(title)} - ${inject(Shop).info()?.name ?? 'Shop'}`;
 
 /** The page itself keeps it right when the person signs in or out on it. */
-const accountTitle: ResolveFn<string> = () =>
-  `${inject(Account).signedIn() ? 'Your account' : 'Sign in'} - ${inject(Shop).info()?.name ?? 'Shop'}`;
+const accountTitle: ResolveFn<string> = () => {
+  const words = injectWords();
+  return `${inject(Account).signedIn() ? words.t('Your account') : words.t('Sign in')} - ${inject(Shop).info()?.name ?? 'Shop'}`;
+};
 
 /** "Order 123-456-789 - Amazoo": the number is in the address. */
 const orderTitle: ResolveFn<string> = (route) =>
-  `Order ${route.params['number']} - ${inject(Shop).info()?.name ?? 'Shop'}`;
+  `${injectWords().t('Order {number}', { number: route.params['number'] })} - ${inject(Shop).info()?.name ?? 'Shop'}`;
 
 /** "Complaint C-123456 - Amazoo": the number is in the address. */
 const complaintTitle: ResolveFn<string> = (route) =>
-  `Complaint ${route.params['number']} - ${inject(Shop).info()?.name ?? 'Shop'}`;
+  `${injectWords().t('Complaint {number}', { number: route.params['number'] })} - ${inject(Shop).info()?.name ?? 'Shop'}`;
 
 export const routes: Routes = [
   {
@@ -128,12 +133,12 @@ export const routes: Routes = [
     matcher: videos,
     loadComponent: () => import('./videos/videos').then((m) => m.Videos),
     resolve: { feed },
-    title: titled('Videos'),
+    title: titled(w('Videos')),
   },
   {
     path: 'wishlist',
     loadComponent: () => import('./wishlist/page').then((m) => m.WishlistScreen),
-    title: titled('Wishlist'),
+    title: titled(w('Wishlist')),
   },
   {
     path: 'list/:token',
@@ -144,7 +149,7 @@ export const routes: Routes = [
   {
     path: 'orders',
     loadComponent: () => import('./orders/list-page').then((m) => m.OrdersScreen),
-    title: titled('Your orders'),
+    title: titled(w('Your orders')),
   },
   {
     path: 'orders/:number',
@@ -154,12 +159,12 @@ export const routes: Routes = [
   {
     path: 'complaints',
     loadComponent: () => import('./complaints/list-page').then((m) => m.ComplaintsScreen),
-    title: titled('Your complaints'),
+    title: titled(w('Your complaints')),
   },
   {
     path: 'complaints/new',
     loadComponent: () => import('./complaints/new-page').then((m) => m.NewComplaintScreen),
-    title: titled('Make a complaint'),
+    title: titled(w('Make a complaint')),
   },
   {
     path: 'complaints/:number',
@@ -169,18 +174,18 @@ export const routes: Routes = [
   {
     path: 'reviews',
     loadComponent: () => import('./reviews/list-page').then((m) => m.MyReviewsScreen),
-    title: titled('Your reviews'),
+    title: titled(w('Your reviews')),
   },
   {
     path: 'review/:slug',
     loadComponent: () => import('./reviews/write-page').then((m) => m.WriteReviewScreen),
-    title: titled('Write a review'),
+    title: titled(w('Write a review')),
   },
-  { path: 'cart', loadComponent: () => import('./cart/page').then((m) => m.CartScreen), title: titled('Cart') },
+  { path: 'cart', loadComponent: () => import('./cart/page').then((m) => m.CartScreen), title: titled(w('Cart')) },
   {
     path: 'checkout',
     loadComponent: () => import('./checkout/page').then((m) => m.CheckoutScreen),
-    title: titled('Checkout'),
+    title: titled(w('Checkout')),
   },
   {
     path: 'account',
@@ -190,44 +195,44 @@ export const routes: Routes = [
   {
     path: 'account/delete',
     loadComponent: () => import('./account/delete').then((m) => m.DeleteScreen),
-    title: titled('Delete your account'),
+    title: titled(w('Delete your account')),
   },
   {
     path: 'help',
     loadComponent: () => import('./pages/help').then((m) => m.HelpScreen),
     resolve: { help },
-    title: titled('Help and contact'),
+    title: titled(w('Help and contact')),
   },
   {
     path: 'returns',
     loadComponent: () => import('./pages/returns').then((m) => m.ReturnsScreen),
-    title: titled('Delivery and returns'),
+    title: titled(w('Delivery and returns')),
   },
   {
     path: 'terms',
     loadComponent: () => import('./pages/terms').then((m) => m.TermsScreen),
     resolve: { help },
-    title: titled('Terms of use'),
+    title: titled(w('Terms of use')),
   },
   {
     path: 'privacy',
     loadComponent: () => import('./pages/privacy').then((m) => m.PrivacyScreen),
     resolve: { help },
-    title: titled('Privacy'),
+    title: titled(w('Privacy')),
   },
   {
     path: 'app',
     loadComponent: () => import('./pages/app').then((m) => m.GetTheApp),
-    title: titled('Get the app'),
+    title: titled(w('Get the app')),
   },
   {
     path: 'trouble',
     loadComponent: () => import('./pages/trouble').then((m) => m.Trouble),
-    title: titled('Please try again'),
+    title: titled(w('Please try again')),
   },
   {
     path: '**',
     loadComponent: () => import('./pages/missing').then((m) => m.Missing),
-    title: titled('Not found'),
+    title: titled(w('Not found')),
   },
 ];

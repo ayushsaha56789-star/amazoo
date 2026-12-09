@@ -1,11 +1,12 @@
 import { Component, computed, DestroyRef, inject, input, RESPONSE_INIT } from '@angular/core';
 import { Meta } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
-import { Photo, Rupees, type SharedList, type SharedThing } from 'ui';
+import { Photo, Rupees, type SharedList, type SharedThing, Sentence } from 'ui';
 
 import { Cart } from '../core/cart';
 import { Sharing } from '../core/sharing';
 import { rowId } from '../core/wishlist';
+import { T, Tx, injectWords } from '../words/t';
 
 /** What a row offers: into the cart as it is, a size to choose first, the cart it is in already, or nothing. */
 type Action = 'add' | 'size' | 'cart' | null;
@@ -13,12 +14,12 @@ type Action = 'add' | 'size' | 'cart' | null;
 /** A link that shows nothing: it was stopped, or it has a mistake in it. */
 @Component({
   selector: 'shop-list-gone',
-  imports: [RouterLink],
+  imports: [RouterLink, T],
   template: `
     <div class="in plain">
-      <h1 class="d" tabindex="-1">This list is not shared any more</h1>
-      <p class="m">Whoever shared it may have stopped sharing it, or the link may have a mistake in it.</p>
-      <a class="btn p" routerLink="/">Go to the shop</a>
+      <h1 class="d" tabindex="-1">{{ 'This list is not shared any more' | t }}</h1>
+      <p class="m">{{ 'Whoever shared it may have stopped sharing it, or the link may have a mistake in it.' | t }}</p>
+      <a class="btn p" routerLink="/">{{ 'Go to the shop' | t }}</a>
     </div>
   `,
   styleUrl: '../pages/plain.css',
@@ -37,23 +38,22 @@ export class ListGone {
  */
 @Component({
   selector: 'shop-shared-list',
-  imports: [RouterLink, Photo, Rupees, ListGone],
+  imports: [RouterLink, Photo, Rupees, ListGone, T, Tx, Sentence],
   template: `
     @if (list(); as l) {
       <div class="in">
-        <h1 class="d" tabindex="-1">{{ l.title || 'A wishlist' }}</h1>
+        <h1 class="d" tabindex="-1">{{ l.title || ('A wishlist' | t) }}</h1>
         @if (mine()) {
           <p class="m about">
-            This is your list as others see it, without your name or your number.
-            <a class="lk" routerLink="/wishlist">Go to your wishlist</a>
+            <ui-t [text]="'This is your list as others see it, without your name or your number. {0}' | t"><ng-template><a class="lk" routerLink="/wishlist">{{ 'Go to your wishlist' | t }}</a></ng-template></ui-t>
           </p>
         } @else {
-          <p class="m about">Somebody shared this list with you. The prices are today's.</p>
+          <p class="m about">{{ 'Somebody shared this list with you. The prices are today\\'s.' | t }}</p>
         }
         @if (!l.rows.length) {
           <div class="none">
-            <p class="h">There is nothing on this list right now.</p>
-            <a class="btn p" routerLink="/">Go to the shop</a>
+            <p class="h">{{ 'There is nothing on this list right now.' | t }}</p>
+            <a class="btn p" routerLink="/">{{ 'Go to the shop' | t }}</a>
           </div>
         } @else {
           <ul>
@@ -74,29 +74,29 @@ export class ListGone {
                 <div class="what">
                   <a class="nm" [routerLink]="['/p', row.slug]" [queryParams]="kind(row)">
                     <span class="t">{{ row.name }}<span class="unseen">,</span></span>
-                    <span class="m">{{ row.colour }}@if (row.size) {<!---->, size {{ row.size }}}</span>
+                    <span class="m">{{ row.colour }}@if (row.size) {<!---->{{ ', size {size}' | t: { size: row.size } }}}</span>
                   </a>
-                  <b class="pr">{{ row.variant ? '' : 'from ' }}{{ row.price | rupees }}</b>
+                  <b class="pr">{{ row.variant ? (row.price | rupees) : ('from {price}' | t: { price: (row.price | rupees) }) }}</b>
                   @if (note(row); as n) {
-                    <span class="note">{{ n }}</span>
+                    <span class="note">{{ n | tx }}</span>
                   }
                   @if (action === 'cart') {
-                    <span class="note">In your cart.</span>
+                    <span class="note">{{ 'In your cart.' | t }}</span>
                   }
                 </div>
                 <div class="end">
                   @switch (action) {
                     @case ('add') {
-                      <button class="btn s" type="button" (click)="add(row)">Add to cart</button>
+                      <button class="btn s" type="button" (click)="add(row)">{{ 'Add to cart' | t }}</button>
                     }
                     @case ('size') {
                       <button class="btn s" type="button" aria-haspopup="dialog" (click)="chooseSize(row)">
-                        {{ row.size ? 'Choose another size' : 'Choose size' }}
+                        {{ row.size ? ('Choose another size' | t) : ('Choose size' | t) }}
                       </button>
                     }
                     @case ('cart') {
                       <button class="btn s" type="button" aria-haspopup="dialog" (click)="cart.open.set(true)">
-                        View cart
+                        {{ 'View cart' | t }}
                       </button>
                     }
                   }
@@ -203,6 +203,8 @@ export class ListGone {
 })
 export class SharedListScreen {
   /** The list, from the server: null for a link that shows nothing. */
+  private readonly words = injectWords();
+
   readonly list = input.required<SharedList | null>();
 
   /** The end of the link, from the address. */
@@ -228,8 +230,8 @@ export class SharedListScreen {
 
   /** How it can be had today. */
   protected note(row: SharedThing): string | null {
-    if (row.stand === 'SOLD_OUT') return row.size ? `Size ${row.size} is sold out.` : 'Sold out.';
-    return row.left ? `Only ${row.left} left.` : null;
+    if (row.stand === 'SOLD_OUT') return row.size ? this.words.t('Size {size} is sold out.', { size: row.size }) : this.words.t('Sold out.');
+    return row.left ? this.words.t('Only {left} left.', { left: row.left }) : null;
   }
 
   protected act(row: SharedThing): Action {

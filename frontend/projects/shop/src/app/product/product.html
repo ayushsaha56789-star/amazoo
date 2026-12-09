@@ -1,6 +1,6 @@
 @if (page(); as p) {
   <div class="in">
-    <a class="back" href="/" (click)="back($event)"><ui-icon name="back" />Back to the shop</a>
+    <a class="back" href="/" (click)="back($event)"><ui-icon name="back" />{{ 'Back to the shop' | t }}</a>
     <div class="prod" [class.two]="p.videos.length > 0">
       <div class="pic" [class.two]="p.videos.length > 0">
         @if (chosen(); as c) {
@@ -14,14 +14,14 @@
         <h1 class="d" tabindex="-1">{{ p.name }}</h1>
         @if (shown(); as c) {
           <div>
-            <p class="price">{{ c.price.door | rupees }} <span class="m">at your door</span></p>
+            <p class="price">{{ c.price.door | rupees }} <span class="m">{{ 'at your door' | t }}</span></p>
             <p class="m">
               @if (free()) {
-                Tax and delivery included.
+                {{ 'Tax and delivery included.' | t }}
               } @else {
-                {{ c.price.items | rupees }} + {{ c.price.delivery | rupees }} delivery, tax included.
+                {{ '{items} + {delivery} delivery, tax included.' | t: { items: (c.price.items | rupees), delivery: (c.price.delivery | rupees) } }}
                 @if (shop.info(); as s) {
-                  Delivery is free from {{ s.freeFrom | rupees }}.
+                  {{ 'Delivery is free from {freeFrom}.' | t: { freeFrom: (s.freeFrom | rupees) } }}
                 }
               }
             </p>
@@ -29,15 +29,21 @@
         }
         <div>
           <p class="l">
-            Colour: {{ chosen()?.name }}{{ chosen()?.soldOut ? ', sold out' : left() ? ', only ' + left() + ' left' : '' }}
+            {{
+              chosen()?.soldOut
+                ? ('Colour: {name}, sold out' | t: { name: chosen()?.name })
+                : left()
+                  ? ('Colour: {name}, only {left} left' | t: { name: chosen()?.name, left: left() })
+                  : ('Colour: {name}' | t: { name: chosen()?.name })
+            }}
           </p>
-          <div class="sw" role="group" aria-label="Colour">
+          <div class="sw" role="group" [attr.aria-label]="'Colour' | t">
             @for (c of p.colours; track c.name) {
               <button
                 type="button"
                 [class.no]="c.soldOut"
                 [attr.aria-pressed]="c.name === chosen()?.name"
-                [attr.aria-label]="c.soldOut ? c.name + ', sold out' : null"
+                [attr.aria-label]="c.soldOut ? ('{name}, sold out' | t: { name: c.name }) : null"
                 (click)="choose(c)"
               >
                 <i [style.--c]="c.hex"></i>{{ c.name }}
@@ -47,14 +53,14 @@
         </div>
         @if (p.sizes.length) {
           <div>
-            <p class="l">Size</p>
-            <div #sizeGroup class="sz" role="group" aria-label="Size">
+            <p class="l">{{ 'Size' | t }}</p>
+            <div #sizeGroup class="sz" role="group" [attr.aria-label]="'Size' | t">
               @for (s of p.sizes; track s) {
                 <button
                   type="button"
                   [class.no]="gone()[s]"
                   [attr.aria-pressed]="s === picked()"
-                  [attr.aria-label]="gone()[s] ? s + ', sold out' : null"
+                  [attr.aria-label]="gone()[s] ? ('{name}, sold out' | t: { name: s }) : null"
                   (click)="pick(s)"
                 >
                   {{ s }}
@@ -65,10 +71,10 @@
         }
         <div class="act">
           @if (missing(); as m) {
-            <p class="out gone">{{ m.size ? 'Size ' + m.size + ' is sold out.' : 'Sold out.' }}</p>
+            <p class="out gone">{{ m.size ? ('Size {size} is sold out.' | t: { size: m.size }) : ('Sold out.' | t) }}</p>
             <shop-tell-me class="buy" [main]="true" [variant]="m.id" [name]="named(p.name, m.colour, m.size)" />
           } @else if (soldOut()) {
-            <p class="out">Sold out in this colour. Choose your size to be told when it is back.</p>
+            <p class="out">{{ 'Sold out in this colour. Choose your size to be told when it is back.' | t }}</p>
           } @else {
             <shop-counter
               class="buy"
@@ -91,15 +97,19 @@
               <li>{{ f }}</li>
             }
             @if (p.returnDays) {
-              <li>Can be sent back within {{ p.returnDays }} {{ p.returnDays === 1 ? 'day' : 'days' }} of delivery.</li>
+              <li>{{
+                  p.returnDays === 1
+                    ? ('Can be sent back within 1 day of delivery.' | t)
+                    : ('Can be sent back within {days} days of delivery.' | t: { days: p.returnDays })
+                }}</li>
             } @else {
-              <li>Cannot be sent back, unless it arrives damaged, wrong, or different from its photos.</li>
+              <li>{{ 'Cannot be sent back, unless it arrives damaged, wrong, or different from its photos.' | t }}</li>
             }
           </ul>
         </div>
         @if (shown(); as c) {
           <div class="panel">
-            <h2 class="l">Price in the last 30 days (without delivery)</h2>
+            <h2 class="l">{{ 'Price in the last 30 days (without delivery)' | t }}</h2>
             <shop-chart [history]="c.history" [today]="today" />
             <shop-price-watch
               [variant]="p.sizes.length && !picked() ? null : c.id"
@@ -109,24 +119,24 @@
             />
           </div>
           <div class="panel">
-            <h2 class="l">On the label</h2>
+            <h2 class="l">{{ 'On the label' | t }}</h2>
             <dl class="label">
               @for (line of p.label; track line.name) {
                 <div>
-                  <dt>{{ line.name }}</dt>
+                  <dt>{{ line.name | tx }}</dt>
                   <dd>{{ line.value }}</dd>
                 </div>
               }
               @if (c.mrp; as mrp) {
                 <div>
-                  <dt>Maximum retail price</dt>
-                  <dd>{{ mrp | rupees }}, all taxes included</dd>
+                  <dt>{{ 'Maximum retail price' | t }}</dt>
+                  <dd>{{ '{mrp}, all taxes included' | t: { mrp: (mrp | rupees) } }}</dd>
                 </div>
               }
               @if (c.unitPrice; as unit) {
                 <div>
-                  <dt>Price of one unit</dt>
-                  <dd>{{ unit }}</dd>
+                  <dt>{{ 'Price of one unit' | t }}</dt>
+                  <dd>{{ unit | tx }}</dd>
                 </div>
               }
             </dl>

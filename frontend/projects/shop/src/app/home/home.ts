@@ -12,7 +12,7 @@ import {
   signal,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { calm, type Chip, Icon, Messages, type Option, type Reel } from 'ui';
+import { calm, type Chip, Icon, Messages, type Option, type Reel, Sentence } from 'ui';
 
 import type { How } from '../core/pages';
 import { takes } from '../core/press';
@@ -24,28 +24,32 @@ import { Filters } from '../search/filters';
 import { Wall } from '../wall/wall';
 import { Deals } from './deals';
 import { Strip } from './strip';
+import { T, Tx, injectWords, w } from '../words/t';
 
 /** Who looks at an answer this long has finished the sentence. */
 const LOOKED = 3000;
 
 const ORDER: Record<Sort, string> = {
-  match: 'best match first',
-  price: 'lowest price first',
-  fast: 'fastest delivery first',
-  origin: 'by country of origin',
+  match: w('best match first'),
+  price: w('lowest price first'),
+  fast: w('fastest delivery first'),
+  origin: w('by country of origin'),
 };
 
-const list = new Intl.ListFormat('en-IN');
+/** "a, b and c", in the language spoken. */
+const LISTS = { en: new Intl.ListFormat('en-IN'), hi: new Intl.ListFormat('hi-IN') };
 const quoted = (words: string) => `“${words}”`;
 
 /** The front page, the departments and the search. */
 @Component({
   selector: 'shop-home',
-  imports: [RouterLink, Icon, Box, Filters, Wall, Strip, Missing, Deals],
+  imports: [RouterLink, Icon, Box, Filters, Wall, Strip, Missing, Deals, T, Sentence, Tx],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })
 export class Home {
+  private readonly words = injectWords();
+
   readonly wall = input.required<Goods | null>();
   readonly asked = input.required<Asked>();
   readonly department = input<string>();
@@ -96,22 +100,32 @@ export class Home {
   protected readonly notes = computed(() => {
     const { repairs = [], leftOut = [], total = 0, near = false } = this.goods() ?? {};
     const notes: string[] = [];
+    const list = LISTS[this.words.language()];
     if (repairs.length) {
-      notes.push(`We read ${list.format(repairs.map((r) => `${quoted(r.typed)} as ${quoted(r.used)}`))}.`);
+      const read = repairs.map((r) => this.words.t('{typed} as {used}', { typed: quoted(r.typed), used: quoted(r.used) }));
+      notes.push(this.words.t('We read {read}.', { read: list.format(read) }));
     }
     if (leftOut.length) {
-      const end = total ? (leftOut.length > 1 ? ', so they were left out' : ', so it was left out') : '';
-      notes.push(`We did not understand ${list.format(leftOut.map(quoted))}${end}.`);
+      const words = list.format(leftOut.map(quoted));
+      notes.push(
+        !total
+          ? this.words.t('We did not understand {words}.', { words })
+          : leftOut.length > 1
+            ? this.words.t('We did not understand {words}, so they were left out.', { words })
+            : this.words.t('We did not understand {words}, so it was left out.', { words }),
+      );
     }
-    if (near) notes.push('Nothing matches all of that. These come closest.');
+    if (near) notes.push(this.words.t('Nothing matches all of that. These come closest.'));
     return notes.join(' ');
   });
   protected readonly count = computed(() => {
     const { total = 0, near = false } = this.goods() ?? {};
-    if (this.idle()) return 'Prices include tax and delivery.';
+    if (this.idle()) return this.words.t('Prices include tax and delivery.');
     if (!total || near) return '';
-    const order = this.searched() && total > 1 ? `, ${ORDER[this.asked().sort]}` : '';
-    return `${total === 1 ? '1 product' : `${total} products`}${order}.`;
+    if (total === 1) return this.words.t('1 product.');
+    return this.searched()
+      ? this.words.t('{total} products, {order}.', { total, order: ORDER[this.asked().sort] })
+      : this.words.t('{total} products.', { total });
   });
 
   constructor() {
@@ -204,7 +218,7 @@ export class Home {
       const first = () => this.host.querySelectorAll<HTMLElement>('shop-card a')[shown.cards.length];
       afterNextRender({ read: () => first()?.focus({ preventScroll: true }) }, { injector: this.injector });
     } catch {
-      this.messages.say('We cannot reach the shop. Check your connection and try again.');
+      this.messages.say(this.words.t('We cannot reach the shop. Check your connection and try again.'));
     } finally {
       this.busy.set(false);
     }

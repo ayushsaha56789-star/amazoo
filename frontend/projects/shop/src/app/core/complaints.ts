@@ -3,6 +3,7 @@ import type { ComplaintAsk, ComplaintPage, ComplaintRow, MyComplaints } from 'ui
 
 import { API_BASE, Refused } from './api';
 import { Wrong } from './orders';
+import { injectWords } from '../words/t';
 
 const PATIENCE = 15_000;
 
@@ -12,6 +13,8 @@ const PATIENCE = 15_000;
  */
 @Service()
 export class Complaints {
+  private readonly words = injectWords();
+
   private readonly base = inject(API_BASE);
 
   /** The complaints of the account, newest first; none for a guest. */
@@ -45,10 +48,10 @@ export class Complaints {
         signal: AbortSignal.timeout(PATIENCE),
       });
     } catch {
-      throw new Refused(0, 'We cannot reach the shop. Check your connection and try again.');
+      throw new Refused(0, this.words.t('We cannot reach the shop. Check your connection and try again.'));
     }
     if (response.ok) return response.json();
     const problem: { detail?: string; fields?: Record<string, string> } = await response.json().catch(() => ({}));
-    throw new Wrong(response.status, problem.detail ?? 'That did not work. Please try again.', problem.fields ?? {});
+    throw new Wrong(response.status, problem.detail ? this.words.tx(problem.detail) : this.words.t('That did not work. Please try again.'), this.words.txEach(problem.fields ?? {}));
   }
 }

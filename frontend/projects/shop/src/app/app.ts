@@ -1,7 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { Icon, MessageBar } from 'ui';
+import { Icon, type Language, MessageBar } from 'ui';
 // its own entry, not the 'ui' barrel: it comes later, in a piece of its own (see app.html)
 import { Theme } from 'ui/theme';
 import { filter, map } from 'rxjs';
@@ -14,12 +14,14 @@ import { Sizes } from './cart/sizes';
 import { Account } from './core/account';
 import { Alerts } from './core/alerts';
 import { Cart } from './core/cart';
+import { Languages } from './core/language';
 import { Pages } from './core/pages';
 import { takes } from './core/press';
 import { PriceAlerts } from './core/price-alerts';
 import { Shop } from './core/shop';
 import { Wishlist } from './core/wishlist';
 import { placesFor } from './menu';
+import { injectWords, T } from './words/t';
 
 /** "/orders/123-456-789" is within "/orders", and "/orders?x" too, but "/ordersx" is not. */
 function within(url: string, place: string): boolean {
@@ -29,11 +31,12 @@ function within(url: string, place: string): boolean {
 /** The frame around every page: the places at the top, on the phone at the bottom, and signing in at the top. */
 @Component({
   selector: 'shop-root',
-  imports: [RouterOutlet, RouterLink, Icon, MessageBar, Theme, Ambient, Drawer, Sizes, AlertSheet, PriceSheet],
+  imports: [RouterOutlet, RouterLink, Icon, MessageBar, Theme, Ambient, Drawer, Sizes, AlertSheet, PriceSheet, T],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
 export class App {
+  protected readonly words = injectWords();
   private readonly router = inject(Router);
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -67,7 +70,7 @@ export class App {
   protected readonly onCart = computed(() => /^\/cart($|[?#])/.test(this.url()));
   protected readonly cartName = computed(() => {
     const n = this.cart.count();
-    return n ? `Cart, ${n} ${n === 1 ? 'thing' : 'things'}` : null;
+    return n ? (n === 1 ? this.words.t('Cart, 1 thing') : this.words.t('Cart, {n} things', { n })) : null;
   });
 
   protected readonly account = inject(Account);
@@ -77,8 +80,20 @@ export class App {
   protected readonly wishlist = inject(Wishlist);
   protected readonly wishlistName = computed(() => {
     const n = this.wishlist.count();
-    return n ? `Wishlist, ${n} ${n === 1 ? 'thing' : 'things'}` : null;
+    return n ? (n === 1 ? this.words.t('Wishlist, 1 thing') : this.words.t('Wishlist, {n} things', { n })) : null;
   });
+
+  /** The languages the shop speaks, each named in its own words. */
+  protected readonly languages: readonly { code: Language; name: string }[] = [
+    { code: 'hi', name: 'हिंदी' },
+    { code: 'en', name: 'English' },
+  ];
+  private readonly language = inject(Languages);
+
+  /** Another language loads the page again in it; the one spoken now does nothing. */
+  protected choose(language: Language): void {
+    if (language !== this.words.language()) this.language.choose(language);
+  }
 
   protected toBox(event: MouseEvent): void {
     if (takes(event)) this.pages.toBox();

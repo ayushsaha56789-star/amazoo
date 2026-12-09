@@ -1,4 +1,7 @@
 import type { ElementRef } from '@angular/core';
+import { fill } from 'ui';
+
+import { w } from '../words/t';
 
 const DIGIT = /\p{Nd}/u;
 
@@ -25,12 +28,13 @@ export function sixDigits(typed: string): string {
   return all.length === 6 && /^[\s\p{Nd}-]*$/u.test(typed) ? all : '';
 }
 
-/** A wait in words: "25 seconds", "4:05" or "2 hours". */
+/** A wait in words: "25 seconds", "4:05" or "2 hours", shown with | tx. */
 export function inWords(seconds: number): string {
-  if (seconds < 60) return seconds === 1 ? '1 second' : `${seconds} seconds`;
+  if (seconds < 60)
+    return seconds === 1 ? w('1 second') : fill(w('{seconds} seconds'), { seconds });
   if (seconds < 3600) return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   const hours = Math.ceil(seconds / 3600);
-  return hours === 1 ? '1 hour' : `${hours} hours`;
+  return hours === 1 ? w('1 hour') : fill(w('{hours} hours'), { hours });
 }
 
 /** Goes to a box with what is in it chosen, so that typing replaces it. */

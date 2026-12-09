@@ -25,7 +25,7 @@ import {
   Photo,
   type Placed,
   rupees,
-  Rupees,
+  Rupees, Sentence,
 } from 'ui';
 
 import { CouponBox } from '../cart/coupon';
@@ -37,6 +37,7 @@ import { Orders, Wrong } from '../core/orders';
 import { goPay, wentToPay } from '../core/paying';
 import { Pin } from '../core/pin';
 import { inWords, pick, sixDigits, ten } from '../core/typed';
+import { T, Tx, injectWords, w } from '../words/t';
 
 /** What is typed into the boxes, in the order they are on the page. */
 interface Typed {
@@ -57,15 +58,15 @@ const KEPT = 'checkout';
 
 /** The server's own words, so that a box says the same before the order is sent as after. */
 const SAY: Readonly<Record<Exclude<Box, 'area'>, string>> = {
-  pin: 'A PIN code has 6 digits.',
-  name: 'Please write the name of the person who takes the parcel.',
-  house: 'Please write the house or flat, and the building.',
-  city: 'Please write the town or city.',
-  state: 'Please choose the state.',
-  phone: 'Type a 10-digit mobile number, such as 98765 43210.',
+  pin: w('A PIN code has 6 digits.'),
+  name: w('Please write the name of the person who takes the parcel.'),
+  house: w('Please write the house or flat, and the building.'),
+  city: w('Please write the town or city.'),
+  state: w('Please choose the state.'),
+  phone: w('Type a 10-digit mobile number, such as 98765 43210.'),
 };
 /** What the server says once the things are not held any more. */
-const LATE = 'The 15 minutes are over. Please place the order again.';
+const LATE = w('The 15 minutes are over. Please place the order again.');
 
 type Said = Partial<Record<Box | 'code', string>>;
 
@@ -78,20 +79,20 @@ type Said = Partial<Record<Box | 'code', string>>;
  */
 @Component({
   selector: 'shop-checkout',
-  imports: [RouterLink, CouponBox, Icon, Photo, Rupees],
+  imports: [RouterLink, CouponBox, Icon, Photo, Rupees, T, Sentence, Tx],
   host: { '(window:pageshow)': 'shownAgain($event)' },
   template: `
     <div class="in page">
-      <h1 #heading class="d" tabindex="-1">{{ step() === 'done' ? 'Thank you' : 'Checkout' }}</h1>
+      <h1 #heading class="d" tabindex="-1">{{ step() === 'done' ? ('Thank you' | t) : ('Checkout' | t) }}</h1>
       @let p = page();
       @if (!p) {
         @if (failed(); as f) {
           <div class="panel lone" animate.enter="rise">
-            <p class="err" role="status">{{ f }}</p>
-            <button class="btn" type="button" (click)="start()">Try again</button>
+            <p class="err" role="status">{{ f | tx }}</p>
+            <button class="btn" type="button" (click)="start()">{{ 'Try again' | t }}</button>
           </div>
         } @else {
-          <p class="m wait">One moment…</p>
+          <p class="m wait">{{ 'One moment…' | t }}</p>
         }
       } @else if (step() === 'done') {
         @let o = placed()!;
@@ -100,9 +101,9 @@ type Said = Partial<Record<Box | 'code', string>>;
           <span class="seal" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path pathLength="1" d="M4 12.5l5.5 5.5L20 7" /></svg>
           </span>
-          <h2 class="h" id="done">Your order is placed.</h2>
-          <p>Order number <b class="number">{{ o.number }}</b></p>
-          <p>It arrives on <b>{{ o.arrival.label }}</b> at</p>
+          <h2 class="h" id="done">{{ 'Your order is placed.' | t }}</h2>
+          <p><ui-t [text]="'Order number {0}' | t"><ng-template><b class="number">{{ o.number }}</b></ng-template></ui-t></p>
+          <p><ui-t [text]="'It arrives on {0} at' | t"><ng-template><b>{{ o.arrival.label | tx }}</b></ng-template></ui-t></p>
           <address>
             {{ a.name }}<br />
             {{ a.house }}<br />
@@ -112,97 +113,96 @@ type Said = Partial<Record<Box | 'code', string>>;
             {{ a.city }}, {{ a.state }} {{ sixDigits(a.pin) }}
           </address>
           @if (o.discount; as d) {
-            <p>The coupon <b>{{ d.coupon }}</b> saved you <b>{{ d.off | rupees }}</b>.</p>
+            <p><ui-t [text]="'The coupon {0} saved you {1}.' | t"><ng-template><b>{{ d.coupon }}</b></ng-template><ng-template><b>{{ d.off | rupees }}</b></ng-template></ui-t></p>
           }
           @if (o.pay === 'ONLINE') {
-            <p>Paid <b>{{ o.total.door | rupees }}</b> online. There is nothing to pay when the parcel comes.</p>
+            <p><ui-t [text]="'Paid {0} online. There is nothing to pay when the parcel comes.' | t"><ng-template><b>{{ o.total.door | rupees }}</b></ng-template></ui-t></p>
           } @else {
-            <p>Pay <b>{{ o.total.door | rupees }}</b> in cash when the parcel comes.</p>
+            <p><ui-t [text]="'Pay {0} in cash when the parcel comes.' | t"><ng-template><b>{{ o.total.door | rupees }}</b></ng-template></ui-t></p>
           }
           @if (!account.signedIn()) {
             <div class="offer">
               <p>
-                <b>See this order on any phone or computer.</b> Sign in with {{ o.phone }}. There is no password: we
-                text you a code.
+                <ui-t [text]="'{0} Sign in with {phone}. There is no password: we text you a code.' | t: { phone: o.phone }"><ng-template><b>{{ 'See this order on any phone or computer.' | t }}</b></ng-template></ui-t>
               </p>
               <a class="btn" routerLink="/account" [state]="{ phone: a.phone, then: '/orders/' + o.number }">
-                Sign in with this number
+                {{ 'Sign in with this number' | t }}
               </a>
             </div>
           }
           <div class="next">
-            <a class="btn p" routerLink="/">Keep shopping</a>
-            <a class="btn" [routerLink]="['/orders', o.number]">See your order</a>
+            <a class="btn p" routerLink="/">{{ 'Keep shopping' | t }}</a>
+            <a class="btn" [routerLink]="['/orders', o.number]">{{ 'See your order' | t }}</a>
           </div>
         </section>
       } @else if (step() === 'pay') {
         <div class="panel lone" role="status" animate.enter="rise">
-          <p class="h">Taking you to the page of our payment company…</p>
-          <p class="m">We keep your things for you while you pay.</p>
+          <p class="h">{{ 'Taking you to the page of our payment company…' | t }}</p>
+          <p class="m">{{ 'We keep your things for you while you pay.' | t }}</p>
         </div>
       } @else if (!p.cart.lines.length) {
         <div class="panel lone" animate.enter="rise">
-          <p class="h">Your cart is empty.</p>
-          <p class="m">Press + on anything you like, and it waits in your cart until you order it.</p>
-          <a class="btn p" routerLink="/">Go to the shop</a>
+          <p class="h">{{ 'Your cart is empty.' | t }}</p>
+          <p class="m">{{ 'Press + on anything you like, and it waits in your cart until you order it.' | t }}</p>
+          <a class="btn p" routerLink="/">{{ 'Go to the shop' | t }}</a>
         </div>
       } @else if (step() === 'code') {
         @let o = placed()!;
         <div class="pair">
           @if (over()) {
             <section class="panel step" aria-labelledby="late" animate.enter="rise">
-              <h2 class="h" id="late">Confirm your order</h2>
-              <p>The 15 minutes are over. Please place the order again.</p>
-              <button id="again" class="btn p" type="button" (click)="again()">Place the order again</button>
-              <button class="lk" type="button" (click)="back()">Change the address or number</button>
+              <h2 class="h" id="late">{{ 'Confirm your order' | t }}</h2>
+              <p>{{ 'The 15 minutes are over. Please place the order again.' | t }}</p>
+              <button id="again" class="btn p" type="button" (click)="again()">{{ 'Place the order again' | t }}</button>
+              <button class="lk" type="button" (click)="back()">{{ 'Change the address or number' | t }}</button>
             </section>
           } @else {
             <form class="panel step" novalidate aria-labelledby="confirm" animate.enter="rise" (submit)="$event.preventDefault(); confirm()">
-              <h2 class="h" id="confirm">Confirm your order</h2>
+              <h2 class="h" id="confirm">{{ 'Confirm your order' | t }}</h2>
               @if (o.pay === 'ONLINE') {
-                <p>We texted a code to <b>{{ o.phone }}</b>. Type it here, and then you pay.</p>
+                <p><ui-t [text]="'We texted a code to {0}. Type it here, and then you pay.' | t"><ng-template><b>{{ o.phone }}</b></ng-template></ui-t></p>
               } @else {
-                <p>We texted a code to <b>{{ o.phone }}</b>. Type it here, and your order is placed.</p>
+                <p><ui-t [text]="'We texted a code to {0}. Type it here, and your order is placed.' | t"><ng-template><b>{{ o.phone }}</b></ng-template></ui-t></p>
               }
-              <p class="m">We keep your things for you for {{ held() }} more.</p>
+              <p class="m">{{ 'We keep your things for you for {held} more.' | t: { held: (held() | tx) } }}</p>
               <div class="field">
-                <label class="l" for="to-code">The code from the text</label>
+                <label class="l" for="to-code">{{ 'The code from the text' | t }}</label>
                 <input
                   #codeBox
                   id="to-code"
                   class="field-in code"
                   inputmode="numeric"
                   autocomplete="one-time-code"
-                  placeholder="6 digits"
+                  [placeholder]="'6 digits' | t"
                   [value]="code()"
                   (input)="typedCode(codeBox.value)"
                   [attr.aria-invalid]="said().code ? true : null"
                   aria-describedby="to-code-said"
                 />
               </div>
-              <p class="err said" id="to-code-said" role="status">{{ said().code }}</p>
-              <button class="btn p wide">{{ o.pay === 'ONLINE' ? 'Confirm and pay' : 'Confirm order' }}</button>
+              <p class="err said" id="to-code-said" role="status">{{ said().code | tx }}</p>
+              <button class="btn p wide">{{ o.pay === 'ONLINE' ? ('Confirm and pay' | t) : ('Confirm order' | t) }}</button>
               <p class="again">
                 @if (wait(); as left) {
-                  <span class="m">You can ask for a new code in {{ left }}.</span>
+                  <span class="m">{{ 'You can ask for a new code in {left}.' | t: { left: (left | tx) } }}</span>
                 } @else {
-                  <button class="lk" type="button" (click)="resend()">Send a new code</button>
+                  <button class="lk" type="button" (click)="resend()">{{ 'Send a new code' | t }}</button>
                 }
               </p>
-              <button class="lk" type="button" (click)="back()">Change the address or number</button>
+              <button class="lk" type="button" (click)="back()">{{ 'Change the address or number' | t }}</button>
             </form>
           }
           @if (account.me()?.testInbox) {
             <aside class="panel inbox" aria-labelledby="inbox" animate.enter="rise">
-              <h2 class="h" id="inbox">Test inbox</h2>
-              <p class="m small">This test shop does not send texts yet. It shows them here instead.</p>
+              <h2 class="h" id="inbox">{{ 'Test inbox' | t }}</h2>
+              <p class="m small">{{ 'This test shop does not send texts yet. It shows them here instead.' | t }}</p>
               @if (text(); as t) {
                 <p class="text">{{ t.body }}</p>
                 @if (!over() && codeIn(t); as found) {
-                  <button class="btn s" type="button" (click)="use(found)">Use this code</button>
+                  <button class="btn s" type="button" (click)="use(found)">{{ 'Use this code' | t }}</button>
                 }
               } @else {
-                <p class="m">No text yet.</p>
+                <p class="m">{{ 'No text yet.' | t }}</p>
               }
             </aside>
           }
@@ -214,17 +214,17 @@ type Said = Partial<Record<Box | 'code', string>>;
         <div class="grid">
           <form id="checkout" class="steps" novalidate (submit)="$event.preventDefault(); place()">
             <section class="panel" aria-labelledby="where" animate.enter="rise">
-              <h2 class="h" id="where">Where should it go?</h2>
+              <h2 class="h" id="where">{{ 'Where should it go?' | t }}</h2>
               <div class="boxes">
                 <div class="field">
-                  <label class="l" for="to-pin">PIN code</label>
+                  <label class="l" for="to-pin">{{ 'PIN code' | t }}</label>
                   <input
                     #pinBox
                     id="to-pin"
                     class="field-in short"
                     inputmode="numeric"
                     autocomplete="shipping postal-code"
-                    placeholder="6 digits"
+                    [placeholder]="'6 digits' | t"
                     [value]="f.pin"
                     (input)="typedPin(pinBox.value)"
                     [attr.aria-invalid]="s.pin ? true : null"
@@ -232,17 +232,17 @@ type Said = Partial<Record<Box | 'code', string>>;
                   />
                   <p class="said" id="to-pin-said" role="status">
                     @if (s.pin) {
-                      <span class="err">{{ s.pin }}</span>
+                      <span class="err">{{ s.pin | tx }}</span>
                     } @else if (arrives(); as a) {
                       <span class="arrives" animate.enter="appear">
                         <ui-icon name="van" />
-                        <span>Arrives <b>{{ a.label }}</b> in {{ a.place }}</span>
+                        <span><ui-t [text]="'Arrives {0} in {place}' | t: { place: a.place }"><ng-template><b>{{ a.label | tx }}</b></ng-template></ui-t></span>
                       </span>
                     }
                   </p>
                 </div>
                 <div class="field">
-                  <label class="l" for="to-name">Full name</label>
+                  <label class="l" for="to-name">{{ 'Full name' | t }}</label>
                   <input
                     #nameBox
                     id="to-name"
@@ -254,10 +254,10 @@ type Said = Partial<Record<Box | 'code', string>>;
                     [attr.aria-invalid]="s.name ? true : null"
                     aria-describedby="to-name-said"
                   />
-                  <p class="err said" id="to-name-said">{{ s.name }}</p>
+                  <p class="err said" id="to-name-said">{{ s.name | tx }}</p>
                 </div>
                 <div class="field">
-                  <label class="l" for="to-house">House or flat, and building</label>
+                  <label class="l" for="to-house">{{ 'House or flat, and building' | t }}</label>
                   <input
                     #houseBox
                     id="to-house"
@@ -269,10 +269,10 @@ type Said = Partial<Record<Box | 'code', string>>;
                     [attr.aria-invalid]="s.house ? true : null"
                     aria-describedby="to-house-said"
                   />
-                  <p class="err said" id="to-house-said">{{ s.house }}</p>
+                  <p class="err said" id="to-house-said">{{ s.house | tx }}</p>
                 </div>
                 <div class="field">
-                  <label class="l" for="to-area">Street, area or landmark, if there is one</label>
+                  <label class="l" for="to-area">{{ 'Street, area or landmark, if there is one' | t }}</label>
                   <input
                     #areaBox
                     id="to-area"
@@ -284,10 +284,10 @@ type Said = Partial<Record<Box | 'code', string>>;
                     [attr.aria-invalid]="s.area ? true : null"
                     aria-describedby="to-area-said"
                   />
-                  <p class="err said" id="to-area-said">{{ s.area }}</p>
+                  <p class="err said" id="to-area-said">{{ s.area | tx }}</p>
                 </div>
                 <div class="field half">
-                  <label class="l" for="to-city">Town or city</label>
+                  <label class="l" for="to-city">{{ 'Town or city' | t }}</label>
                   <input
                     #cityBox
                     id="to-city"
@@ -299,10 +299,10 @@ type Said = Partial<Record<Box | 'code', string>>;
                     [attr.aria-invalid]="s.city ? true : null"
                     aria-describedby="to-city-said"
                   />
-                  <p class="err said" id="to-city-said">{{ s.city }}</p>
+                  <p class="err said" id="to-city-said">{{ s.city | tx }}</p>
                 </div>
                 <div class="field half">
-                  <label class="l" for="to-state">State</label>
+                  <label class="l" for="to-state">{{ 'State' | t }}</label>
                   <select
                     #stateBox
                     id="to-state"
@@ -312,29 +312,28 @@ type Said = Partial<Record<Box | 'code', string>>;
                     [attr.aria-invalid]="s.state ? true : null"
                     aria-describedby="to-state-said"
                   >
-                    <option value="" [selected]="!f.state">Choose…</option>
+                    <option value="" [selected]="!f.state">{{ 'Choose…' | t }}</option>
                     @for (state of p.states; track state) {
                       <option [value]="state" [selected]="state === f.state">{{ state }}</option>
                     }
                   </select>
-                  <p class="err said" id="to-state-said">{{ s.state }}</p>
+                  <p class="err said" id="to-state-said">{{ s.state | tx }}</p>
                 </div>
               </div>
               <p class="m small">
-                Your name and address go only to the courier that brings the parcel.
-                <a class="lk" routerLink="/privacy">How we look after them</a>
+                <ui-t [text]="'Your name and address go only to the courier that brings the parcel. {0}' | t"><ng-template><a class="lk" routerLink="/privacy">{{ 'How we look after them' | t }}</a></ng-template></ui-t>
               </p>
             </section>
 
             <section class="panel" aria-labelledby="pay" animate.enter="rise">
-              <h2 class="h" id="pay">How you pay</h2>
+              <h2 class="h" id="pay">{{ 'How you pay' | t }}</h2>
               @if (p.online) {
                 <div class="ways" role="radiogroup" aria-labelledby="pay">
                   <label class="way" [class.on]="online()">
                     <input id="pay-online" type="radio" name="pay" [checked]="online()" (change)="choose('ONLINE')" />
                     <span>
-                      <b>Pay online now</b><br />
-                      <span class="m">UPI, cards, net banking or wallets, on the page of our payment company.</span>
+                      <b>{{ 'Pay online now' | t }}</b><br />
+                      <span class="m">{{ 'UPI, cards, net banking or wallets, on the page of our payment company.' | t }}</span>
                     </span>
                   </label>
                   <label class="way" [class.on]="!online()" [class.off]="t.overCashLimit">
@@ -347,11 +346,11 @@ type Said = Partial<Record<Box | 'code', string>>;
                       (change)="choose('CASH')"
                     />
                     <span>
-                      <b>Cash on delivery</b><br />
+                      <b>{{ 'Cash on delivery' | t }}</b><br />
                       @if (t.overCashLimit) {
-                        <span class="m">Cash on delivery goes up to {{ t.cashLimit | rupees }}, so you pay this order online.</span>
+                        <span class="m">{{ 'Cash on delivery goes up to {cashLimit}, so you pay this order online.' | t: { cashLimit: (t.cashLimit | rupees) } }}</span>
                       } @else {
-                        <span class="m">Pay {{ t.door | rupees }} in cash when the parcel comes. Nothing is paid now.</span>
+                        <span class="m">{{ 'Pay {door} in cash when the parcel comes. Nothing is paid now.' | t: { door: (t.door | rupees) } }}</span>
                       }
                     </span>
                   </label>
@@ -360,21 +359,21 @@ type Said = Partial<Record<Box | 'code', string>>;
                 <div class="cash">
                   <span class="mark" aria-hidden="true"><ui-icon name="tick" /></span>
                   <p>
-                    <b>Cash on delivery</b><br />
-                    <span class="m">Pay {{ t.door | rupees }} in cash when the parcel comes. Nothing is paid now.</span>
+                    <b>{{ 'Cash on delivery' | t }}</b><br />
+                    <span class="m">{{ 'Pay {door} in cash when the parcel comes. Nothing is paid now.' | t: { door: (t.door | rupees) } }}</span>
                   </p>
                 </div>
               }
             </section>
 
             <section class="panel" aria-labelledby="phone" animate.enter="rise">
-              <h2 class="h" id="phone">Your mobile number</h2>
+              <h2 class="h" id="phone">{{ 'Your mobile number' | t }}</h2>
               @if (p.phone && !other()) {
-                <p>The order goes with <b>{{ p.phone }}</b>, the number you signed in with.</p>
-                <button class="lk" type="button" (click)="useOther(true)">Use another number</button>
+                <p><ui-t [text]="'The order goes with {0}, the number you signed in with.' | t"><ng-template><b>{{ p.phone }}</b></ng-template></ui-t></p>
+                <button class="lk" type="button" (click)="useOther(true)">{{ 'Use another number' | t }}</button>
               } @else {
                 <div class="field">
-                  <label class="l" for="to-phone">Mobile number</label>
+                  <label class="l" for="to-phone">{{ 'Mobile number' | t }}</label>
                   <div class="tel">
                     <span aria-hidden="true">+91</span>
                     <input
@@ -390,14 +389,13 @@ type Said = Partial<Record<Box | 'code', string>>;
                       aria-describedby="to-phone-said to-phone-notice"
                     />
                   </div>
-                  <p class="err said" id="to-phone-said">{{ s.phone }}</p>
+                  <p class="err said" id="to-phone-said">{{ s.phone | tx }}</p>
                 </div>
                 <p class="m small" id="to-phone-notice">
-                  We text a code to this number to confirm the order, and the courier may call it when the parcel
-                  comes. It is never used for adverts.
+                  {{ 'We text a code to this number to confirm the order, and the courier may call it when the parcel comes. It is never used for adverts.' | t }}
                 </p>
                 @if (p.phone) {
-                  <button class="lk" type="button" (click)="useOther(false)">Use {{ p.phone }}</button>
+                  <button class="lk" type="button" (click)="useOther(false)">{{ 'Use {phone}' | t: { phone: p.phone } }}</button>
                 }
               }
             </section>
@@ -405,8 +403,8 @@ type Said = Partial<Record<Box | 'code', string>>;
 
           <aside class="panel sum" aria-labelledby="yours" [class.loading]="loading() || cart.saving()">
             <div class="top">
-              <h2 class="h" id="yours">Your order</h2>
-              <button class="lk" type="button" (click)="cart.open.set(true)">Change</button>
+              <h2 class="h" id="yours">{{ 'Your order' | t }}</h2>
+              <button class="lk" type="button" (click)="cart.open.set(true)">{{ 'Change' | t }}</button>
             </div>
             <ul class="lines">
               @for (l of p.cart.lines; track l.variant) {
@@ -418,7 +416,7 @@ type Said = Partial<Record<Box | 'code', string>>;
                   </span>
                   <span class="what">
                     <span>{{ l.name }}</span>
-                    <span class="m small">{{ l.colour }}@if (l.size) {<!---->, size {{ l.size }}}</span>
+                    <span class="m small">{{ l.colour }}@if (l.size) {<!---->{{ ', size {size}' | t: { size: l.size } }}}</span>
                     @if (many(l)) {
                       <span class="m small">{{ many(l) }} × {{ l.each | rupees }}</span>
                     }
@@ -436,56 +434,56 @@ type Said = Partial<Record<Box | 'code', string>>;
             <shop-cart-coupon [coupon]="mine ? mine.total.coupon : t.coupon" />
             <dl>
               <div>
-                <dt>Items ({{ counted() }})</dt>
+                <dt>{{ 'Items ({counted})' | t: { counted: counted() } }}</dt>
                 <dd>{{ t.items | rupees }}</dd>
               </div>
               @if (t.coupon?.off; as off) {
                 <div class="off">
-                  <dt>Coupon {{ t.coupon?.code }}</dt>
+                  <dt>{{ 'Coupon {code}' | t: { code: (t.coupon?.code) } }}</dt>
                   <dd>−{{ off | rupees }}</dd>
                 </div>
               }
               <div>
-                <dt>Delivery</dt>
-                <dd>{{ isZero(t.delivery) ? 'Free' : (t.delivery | rupees) }}</dd>
+                <dt>{{ 'Delivery' | t }}</dt>
+                <dd>{{ isZero(t.delivery) ? ('Free' | t) : (t.delivery | rupees) }}</dd>
               </div>
               <div class="door">
-                <dt>{{ online() ? 'To pay now' : 'To pay in cash' }}</dt>
+                <dt>{{ online() ? ('To pay now' | t) : ('To pay in cash' | t) }}</dt>
                 <dd>{{ t.door | rupees }}</dd>
               </div>
             </dl>
             <div class="said" role="status">
               @if (t.overCashLimit && !p.online) {
-                <p class="warn">Cash orders go up to {{ t.cashLimit | rupees }}. Take something out, or save it for later.</p>
+                <p class="warn">{{ 'Cash orders go up to {cashLimit}. Take something out, or save it for later.' | t: { cashLimit: (t.cashLimit | rupees) } }}</p>
               } @else if (problem(); as w) {
-                <p class="warn">{{ w }}</p>
+                <p class="warn">{{ w | tx }}</p>
               } @else if (t.coupon?.why) {
-                <p class="warn">The coupon {{ t.coupon?.code }} takes nothing off now. Remove it to order without it.</p>
+                <p class="warn">{{ 'The coupon {code} takes nothing off now. Remove it to order without it.' | t: { code: (t.coupon?.code) } }}</p>
               }
             </div>
             @if (look() || (t.overCashLimit && !p.online)) {
-              <button class="btn s" type="button" (click)="cart.open.set(true)">Look at your cart</button>
+              <button class="btn s" type="button" (click)="cart.open.set(true)">{{ 'Look at your cart' | t }}</button>
             }
             <button
               class="btn p wide"
               form="checkout"
               [disabled]="cart.saving() || isZero(t.items) || (t.overCashLimit && !p.online) || !!t.coupon?.why"
             >
-              {{ busy() ? 'Placing your order…' : 'Place order' }}
+              {{ busy() ? ('Placing your order…' | t) : ('Place order' | t) }}
             </button>
             <p class="m small">
               @if (online()) {
                 {{
                   p.phone && !other()
-                    ? 'Next, you pay on the page of our payment company.'
-                    : 'Next, you type the code we text you, and then you pay on the page of our payment company.'
+                    ? ('Next, you pay on the page of our payment company.' | t)
+                    : ('Next, you type the code we text you, and then you pay on the page of our payment company.' | t)
                 }}
               } @else {
-                {{ p.phone && !other() ? 'Your order is placed at once.' : 'Next, you type the code we text you.' }}
+                {{ p.phone && !other() ? ('Your order is placed at once.' | t) : ('Next, you type the code we text you.' | t) }}
               }
             </p>
             <p class="m small">
-              Placing the order means you agree to our <a class="lk" routerLink="/terms">terms of use</a>.
+              <ui-t [text]="'Placing the order means you agree to our {0}.' | t"><ng-template><a class="lk" routerLink="/terms">{{ 'terms of use' | t }}</a></ng-template></ui-t>
             </p>
           </aside>
         </div>
@@ -839,6 +837,8 @@ type Said = Partial<Record<Box | 'code', string>>;
   `,
 })
 export class CheckoutScreen {
+  private readonly words = injectWords();
+
   private readonly orders = inject(Orders);
   private readonly router = inject(Router);
   protected readonly account = inject(Account);
@@ -1073,7 +1073,7 @@ export class CheckoutScreen {
       this.now.set(Date.now());
       this.code.set('');
       this.tried = '';
-      this.messages.say('A new code is on its way.');
+      this.messages.say(this.words.t('A new code is on its way.'));
       this.toBox('code');
       await this.readInbox();
     } catch (e) {
@@ -1100,7 +1100,7 @@ export class CheckoutScreen {
     await this.loaded;
     const now = this.page()?.cart.total;
     if (now && before && now.door !== before && !now.overCashLimit) {
-      this.problem.set(`The total is ${rupees(now.door)} now. Please look at it again before you place the order.`);
+      this.problem.set(this.words.t('The total is {door} now. Please look at it again before you place the order.', { door: rupees(now.door) }));
       return;
     }
     await this.place();
@@ -1118,13 +1118,14 @@ export class CheckoutScreen {
   protected note(l: CartLine): string | null {
     switch (l.stand) {
       case 'SOLD_OUT':
-        return 'Sold out since you put it in. It is not counted.';
+        return this.words.t('Sold out since you put it in. It is not counted.');
       case 'STOPPED':
-        return 'No longer sold. It is not counted.';
+        return this.words.t('No longer sold. It is not counted.');
       case 'FEW':
-        return l.left ? `Only ${l.left} left, so ${l.left} ${l.left === 1 ? 'is' : 'are'} counted.` : 'Fewer are left.';
+        if (!l.left) return this.words.t('Fewer are left.');
+        return l.left === 1 ? this.words.t('Only 1 left, so 1 is counted.') : this.words.t('Only {left} left, so {left} are counted.', { left: l.left });
       default:
-        return l.left ? `Only ${l.left} left.` : null;
+        return l.left ? this.words.t('Only {left} left.', { left: l.left }) : null;
     }
   }
 
@@ -1144,8 +1145,8 @@ export class CheckoutScreen {
           await this.load('');
           return;
         }
-        if (this.page()) this.problem.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
-        else this.failed.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+        if (this.page()) this.problem.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
+        else this.failed.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
       } finally {
         if (ticket === this.tickets) this.loading.set(false);
       }
@@ -1223,7 +1224,7 @@ export class CheckoutScreen {
       const started = await this.orders.pay(placed.number);
       goPay(this.document, placed.number, started.url);
     } catch (e) {
-      const said = e instanceof Refused ? e.message : 'That did not work. Please try again.';
+      const said = e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.');
       void this.router.navigate(['/orders', placed.number], { state: { said } });
     }
   }
@@ -1253,7 +1254,7 @@ export class CheckoutScreen {
   private refused(e: unknown): void {
     const fields = e instanceof Wrong ? e.fields : {};
     const box = Object.keys(fields)[0];
-    const said = box ? fields[box] : e instanceof Refused ? e.message : 'That did not work. Please try again.';
+    const said = box ? fields[box] : e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.');
     if (this.step() === 'code') {
       this.said.set({ code: said });
       if (said === LATE) this.lapsed.set(true);

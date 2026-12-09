@@ -24,6 +24,7 @@ import type {
 
 import { API_BASE, Refused } from './api';
 import { Lists } from './lists';
+import { injectWords } from '../words/t';
 
 const PATIENCE = 10_000;
 
@@ -38,6 +39,8 @@ const GUESS = makeStateKey<boolean>('signed-in');
  */
 @Service()
 export class Account {
+  private readonly words = injectWords();
+
   private readonly base = inject(API_BASE);
   private readonly lists = inject(Lists);
   private readonly document = inject(DOCUMENT);
@@ -215,10 +218,10 @@ export class Account {
         signal: AbortSignal.timeout(PATIENCE),
       });
     } catch {
-      throw new Refused(0, 'We cannot reach the shop. Check your connection and try again.');
+      throw new Refused(0, this.words.t('We cannot reach the shop. Check your connection and try again.'));
     }
     if (response.ok) return response;
     const problem: { detail?: string } = await response.json().catch(() => ({}));
-    throw new Refused(response.status, problem.detail ?? 'That did not work. Please try again.');
+    throw new Refused(response.status, problem.detail ? this.words.tx(problem.detail) : this.words.t('That did not work. Please try again.'));
   }
 }

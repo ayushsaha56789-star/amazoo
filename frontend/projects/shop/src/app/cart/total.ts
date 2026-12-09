@@ -1,11 +1,12 @@
 import { Component, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { Icon, isZero, Rupees } from 'ui';
+import { Icon, isZero, Rupees, Sentence } from 'ui';
 
 import { Cart } from '../core/cart';
 import { Shop } from '../core/shop';
 import { CouponBox } from './coupon';
 import { paise } from './money';
+import { T, Tx } from '../words/t';
 
 /**
  * What the cart comes to, with what its coupon takes off, paid in cash at the door, and how far it is to free
@@ -14,7 +15,7 @@ import { paise } from './money';
  */
 @Component({
   selector: 'shop-cart-total',
-  imports: [CouponBox, Icon, Rupees],
+  imports: [CouponBox, Icon, Rupees, T, Sentence, Tx],
   template: `
     @if (cart.page(); as page) {
       @let t = page.total;
@@ -23,9 +24,9 @@ import { paise } from './money';
           <div class="meter" [class.free]="!t.toFree">
             <p>
               @if (t.toFree) {
-                Add <b>{{ t.toFree | rupees }}</b> more for free delivery.
+                {{ 'Add' | t }} <b>{{ t.toFree | rupees }}</b> {{ 'more for free delivery.' | t }}
               } @else {
-                <ui-icon name="tick" /> Delivery is free.
+                <ui-icon name="tick" /> {{ 'Delivery is free.' | t }}
               }
             </p>
             <div class="road" aria-hidden="true">
@@ -39,32 +40,32 @@ import { paise } from './money';
         }
         <dl>
           <div>
-            <dt>Items ({{ counted() }})</dt>
+            <dt>{{ 'Items ({counted})' | t: { counted: counted() } }}</dt>
             <dd>{{ t.items | rupees }}</dd>
           </div>
           @if (t.coupon?.off; as off) {
             <div class="off">
-              <dt>Coupon {{ t.coupon?.code }}</dt>
+              <dt>{{ 'Coupon {code}' | t: { code: (t.coupon?.code) } }}</dt>
               <dd>−{{ off | rupees }}</dd>
             </div>
           }
           <div>
-            <dt>Delivery</dt>
-            <dd>{{ isZero(t.delivery) ? 'Free' : (t.delivery | rupees) }}</dd>
+            <dt>{{ 'Delivery' | t }}</dt>
+            <dd>{{ isZero(t.delivery) ? ('Free' | t) : (t.delivery | rupees) }}</dd>
           </div>
           <div class="door">
-            <dt>{{ t.overCashLimit && online() ? 'To pay online' : 'To pay in cash' }}</dt>
+            <dt>{{ t.overCashLimit && online() ? ('To pay online' | t) : ('To pay in cash' | t) }}</dt>
             <dd>{{ t.door | rupees }}</dd>
           </div>
         </dl>
         @if (page.arrival; as a) {
-          <p class="m">Arrives <b>{{ a.label }}</b> in {{ page.place.name }} {{ page.place.pin }}</p>
+          <p class="m"><ui-t [text]="'Arrives {0} in {name} {pin}' | t: { name: page.place.name, pin: page.place.pin }"><ng-template><b>{{ a.label | tx }}</b></ng-template></ui-t></p>
         }
         @if (t.overCashLimit) {
           @if (online()) {
-            <p class="m">Cash on delivery goes up to {{ t.cashLimit | rupees }}: you pay this order online.</p>
+            <p class="m">{{ 'Cash on delivery goes up to {cashLimit}: you pay this order online.' | t: { cashLimit: (t.cashLimit | rupees) } }}</p>
           } @else {
-            <p class="warn">Cash orders go up to {{ t.cashLimit | rupees }}. Please take something out to order.</p>
+            <p class="warn">{{ 'Cash orders go up to {cashLimit}. Please take something out to order.' | t: { cashLimit: (t.cashLimit | rupees) } }}</p>
           }
         }
         <button
@@ -73,7 +74,7 @@ import { paise } from './money';
           [disabled]="isZero(t.items) || (t.overCashLimit && !online())"
           (click)="checkout()"
         >
-          Go to checkout
+          {{ 'Go to checkout' | t }}
         </button>
       </div>
     }

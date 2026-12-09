@@ -8,6 +8,7 @@ import { canHave, Cart } from '../core/cart';
 import { Wishlist } from '../core/wishlist';
 import { Counter } from './counter';
 import { paise, text } from './money';
+import { T, injectWords } from '../words/t';
 
 /** How long a line that was taken out offers to come back. */
 const UNDO = 6000;
@@ -32,15 +33,15 @@ interface Gone {
  */
 @Component({
   selector: 'shop-cart-lines',
-  imports: [RouterLink, Photo, Rupees, Counter, TellMe],
+  imports: [RouterLink, Photo, Rupees, Counter, TellMe, T],
   template: `
     @if (!cart.page()) {
-      <p class="m wait">One moment…</p>
+      <p class="m wait">{{ 'One moment…' | t }}</p>
     } @else if (!rows().length) {
       <div class="none">
-        <p class="h">Your cart is empty.</p>
-        <p class="m">Press + on anything you like, and it waits here for you.</p>
-        <a class="btn p" routerLink="/" (click)="leave()">Go to the shop</a>
+        <p class="h">{{ 'Your cart is empty.' | t }}</p>
+        <p class="m">{{ 'Press + on anything you like, and it waits here for you.' | t }}</p>
+        <a class="btn p" routerLink="/" (click)="leave()">{{ 'Go to the shop' | t }}</a>
       </div>
     } @else {
       <ul>
@@ -49,8 +50,8 @@ interface Gone {
           <li [attr.data-v]="l.variant" animate.leave="going">
             @if (row.gone) {
               <div class="gone" animate.enter="appear">
-                <span>{{ l.name }} {{ row.said }}</span>
-                <button class="lk" type="button" (click)="back(l)">Undo</button>
+                <span>{{ row.said }}</span>
+                <button class="lk" type="button" (click)="back(l)">{{ 'Undo' | t }}</button>
               </div>
             } @else {
               <a class="pic" tabindex="-1" aria-hidden="true" [routerLink]="['/p', l.slug]" [queryParams]="kindParams(l)" (click)="leave()">
@@ -62,10 +63,10 @@ interface Gone {
                 <!-- the name and the kind are one link: big enough to press, and two kurtas in the cart are told apart -->
                 <a class="nm" [routerLink]="['/p', l.slug]" [queryParams]="kindParams(l)" (click)="leave()">
                   <span class="t">{{ l.name }}<span class="unseen">,</span></span>
-                  <span class="m">{{ l.colour }}@if (l.size) {<!---->, size {{ l.size }}}</span>
+                  <span class="m">{{ l.colour }}@if (l.size) {<!---->{{ ', size {size}' | t: { size: l.size } }}}</span>
                 </a>
                 @if (l.quantity > 1 && counted(l)) {
-                  <span class="m">{{ l.each | rupees }} each</span>
+                  <span class="m">{{ '{each} each' | t: { each: (l.each | rupees) } }}</span>
                 }
                 @if (note(l); as n) {
                   <span class="warn">{{ n }}</span>
@@ -77,7 +78,7 @@ interface Gone {
                   <span class="news">{{ n }}</span>
                 }
                 @if (l.stand !== 'STOPPED') {
-                  <button class="lk later" type="button" (click)="later(l, $index)">Save for later</button>
+                  <button class="lk later" type="button" (click)="later(l, $index)">{{ 'Save for later' | t }}</button>
                 }
               </div>
               <div class="end">
@@ -85,7 +86,7 @@ interface Gone {
                   <b class="sum">{{ l.sum | rupees }}</b>
                   <shop-counter look="line" [variant]="l.variant" [name]="l.name" [most]="l.most" (out)="out(l, $index)" />
                 } @else {
-                  <button class="btn s" type="button" (click)="out(l, $index)">Take out</button>
+                  <button class="btn s" type="button" (click)="out(l, $index)">{{ 'Take out' | t }}</button>
                 }
               </div>
             }
@@ -216,6 +217,8 @@ interface Gone {
   `,
 })
 export class Lines {
+  private readonly words = injectWords();
+
   protected readonly cart = inject(Cart);
   private readonly wishlist = inject(Wishlist);
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
@@ -250,13 +253,14 @@ export class Lines {
   protected note(l: CartLine): string | null {
     switch (l.stand) {
       case 'SOLD_OUT':
-        return 'Sold out since you put it in. It is not counted.';
+        return this.words.t('Sold out since you put it in. It is not counted.');
       case 'STOPPED':
-        return 'No longer sold. It is not counted.';
+        return this.words.t('No longer sold. It is not counted.');
       case 'FEW':
-        return l.left ? `Only ${l.left} left, so ${l.left} ${l.left === 1 ? 'is' : 'are'} counted.` : 'Fewer are left.';
+        if (!l.left) return this.words.t('Fewer are left.');
+        return l.left === 1 ? this.words.t('Only 1 left, so 1 is counted.') : this.words.t('Only {left} left, so {left} are counted.', { left: l.left });
       default:
-        return l.left ? `Only ${l.left} left.` : null;
+        return l.left ? this.words.t('Only {left} left.', { left: l.left }) : null;
     }
   }
 
@@ -265,18 +269,18 @@ export class Lines {
     if (!l.was || !this.counted(l)) return null;
     const less = paise(l.was) - paise(l.each);
     return less > 0
-      ? `${rupees(text(less))} less than when you put it in.`
-      : `The price went up from ${rupees(l.was)} to ${rupees(l.each)}.`;
+      ? this.words.t('{less} less than when you put it in.', { less: rupees(text(less)) })
+      : this.words.t('The price went up from {was} to {each}.', { was: rupees(l.was), each: rupees(l.each) });
   }
 
   protected out(line: CartLine, at: number): void {
     this.cart.set(line.variant, 0);
-    this.leaves(line, at, 'was taken out.', () => this.cart.set(line.variant, canHave(line)));
+    this.leaves(line, at, this.words.t('{name} was taken out.', { name: line.name }), () => this.cart.set(line.variant, canHave(line)));
   }
 
   /** "Save for later": the line moves to the wishlist, with its size. */
   protected later(line: CartLine, at: number): void {
-    this.leaves(line, at, 'was moved to your wishlist.', this.wishlist.later(line));
+    this.leaves(line, at, this.words.t('{name} was moved to your wishlist.', { name: line.name }), this.wishlist.later(line));
   }
 
   protected back(line: CartLine): void {

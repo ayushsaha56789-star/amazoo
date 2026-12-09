@@ -1,4 +1,6 @@
-import type { OrderLine } from 'ui';
+import { fill, type OrderLine } from 'ui';
+
+import { w } from '../words/t';
 
 /** The shop delivers in India only, so its days are the days there, wherever the browser is. */
 const INDIA = 'Asia/Kolkata';
@@ -46,10 +48,10 @@ export function counted(lines: readonly OrderLine[]): number {
   return lines.reduce((n, l) => n + l.quantity, 0);
 }
 
-/** "Chai mug", "2 × Chai mug", or "Chai mug and 2 more". */
+/** "Chai mug", "2 × Chai mug", or "Chai mug and 2 more", shown with | tx. */
 export function things(lines: readonly OrderLine[]): string {
   const [first, ...rest] = lines;
   if (!first) return '';
-  if (rest.length) return `${first.name} and ${rest.length} more`;
+  if (rest.length) return fill(w('{name} and {more} more'), { name: first.name, more: rest.length });
   return first.quantity > 1 ? `${first.quantity} × ${first.name}` : first.name;
 }

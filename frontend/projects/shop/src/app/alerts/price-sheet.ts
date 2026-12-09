@@ -18,6 +18,7 @@ import { why } from '../core/alerts';
 import { Wrong } from '../core/orders';
 import { PriceAlerts, type PriceAsking, suggested, wholeRupees } from '../core/price-alerts';
 import { pick } from '../core/typed';
+import { T, Tx, injectWords, w } from '../words/t';
 
 /** A guest who went to sign in comes back to the sheet when that was soon: a code works 10 minutes. */
 const SOON = 15 * 60_000;
@@ -26,7 +27,7 @@ const SOON = 15 * 60_000;
 const PAUSE = 400;
 
 /** As the server says it. */
-const WHOLE_RUPEES = 'Please say a price in whole rupees, such as 499.';
+const WHOLE_RUPEES = w('Please say a price in whole rupees, such as 499.');
 
 /** A web address without what follows "?" or "#": the same page, whatever was chosen on it. */
 const page = (url: string) => url.split(/[?#]/)[0];
@@ -38,26 +39,25 @@ const page = (url: string) => url.split(/[?#]/)[0];
  */
 @Component({
   selector: 'shop-price-sheet',
-  imports: [Sheet, Icon, Rupees],
+  imports: [Sheet, Icon, Rupees, T, Tx],
   template: `
     @let me = account.me();
-    <ui-sheet #sheet name="Tell me when the price comes down" (closed)="prices.asking.set(null)">
+    <ui-sheet #sheet [name]="'Tell me when the price comes down' | t" (closed)="prices.asking.set(null)">
       @if (shown(); as thing) {
-        <p class="for">{{ thing.name }}</p>
-        <p class="m now">It costs {{ thing.price | rupees }} now, without delivery.</p>
+        <p class="for">{{ thing.name | tx }}</p>
+        <p class="m now">{{ 'It costs {price} now, without delivery.' | t: { price: (thing.price | rupees) } }}</p>
         @if (!me) {
-          <p class="m wait">One moment…</p>
+          <p class="m wait">{{ 'One moment…' | t }}</p>
         } @else if (!me.phone) {
           <p>
-            We send one text to the phone you sign in with, once, when it costs your price or less, and the same by
-            email if your account has an email address. Nothing else.
+            {{ 'We send one text to the phone you sign in with, once, when it costs your price or less, and the same by email if your account has an email address. Nothing else.' | t }}
           </p>
-          <p class="m">To sign in, we text you a code. There is no password.</p>
+          <p class="m">{{ 'To sign in, we text you a code. There is no password.' | t }}</p>
         } @else if (trouble()) {
-          <p class="trouble">{{ trouble() }}</p>
+          <p class="trouble">{{ trouble() | tx }}</p>
         } @else {
           @if (before(); as b) {
-            <p class="said"><ui-icon name="tick" />We tell you once when it costs {{ b.atMost | rupees }} or less.</p>
+            <p class="said"><ui-icon name="tick" />{{ 'We tell you once when it costs {atMost} or less.' | t: { atMost: (b.atMost | rupees) } }}</p>
           }
           <div class="field">
             <label class="l" for="price-at-most">{{ label() }}</label>
@@ -77,16 +77,16 @@ const page = (url: string) => url.split(/[?#]/)[0];
                 aria-describedby="price-at-most-hint price-at-most-error"
               />
             </div>
-            <p class="m hint" id="price-at-most-hint">We tell you when it costs this or less, without delivery.</p>
-            <p class="err" id="price-at-most-error" role="status">{{ wrong() }}</p>
+            <p class="m hint" id="price-at-most-hint">{{ 'We tell you when it costs this or less, without delivery.' | t }}</p>
+            <p class="err" id="price-at-most-error" role="status">{{ wrong() | tx }}</p>
           </div>
           <div aria-live="polite">
             @if (offer(); as o) {
-              <p class="m">Please read what you agree to:</p>
+              <p class="m">{{ 'Please read what you agree to:' | t }}</p>
               <blockquote class="words">{{ o.words }}</blockquote>
-              <p class="m">You can stop it any time, on its page or in your account.</p>
+              <p class="m">{{ 'You can stop it any time, on its page or in your account.' | t }}</p>
             } @else if (loading()) {
-              <p class="m wait">One moment…</p>
+              <p class="m wait">{{ 'One moment…' | t }}</p>
             }
           </div>
         }
@@ -94,17 +94,17 @@ const page = (url: string) => url.split(/[?#]/)[0];
       <div class="acts" foot>
         @if (shown(); as thing) {
           @if (me && !me.phone) {
-            <button class="btn p" type="button" (click)="signIn(thing)">Sign in with your phone</button>
-            <button class="lk" type="button" (click)="close()">No, thank you</button>
+            <button class="btn p" type="button" (click)="signIn(thing)">{{ 'Sign in with your phone' | t }}</button>
+            <button class="lk" type="button" (click)="close()">{{ 'No, thank you' | t }}</button>
           } @else if (me && trouble()) {
-            <button class="btn" type="button" (click)="close()">Close</button>
+            <button class="btn" type="button" (click)="close()">{{ 'Close' | t }}</button>
           } @else if (me) {
             <button class="btn p" type="button" [disabled]="busy() || !offer()" (click)="yes()">
-              {{ me.email ? 'Yes, tell me once' : 'Yes, text me once' }}
+              {{ me.email ? ('Yes, tell me once' | t) : ('Yes, text me once' | t) }}
             </button>
-            <button class="lk" type="button" (click)="close()">No, thank you</button>
+            <button class="lk" type="button" (click)="close()">{{ 'No, thank you' | t }}</button>
           }
-          <p class="err" role="status">{{ error() }}</p>
+          <p class="err" role="status">{{ error() | tx }}</p>
         }
       </div>
     </ui-sheet>
@@ -182,6 +182,8 @@ export class PriceSheet {
   protected readonly account = inject(Account);
   private readonly messages = inject(Messages);
   private readonly router = inject(Router);
+  /** The shop's words: "words" are the ones to agree to here. */
+  private readonly wording = injectWords();
   private readonly sheet = viewChild.required(Sheet);
   private readonly box = viewChild<ElementRef<HTMLInputElement>>('box');
 
@@ -198,7 +200,7 @@ export class PriceSheet {
   });
 
   /** The name of the field, which says that a new price takes the place of the one that waits. */
-  protected readonly label = computed(() => (this.before() ? 'A new price, in rupees' : 'Your price, in rupees'));
+  protected readonly label = computed(() => (this.before() ? this.wording.t('A new price, in rupees') : this.wording.t('Your price, in rupees')));
 
   /** The price as typed, such as "499". */
   protected readonly amount = signal('');
@@ -288,14 +290,16 @@ export class PriceSheet {
     try {
       await this.prices.want(offer);
       this.close();
-      const by = this.account.me()?.email ? 'text and email' : 'text';
-      const said = `We will ${by} you once when it costs ${rupees(offer.atMost)} or less.`;
+      const atMost = rupees(offer.atMost);
+      const said = this.account.me()?.email
+        ? this.wording.t('We will text and email you once when it costs {atMost} or less.', { atMost })
+        : this.wording.t('We will text you once when it costs {atMost} or less.', { atMost });
       // a price that took the place of another cannot be undone by stopping it
       this.messages.say(
         said,
         before
           ? undefined
-          : { label: 'Undo', run: () => void this.prices.stop(offer.variant).catch((e) => this.messages.say(why(e))) },
+          : { label: this.wording.t('Undo'), run: () => void this.prices.stop(offer.variant).catch((e) => this.messages.say(why(e))) },
       );
     } catch (e) {
       const about = e instanceof Wrong && e.status === 422 ? e.fields : {};

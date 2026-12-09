@@ -1,4 +1,6 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
+
+import { Words } from './words';
 
 /** One star in a square of 24, the same drawing for the empty and the filled ones. */
 export const STAR = 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z';
@@ -57,9 +59,11 @@ export class Stars {
   protected readonly five = [1, 2, 3, 4, 5];
   protected readonly STAR = STAR;
 
+  private readonly words = inject(Words);
+
   protected readonly label = computed(() => {
     const n = Math.round(Math.min(5, Math.max(0, this.stars())) * 10) / 10;
-    return `${n} out of 5 ${n === 1 ? 'star' : 'stars'}`;
+    return n === 1 ? this.words.t('1 out of 5 star') : this.words.t('{n} out of 5 stars', { n });
   });
 
   /** The filled row shows as far as the number goes; the gaps between the stars count as part of the stars. */

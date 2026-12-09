@@ -2,6 +2,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { Icon } from 'ui';
 
 import { Wishlist } from '../core/wishlist';
+import { T } from '../words/t';
 
 /**
  * The heart: saves a product in one colour to the wishlist, and a second press takes it out. It fills when the thing
@@ -11,13 +12,13 @@ import { Wishlist } from '../core/wishlist';
  */
 @Component({
   selector: 'shop-heart',
-  imports: [Icon],
+  imports: [Icon, T],
   template: `
     @if (look() === 'labelled') {
       <!-- the words change with the state, so they alone name it: no "pressed" on top -->
       <button type="button" [class.on]="saved()" [class.beat]="beat() && saved()" (click)="press()">
         <ui-icon name="heart" />
-        <span>{{ saved() ? 'In your wishlist' : 'Add to wishlist' }}</span>
+        <span>{{ saved() ? ('In your wishlist' | t) : ('Add to wishlist' | t) }}</span>
       </button>
     } @else {
       <button
@@ -25,8 +26,8 @@ import { Wishlist } from '../core/wishlist';
         [class.on]="saved()"
         [class.beat]="beat() && saved()"
         [attr.aria-pressed]="saved()"
-        [attr.aria-label]="'Save ' + name() + ' to your wishlist'"
-        [title]="saved() ? 'In your wishlist' : 'Add to wishlist'"
+        [attr.aria-label]="'Save {name} to your wishlist' | t: { name: name() }"
+        [title]="saved() ? ('In your wishlist' | t) : ('Add to wishlist' | t)"
         (click)="press()"
       >
         <ui-icon name="heart" />

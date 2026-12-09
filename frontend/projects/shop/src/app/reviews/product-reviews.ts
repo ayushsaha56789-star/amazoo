@@ -17,6 +17,7 @@ import { Icon, Photo, type Picture, type ReviewsPage, Stars } from 'ui';
 import { Reviews } from '../core/reviews';
 import { Shop } from '../core/shop';
 import { placedOn } from '../orders/when';
+import { T } from '../words/t';
 
 /**
  * The reviews of a product on its page, from people who bought it here: how many and their stars, then the reviews
@@ -24,26 +25,26 @@ import { placedOn } from '../orders/when';
  */
 @Component({
   selector: 'shop-reviews',
-  imports: [RouterLink, Icon, Photo, Stars],
+  imports: [RouterLink, Icon, Photo, Stars, T],
   template: `
     <section class="reviews" aria-labelledby="reviews-heading">
       <div class="top">
-        <h2 #heading class="d" id="reviews-heading" tabindex="-1">Reviews from buyers</h2>
-        <a class="btn s" [routerLink]="['/review', slug()]">Write a review</a>
+        <h2 #heading class="d" id="reviews-heading" tabindex="-1">{{ 'Reviews from buyers' | t }}</h2>
+        <a class="btn s" [routerLink]="['/review', slug()]">{{ 'Write a review' | t }}</a>
       </div>
       @if (shown(); as r) {
         @if (!r.summary.reviews) {
-          <p class="m">No reviews yet. Bought it here? Tell others what you think of it.</p>
+          <p class="m">{{ 'No reviews yet. Bought it here? Tell others what you think of it.' | t }}</p>
         } @else {
           <div class="sum panel">
             <p class="avg">
               <b class="big">{{ average() }}</b>
               <span>
                 <ui-stars [stars]="r.summary.average" />
-                <span class="m">{{ r.summary.reviews }} {{ r.summary.reviews === 1 ? 'review' : 'reviews' }}</span>
+                <span class="m">{{ r.summary.reviews === 1 ? ('1 review' | t) : ('{n} reviews' | t: { n: r.summary.reviews }) }}</span>
               </span>
             </p>
-            <ul class="bars" aria-label="Show only the reviews with">
+            <ul class="bars" [attr.aria-label]="'Show only the reviews with' | t">
               @for (c of r.summary.counts; track c.stars) {
                 <li>
                   <button
@@ -53,7 +54,7 @@ import { placedOn } from '../orders/when';
                     [disabled]="!c.reviews && stars() !== c.stars"
                     (click)="only(stars() === c.stars ? null : c.stars)"
                   >
-                    <span class="n-stars">{{ c.stars }} {{ c.stars === 1 ? 'star' : 'stars' }}</span>
+                    <span class="n-stars">{{ c.stars === 1 ? ('1 star' | t) : ('{n} stars' | t: { n: c.stars }) }}</span>
                     <span class="track" aria-hidden="true">
                       <span class="fill" [style.width.%]="(100 * c.reviews) / r.summary.reviews"></span>
                     </span>
@@ -63,13 +64,13 @@ import { placedOn } from '../orders/when';
               }
             </ul>
             <p class="m small">
-              Only people who bought it here can review it, and a person of the shop reads every review before it shows.
+              {{ 'Only people who bought it here can review it, and a person of the shop reads every review before it shows.' | t }}
             </p>
           </div>
           @if (r.stars) {
             <p class="only" role="status">
-              Only the reviews with {{ r.stars }} {{ r.stars === 1 ? 'star' : 'stars' }}.
-              <button class="lk" type="button" (click)="only(null)">Show all reviews</button>
+              {{ r.stars === 1 ? ('Only the reviews with 1 star.' | t) : ('Only the reviews with {stars} stars.' | t: { stars: r.stars }) }}
+              <button class="lk" type="button" (click)="only(null)">{{ 'Show all reviews' | t }}</button>
             </p>
           }
           <ol class="cards" [class.dim]="page.isLoading()">
@@ -86,9 +87,7 @@ import { placedOn } from '../orders/when';
                   }
                 </h3>
                 <p class="m small">
-                  {{ placedOn(c.at) }} · Bought here{{ c.colour ? ' · ' + c.colour : '' }}{{
-                    c.size ? ' · Size ' + c.size : ''
-                  }}
+                  {{ '{placedOn} · Bought here' | t: { placedOn: placedOn(c.at) } }}{{ c.colour ? ' · ' + c.colour : '' }}{{ c.size ? ' · ' + ('Size {size}' | t: { size: c.size }) : '' }}
                 </p>
                 @if (c.words) {
                   <p class="words">{{ c.words }}</p>
@@ -100,7 +99,7 @@ import { placedOn } from '../orders/when';
                         <button
                           class="thumb"
                           type="button"
-                          [attr.aria-label]="'Photo ' + (i + 1) + ' of ' + c.photos.length + ' by ' + c.name"
+                          [attr.aria-label]="'Photo {n} of {count} by {name}' | t: { n: i + 1, count: c.photos.length, name: c.name }"
                           (click)="look(p)"
                         >
                           <ui-photo [picture]="p" sizes="96px" [quiet]="true" />
@@ -111,52 +110,52 @@ import { placedOn } from '../orders/when';
                 }
                 @if (c.answer) {
                   <div class="answer">
-                    <p class="l">Answer from {{ shopName() }}{{ c.answeredAt ? ', ' + placedOn(c.answeredAt) : '' }}</p>
+                    <p class="l">{{ c.answeredAt ? ('Answer from {shopName}, {placedOn}' | t: { shopName: shopName(), placedOn: placedOn(c.answeredAt) }) : ('Answer from {shopName}' | t: { shopName: shopName() }) }}</p>
                     <p class="words">{{ c.answer }}</p>
                   </div>
                 }
               </li>
             } @empty {
-              <li class="m">No reviews with so many stars.</li>
+              <li class="m">{{ 'No reviews with so many stars.' | t }}</li>
             }
           </ol>
           @if (r.pages > 1) {
-            <nav class="pager" aria-label="Pages of reviews">
+            <nav class="pager" [attr.aria-label]="'Pages of reviews' | t">
               <button class="btn s" type="button" [disabled]="r.page <= 1 || page.isLoading()" (click)="go(r.page - 1)">
-                <ui-icon name="back" />Newer
+                <ui-icon name="back" />{{ 'Newer' | t }}
               </button>
-              <span class="m">Page {{ r.page }} of {{ r.pages }}</span>
+              <span class="m">{{ 'Page {page} of {pages}' | t: { page: r.page, pages: r.pages } }}</span>
               <button
                 class="btn s"
                 type="button"
                 [disabled]="r.page >= r.pages || page.isLoading()"
                 (click)="go(r.page + 1)"
               >
-                Older<ui-icon class="turn" name="back" />
+                {{ 'Older' | t }}<ui-icon class="turn" name="back" />
               </button>
             </nav>
           }
         }
         @if (page.error()) {
           <p class="err" role="status">
-            That did not work. <button class="lk" type="button" (click)="page.reload()">Try again</button>
+            {{ 'That did not work.' | t }} <button class="lk" type="button" (click)="page.reload()">{{ 'Try again' | t }}</button>
           </p>
         }
       } @else if (page.error()) {
         <p class="m">
-          The reviews cannot be shown just now.
-          <button class="lk" type="button" (click)="page.reload()">Try again</button>
+          {{ 'The reviews cannot be shown just now.' | t }}
+          <button class="lk" type="button" (click)="page.reload()">{{ 'Try again' | t }}</button>
         </p>
       } @else {
-        <p class="m">Loading the reviews…</p>
+        <p class="m">{{ 'Loading the reviews…' | t }}</p>
       }
     </section>
 
-    <dialog #viewer class="viewer" aria-label="Photo" (click)="$event.target === viewer && viewer.close()">
+    <dialog #viewer class="viewer" [attr.aria-label]="'Photo' | t" (click)="$event.target === viewer && viewer.close()">
       @if (looking(); as p) {
         <ui-photo [picture]="p" sizes="(max-width: 900px) 100vw, 900px" [style.aspect-ratio]="p.width / p.height" />
       }
-      <button class="ib shut" type="button" aria-label="Close" (click)="viewer.close()">
+      <button class="ib shut" type="button" [attr.aria-label]="'Close' | t" (click)="viewer.close()">
         <ui-icon name="close" />
       </button>
     </dialog>

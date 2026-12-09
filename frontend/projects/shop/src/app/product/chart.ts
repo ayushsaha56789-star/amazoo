@@ -1,12 +1,14 @@
 import { Component, computed, input } from '@angular/core';
 import { type PricePoint, Rupees, rupees } from 'ui';
 
+import { T, injectWords } from '../words/t';
+
 const DAY = 86_400_000;
 
 /** The price of the last 30 days as steps. The points only place the line; every price shown is the text of the server. */
 @Component({
   selector: 'shop-chart',
-  imports: [Rupees],
+  imports: [Rupees, T],
   template: `
     @let l = line();
     @if (l) {
@@ -20,7 +22,7 @@ const DAY = 86_400_000;
           <span [style.left.%]="t.x">{{ t.amount | rupees }}</span>
         }
       </div>
-      <p class="axis"><span>30 days ago</span><span>Today</span></p>
+      <p class="axis"><span>{{ '30 days ago' | t }}</span><span>{{ 'Today' | t }}</span></p>
     }
   `,
   styles: `
@@ -80,6 +82,8 @@ const DAY = 86_400_000;
   `,
 })
 export class Chart {
+  private readonly words = injectWords();
+
   readonly history = input.required<PricePoint[]>();
   /** The day the page was made, so that server and browser draw the same line. */
   readonly today = input.required<string>();
@@ -105,8 +109,8 @@ export class Chart {
       top: high === low ? null : top,
       says:
         high === low
-          ? `The price was ${rupees(now.amount)} all the time`
-          : `Lowest ${rupees(bottom!.amount)}, highest ${rupees(top!.amount)}, today ${rupees(now.amount)}`,
+          ? this.words.t('The price was {amount} all the time', { amount: rupees(now.amount) })
+          : this.words.t('Lowest {amount}, highest {amount2}, today {amount3}', { amount: rupees(bottom!.amount), amount2: rupees(top!.amount), amount3: rupees(now.amount) }),
     };
   });
 }

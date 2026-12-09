@@ -2,6 +2,7 @@ import { afterRenderEffect, Component, input, output, viewChild } from '@angular
 import { type Filter, type Option, Sheet } from 'ui';
 
 import { type Sort, SORTS } from './asked';
+import { T, Tx } from '../words/t';
 
 /**
  * The panel with everything that can be picked; its button is in filters.ts. Each tap answers at once, on the page
@@ -10,30 +11,30 @@ import { type Sort, SORTS } from './asked';
  */
 @Component({
   selector: 'shop-filter-panel',
-  imports: [Sheet],
+  imports: [Sheet, T, Tx],
   template: `
-    <ui-sheet #sheet name="Filter and sort" (closed)="closed.emit()">
+    <ui-sheet #sheet [name]="'Filter and sort' | t" (closed)="closed.emit()">
       <fieldset>
-        <legend class="l">Sort by</legend>
+        <legend class="l">{{ 'Sort by' | t }}</legend>
         <div class="chips">
           @for (s of sorts; track s.key) {
             <button class="chip" type="button" [attr.aria-pressed]="s.key === sort()" (click)="order.emit(s.key)">
-              {{ s.label }}
+              {{ s.label | tx }}
             </button>
           }
         </div>
       </fieldset>
       @for (f of filters(); track f.kind) {
         <fieldset>
-          <legend class="l">{{ f.label }}</legend>
+          <legend class="l">{{ f.label | tx }}</legend>
           <div class="chips">
             @for (o of f.options; track o.key) {
               <button class="chip" type="button" [attr.aria-pressed]="o.on" (click)="pick.emit(o)">
                 @if (o.hex) {
                   <i [style.background]="o.hex"></i>
                 }
-                {{ o.label }}<span class="c" aria-hidden="true">{{ o.count }}</span>
-                <span class="unseen">, {{ o.count === 1 ? '1 product' : o.count + ' products' }}</span>
+                {{ o.label | tx }}<span class="c" aria-hidden="true">{{ o.count }}</span>
+                <span class="unseen">, {{ o.count === 1 ? ('1 product' | t) : ('{count} products' | t: { count: o.count }) }}</span>
               </button>
             }
           </div>
@@ -41,10 +42,10 @@ import { type Sort, SORTS } from './asked';
       }
       <div class="foot" foot>
         <button class="btn" type="button" [disabled]="!on() && sort() === 'match'" (click)="clear.emit()">
-          Clear
+          {{ 'Clear' | t }}
         </button>
         <button class="btn p" type="button" (click)="sheet.close()">
-          {{ total() ? (total() === 1 ? 'Show 1 product' : 'Show ' + total() + ' products') : 'Close' }}
+          {{ total() ? (total() === 1 ? ('Show 1 product' | t) : ('Show {count} products' | t: { count: total() })) : ('Close' | t) }}
         </button>
       </div>
     </ui-sheet>

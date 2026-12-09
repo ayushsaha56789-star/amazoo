@@ -1,7 +1,8 @@
 import { afterNextRender, Component, ElementRef, inject, Injector, input, signal, viewChild } from '@angular/core';
-import { type CartCoupon, Icon, Messages, rupees, Rupees } from 'ui';
+import { type CartCoupon, Icon, Messages, rupees, Rupees, Sentence } from 'ui';
 
 import { Cart } from '../core/cart';
+import { T, Tx, injectWords } from '../words/t';
 
 /** Each box on the page has ids of its own: the cart's drawer and the checkout may both show one. */
 let boxes = 0;
@@ -13,29 +14,29 @@ let boxes = 0;
  */
 @Component({
   selector: 'shop-cart-coupon',
-  imports: [Icon, Rupees],
+  imports: [Icon, Rupees, T, Sentence, Tx],
   template: `
     @if (coupon(); as c) {
       <div class="has">
         <ui-icon class="tag" name="tag" />
         <div class="what">
           <p>
-            <span class="unseen">Coupon </span><b class="code">{{ c.code }}</b>
+            <span class="unseen">{{ 'Coupon' | t }} </span><b class="code">{{ c.code }}</b>
           </p>
-          <p class="m small">{{ c.rules }}</p>
+          <p class="m small">{{ c.rules | tx }}</p>
           @if (c.why) {
-            <p class="warn small">{{ c.why }}</p>
+            <p class="warn small">{{ c.why | tx }}</p>
           } @else if (c.off) {
-            <p><span class="saved">You save {{ c.off | rupees }}</span></p>
+            <p><span class="saved">{{ 'You save {off}' | t: { off: (c.off | rupees) } }}</span></p>
           }
         </div>
         <button #remove class="lk" type="button" [disabled]="busy()" (click)="drop(c.code)">
-          Remove<span class="unseen"> the coupon {{ c.code }}</span>
+          <ui-t [text]="'Remove{0}' | t"><ng-template><span class="unseen"> {{ 'the coupon {code}' | t: { code: c.code } }}</span></ng-template></ui-t>
         </button>
       </div>
     } @else if (typing()) {
       <form class="type" novalidate (submit)="$event.preventDefault(); apply()">
-        <label class="l" [for]="id + '-code'">Coupon code</label>
+        <label class="l" [for]="id + '-code'">{{ 'Coupon code' | t }}</label>
         <div class="row">
           <input
             #box
@@ -51,13 +52,13 @@ let boxes = 0;
             [attr.aria-invalid]="error() ? true : null"
             [attr.aria-describedby]="id + '-error'"
           />
-          <button class="btn s" [disabled]="busy()">Apply</button>
+          <button class="btn s" [disabled]="busy()">{{ 'Apply' | t }}</button>
         </div>
-        <p class="err small" [id]="id + '-error'" role="status">{{ error() }}</p>
-        <button class="lk small" type="button" (click)="close()">Cancel</button>
+        <p class="err small" [id]="id + '-error'" role="status">{{ error() | tx }}</p>
+        <button class="lk small" type="button" (click)="close()">{{ 'Cancel' | t }}</button>
       </form>
     } @else {
-      <button #open class="lk ask" type="button" (click)="type()"><ui-icon name="tag" /> Have a coupon code?</button>
+      <button #open class="lk ask" type="button" (click)="type()"><ui-icon name="tag" /> {{ 'Have a coupon code?' | t }}</button>
     }
   `,
   styles: `
@@ -142,6 +143,8 @@ let boxes = 0;
   `,
 })
 export class CouponBox {
+  private readonly words = injectWords();
+
   private readonly cart = inject(Cart);
   private readonly messages = inject(Messages);
   private readonly injector = inject(Injector);
@@ -175,7 +178,7 @@ export class CouponBox {
     if (this.busy()) return;
     const code = this.code().replace(/\s+/g, '').toUpperCase();
     if (!code) {
-      this.error.set('Type the code of your coupon.');
+      this.error.set(this.words.t('Type the code of your coupon.'));
       this.box()?.nativeElement.focus();
       return;
     }
@@ -204,7 +207,7 @@ export class CouponBox {
       this.messages.say(refused);
       return;
     }
-    this.messages.say(`The coupon ${code} was taken out.`, { label: 'Undo', run: () => void this.back(code) });
+    this.messages.say(this.words.t('The coupon {code} was taken out.', { code }), { label: 'Undo', run: () => void this.back(code) });
     this.after(() => this.openButton()?.nativeElement.focus());
   }
 
@@ -217,9 +220,9 @@ export class CouponBox {
   /** What the person hears once a coupon is in: what it saves, or what it needs first. */
   private applied(code: string): string {
     const c = this.cart.page()?.total.coupon;
-    if (c?.code !== code) return `The coupon ${code} is in your cart.`;
-    if (c.why) return `The coupon ${code} is in your cart. ${c.why}`;
-    return c.off ? `The coupon ${code} is in your cart. You save ${rupees(c.off)}.` : `The coupon ${code} is in your cart.`;
+    if (c?.code !== code) return this.words.t('The coupon {code} is in your cart.', { code });
+    if (c.why) return this.words.t('The coupon {code} is in your cart. {why}', { code, why: c.why });
+    return c.off ? this.words.t('The coupon {code} is in your cart. You save {off}.', { code, off: rupees(c.off) }) : this.words.t('The coupon {code} is in your cart.', { code });
   }
 
   private after(focus: () => void): void {

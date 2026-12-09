@@ -1,7 +1,8 @@
-import { Component, type ElementRef, input, output, signal, viewChild } from '@angular/core';
+import { Component, type ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 
 import { Icon } from './icon';
 import { MessageBar } from './messages';
+import { Words } from './words';
 
 /** A panel over the page, from the side or on a phone from the bottom. Escape, "Back" and a tap beside it close it. */
 @Component({
@@ -11,7 +12,7 @@ import { MessageBar } from './messages';
     <dialog #panel [attr.aria-label]="name()" (click)="beside($event)" (close)="showing.set(false); closed.emit()">
       <div class="top">
         <h2 class="h">{{ name() }}</h2>
-        <button class="ib" type="button" aria-label="Close" (click)="close()"><ui-icon name="close" /></button>
+        <button class="ib" type="button" [attr.aria-label]="words.tx('Close')" (click)="close()"><ui-icon name="close" /></button>
       </div>
       <div class="mid"><ng-content /></div>
       <div class="foot"><ng-content select="[foot]" /></div>
@@ -103,6 +104,9 @@ import { MessageBar } from './messages';
 })
 export class Sheet {
   readonly name = input.required<string>();
+
+  /** "Close", in the language the shop speaks. */
+  protected readonly words = inject(Words);
 
   /** True from the first time it was opened, so nothing is drawn before that. */
   readonly used = signal(false);

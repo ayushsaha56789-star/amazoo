@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
-import { Icon, type InboxText, Messages } from 'ui';
+import { fill, Icon, type InboxText, Messages, Sentence } from 'ui';
 
 import { AlertList } from '../alerts/list';
 import { Account } from '../core/account';
@@ -24,6 +24,7 @@ import { Shop } from '../core/shop';
 import { inWords, pick, sixDigits, ten } from '../core/typed';
 import { DataBox } from './data';
 import { EmailBox } from './email';
+import { T, Tx, injectWords, w } from '../words/t';
 
 /** A code works for 10 minutes; one asked for a moment ago is still good when the number comes again. */
 const GOOD_FOR = 9 * 60_000;
@@ -35,45 +36,45 @@ const GOOD_FOR = 9 * 60_000;
  */
 @Component({
   selector: 'shop-account',
-  imports: [RouterLink, Icon, AlertList, EmailBox, DataBox],
+  imports: [RouterLink, Icon, AlertList, EmailBox, DataBox, T, Tx, Sentence],
   template: `
     <div class="in page">
       <h1 #heading class="d" tabindex="-1">{{ title() }}</h1>
       @let me = account.me();
       @if (!me) {
-        <p class="m wait">One moment…</p>
+        <p class="m wait">{{ 'One moment…' | t }}</p>
       } @else if (me.phone) {
         <section class="panel who" animate.enter="rise">
           <span class="face" aria-hidden="true"><ui-icon name="person" /></span>
           <p>
-            <span class="m">Signed in with</span><br />
+            <span class="m">{{ 'Signed in with' | t }}</span><br />
             <b class="h">{{ me.phone }}</b>
           </p>
         </section>
         <div class="chips" animate.enter="rise">
-          <a class="chip" routerLink="/orders"><ui-icon name="box" />Your orders</a>
-          <a class="chip" routerLink="/wishlist"><ui-icon name="heart" />Your wishlist</a>
-          <a class="chip" routerLink="/complaints"><ui-icon name="talk" />Your complaints</a>
-          <a class="chip" routerLink="/reviews"><ui-icon name="star" />Your reviews</a>
+          <a class="chip" routerLink="/orders"><ui-icon name="box" />{{ 'Your orders' | t }}</a>
+          <a class="chip" routerLink="/wishlist"><ui-icon name="heart" />{{ 'Your wishlist' | t }}</a>
+          <a class="chip" routerLink="/complaints"><ui-icon name="talk" />{{ 'Your complaints' | t }}</a>
+          <a class="chip" routerLink="/reviews"><ui-icon name="star" />{{ 'Your reviews' | t }}</a>
         </div>
         <shop-email />
         <shop-alert-list />
         <shop-data />
         <section class="out" animate.enter="rise">
-          <button class="btn" type="button" [disabled]="busy()" (click)="signOut(false)">Sign out</button>
+          <button class="btn" type="button" [disabled]="busy()" (click)="signOut(false)">{{ 'Sign out' | t }}</button>
           <div>
             <button class="lk" type="button" [disabled]="busy()" (click)="signOut(true)">
-              Sign out on all your devices
+              {{ 'Sign out on all your devices' | t }}
             </button>
-            <p class="m small">For a phone or computer you do not have any more, or one that others use too.</p>
+            <p class="m small">{{ 'For a phone or computer you do not have any more, or one that others use too.' | t }}</p>
           </div>
-          <p class="err" role="status">{{ error() }}</p>
+          <p class="err" role="status">{{ error() | tx }}</p>
         </section>
       } @else if (step() === 'phone') {
         <form class="panel step" novalidate animate.enter="rise" (submit)="$event.preventDefault(); ask()">
-          <p>Type your mobile number. We text you a code to sign in, so there is no password to remember.</p>
+          <p>{{ 'Type your mobile number. We text you a code to sign in, so there is no password to remember.' | t }}</p>
           <div class="field">
-            <label class="l" for="phone">Mobile number</label>
+            <label class="l" for="phone">{{ 'Mobile number' | t }}</label>
             <div class="tel">
               <span aria-hidden="true">+91</span>
               <input
@@ -90,55 +91,55 @@ const GOOD_FOR = 9 * 60_000;
               />
             </div>
           </div>
-          <p class="err" id="phone-error" role="status">{{ error() }}</p>
-          <button class="btn p" [disabled]="busy()">Send code</button>
+          <p class="err" id="phone-error" role="status">{{ error() | tx }}</p>
+          <button class="btn p" [disabled]="busy()">{{ 'Send code' | t }}</button>
           <p class="m small" id="phone-notice">
-            {{ me.notice }} <a class="lk" routerLink="/privacy">How we look after your details</a>
+            {{ me.notice | tx }} <a class="lk" routerLink="/privacy">{{ 'How we look after your details' | t }}</a>
           </p>
         </form>
       } @else {
         <div class="two">
           <form class="panel step" novalidate animate.enter="rise" (submit)="$event.preventDefault(); enter()">
             <p>
-              We texted a code to <b>{{ sentTo() }}</b>.
-              <button class="lk" type="button" (click)="toPhone()">Change number</button>
+              <ui-t [text]="'We texted a code to {0}.' | t"><ng-template><b>{{ sentTo() }}</b></ng-template></ui-t>
+              <button class="lk" type="button" (click)="toPhone()">{{ 'Change number' | t }}</button>
             </p>
             <div class="field">
-              <label class="l" for="code">The code from the text</label>
+              <label class="l" for="code">{{ 'The code from the text' | t }}</label>
               <input
                 #codeBox
                 id="code"
                 class="field-in code"
                 inputmode="numeric"
                 autocomplete="one-time-code"
-                placeholder="6 digits"
+                [placeholder]="'6 digits' | t"
                 [value]="code()"
                 (input)="typed(codeBox.value)"
                 [attr.aria-invalid]="error() ? true : null"
                 aria-describedby="code-error"
               />
             </div>
-            <p class="err" id="code-error" role="status">{{ error() }}</p>
-            <button class="btn p" [disabled]="busy()">Sign in</button>
+            <p class="err" id="code-error" role="status">{{ error() | tx }}</p>
+            <button class="btn p" [disabled]="busy()">{{ 'Sign in' | t }}</button>
             <p class="again">
               @if (wait(); as left) {
-                <span class="m">You can ask for a new code in {{ left }}.</span>
+                <span class="m">{{ 'You can ask for a new code in {left}.' | t: { left: (left | tx) } }}</span>
               } @else {
-                <button class="lk" type="button" [disabled]="busy()" (click)="ask(true)">Send a new code</button>
+                <button class="lk" type="button" [disabled]="busy()" (click)="ask(true)">{{ 'Send a new code' | t }}</button>
               }
             </p>
           </form>
           @if (me.testInbox) {
             <aside class="panel inbox" aria-labelledby="inbox" animate.enter="rise">
-              <h2 class="h" id="inbox">Test inbox</h2>
-              <p class="m small">This test shop does not send texts yet. It shows them here instead.</p>
+              <h2 class="h" id="inbox">{{ 'Test inbox' | t }}</h2>
+              <p class="m small">{{ 'This test shop does not send texts yet. It shows them here instead.' | t }}</p>
               @if (texts()[0]; as text) {
                 <p class="text">{{ text.body }}</p>
                 @if (codeIn(text); as found) {
-                  <button class="btn s" type="button" [disabled]="busy()" (click)="use(found)">Use this code</button>
+                  <button class="btn s" type="button" [disabled]="busy()" (click)="use(found)">{{ 'Use this code' | t }}</button>
                 }
               } @else {
-                <p class="m">No text yet.</p>
+                <p class="m">{{ 'No text yet.' | t }}</p>
               }
             </aside>
           }
@@ -257,6 +258,8 @@ const GOOD_FOR = 9 * 60_000;
   `,
 })
 export class AccountScreen {
+  private readonly words = injectWords();
+
   protected readonly account = inject(Account);
   private readonly messages = inject(Messages);
   private readonly pages = inject(Pages);
@@ -268,7 +271,7 @@ export class AccountScreen {
   private readonly phoneBox = viewChild<ElementRef<HTMLInputElement>>('phoneBox');
   private readonly codeBox = viewChild<ElementRef<HTMLInputElement>>('codeBox');
 
-  protected readonly title = computed(() => (this.account.signedIn() ? 'Your account' : 'Sign in'));
+  protected readonly title = computed(() => (this.account.signedIn() ? this.words.t('Your account') : this.words.t('Sign in')));
   protected readonly step = signal<'phone' | 'code'>('phone');
   /** The number as it was typed. The server reads it as people type numbers. */
   protected readonly phone = signal('');
@@ -335,7 +338,7 @@ export class AccountScreen {
       this.code.set('');
       this.tried = '';
       this.texts.set([]);
-      if (again) this.messages.say('A new code is on its way.');
+      if (again) this.messages.say(this.words.t('A new code is on its way.'));
       this.toCode();
       await this.readInbox();
     } catch (e) {
@@ -386,13 +389,13 @@ export class AccountScreen {
       await this.account.signOut(everywhere);
       this.messages.say(
         everywhere
-          ? 'You are signed out on all your devices.'
-          : 'You are signed out. Your cart and wishlist wait in your account.',
+          ? this.words.t('You are signed out on all your devices.')
+          : this.words.t('You are signed out. Your cart and wishlist wait in your account.'),
       );
       this.start();
       this.after(() => this.heading().nativeElement.focus());
     } catch (e) {
-      this.error.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+      this.error.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
     } finally {
       this.busy.set(false);
     }
@@ -435,7 +438,7 @@ export class AccountScreen {
   }
 
   private refuse(e: unknown, box?: ElementRef<HTMLInputElement>): void {
-    this.error.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+    this.error.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
     this.after(() => pick(box));
   }
 
@@ -457,8 +460,8 @@ export class AccountScreen {
 }
 
 function welcomed(kept: number): string {
-  if (!kept) return 'You are signed in.';
+  if (!kept) return w('You are signed in.');
   return kept === 1
-    ? 'You are signed in. The thing you picked is in your account now.'
-    : `You are signed in. The ${kept} things you picked are in your account now.`;
+    ? w('You are signed in. The thing you picked is in your account now.')
+    : fill(w('You are signed in. The {kept} things you picked are in your account now.'), { kept });
 }

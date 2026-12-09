@@ -1,6 +1,7 @@
-import { afterNextRender, Component, computed, type ElementRef, input, linkedSignal, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, type ElementRef, inject, input, linkedSignal, viewChild } from '@angular/core';
 
 import type { Picture } from './api.types';
+import { Words } from './words';
 
 /** A photo in the smallest size that is sharp here. Its own colour fills the place until it has loaded. */
 @Component({
@@ -16,7 +17,7 @@ import type { Picture } from './api.types';
       [src]="path(middle())"
       [width]="p.width"
       [height]="p.height"
-      [alt]="quiet() ? '' : p.alt"
+      [alt]="quiet() ? '' : words.tx(p.alt)"
       decoding="async"
       (load)="look(img)"
     />
@@ -66,6 +67,9 @@ import type { Picture } from './api.types';
 })
 export class Photo {
   readonly picture = input.required<Picture>();
+
+  /** Words such as "Photo by Asha", in the language the shop speaks. */
+  protected readonly words = inject(Words);
   readonly sizes = input('100vw');
   /** Loaded at once, for photos that are seen first. */
   readonly first = input(false);

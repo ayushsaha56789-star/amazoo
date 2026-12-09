@@ -1,4 +1,5 @@
 import { inject, InjectionToken, makeStateKey, Service, TransferState } from '@angular/core';
+import { injectWords } from '../words/t';
 
 /** Where the server is. Empty in the browser: the same address as the website. */
 export const API_BASE = new InjectionToken<string>('API_BASE', { factory: () => '' });
@@ -20,6 +21,8 @@ export class Refused extends Error {
 /** Asks the server. Answers are kept for a minute, so going back is immediate. */
 @Service()
 export class Api {
+  private readonly words = injectWords();
+
   private readonly base = inject(API_BASE);
   private readonly carried = inject(TransferState);
   private readonly kept = new Map<string, { until: number; answer: Promise<unknown> }>();
@@ -64,7 +67,12 @@ export class Api {
     });
     if (!response.ok) {
       const problem: { detail?: string } = await response.json().catch(() => ({}));
-      throw new Refused(response.status, problem.detail ?? 'That did not work. Please try again.');
+      throw new Refused(
+        response.status,
+        problem.detail
+          ? this.words.tx(problem.detail)
+          : this.words.t('That did not work. Please try again.'),
+      );
     }
     const answer: T = await response.json();
     if (this.base) this.carried.set(key, answer);

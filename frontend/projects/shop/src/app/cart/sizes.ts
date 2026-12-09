@@ -5,6 +5,7 @@ import { Alerts, named } from '../core/alerts';
 import { Cart, type Choosing } from '../core/cart';
 import { Shop } from '../core/shop';
 import { Wishlist } from '../core/wishlist';
+import { T, injectWords } from '../words/t';
 
 /**
  * The sizes of one colour, for a "+" on the wall of a product that comes in sizes, or for "Choose size" of a saved
@@ -12,27 +13,27 @@ import { Wishlist } from '../core/wishlist';
  */
 @Component({
   selector: 'shop-sizes',
-  imports: [Sheet, Rupees],
+  imports: [Sheet, Rupees, T],
   template: `
-    <ui-sheet #sheet name="Choose a size" (closed)="cart.choosing.set(null)">
+    <ui-sheet #sheet [name]="'Choose a size' | t" (closed)="cart.choosing.set(null)">
       @if (shown(); as card) {
         <p class="for">{{ card.name }}, {{ card.colour }}</p>
         @if (card.moving) {
-          <p class="m hint">Press a size to move it to your cart.</p>
+          <p class="m hint">{{ 'Press a size to move it to your cart.' | t }}</p>
         }
         @if (product.hasValue()) {
           <div class="sizes">
             @for (c of choices(); track c.id) {
               <button class="size" type="button" [attr.aria-disabled]="c.soldOut || null" (click)="pick(c)">
-                <b>{{ c.size || 'One size' }}</b>
-                <span>{{ c.soldOut ? 'Sold out' : c.left ? 'Only ' + c.left + ' left' : (c.price.door | rupees) }}</span>
+                <b>{{ c.size || ('One size' | t) }}</b>
+                <span>{{ c.soldOut ? ('Sold out' | t) : c.left ? ('Only {left} left' | t: { left: c.left }) : (c.price.door | rupees) }}</span>
               </button>
             }
           </div>
         } @else if (product.error()) {
-          <p class="m">That did not work. Please try again.</p>
+          <p class="m">{{ 'That did not work. Please try again.' | t }}</p>
         } @else {
-          <p class="m wait">One moment…</p>
+          <p class="m wait">{{ 'One moment…' | t }}</p>
         }
       }
     </ui-sheet>
@@ -88,6 +89,8 @@ import { Wishlist } from '../core/wishlist';
   `,
 })
 export class Sizes {
+  private readonly words = injectWords();
+
   protected readonly cart = inject(Cart);
   private readonly wishlist = inject(Wishlist);
   private readonly shop = inject(Shop);
@@ -118,8 +121,8 @@ export class Sizes {
   protected pick(c: Choice): void {
     const card = this.shown();
     if (c.soldOut) {
-      const tell = card ? { label: 'Tell me when it is back', run: () => this.tell(card, c) } : undefined;
-      this.messages.say(`Size ${c.size} is sold out.`, tell);
+      const tell = card ? { label: this.words.t('Tell me when it is back'), run: () => this.tell(card, c) } : undefined;
+      this.messages.say(this.words.t('Size {size} is sold out.', { size: c.size }), tell);
       return;
     }
     const moving = card?.moving;

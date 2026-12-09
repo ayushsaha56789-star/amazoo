@@ -31,16 +31,19 @@ import { Chart } from './chart';
 import { Gallery } from './gallery';
 import { Moving } from './moving';
 import { PinBox } from './pin-box';
+import { T, Tx, injectWords } from '../words/t';
 
 const TODAY = makeStateKey<string>('today');
 
 @Component({
   selector: 'shop-product',
-  imports: [Icon, Rupees, Missing, Chart, Gallery, Moving, PinBox, Counter, Heart, TellMe, PriceWatch, Picks, ProductReviews],
+  imports: [Icon, Rupees, Missing, Chart, Gallery, Moving, PinBox, Counter, Heart, TellMe, PriceWatch, Picks, ProductReviews, T, Tx],
   templateUrl: './product.html',
   styleUrl: './product.css',
 })
 export class Product {
+  private readonly words = injectWords();
+
   readonly product = input.required<ProductPage | null>();
   readonly colour = input<string>();
   readonly size = input<string>();
@@ -129,7 +132,7 @@ export class Product {
 
   /** "Add to cart" before a size is chosen: the sizes give a little shake, and the first that can be had takes the focus. */
   protected sizeFirst(): void {
-    this.messages.say('Choose a size first.');
+    this.messages.say(this.words.t('Choose a size first.'));
     const group = this.sizeGroup()?.nativeElement;
     if (!group) return;
     group.querySelector<HTMLButtonElement>('button:not(.no)')?.focus();
@@ -156,7 +159,7 @@ export class Product {
       this.page.set(page);
       this.chosen.set(page.colours.find((c) => c.name === colour) ?? page.colours[0]);
     } catch {
-      this.messages.say('We cannot reach the shop. Check your connection and try again.');
+      this.messages.say(this.words.t('We cannot reach the shop. Check your connection and try again.'));
     }
   }
 

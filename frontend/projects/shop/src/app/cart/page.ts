@@ -4,14 +4,15 @@ import { Cart } from '../core/cart';
 import { Picks } from '../picks/picks';
 import { Lines } from './lines';
 import { Total } from './total';
+import { T } from '../words/t';
 
 /** The cart as a page of its own, for a link or a new tab. The drawer shows the same. */
 @Component({
   selector: 'shop-cart-page',
-  imports: [Lines, Total, Picks],
+  imports: [Lines, Total, Picks, T],
   template: `
     <div class="in">
-      <h1 class="d" tabindex="-1">Cart</h1>
+      <h1 class="d" tabindex="-1">{{ 'Cart' | t }}</h1>
       <div class="two">
         <shop-cart-lines />
         @if (cart.lines().length) {

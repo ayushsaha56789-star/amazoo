@@ -7,6 +7,7 @@ import { Cart } from '../core/cart';
 import { Pages } from '../core/pages';
 import { Shop } from '../core/shop';
 import { Heart } from '../wishlist/heart';
+import { T } from '../words/t';
 
 /** Where each colour sits on the colour wheel (the hue of OKLCH), so that a thing stands on a soft tile of its own colour. */
 const HUES: Record<string, number> = {
@@ -32,7 +33,7 @@ export function hueOf(colour: string, slug: string): number {
 @Component({
   selector: 'shop-card',
   host: { '[style.--h]': 'hue()' },
-  imports: [RouterLink, Photo, Rupees, Icon, Counter, Heart],
+  imports: [RouterLink, Photo, Rupees, Icon, Counter, Heart, T],
   template: `
     @let c = card();
     <a
@@ -47,8 +48,7 @@ export function hueOf(colour: string, slug: string): number {
       <span class="pr"
         >{{ c.price.door | rupees }}
         <span
-          >by {{ c.arrival.day
-          }}@if (!isZero(c.price.delivery)) {<!---->, with {{ c.price.delivery | rupees }} delivery}</span
+          >{{ 'by {day}' | t: { day: c.arrival.day } }}@if (!isZero(c.price.delivery)) {<!---->{{ ', with {delivery} delivery' | t: { delivery: (c.price.delivery | rupees) } }}}</span
         ></span
       >
     </a>
@@ -63,7 +63,7 @@ export function hueOf(colour: string, slug: string): number {
       }
       <shop-heart class="heart" [slug]="c.slug" [name]="c.name" [colour]="c.colour" [size]="chosen()?.size ?? ''" />
       @if (c.soldOut) {
-        <span class="sold">Sold out</span>
+        <span class="sold">{{ 'Sold out' | t }}</span>
       } @else {
         @if (c.variant; as v) {
           <shop-counter class="put" [variant]="v" [name]="c.name" />
@@ -73,7 +73,7 @@ export function hueOf(colour: string, slug: string): number {
             class="put add"
             type="button"
             aria-haspopup="dialog"
-            [attr.aria-label]="'Add ' + c.name + ' to the cart'"
+            [attr.aria-label]="'Add {name} to the cart' | t: { name: c.name }"
             (click)="cart.choosing.set(c)"
             (pointerenter)="shop.prepareProduct(c.slug)"
           >

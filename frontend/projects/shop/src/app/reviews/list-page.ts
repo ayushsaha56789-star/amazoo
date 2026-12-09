@@ -1,13 +1,14 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Component, effect, inject, PLATFORM_ID, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Icon, type MyReviews, Photo, type Shopper, Stars } from 'ui';
+import { Icon, type MyReviews, Photo, type Shopper, Stars, Sentence } from 'ui';
 
 import { Account } from '../core/account';
 import { Refused } from '../core/api';
 import { Reviews } from '../core/reviews';
 import { placedOn } from '../orders/when';
 import { STATES } from './words';
+import { T, Tx, injectWords } from '../words/t';
 
 /**
  * "Your reviews": what the shopper received and has not reviewed yet, then what they wrote, the latest change first,
@@ -15,31 +16,31 @@ import { STATES } from './words';
  */
 @Component({
   selector: 'shop-my-reviews',
-  imports: [RouterLink, Icon, Photo, Stars],
+  imports: [RouterLink, Icon, Photo, Stars, T, Sentence, Tx],
   template: `
     <div class="in page">
-      <h1 class="d" tabindex="-1">Your reviews</h1>
+      <h1 class="d" tabindex="-1">{{ 'Your reviews' | t }}</h1>
       @if (!account.signedIn()) {
         <div class="panel lone" animate.enter="rise">
-          <p class="h">Please sign in first.</p>
-          <p class="m">Your reviews are kept with your mobile number.</p>
-          <a class="btn p" routerLink="/account">Sign in</a>
+          <p class="h">{{ 'Please sign in first.' | t }}</p>
+          <p class="m">{{ 'Your reviews are kept with your mobile number.' | t }}</p>
+          <a class="btn p" routerLink="/account">{{ 'Sign in' | t }}</a>
         </div>
       } @else {
         @let mine = list();
         @if (!mine) {
           @if (failed(); as f) {
             <div class="panel lone" animate.enter="rise">
-              <p class="err" role="status">{{ f }}</p>
-              <button class="btn" type="button" (click)="load()">Try again</button>
+              <p class="err" role="status">{{ f | tx }}</p>
+              <button class="btn" type="button" (click)="load()">{{ 'Try again' | t }}</button>
             </div>
           } @else {
-            <p class="m wait">One moment…</p>
+            <p class="m wait">{{ 'One moment…' | t }}</p>
           }
         } @else {
           @if (mine.toWrite.length) {
             <section class="part" aria-labelledby="to-write" animate.enter="rise">
-              <h2 class="h" id="to-write">Tell others what you think</h2>
+              <h2 class="h" id="to-write">{{ 'Tell others what you think' | t }}</h2>
               <ul class="rows">
                 @for (t of mine.toWrite; track t.slug) {
                   <li class="panel row">
@@ -47,17 +48,17 @@ import { STATES } from './words';
                       <ui-photo class="pic" [picture]="pic" sizes="64px" [quiet]="true" />
                     }
                     <a class="name" [routerLink]="['/p', t.slug]">{{ t.product }}</a>
-                    <a class="btn s" [routerLink]="['/review', t.slug]">Write a review</a>
+                    <a class="btn s" [routerLink]="['/review', t.slug]">{{ 'Write a review' | t }}</a>
                   </li>
                 }
               </ul>
             </section>
           }
           <section class="part" aria-labelledby="written" animate.enter="rise">
-            <h2 class="h" id="written">Written by you</h2>
+            <h2 class="h" id="written">{{ 'Written by you' | t }}</h2>
             @if (!mine.written.length) {
               <p class="m">
-                No reviews yet. Once something you ordered was delivered, you can review it here or on its page.
+                {{ 'No reviews yet. Once something you ordered was delivered, you can review it here or on its page.' | t }}
               </p>
             } @else {
               <ol class="rows">
@@ -75,19 +76,18 @@ import { STATES } from './words';
                         }
                       </p>
                       <p class="m small">
-                        <span class="state" [attr.data-state]="r.state">{{ STATES[r.state] }}</span>
-                        · Changed {{ placedOn(r.changedAt) }}{{ photos(r.photos.length) }}
+                        <ui-t [text]="'{0} · Changed {placedOn}' | t: { placedOn: placedOn(r.changedAt) }"><ng-template><span class="state" [attr.data-state]="r.state">{{ STATES[r.state] | tx }}</span></ng-template></ui-t>{{ photos(r.photos.length) }}
                       </p>
                       @if (r.reason) {
-                        <p class="small">{{ r.reason }}</p>
+                        <p class="small">{{ r.reason | tx }}</p>
                       }
                     </div>
                     <a
                       class="btn s"
                       [routerLink]="['/review', r.slug]"
-                      [attr.aria-label]="'Change the review of ' + r.product"
+                      [attr.aria-label]="'Change the review of {product}' | t: { product: r.product }"
                     >
-                      Change
+                      {{ 'Change' | t }}
                     </a>
                   </li>
                 }
@@ -95,8 +95,7 @@ import { STATES } from './words';
             }
           </section>
           <p class="m small">
-            <ui-icon name="tick" />A person of the shop reads every review before it shows. You can change or delete
-            yours at any time; deleting your account deletes them too.
+            <ui-icon name="tick" />{{ 'A person of the shop reads every review before it shows. You can change or delete yours at any time; deleting your account deletes them too.' | t }}
           </p>
         }
       }
@@ -200,6 +199,8 @@ import { STATES } from './words';
   `,
 })
 export class MyReviewsScreen {
+  private readonly words = injectWords();
+
   protected readonly account = inject(Account);
   private readonly reviews = inject(Reviews);
 
@@ -212,7 +213,7 @@ export class MyReviewsScreen {
 
   /** " · 2 photos", or nothing without photos. */
   protected photos(n: number): string {
-    return n ? ` · ${n} ${n === 1 ? 'photo' : 'photos'}` : '';
+    return n ? ' · ' + (n === 1 ? this.words.t('1 photo') : this.words.t('{n} photos', { n })) : '';
   }
 
   /** Each load is its own: an answer to an older question does not overwrite a newer one. */
@@ -238,7 +239,7 @@ export class MyReviewsScreen {
       if (mine === this.asked) this.list.set(list);
     } catch (e) {
       if (mine !== this.asked) return;
-      if (!this.list()) this.failed.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+      if (!this.list()) this.failed.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
     }
   }
 }

@@ -11,7 +11,7 @@ import {
   untracked,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { type ComplaintPage, Icon, type Shopper } from 'ui';
+import { type ComplaintPage, Icon, type Shopper, Sentence } from 'ui';
 
 import { Account } from '../core/account';
 import { Refused } from '../core/api';
@@ -19,6 +19,7 @@ import { Complaints } from '../core/complaints';
 import { Wrong } from '../core/orders';
 import { Shop } from '../core/shop';
 import { ABOUT, dayAndTime, dayOf, PROGRESS } from './words';
+import { T, Tx, injectWords } from '../words/t';
 
 /** As long as the server takes. */
 const LONGEST = 2000;
@@ -30,85 +31,82 @@ const LONGEST = 2000;
  */
 @Component({
   selector: 'shop-complaint',
-  imports: [RouterLink, Icon],
+  imports: [RouterLink, Icon, T, Sentence, Tx],
   template: `
     @let c = complaint();
     <div class="in page">
-      <a class="lk back" routerLink="/complaints"><ui-icon name="back" />Your complaints</a>
-      <h1 class="d" tabindex="-1">Complaint <span class="number">{{ c?.number ?? number() }}</span></h1>
+      <a class="lk back" routerLink="/complaints"><ui-icon name="back" />{{ 'Your complaints' | t }}</a>
+      <h1 class="d" tabindex="-1"><ui-t [text]="'Complaint {0}' | t"><ng-template><span class="number">{{ c?.number ?? number() }}</span></ng-template></ui-t></h1>
       @if (!c) {
         @if (guest()) {
           <div class="panel lone" animate.enter="rise">
-            <p class="h">Please sign in first.</p>
-            <p class="m">Your complaints are kept with your mobile number.</p>
-            <a class="btn p" routerLink="/account">Sign in</a>
+            <p class="h">{{ 'Please sign in first.' | t }}</p>
+            <p class="m">{{ 'Your complaints are kept with your mobile number.' | t }}</p>
+            <a class="btn p" routerLink="/account">{{ 'Sign in' | t }}</a>
           </div>
         } @else if (missing()) {
           <div class="panel lone" animate.enter="rise">
-            <p class="h">We cannot find this complaint.</p>
-            <p class="m">It is not one of the complaints of this account.</p>
-            <a class="btn p" routerLink="/complaints">See your complaints</a>
+            <p class="h">{{ 'We cannot find this complaint.' | t }}</p>
+            <p class="m">{{ 'It is not one of the complaints of this account.' | t }}</p>
+            <a class="btn p" routerLink="/complaints">{{ 'See your complaints' | t }}</a>
           </div>
         } @else if (failed(); as f) {
           <div class="panel lone" animate.enter="rise">
-            <p class="err" role="status">{{ f }}</p>
-            <button class="btn" type="button" (click)="load()">Try again</button>
+            <p class="err" role="status">{{ f | tx }}</p>
+            <button class="btn" type="button" (click)="load()">{{ 'Try again' | t }}</button>
           </div>
         } @else {
-          <p class="m wait">One moment…</p>
+          <p class="m wait">{{ 'One moment…' | t }}</p>
         }
       } @else {
         <section class="panel state" aria-labelledby="state" animate.enter="rise">
-          <h2 class="h" id="state">{{ PROGRESS[c.state] }}</h2>
+          <h2 class="h" id="state">{{ PROGRESS[c.state] | tx }}</h2>
           @switch (c.state) {
             @case ('NEW') {
               <p>
-                A person answers you by <b>{{ dayAndTime(c.answerBy) }}</b>, and we resolve it by
-                <b>{{ dayOf(c.resolveBy) }}</b>. We text you when we answer.
+                <ui-t [text]="'A person answers you by {0}, and we resolve it by {1}. We text you when we answer.' | t"><ng-template><b>{{ dayAndTime(c.answerBy) | tx }}</b></ng-template><ng-template><b>{{ dayOf(c.resolveBy) | tx }}</b></ng-template></ui-t>
               </p>
             }
             @case ('ANSWERED') {
               <p>
-                We resolve it by <b>{{ dayOf(c.resolveBy) }}</b>, and text you when it is done. When you have more to
-                tell us, write it below.
+                <ui-t [text]="'We resolve it by {0}, and text you when it is done. When you have more to tell us, write it below.' | t"><ng-template><b>{{ dayOf(c.resolveBy) | tx }}</b></ng-template></ui-t>
               </p>
             }
             @case ('CLOSED') {
               <p>
                 @if (c.closedAt; as at) {
-                  Resolved on {{ dayOf(at) }}.
+                  {{ 'Resolved on {dayOf}.' | t: { dayOf: dayOf(at) } }}
                 }
-                When something is still wrong, please
-                <a class="lk" routerLink="/complaints/new">make a new complaint</a>.
+                <ui-t [text]="'When something is still wrong, please {0}.' | t"><ng-template><a class="lk" routerLink="/complaints/new">{{ 'make a new complaint' | t }}</a></ng-template></ui-t>
               </p>
             }
           }
           <dl class="facts">
             <div>
-              <dt>About</dt>
-              <dd>{{ ABOUT[c.about] }}</dd>
+              <dt>{{ 'About' | t }}</dt>
+              <dd>{{ ABOUT[c.about] | tx }}</dd>
             </div>
             @if (c.order; as o) {
               <div>
-                <dt>Order</dt>
+                <dt>{{ 'Order' | t }}</dt>
                 <dd><a class="lk" [routerLink]="['/orders', o]">{{ o }}</a></dd>
               </div>
             }
             <div>
-              <dt>Made</dt>
-              <dd>{{ dayAndTime(c.madeAt) }}</dd>
+              <dt>{{ 'Made' | t }}</dt>
+              <dd>{{ dayAndTime(c.madeAt) | tx }}</dd>
             </div>
           </dl>
         </section>
 
         <section class="panel talk" aria-labelledby="written" animate.enter="rise">
-          <h2 class="h" id="written">What was written</h2>
+          <h2 class="h" id="written">{{ 'What was written' | t }}</h2>
           <ol class="notes">
             @for (m of c.messages; track $index) {
               <li [class.shop]="m.fromShop">
                 <p class="who">
-                  <b>{{ m.fromShop ? shopName() : 'You' }}</b>
-                  <span class="m small">{{ dayAndTime(m.at) }}</span>
+                  <b>{{ m.fromShop ? shopName() : ('You' | t) }}</b>
+                  <span class="m small">{{ dayAndTime(m.at) | tx }}</span>
                 </p>
                 <p class="body">{{ m.body }}</p>
               </li>
@@ -117,7 +115,7 @@ const LONGEST = 2000;
           @if (c.state !== 'CLOSED') {
             <form class="form" novalidate (submit)="$event.preventDefault(); send()">
               <div class="field">
-                <label class="l" for="complaint-reply">Add to your complaint</label>
+                <label class="l" for="complaint-reply">{{ 'Add to your complaint' | t }}</label>
                 <textarea
                   #more
                   id="complaint-reply"
@@ -129,16 +127,16 @@ const LONGEST = 2000;
                   [attr.aria-invalid]="said() ? true : null"
                   aria-describedby="complaint-reply-said"
                 ></textarea>
-                <p class="err said" id="complaint-reply-said">{{ said() }}</p>
+                <p class="err said" id="complaint-reply-said">{{ said() | tx }}</p>
               </div>
-              <button class="btn p" type="submit" [disabled]="busy()">Send</button>
+              <button class="btn p" type="submit" [disabled]="busy()">{{ 'Send' | t }}</button>
             </form>
           }
           @if (sent()) {
-            <p class="m" role="status">Sent. A person reads it with your complaint.</p>
+            <p class="m" role="status">{{ 'Sent. A person reads it with your complaint.' | t }}</p>
           }
           @if (wrong(); as w) {
-            <p class="err" role="status">{{ w }}</p>
+            <p class="err" role="status">{{ w | tx }}</p>
           }
         </section>
       }
@@ -259,6 +257,8 @@ const LONGEST = 2000;
 })
 export class ComplaintScreen {
   /** From the address: /complaints/C-123456. */
+  private readonly words = injectWords();
+
   readonly number = input.required<string>();
 
   protected readonly account = inject(Account);
@@ -311,7 +311,7 @@ export class ComplaintScreen {
 
   /** The shop speaks as one, by its name. */
   protected shopName(): string {
-    return this.shop.info()?.name ?? 'The shop';
+    return this.shop.info()?.name ?? this.words.t('The shop');
   }
 
   protected async load(): Promise<void> {
@@ -332,7 +332,7 @@ export class ComplaintScreen {
         this.complaint.set(null);
         this.missing.set(true);
       } else if (!this.complaint()) {
-        this.failed.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+        this.failed.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
       }
     }
   }
@@ -361,7 +361,7 @@ export class ComplaintScreen {
           this.said.set('');
         }
       } else {
-        this.wrong.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+        this.wrong.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
       }
     } finally {
       this.busy.set(false);

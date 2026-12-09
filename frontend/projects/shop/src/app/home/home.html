@@ -1,6 +1,6 @@
 @if (goods(); as g) {
   <div class="in ask">
-    <h1 class="xl" tabindex="-1">What do you need <span class="glow">today?</span></h1>
+    <h1 class="xl" tabindex="-1"><ui-t [text]="'What do you need {0}' | t"><ng-template><span class="glow">{{ 'today?' | t }}</span></ng-template></ui-t></h1>
     <shop-box
       [q]="asked().q"
       [action]="place()"
@@ -9,17 +9,17 @@
       (empty)="go(nothing)"
     />
     @if (g.chips.length) {
-      <div class="chips" role="group" aria-label="What we look for">
-        <span class="m">{{ asked().q ? 'Understood as:' : 'Picked:' }}</span>
+      <div class="chips" role="group" [attr.aria-label]="'What we look for' | t">
+        <span class="m">{{ asked().q ? ('Understood as:' | t) : ('Picked:' | t) }}</span>
         @for (c of g.chips; track c.key) {
           @let rest = without(c);
-          <a class="chip got" [href]="href(rest)" [attr.aria-label]="'Remove ' + c.label" (click)="tap($event, rest)">
-            {{ c.label }}<ui-icon name="close" />
+          <a class="chip got" [href]="href(rest)" [attr.aria-label]="'Remove {label}' | t: { label: c.label }" (click)="tap($event, rest)">
+            {{ c.label | tx }}<ui-icon name="close" />
           </a>
         }
       </div>
     } @else if (idle()) {
-      <div class="chips ex" role="group" aria-label="Examples">
+      <div class="chips ex" role="group" [attr.aria-label]="'Examples' | t">
         @for (e of examples(); track e) {
           @let words = example(e);
           <a class="chip" [href]="href(words)" (click)="tap($event, words) && finish(e)">{{ e }}</a>
@@ -28,10 +28,10 @@
     }
     @if (notes()) {
       <p class="note">
-        {{ notes() }}
+        {{ notes() | tx }}
         @if (g.repairs.length) {
           @let mine = spelling();
-          <a class="lk" [href]="href(mine)" (click)="tap($event, mine)">Keep my spelling</a>
+          <a class="lk" [href]="href(mine)" (click)="tap($event, mine)">{{ 'Keep my spelling' | t }}</a>
         }
       </p>
     }
@@ -45,8 +45,8 @@
       }
     }
     <div class="row">
-      <nav class="cats" aria-label="Departments">
-        <a routerLink="/" [queryParams]="carried()" info="stay" [attr.aria-current]="department() ? null : 'page'">All</a>
+      <nav class="cats" [attr.aria-label]="'Departments' | t">
+        <a routerLink="/" [queryParams]="carried()" info="stay" [attr.aria-current]="department() ? null : 'page'">{{ 'All' | t }}</a>
         @for (d of departments(); track d.slug) {
           <a
             [routerLink]="['/c', d.slug]"
@@ -61,7 +61,7 @@
         <p class="m">
           {{ count() }}
           @if (count()) {
-            <span>No adverts.</span>
+            <span>{{ 'No adverts.' | t }}</span>
           }
         </p>
         <shop-filters
@@ -79,24 +79,24 @@
     @if (g.cards.length) {
       <shop-wall [cards]="g.cards" [lead]="idle()" [chosen]="chosen()" />
       @if (g.more) {
-        <p class="more"><button class="btn" type="button" [disabled]="busy()" (click)="more()">Show more</button></p>
+        <p class="more"><button class="btn" type="button" [disabled]="busy()" (click)="more()">{{ 'Show more' | t }}</button></p>
       } @else if (g.chips.length && !g.near) {
-        <p class="m end">Nothing else matches. Remove a chip to see more.</p>
+        <p class="m end">{{ 'Nothing else matches. Remove a chip to see more.' | t }}</p>
       }
     } @else {
       <div class="none">
         @if (narrowed()) {
-          <h2 class="h">Nothing fits that yet</h2>
-          <p class="m">Try fewer words, a higher price, or another department.</p>
+          <h2 class="h">{{ 'Nothing fits that yet' | t }}</h2>
+          <p class="m">{{ 'Try fewer words, a higher price, or another department.' | t }}</p>
         } @else {
-          <h2 class="h">Nothing here yet</h2>
-          <p class="m">Try another department.</p>
+          <h2 class="h">{{ 'Nothing here yet' | t }}</h2>
+          <p class="m">{{ 'Try another department.' | t }}</p>
         }
         <div class="chips">
           @if (narrowed() && department()) {
-            <a class="btn" routerLink="/" [queryParams]="carried()" info="stay">Search the whole shop</a>
+            <a class="btn" routerLink="/" [queryParams]="carried()" info="stay">{{ 'Search the whole shop' | t }}</a>
           }
-          <a class="btn" routerLink="/" info="stay">Show everything</a>
+          <a class="btn" routerLink="/" info="stay">{{ 'Show everything' | t }}</a>
         </div>
       </div>
     }
@@ -107,16 +107,16 @@
     }
     <div class="in prom">
       <div>
-        <h2 class="h">The price at your door</h2>
-        <p class="m">Every price you see first already includes tax and delivery to you.</p>
+        <h2 class="h">{{ 'The price at your door' | t }}</h2>
+        <p class="m">{{ 'Every price you see first already includes tax and delivery to you.' | t }}</p>
       </div>
       <div>
-        <h2 class="h">Nobody pays to be first</h2>
-        <p class="m">Results are sorted by how well they match. No adverts sit between them.</p>
+        <h2 class="h">{{ 'Nobody pays to be first' | t }}</h2>
+        <p class="m">{{ 'Results are sorted by how well they match. No adverts sit between them.' | t }}</p>
       </div>
       <div>
-        <h2 class="h">Pay when it arrives</h2>
-        <p class="m">Cash on delivery, confirmed with a code on your phone. Most things can be sent back within 7 days.</p>
+        <h2 class="h">{{ 'Pay when it arrives' | t }}</h2>
+        <p class="m">{{ 'Cash on delivery, confirmed with a code on your phone. Most things can be sent back within 7 days.' | t }}</p>
       </div>
     </div>
   }

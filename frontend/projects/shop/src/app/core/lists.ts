@@ -4,6 +4,7 @@ import { type CartPage, type Lists as Both, Messages, type WishlistPage } from '
 
 import { API_BASE, Refused } from './api';
 import { Pin } from './pin';
+import { w } from '../words/t';
 
 const PATIENCE = 10_000;
 
@@ -205,7 +206,7 @@ export class Lists {
 
   /** The shop could not be reached: the change is kept, and sent again in a while or when the connection is back. */
   private later(change: Change): void {
-    if (!this.tries) this.messages.say(`We cannot reach the shop. ${SAVED[change.answers]} as soon as the connection is back.`);
+    if (!this.tries) this.messages.say(SAVED[change.answers]);
     this.timer = setTimeout(
       () => {
         this.timer = undefined;
@@ -286,9 +287,9 @@ export class Lists {
 }
 
 const SAVED: Record<Change['answers'], string> = {
-  cart: 'Your cart is saved',
-  wishlist: 'Your wishlist is saved',
-  both: 'The move is made',
+  cart: w('We cannot reach the shop. Your cart is saved as soon as the connection is back.'),
+  wishlist: w('We cannot reach the shop. Your wishlist is saved as soon as the connection is back.'),
+  both: w('We cannot reach the shop. The move is made as soon as the connection is back.'),
 };
 
 function lists(answers: Change['answers']): ListName[] {

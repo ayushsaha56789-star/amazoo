@@ -1,13 +1,14 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Component, effect, inject, PLATFORM_ID, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { type ComplaintRow, Icon, type Shopper } from 'ui';
+import { type ComplaintRow, Icon, type Shopper, Sentence } from 'ui';
 
 import { Account } from '../core/account';
 import { Refused } from '../core/api';
 import { Complaints } from '../core/complaints';
 import { placedOn } from '../orders/when';
 import { about, PROGRESS } from './words';
+import { T, Tx, injectWords } from '../words/t';
 
 /**
  * "Your complaints", newest first, with the button to make one. They are kept with the account, so a guest signs in
@@ -15,38 +16,38 @@ import { about, PROGRESS } from './words';
  */
 @Component({
   selector: 'shop-complaints',
-  imports: [RouterLink, Icon],
+  imports: [RouterLink, Icon, T, Sentence, Tx],
   template: `
     <div class="in page">
-      <h1 class="d" tabindex="-1">Your complaints</h1>
+      <h1 class="d" tabindex="-1">{{ 'Your complaints' | t }}</h1>
       @if (!account.signedIn()) {
         <div class="panel lone" animate.enter="rise">
           <span class="mark" aria-hidden="true"><ui-icon name="talk" /></span>
-          <p class="h">Please sign in first.</p>
-          <p class="m">Your complaints are kept with your mobile number, and we text you about each one.</p>
-          <a class="btn p" routerLink="/account">Sign in</a>
+          <p class="h">{{ 'Please sign in first.' | t }}</p>
+          <p class="m">{{ 'Your complaints are kept with your mobile number, and we text you about each one.' | t }}</p>
+          <a class="btn p" routerLink="/account">{{ 'Sign in' | t }}</a>
         </div>
       } @else {
         @let list = complaints();
         @if (!list) {
           @if (failed(); as f) {
             <div class="panel lone" animate.enter="rise">
-              <p class="err" role="status">{{ f }}</p>
-              <button class="btn" type="button" (click)="load()">Try again</button>
+              <p class="err" role="status">{{ f | tx }}</p>
+              <button class="btn" type="button" (click)="load()">{{ 'Try again' | t }}</button>
             </div>
           } @else {
-            <p class="m wait">One moment…</p>
+            <p class="m wait">{{ 'One moment…' | t }}</p>
           }
         } @else {
           <div class="lead" animate.enter="rise">
-            <p class="m">A person answers every complaint within 48 hours, and we resolve it within one month.</p>
-            <a class="btn p" routerLink="/complaints/new">Make a complaint</a>
+            <p class="m">{{ 'A person answers every complaint within 48 hours, and we resolve it within one month.' | t }}</p>
+            <a class="btn p" routerLink="/complaints/new">{{ 'Make a complaint' | t }}</a>
           </div>
           @if (!list.length) {
             <div class="panel lone" animate.enter="rise">
               <span class="mark" aria-hidden="true"><ui-icon name="talk" /></span>
-              <p class="h">No complaints.</p>
-              <p class="m">When something went wrong and was not put right, tell us here. Our answers show here too.</p>
+              <p class="h">{{ 'No complaints.' | t }}</p>
+              <p class="m">{{ 'When something went wrong and was not put right, tell us here. Our answers show here too.' | t }}</p>
             </div>
           } @else {
             <ol class="cards">
@@ -55,13 +56,13 @@ import { about, PROGRESS } from './words';
                   <div class="top">
                     <h2 class="h">
                       <a class="go" [routerLink]="['/complaints', c.number]">
-                        Complaint <span class="number">{{ c.number }}</span>
+                        <ui-t [text]="'Complaint {0}' | t"><ng-template><span class="number">{{ c.number }}</span></ng-template></ui-t>
                       </a>
                     </h2>
-                    <span class="state" [attr.data-state]="c.state">{{ PROGRESS[c.state] }}</span>
+                    <span class="state" [attr.data-state]="c.state">{{ PROGRESS[c.state] | tx }}</span>
                   </div>
                   <p class="m small">
-                    {{ about(c.about) }}{{ c.order ? ', order ' + c.order : '' }} · Made {{ placedOn(c.madeAt) }}
+                    {{ c.order ? ('{about}, order {order} · Made {placedOn}' | t: { about: about(c.about), order: c.order, placedOn: placedOn(c.madeAt) }) : ('{about} · Made {placedOn}' | t: { about: about(c.about), placedOn: placedOn(c.madeAt) }) }}
                   </p>
                   <p class="first">{{ c.first }}</p>
                 </li>
@@ -196,6 +197,8 @@ import { about, PROGRESS } from './words';
   `,
 })
 export class ComplaintsScreen {
+  private readonly words = injectWords();
+
   protected readonly account = inject(Account);
   private readonly shop = inject(Complaints);
 
@@ -231,7 +234,7 @@ export class ComplaintsScreen {
     } catch (e) {
       if (mine !== this.asked) return;
       // a list that was there stays; only a page with none says what went wrong
-      if (!this.complaints()) this.failed.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+      if (!this.complaints()) this.failed.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
     }
   }
 }

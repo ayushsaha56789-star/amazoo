@@ -1,7 +1,7 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Component, computed, DestroyRef, effect, inject, input, PLATFORM_ID, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { Icon, isZero, type OrderLine, type OrderPage, type Paying, Photo, Rupees, type Shopper } from 'ui';
+import { Icon, isZero, type OrderLine, type OrderPage, type Paying, Photo, Rupees, type Shopper, Sentence } from 'ui';
 
 import { Account } from '../core/account';
 import { Refused } from '../core/api';
@@ -9,6 +9,7 @@ import { Orders } from '../core/orders';
 import { backFromPaying, goPay } from '../core/paying';
 import { SendBack } from './send-back';
 import { arrives, counted, placedOn, timeOf } from './when';
+import { T, Tx, injectWords, w } from '../words/t';
 
 /**
  * While a payment may be under way, the page asks how it stands this many times every 3 seconds, which is as often as
@@ -18,7 +19,7 @@ const QUICK = 40;
 const SLOW = 40;
 
 /** Said when the shopper came back from paying, and no payment is under way any more. */
-const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can pay again.';
+const NOT_THROUGH = w('The payment did not go through. Nothing was paid: you can pay again.');
 
 /**
  * One order, as a bill: what was ordered, each at the price it was ordered at, where it goes, and how it is paid: in
@@ -28,36 +29,33 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
  */
 @Component({
   selector: 'shop-order',
-  imports: [RouterLink, Icon, Photo, Rupees, SendBack],
+  imports: [RouterLink, Icon, Photo, Rupees, SendBack, T, Sentence, Tx],
   host: { '(window:pageshow)': 'shownAgain($event)' },
   template: `
     <div class="in page">
-      <a class="lk back" routerLink="/orders"><ui-icon name="back" />Your orders</a>
-      <h1 class="d" tabindex="-1">Order <span class="number">{{ number() }}</span></h1>
+      <a class="lk back" routerLink="/orders"><ui-icon name="back" />{{ 'Your orders' | t }}</a>
+      <h1 class="d" tabindex="-1"><ui-t [text]="'Order {0}' | t"><ng-template><span class="number">{{ number() }}</span></ng-template></ui-t></h1>
       @let o = order();
       @if (!o) {
         @if (missing()) {
           <div class="panel lone" animate.enter="rise">
-            <p class="h">We cannot find this order.</p>
+            <p class="h">{{ 'We cannot find this order.' | t }}</p>
             @if (account.signedIn()) {
-              <p class="m">It is not one of the orders of this account.</p>
+              <p class="m">{{ 'It is not one of the orders of this account.' | t }}</p>
             } @else {
               <p class="m">
-                It may have been placed on another phone or computer. A browser also stops showing an order 30 days
-                after it was delivered or cancelled.
-                <a class="lk" routerLink="/account" [state]="{ then: '/orders/' + number() }">Sign in</a> with the
-                number it was placed with to see it.
+                <ui-t [text]="'It may have been placed on another phone or computer. A browser also stops showing an order 30 days after it was delivered or cancelled. {0} with the number it was placed with to see it.' | t"><ng-template><a class="lk" routerLink="/account" [state]="{ then: '/orders/' + number() }">{{ 'Sign in' | t }}</a></ng-template></ui-t>
               </p>
             }
-            <a class="btn p" routerLink="/orders">See your orders</a>
+            <a class="btn p" routerLink="/orders">{{ 'See your orders' | t }}</a>
           </div>
         } @else if (failed(); as f) {
           <div class="panel lone" animate.enter="rise">
-            <p class="err" role="status">{{ f }}</p>
-            <button class="btn" type="button" (click)="load()">Try again</button>
+            <p class="err" role="status">{{ f | tx }}</p>
+            <button class="btn" type="button" (click)="load()">{{ 'Try again' | t }}</button>
           </div>
         } @else {
-          <p class="m wait">One moment…</p>
+          <p class="m wait">{{ 'One moment…' | t }}</p>
         }
       } @else {
         @let t = o.total;
@@ -68,139 +66,136 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
               <!-- back in the shop is, for the shopper, the same as on its way back -->
               @switch (o.status === 'BACK' ? 'RETURNING' : o.status) {
                 @case ('CANCELLED') {
-                  <h2 class="h" id="state">Cancelled</h2>
+                  <h2 class="h" id="state">{{ 'Cancelled' | t }}</h2>
                   @if (o.cancelled?.by === 'SHOP') {
-                    <p>We are sorry, we had to cancel this order. {{ o.cancelled?.reason }}</p>
+                    <p>{{ 'We are sorry, we had to cancel this order. {reason}' | t: { reason: (o.cancelled?.reason) } }}</p>
                   } @else {
-                    <p>You cancelled this order.</p>
+                    <p>{{ 'You cancelled this order.' | t }}</p>
                   }
                   @if (o.paid) {
-                    <p class="m">The {{ t.door | rupees }} you paid goes back to how you paid, within 5 to 7 working days.</p>
+                    <p class="m">{{ 'The {door} you paid goes back to how you paid, within 5 to 7 working days.' | t: { door: (t.door | rupees) } }}</p>
                   } @else {
-                    <p class="m">There is nothing to pay.</p>
+                    <p class="m">{{ 'There is nothing to pay.' | t }}</p>
                   }
                 }
                 @case ('RETURNING') {
-                  <h2 class="h" id="state">Not delivered</h2>
+                  <h2 class="h" id="state">{{ 'Not delivered' | t }}</h2>
                   <p>{{ undelivered(o) }}</p>
                   @if (o.paid) {
                     <p class="m">
-                      It comes back to us, and the {{ t.door | rupees }} you paid goes back to how you paid, within 5 to
-                      7 working days.
+                      {{ 'It comes back to us, and the {door} you paid goes back to how you paid, within 5 to 7 working days.' | t: { door: (t.door | rupees) } }}
                     </p>
                   } @else {
-                    <p class="m">It comes back to us, and there is nothing to pay.</p>
+                    <p class="m">{{ 'It comes back to us, and there is nothing to pay.' | t }}</p>
                   }
                 }
                 @case ('DELIVERED') {
-                  <h2 class="h when" id="state"><ui-icon name="tick" /><span>Delivered</span></h2>
-                  <p class="m">Placed {{ placedOn(o.placedAt) }}. Thank you for shopping with us!</p>
+                  <h2 class="h when" id="state"><ui-icon name="tick" /><span>{{ 'Delivered' | t }}</span></h2>
+                  <p class="m">{{ 'Placed {placedOn}. Thank you for shopping with us!' | t: { placedOn: placedOn(o.placedAt) } }}</p>
                 }
                 @case ('WAITING') {
                   @if (o.pay === 'ONLINE' && o.checked) {
-                    <h2 class="h" id="state">Not paid yet</h2>
+                    <h2 class="h" id="state">{{ 'Not paid yet' | t }}</h2>
                     @if (checking()) {
-                      <p class="wait" role="status">Checking your payment with the bank…</p>
-                      <p class="m">Did you not pay? You can go on paying.</p>
-                      <button class="btn" type="button" (click)="pay(o)" [disabled]="busy()">Go on paying</button>
+                      <p class="wait" role="status">{{ 'Checking your payment with the bank…' | t }}</p>
+                      <p class="m">{{ 'Did you not pay? You can go on paying.' | t }}</p>
+                      <button class="btn" type="button" (click)="pay(o)" [disabled]="busy()">{{ 'Go on paying' | t }}</button>
                     } @else {
                       @if (late()) {
                         <p role="status">
-                          We have not heard from the bank yet. If money was taken, this page shows your order as paid
-                          within a few minutes.
+                          {{ 'We have not heard from the bank yet. If money was taken, this page shows your order as paid within a few minutes.' | t }}
                         </p>
                       }
                       <p>
-                        Pay {{ t.door | rupees }} online to place this order.
+                        {{ 'Pay {door} online to place this order.' | t: { door: (t.door | rupees) } }}
                         @if (o.until; as u) {
-                          We keep your things for you until {{ timeOf(u) }}.
+                          {{ 'We keep your things for you until {timeOf}.' | t: { timeOf: timeOf(u) } }}
                         }
                       </p>
                       <button class="btn p" type="button" (click)="pay(o)" [disabled]="busy()">
                         @if (busy()) {
-                          Taking you to pay…
+                          {{ 'Taking you to pay…' | t }}
                         } @else if (paying()?.standing === 'PAYING') {
-                          Go on paying
+                          {{ 'Go on paying' | t }}
                         } @else {
-                          Pay {{ t.door | rupees }}
+                          {{ 'Pay {door}' | t: { door: (t.door | rupees) } }}
                         }
                       </button>
                     }
                   } @else {
-                    <h2 class="h" id="state">Not placed yet</h2>
+                    <h2 class="h" id="state">{{ 'Not placed yet' | t }}</h2>
                     @if (o.pay === 'ONLINE') {
-                      <p>It waits for the code we texted to <b>{{ o.phone }}</b>. Type the code at the checkout, and then you pay.</p>
+                      <p><ui-t [text]="'It waits for the code we texted to {0}. Type the code at the checkout, and then you pay.' | t"><ng-template><b>{{ o.phone }}</b></ng-template></ui-t></p>
                     } @else {
-                      <p>It waits for the code we texted to <b>{{ o.phone }}</b>. Type the code at the checkout to place it.</p>
+                      <p><ui-t [text]="'It waits for the code we texted to {0}. Type the code at the checkout to place it.' | t"><ng-template><b>{{ o.phone }}</b></ng-template></ui-t></p>
                     }
-                    <a class="btn" routerLink="/checkout">Back to the checkout</a>
+                    <a class="btn" routerLink="/checkout">{{ 'Back to the checkout' | t }}</a>
                   }
                 }
                 @case ('LAPSED') {
-                  <h2 class="h" id="state">Not placed</h2>
+                  <h2 class="h" id="state">{{ 'Not placed' | t }}</h2>
                   @if (o.pay === 'ONLINE' && o.checked) {
-                    <p>It was not paid in time, so this order was not placed.</p>
+                    <p>{{ 'It was not paid in time, so this order was not placed.' | t }}</p>
                     @if (paying()?.standing === 'GOING_BACK') {
-                      <p class="m">The money you paid came too late. It goes back to how you paid, within 5 to 7 working days.</p>
+                      <p class="m">{{ 'The money you paid came too late. It goes back to how you paid, within 5 to 7 working days.' | t }}</p>
                     } @else {
-                      <p class="m">Nothing is paid.</p>
+                      <p class="m">{{ 'Nothing is paid.' | t }}</p>
                     }
                   } @else {
-                    <p>The code was not typed within 15 minutes, so this order was not placed. Nothing is paid.</p>
+                    <p>{{ 'The code was not typed within 15 minutes, so this order was not placed. Nothing is paid.' | t }}</p>
                   }
-                  <a class="btn" routerLink="/cart">Go to your cart</a>
+                  <a class="btn" routerLink="/cart">{{ 'Go to your cart' | t }}</a>
                 }
                 @default {
                   <h2 class="h when" id="state">
                     <ui-icon name="van" />
                     @if (o.status === 'OUT') {
-                      <span>Out for delivery today</span>
+                      <span>{{ 'Out for delivery today' | t }}</span>
                     } @else {
-                      <span>{{ arrives(o.arrival.date) }} {{ o.arrival.label }}</span>
+                      <span><ui-t [text]="arrives(o.arrival.date) === 'Arrives' ? ('Arrives {0}' | t) : ('Due {0}' | t)"><ng-template>{{ o.arrival.label | tx }}</ng-template></ui-t></span>
                     }
                   </h2>
                   @if (o.paid) {
                     <p class="m">
-                      Placed {{ placedOn(o.placedAt) }}. Paid {{ t.door | rupees }} online: there is nothing to pay when
-                      the parcel comes.
+                      {{ 'Placed {placedOn}. Paid {door} online: there is nothing to pay when the parcel comes.' | t: { placedOn: placedOn(o.placedAt), door: (t.door | rupees) } }}
                     </p>
                   } @else {
-                    <p class="m">Placed {{ placedOn(o.placedAt) }}. Pay {{ t.door | rupees }} in cash when the parcel comes.</p>
+                    <p class="m">{{ 'Placed {placedOn}. Pay {door} in cash when the parcel comes.' | t: { placedOn: placedOn(o.placedAt), door: (t.door | rupees) } }}</p>
                   }
                 }
               }
               @if (o.track.length) {
-                <ol class="track" aria-label="Where your order is">
+                <ol class="track" [attr.aria-label]="'Where your order is' | t">
                   @for (s of o.track; track s.step) {
                     <li [class.done]="s.done">
                       <span class="dot" aria-hidden="true"></span>
                       <span>{{ STEPS[s.step] }}</span>
-                      <span class="unseen">{{ s.done ? ', done' : ', still to come' }}</span>
+                      <span class="unseen">{{ s.done ? ', done' : (', still to come' | t) }}</span>
                     </li>
                   }
                 </ol>
               }
               @if (o.parcel; as p) {
                 <p class="m">
-                  With {{ p.courier }}, parcel number <b>{{ p.tracking }}</b>.
+                  {{ 'With {courier}, parcel number' | t: { courier: p.courier } }} <b>{{ p.tracking }}</b>.
                   @if (p.link) {
-                    <a class="lk" [href]="p.link" target="_blank" rel="noopener">Follow your parcel</a>
+                    <a class="lk" [href]="p.link" target="_blank" rel="noopener">{{ 'Follow your parcel' | t }}</a>
                   }
                 </p>
               }
               @if (o.canCancel) {
                 @if (asking()) {
-                  <div class="ask" role="group" aria-label="Cancel this order?">
-                    <p>{{ o.paid ? 'Cancel this order? Your money goes back to how you paid.' : 'Cancel this order? You pay nothing.' }}</p>
-                    <button class="btn" type="button" (click)="cancel()" [disabled]="busy()">Yes, cancel it</button>
-                    <button class="btn p" type="button" (click)="asking.set(false)">No, keep it</button>
+                  <div class="ask" role="group" [attr.aria-label]="'Cancel this order?' | t">
+                    <p>{{ o.paid ? ('Cancel this order? Your money goes back to how you paid.' | t) : ('Cancel this order? You pay nothing.' | t) }}</p>
+                    <button class="btn" type="button" (click)="cancel()" [disabled]="busy()">{{ 'Yes, cancel it' | t }}</button>
+                    <button class="btn p" type="button" (click)="asking.set(false)">{{ 'No, keep it' | t }}</button>
                   </div>
                 } @else {
-                  <button class="btn" type="button" (click)="asking.set(true)">Cancel order</button>
+                  <button class="btn" type="button" (click)="asking.set(true)">{{ 'Cancel order' | t }}</button>
                 }
               }
               @if (said(); as w) {
-                <p class="err" role="status">{{ w }}</p>
+                <p class="err" role="status">{{ w | tx }}</p>
               }
             </section>
 
@@ -209,7 +204,7 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
             }
 
             <section class="panel" aria-labelledby="things" animate.enter="rise">
-              <h2 class="h" id="things">What you ordered</h2>
+              <h2 class="h" id="things">{{ 'What you ordered' | t }}</h2>
               <ul class="lines">
                 @for (l of o.lines; track $index) {
                   <li>
@@ -220,7 +215,7 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
                     </a>
                     <a class="what" [routerLink]="['/p', l.slug]" [queryParams]="kind(l)">
                       <span class="t">{{ l.name }}<span class="unseen">,</span></span>
-                      <span class="m small">{{ l.colour }}@if (l.size) {<!---->, size {{ l.size }}}</span>
+                      <span class="m small">{{ l.colour }}@if (l.size) {<!---->{{ ', size {size}' | t: { size: l.size } }}}</span>
                     </a>
                     <span class="end">
                       <b class="money">{{ l.sum | rupees }}</b>
@@ -232,7 +227,7 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
             </section>
 
             <section class="panel" aria-labelledby="where" animate.enter="rise">
-              <h2 class="h" id="where">Where it goes</h2>
+              <h2 class="h" id="where">{{ 'Where it goes' | t }}</h2>
               <address>
                 {{ a.name }}<br />
                 {{ a.house }}<br />
@@ -241,47 +236,47 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
                 }
                 {{ a.city }}, {{ a.state }} {{ a.pin }}
               </address>
-              <p class="m small">Mobile number {{ o.phone }}</p>
+              <p class="m small">{{ 'Mobile number {phone}' | t: { phone: o.phone } }}</p>
             </section>
           </div>
 
           <aside class="panel sum" aria-labelledby="pay" animate.enter="rise">
-            <h2 class="h" id="pay">Payment</h2>
+            <h2 class="h" id="pay">{{ 'Payment' | t }}</h2>
             <dl>
               <div>
-                <dt>Items ({{ count() }})</dt>
+                <dt>{{ 'Items ({count})' | t: { count: count() } }}</dt>
                 <dd>{{ t.items | rupees }}</dd>
               </div>
               @if (o.discount; as d) {
                 <div class="off">
-                  <dt>Coupon {{ d.coupon }}</dt>
+                  <dt>{{ 'Coupon {coupon}' | t: { coupon: d.coupon } }}</dt>
                   <dd>−{{ d.off | rupees }}</dd>
                 </div>
               }
               <div>
-                <dt>Delivery</dt>
-                <dd>{{ isZero(t.delivery) ? 'Free' : (t.delivery | rupees) }}</dd>
+                <dt>{{ 'Delivery' | t }}</dt>
+                <dd>{{ isZero(t.delivery) ? ('Free' | t) : (t.delivery | rupees) }}</dd>
               </div>
               <div class="door">
                 @if (o.status === 'CANCELLED' || o.status === 'RETURNING' || o.status === 'BACK' || o.status === 'LAPSED') {
                   @if (o.paid) {
-                    <dt>Goes back to you</dt>
+                    <dt>{{ 'Goes back to you' | t }}</dt>
                     <dd>{{ t.door | rupees }}</dd>
                   } @else {
-                    <dt>To pay</dt>
-                    <dd>Nothing</dd>
+                    <dt>{{ 'To pay' | t }}</dt>
+                    <dd>{{ 'Nothing' | t }}</dd>
                   }
                 } @else if (o.paid) {
-                  <dt>Paid online</dt>
+                  <dt>{{ 'Paid online' | t }}</dt>
                   <dd>{{ t.door | rupees }}</dd>
                 } @else if (o.status === 'DELIVERED') {
-                  <dt>Paid in cash</dt>
+                  <dt>{{ 'Paid in cash' | t }}</dt>
                   <dd>{{ t.door | rupees }}</dd>
                 } @else if (o.pay === 'ONLINE') {
-                  <dt>To pay online</dt>
+                  <dt>{{ 'To pay online' | t }}</dt>
                   <dd>{{ t.door | rupees }}</dd>
                 } @else {
-                  <dt>To pay in cash</dt>
+                  <dt>{{ 'To pay in cash' | t }}</dt>
                   <dd>{{ t.door | rupees }}</dd>
                 }
               </div>
@@ -290,21 +285,21 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
               @if (o.pay === 'CASH' || o.paid) {
                 <span class="mark" aria-hidden="true"><ui-icon name="tick" /></span>
               }
-              <span>{{ o.payment }}</span>
+              <span>{{ o.payment | tx }}</span>
             </p>
             @if (o.invoice) {
               <a class="lk file" [href]="invoiceFile(o.number)" download>
-                <ui-icon name="download" />Download the invoice (PDF)
+                <ui-icon name="download" />{{ 'Download the invoice (PDF)' | t }}
               </a>
             }
             @if (o.returning?.creditNote) {
               <a class="lk file" [href]="creditNoteFile(o.number)" download>
-                <ui-icon name="download" />Download the credit note of your return (PDF)
+                <ui-icon name="download" />{{ 'Download the credit note of your return (PDF)' | t }}
               </a>
             }
             @if (o.status !== 'WAITING' && o.status !== 'LAPSED') {
               <a class="lk file" routerLink="/complaints/new" [queryParams]="{ order: o.number }">
-                <ui-icon name="talk" />Something wrong? Make a complaint
+                <ui-icon name="talk" />{{ 'Something wrong? Make a complaint' | t }}
               </a>
             }
           </aside>
@@ -549,6 +544,8 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
 })
 export class OrderScreen {
   /** From the address: /orders/4H7K2M9P. */
+  private readonly words = injectWords();
+
   readonly number = input.required<string>();
 
   protected readonly account = inject(Account);
@@ -575,10 +572,10 @@ export class OrderScreen {
   protected readonly STEPS: Readonly<Record<string, string>> = {
     CONFIRMED: 'Confirmed',
     PACKED: 'Packed',
-    SHIPPED: 'With the courier',
-    OUT: 'Out for delivery',
+    SHIPPED: this.words.t('With the courier'),
+    OUT: this.words.t('Out for delivery'),
     DELIVERED: 'Delivered',
-    RETURNING: 'Not delivered',
+    RETURNING: this.words.t('Not delivered'),
   };
 
   protected readonly isZero = isZero;
@@ -589,13 +586,13 @@ export class OrderScreen {
   protected undelivered(o: OrderPage): string {
     switch (o.notDelivered) {
       case 'REFUSED':
-        return 'The courier says the parcel was refused at the door.';
+        return this.words.t('The courier says the parcel was refused at the door.');
       case 'AWAY':
-        return 'The courier says nobody was there to take the parcel.';
+        return this.words.t('The courier says nobody was there to take the parcel.');
       case 'ADDRESS':
-        return 'The courier could not find the address.';
+        return this.words.t('The courier could not find the address.');
       default:
-        return 'The courier could not deliver the parcel.';
+        return this.words.t('The courier could not deliver the parcel.');
     }
   }
   protected readonly arrives = arrives;
@@ -659,7 +656,7 @@ export class OrderScreen {
         this.order.set(null);
         this.missing.set(true);
       } else if (!this.order()) {
-        this.failed.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+        this.failed.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
       }
     }
   }
@@ -725,7 +722,7 @@ export class OrderScreen {
       goPay(this.document, o.number, started.url);
     } catch (e) {
       this.busy.set(false);
-      this.said.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+      this.said.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
       void this.load();
     }
   }
@@ -750,7 +747,7 @@ export class OrderScreen {
       this.order.set(await this.orders.cancel(this.number()));
       this.asking.set(false);
     } catch (e) {
-      this.said.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+      this.said.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
       void this.load();
     } finally {
       this.busy.set(false);
