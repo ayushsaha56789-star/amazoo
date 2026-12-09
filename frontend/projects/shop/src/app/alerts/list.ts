@@ -147,7 +147,8 @@ export class AlertList {
 
   /** "₹599 or less, now ₹649". */
   protected asked(row: PriceAlertRow): string {
-    return `${rupees(row.atMost)} or less${row.now ? `, now ${rupees(row.now)}` : ''}`;
+    const atMost = rupees(row.atMost);
+    return row.now ? this.words.t('{atMost} or less, now {now}', { atMost, now: rupees(row.now) }) : this.words.t('{atMost} or less', { atMost });
   }
 
   protected kind(row: { colour: string; size: string }): Record<string, string> {

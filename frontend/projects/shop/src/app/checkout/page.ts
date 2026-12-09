@@ -1257,7 +1257,8 @@ export class CheckoutScreen {
     const said = box ? fields[box] : e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.');
     if (this.step() === 'code') {
       this.said.set({ code: said });
-      if (said === LATE) this.lapsed.set(true);
+      // the server's sentence arrives in the language spoken, so it is compared in that language
+      if (said === LATE || said === this.words.t(LATE)) this.lapsed.set(true);
       else this.toBox('code');
       return;
     }

@@ -103,7 +103,7 @@ const SHOWN = 5;
               @if (me.email) {
                 <button class="lk" type="button" (click)="cancel()">{{ 'Keep {email}' | t: { email: me.email } }}</button>
               }
-              <p class="m small" id="email-notice">{{ me.emailNotice }}</p>
+              <p class="m small" id="email-notice">{{ me.emailNotice | tx }}</p>
             </form>
           }
         </section>

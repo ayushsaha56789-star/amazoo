@@ -170,7 +170,7 @@ const NOT_THROUGH = w('The payment did not go through. Nothing was paid: you can
                     <li [class.done]="s.done">
                       <span class="dot" aria-hidden="true"></span>
                       <span>{{ STEPS[s.step] }}</span>
-                      <span class="unseen">{{ s.done ? ', done' : (', still to come' | t) }}</span>
+                      <span class="unseen">{{ s.done ? (', done' | t) : (', still to come' | t) }}</span>
                     </li>
                   }
                 </ol>
@@ -570,11 +570,11 @@ export class OrderScreen {
   /** Nothing was heard of the payment in those 2 minutes. */
   protected readonly late = signal(false);
   protected readonly STEPS: Readonly<Record<string, string>> = {
-    CONFIRMED: 'Confirmed',
-    PACKED: 'Packed',
+    CONFIRMED: this.words.t('Confirmed'),
+    PACKED: this.words.t('Packed'),
     SHIPPED: this.words.t('With the courier'),
     OUT: this.words.t('Out for delivery'),
-    DELIVERED: 'Delivered',
+    DELIVERED: this.words.t('Delivered'),
     RETURNING: this.words.t('Not delivered'),
   };
 

@@ -242,7 +242,7 @@ export class PrivacyScreen {
   readonly help = input.required<Help>();
 
   /** The day these words last changed, as the page says it. */
-  protected readonly CHANGED = '6 December 2026';
+  protected readonly CHANGED = '9 December 2026';
 
   protected readonly call = call;
   protected readonly words = inject(Words);

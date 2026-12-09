@@ -120,6 +120,8 @@ export const HI = {
   'Not sold at the moment. If it comes back at your price, we tell you.':
     'अभी यह बिक्री में नहीं है। अगर यह आपकी बताई कीमत पर वापस आए, तो हम आपको बताएँगे।',
   'size {size}': 'साइज़ {size}',
+  '{atMost} or less': '{atMost} या उससे कम',
+  '{atMost} or less, now {now}': '{atMost} या उससे कम, अभी {now}',
   // alerts/price-sheet
   'Tell me when the price comes down': 'कीमत कम होने पर बताएँ',
   'It costs {price} now, without delivery.': 'डिलीवरी के बिना, अभी इसकी कीमत {price} है।',
@@ -611,6 +613,8 @@ export const HI = {
   'Something wrong? Make a complaint': 'कुछ गलत है? शिकायत करें',
   'The payment did not go through. Nothing was paid: you can pay again.':
     'पेमेंट नहीं हो पाया। कोई पैसा नहीं कटा: आप फिर से पेमेंट कर सकते हैं।',
+  Confirmed: 'कन्फ़र्म हो गया',
+  Packed: 'पैक हो गया',
   'With the courier': 'कूरियर के पास',
   'Out for delivery': 'डिलीवरी के लिए निकला',
   'The courier says the parcel was refused at the door.':
@@ -675,7 +679,7 @@ export const HI = {
   'Confirm the return': 'रिटर्न कन्फ़र्म करें',
   'Not now': 'अभी नहीं',
   'It came broken or damaged': 'टूटा हुआ या खराब हालत में आया',
-  'It is not what I ordered': 'मैंने यह ऑर्डर नहीं किया था',
+  'It is not what I ordered': 'यह वह नहीं है जो मैंने ऑर्डर किया था',
   'It looks different from the photos': 'फ़ोटो से अलग दिखता है',
   'It does not fit': 'साइज़ सही नहीं है',
   'I changed my mind': 'मेरा मन बदल गया',
@@ -925,7 +929,7 @@ export const HI = {
   'Your rights': 'आपके अधिकार',
   'To see what we keep about you, and have a copy of it. You can {0} at any time.':
     'यह देखना कि हम आपके बारे में क्या रखते हैं, और उसकी कॉपी लेना। आप किसी भी समय {0} कर सकते हैं।',
-  'download it in Your account': 'उसे आपका अकाउंट पेज पर डाउनलोड',
+  'download it in Your account': 'उसे अपने अकाउंट पेज पर डाउनलोड',
   'To have it put right, or filled in, when it is wrong or missing.':
     'जब वह गलत हो या उसमें कुछ छूटा हो, तो उसे ठीक करवाना या भरवाना।',
   'To have it deleted, except what the law asks us to keep. You can {0} yourself at any time, once nothing of it is on its way.':
@@ -1499,7 +1503,7 @@ export const HI = {
   'Online, not paid yet': 'ऑनलाइन, अभी पेमेंट नहीं हुआ',
   'Online, not paid': 'ऑनलाइन, पेमेंट नहीं हुआ',
   'Common name': 'सामान्य नाम',
-  'Net quantity': 'कुल मात्रा',
+  'Net quantity': 'शुद्ध मात्रा',
   'Packed by': 'पैक करने वाले',
   'Imported by': 'इंपोर्ट करने वाले',
   'Made by': 'बनाने वाले',
