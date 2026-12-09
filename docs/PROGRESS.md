@@ -14,9 +14,9 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | 5 | Get ready | 6 of 9 | 66 % | 7 | in work |
 | 6 | Launch small, cash on delivery only | 0 of 3 | 0 % | 2 | not started |
 | 7 | Online payment | 4 of 4 | 100 % | 1 | built, waits for you |
-| 8 | Grow | 7 of 8 | 87 % | 0 | in work |
+| 8 | Grow | 8 of 8 | 100 % | 0 | finished |
 | 9 | Other sellers | 0 of 5 | 0 % | 1 | not started |
-|  | **Whole project** | 77 of 90 | **85 %** | 18 |  |
+|  | **Whole project** | 78 of 90 | **86 %** | 18 |  |
 <!-- table:end -->
 
 ## Phase 0: Design and foundation
@@ -151,7 +151,7 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 - [x] A wishlist that can be shared
 - [x] Recommendations that say why
 - [x] More languages, Hindi first
-- [ ] Meaning-based search
+- [x] Meaning-based search
 - [x] The installable app
 - [x] **(you)** The order of these steps: you left it to Claude, so they are built from top to bottom (5 December 2026)
 
