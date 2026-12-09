@@ -10,13 +10,13 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | 1 | Browse and search | 17 of 17 | 100 % | 2 | built, waits for you |
 | 2 | Cart, wishlist, account | 11 of 11 | 100 % | 1 | built, waits for you |
 | 3 | Checkout with cash on delivery | 9 of 9 | 100 % | 0 | finished |
-| 4 | After the order | 10 of 10 | 100 % | 2 | built, waits for you |
+| 4 | After the order | 10 of 10 | 100 % | 1 | built, waits for you |
 | 5 | Get ready | 6 of 9 | 66 % | 7 | in work |
 | 6 | Launch small, cash on delivery only | 0 of 3 | 0 % | 2 | not started |
 | 7 | Online payment | 4 of 4 | 100 % | 1 | built, waits for you |
 | 8 | Grow | 8 of 8 | 100 % | 0 | finished |
 | 9 | Other sellers | 0 of 5 | 0 % | 1 | not started |
-|  | **Whole project** | 78 of 90 | **86 %** | 17 |  |
+|  | **Whole project** | 78 of 90 | **86 %** | 16 |  |
 <!-- table:end -->
 
 ## Phase 0: Design and foundation
@@ -105,8 +105,8 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 - [x] Admin: record a return
 - [x] Admin: match the cash against the courier's list
 - [x] All tests pass, and the phase is on GitHub
-- [ ] **(you)** Who packs and where, the return address
-- [ ] **(you)** Invoice details, support phone and hours
+- [x] **(you)** Who packs and where, the return address: you pack for now, a team later, in your own town, and returns come back to the same place; you type the full address in the admin settings (10 December 2026)
+- [ ] **(you)** Invoice details, support phone and hours: hours chosen (Monday to Friday, 10:00 to 18:00), invoices in the name Amazoo; still to come: the support phone, and the GSTIN after the GST registration
 
 ## Phase 5: Get ready
 
