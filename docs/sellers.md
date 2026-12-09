@@ -114,8 +114,24 @@ What shoppers see:
 - The shop's own products say "Sold by Amazoo" and link to the help page, where the admin settings give the shop's own
   details.
 
+## How buyers rate a seller
+
+The e-commerce rules ask the shop to show any rating of a seller before a shopper buys. So buyers rate the other
+sellers, with stars only:
+
+- A shopper who is signed in rates a seller once something they ordered from that seller was **delivered** to them:
+  1 to 5 stars, one rating for each seller. They do it on **Your reviews** (/reviews), under **Rate the sellers**, and
+  may change it or take it back at any time.
+- Shoppers see how many buyers rated a seller and the average, to one decimal, on the seller's page and next to "Sold
+  by" on the product page. Never who rated, and never one rating on its own.
+- There are no words to read, so nothing waits for a person of the shop, as reviews of products do.
+- The shop's own row is not rated: its products have their reviews.
+- The seller sees their rating at the top of their own page on the admin website.
+
 ## In the database
 
+- `seller_rating` keeps the stars, one row for each buyer and seller, with when they were given and last changed. It
+  goes with the buyer's account.
 - `seller_contact` keeps how shoppers reach a seller, one row a seller, written by the seller. The shop's own row has
   none.
 - `seller_application` keeps every application, with how it stands: waiting, approved, refused or stopped.

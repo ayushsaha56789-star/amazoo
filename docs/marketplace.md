@@ -119,9 +119,10 @@ contract with the shop (rule 6).
   seller writes, on their own page, a customer care phone and email, a website and a Udyam number if they have one,
   and their grievance officer; until they do, nothing of theirs is on sale. The product page and the cart say "Sold
   by" with the seller's name, and the product page links to a page for each seller (`/seller/` and its number) with
-  all of it, the address, the GSTIN and since when they sell here. See [sellers.md](sellers.md).
-- **Open (phase 9):** the seller's promise that descriptions and pictures are accurate, and ratings from buyers whose
-  order arrived, shown on the seller's page.
+  all of it, the address, the GSTIN and since when they sell here. Buyers whose order from a seller was delivered
+  give them 1 to 5 stars; the seller's page and "Sold by" show how many rated and the average. See
+  [sellers.md](sellers.md).
+- **Open (phase 9):** the seller's promise that descriptions and pictures are accurate.
 - **Open (the owner, with the lawyer):** the seller agreement.
 
 ## Returns, delivery, payment and the label

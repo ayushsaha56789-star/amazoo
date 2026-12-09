@@ -19,6 +19,7 @@ Points marked **to check with the lawyer** are the shop's best reading of it, no
 | UPI ID or bank account, for a return | `return_request.upi`, `account`, `ifsc`, `holder` | Sending the money back | Until the return is closed. Then only a hidden form stays, such as "bank account ending 1234", in `return_request.sent_to` and `refund.sent_to` |
 | Complaints and their messages | `complaint`, `complaint_message` | Putting things right | While the account lives |
 | Reviews, if they write one | `review`, `review_photo`: the name they chose, the stars, the words and the photos, without what the camera wrote into a photo | Showing them to everybody, once a person of the shop let them show | Until they delete it, or the account |
+| Stars for another seller, if they give some | `seller_rating`: the seller, the stars, when given and last changed | Showing how many buyers rated a seller and the average, never who | Until they take them back, or delete the account |
 | "Tell me when it is back" | `alert_request`, with the number | The text when it is back | While the account lives |
 | "Tell me when the price comes down" | `price_alert`, with the number, the price asked for and the price then | The text when the price comes down | While the account lives |
 | Cart and wishlist | `cart`, `cart_line`, `wishlist`, `wish`: under the random number of the browser, not the person | Keeping them | Of a guest: 30 days after the last change. Of an account: while it lives |
@@ -85,7 +86,7 @@ since then come back too, for a moment: the server deletes them again within the
 
 On their account page, under "What we keep about you", a shopper downloads a file such as
 `amazoo-your-data-2026-12-05.json`. It holds what the shop shows them: their account and what they agreed to, the
-browsers signed in, their orders, their complaints with the answers, their reviews, their alerts (when a thing is back
+browsers signed in, their orders, their complaints with the answers, their reviews, their stars for sellers, their alerts (when a thing is back
 and when its price comes down), wishlist with its link when it is shared, cart, their applications to sell on the shop
 (without the whole bank account number), and the texts and emails of the last 7 days (with the codes in them hidden). Its "alsoKept" lines say what else the shop keeps, which is not in the
 file: the activity log, the codes for a day, and the backups. Hashes and the browser's random number are never in it.
@@ -101,7 +102,7 @@ account page and the privacy page. Staff cannot do it for them: if somebody asks
    can delete the account, not somebody who only has a browser that is signed in.
 3. When the code is right, at once:
    - **Goes**: the account with the number and the email address, what they agreed to, every browser signed in (they
-     are all signed out), complaints, reviews, alerts, price alerts, cart, wishlist with the link that shares it, and
+     are all signed out), complaints, reviews, stars for sellers, alerts, price alerts, cart, wishlist with the link that shares it, and
      the texts and emails to the number, and
      their applications to sell on the shop that wait or were refused.
    - **Stays, for the law only**: the orders, with their invoices, returns, refunds, credit notes and cash. They are set apart: no

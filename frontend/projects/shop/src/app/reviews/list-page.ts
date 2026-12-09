@@ -1,10 +1,11 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Component, effect, inject, PLATFORM_ID, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Icon, type MyReviews, Photo, type Shopper, Stars, Sentence } from 'ui';
+import { Icon, type MyReviews, Photo, type SellerToRate, type Shopper, STAR, Stars, Sentence } from 'ui';
 
 import { Account } from '../core/account';
 import { Refused } from '../core/api';
+import { Wrong } from '../core/orders';
 import { Reviews } from '../core/reviews';
 import { placedOn } from '../orders/when';
 import { STATES } from './words';
@@ -12,7 +13,8 @@ import { T, Tx, injectWords } from '../words/t';
 
 /**
  * "Your reviews": what the shopper received and has not reviewed yet, then what they wrote, the latest change first,
- * with where each review is. They are kept with the account, so a guest signs in first. Only the browser asks.
+ * with where each review is, and the other sellers they received something from, to give them 1 to 5 stars. They
+ * are kept with the account, so a guest signs in first. Only the browser asks.
  */
 @Component({
   selector: 'shop-my-reviews',
@@ -94,6 +96,48 @@ import { T, Tx, injectWords } from '../words/t';
               </ol>
             }
           </section>
+          @if (sellers().length) {
+            <section class="part" aria-labelledby="rate-sellers" animate.enter="rise">
+              <h2 class="h" id="rate-sellers">{{ 'Rate the sellers' | t }}</h2>
+              <p class="m">{{ 'Your stars help other shoppers choose a seller. They see only how many buyers rated a seller and the average, never who.' | t }}</p>
+              <ul class="rows">
+                @for (r of sellers(); track r.seller) {
+                  <li class="panel row seller">
+                    <a class="name" [routerLink]="['/seller', r.seller]">{{ r.name }}</a>
+                    <div class="pick" role="group" [attr.aria-label]="'Your stars for {seller}' | t: { seller: r.name }">
+                      @for (n of FIVE; track n) {
+                        <button
+                          class="star"
+                          type="button"
+                          [class.on]="n <= (r.stars ?? 0)"
+                          [attr.aria-pressed]="r.stars === n"
+                          [attr.aria-label]="n === 1 ? ('1 star' | t) : ('{n} stars' | t: { n })"
+                          [disabled]="busy() === r.seller"
+                          (click)="rate(r, n)"
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="STAR" /></svg>
+                        </button>
+                      }
+                    </div>
+                    @if (r.stars) {
+                      <button
+                        class="btn s"
+                        type="button"
+                        [disabled]="busy() === r.seller"
+                        [attr.aria-label]="'Take back your stars for {seller}' | t: { seller: r.name }"
+                        (click)="unrate(r)"
+                      >
+                        {{ 'Take back' | t }}
+                      </button>
+                    }
+                  </li>
+                }
+              </ul>
+              @if (rateSaid(); as said) {
+                <p class="err" role="status">{{ said }}</p>
+              }
+            </section>
+          }
           <p class="m small">
             <ui-icon name="tick" />{{ 'A person of the shop reads every review before it shows. You can change or delete yours at any time; deleting your account deletes them too.' | t }}
           </p>
@@ -173,6 +217,44 @@ import { T, Tx, injectWords } from '../words/t';
     .state[data-state='HIDDEN'] {
       color: var(--sig);
     }
+    .pick {
+      display: flex;
+      gap: 2px;
+    }
+    .star {
+      display: grid;
+      place-items: center;
+      width: var(--tap);
+      height: var(--tap);
+      padding: 0;
+      border: 0;
+      border-radius: var(--radius);
+      background: none;
+      cursor: pointer;
+    }
+    .star:focus-visible {
+      outline: 2px solid var(--acc);
+      outline-offset: 2px;
+    }
+    .star svg {
+      width: 28px;
+      height: 28px;
+      fill: none;
+      stroke: var(--bold);
+      stroke-width: 1.5;
+      stroke-linejoin: round;
+      transition:
+        fill var(--t-press) ease-out,
+        stroke var(--t-press) ease-out,
+        transform var(--t-press) ease-out;
+    }
+    .star.on svg {
+      fill: light-dark(#c2410c, #fb923c);
+      stroke: light-dark(#c2410c, #fb923c);
+    }
+    .star:active svg {
+      transform: scale(0.88);
+    }
     .small {
       font-size: 14px;
       line-height: 20px;
@@ -207,6 +289,14 @@ export class MyReviewsScreen {
   /** Null until the server has said. */
   protected readonly list = signal<MyReviews | null>(null);
   protected readonly failed = signal('');
+  /** The other sellers the shopper received something from, with their stars. */
+  protected readonly sellers = signal<SellerToRate[]>([]);
+  /** The seller whose stars are on their way to the server. */
+  protected readonly busy = signal<number | null>(null);
+  protected readonly rateSaid = signal('');
+
+  protected readonly FIVE = [1, 2, 3, 4, 5];
+  protected readonly STAR = STAR;
 
   protected readonly STATES = STATES;
   protected readonly placedOn = placedOn;
@@ -234,12 +324,42 @@ export class MyReviewsScreen {
   protected async load(): Promise<void> {
     const mine = ++this.asked;
     this.failed.set('');
+    // the sellers come on their own: without them, the reviews still show
+    this.reviews.sellersToRate().then(
+      (sellers) => mine === this.asked && this.sellers.set(sellers),
+      () => undefined,
+    );
     try {
       const list = await this.reviews.mine();
       if (mine === this.asked) this.list.set(list);
     } catch (e) {
       if (mine !== this.asked) return;
       if (!this.list()) this.failed.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
+    }
+  }
+
+  protected async rate(seller: SellerToRate, stars: number): Promise<void> {
+    if (seller.stars === stars) return;
+    await this.change(seller, async () => {
+      const rated = await this.reviews.rateSeller(seller.seller, stars);
+      this.sellers.update((all) => all.map((s) => (s.seller === rated.seller ? rated : s)));
+    });
+  }
+
+  protected async unrate(seller: SellerToRate): Promise<void> {
+    await this.change(seller, async () => this.sellers.set(await this.reviews.unrateSeller(seller.seller)));
+  }
+
+  private async change(seller: SellerToRate, send: () => Promise<void>): Promise<void> {
+    this.busy.set(seller.seller);
+    this.rateSaid.set('');
+    try {
+      await send();
+    } catch (e) {
+      const said = e instanceof Wrong ? Object.values(e.fields)[0] : undefined;
+      this.rateSaid.set(said ?? (e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.')));
+    } finally {
+      this.busy.set(null);
     }
   }
 }

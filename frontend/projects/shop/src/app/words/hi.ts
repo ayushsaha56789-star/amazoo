@@ -1750,4 +1750,19 @@ export const HI = {
   "{0}, once we said yes to a seller: the customer care phone and email, the website, the Udyam number and the grievance officer the seller writes, to show them on the seller's page and next to their products, as the e-commerce rules ask. The seller changes them whenever they like.":
     '{0}, जब हम किसी विक्रेता को हाँ कह चुके हों: विक्रेता का लिखा कस्टमर केयर फ़ोन और ईमेल, वेबसाइट, उद्यम नंबर और शिकायत अधिकारी, ताकि ई-कॉमर्स के नियमों के अनुसार उन्हें विक्रेता के पेज पर और उनके सामान के पास दिखाया जा सके। विक्रेता इन्हें जब चाहें बदल सकते हैं।',
   'How shoppers reach a seller': 'खरीदार विक्रेता तक कैसे पहुँचें',
+  '{average} of 5, from 1 buyer': '5 में से {average}, 1 खरीदार से',
+  '{average} of 5, from {n} buyers': '5 में से {average}, {n} खरीदारों से',
+  'No buyer has rated this seller yet.': 'अभी तक किसी खरीदार ने इस विक्रेता को रेटिंग नहीं दी है।',
+  'Rate the sellers': 'विक्रेताओं को रेटिंग दें',
+  'Your stars help other shoppers choose a seller. They see only how many buyers rated a seller and the average, never who.':
+    'आपके स्टार दूसरे खरीदारों को विक्रेता चुनने में मदद करते हैं। उन्हें सिर्फ़ यह दिखता है कि कितने खरीदारों ने रेटिंग दी और औसत क्या है, कभी यह नहीं कि किसने।',
+  'Your stars for {seller}': '{seller} के लिए आपके स्टार',
+  'Take back your stars for {seller}': '{seller} के लिए अपने स्टार वापस लें',
+  'Take back': 'वापस लें',
+  'You can rate a seller once something you ordered from them was delivered to you.':
+    'किसी विक्रेता से ऑर्डर किया गया सामान आप तक पहुँच जाने के बाद ही आप उन्हें रेटिंग दे सकते हैं।',
+  'Please choose from 1 to 5 stars.': 'कृपया 1 से 5 स्टार में से चुनें।',
+  "{0}, only if you give some: 1 to 5 stars for another seller you received something from. Everybody sees how many buyers rated a seller and the average, never who. Your stars go when you take them back, or delete your account.":
+    '{0}, सिर्फ़ तब जब आप देते हैं: किसी दूसरे विक्रेता के लिए 1 से 5 स्टार, जिससे आपको कोई सामान मिला हो। सबको दिखता है कि कितने खरीदारों ने किसी विक्रेता को रेटिंग दी और औसत क्या है, कभी यह नहीं कि किसने। आपके स्टार तब हटते हैं जब आप उन्हें वापस लेते हैं, या अपना अकाउंट मिटाते हैं।',
+  'Your stars for sellers': 'विक्रेताओं के लिए आपके स्टार',
 };

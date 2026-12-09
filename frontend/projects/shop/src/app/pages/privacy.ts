@@ -59,6 +59,9 @@ import { T } from '../words/t';
             <ui-t [text]="'{0}, only if you write one: everybody can read a review once it shows, with the name you chose for it, never your number. We keep nothing the camera wrote into a photo, such as where it was taken. A review goes when you delete it, or your account.' | t"><ng-template><strong>{{ 'Your reviews and their photos' | t }}</strong></ng-template></ui-t>
           </li>
           <li>
+            <ui-t [text]="'{0}, only if you give some: 1 to 5 stars for another seller you received something from. Everybody sees how many buyers rated a seller and the average, never who. Your stars go when you take them back, or delete your account.' | t"><ng-template><strong>{{ 'Your stars for sellers' | t }}</strong></ng-template></ui-t>
+          </li>
+          <li>
             <ui-t [text]="'{0}, only when you send things back: to send your money. We delete it once the return is closed, and keep only a hidden form such as &quot;ending 1234&quot;, to show where the money went.' | t"><ng-template><strong>{{ 'Your UPI ID or bank account' | t }}</strong></ng-template></ui-t>
           </li>
           <li>

@@ -3591,6 +3591,29 @@
         "required" : [ "facts", "label", "name", "summary", "tags", "tax" ],
         "type" : "object"
       },
+      "Rating" : {
+        "properties" : {
+          "average" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "ratings" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "average", "ratings" ],
+        "type" : "object"
+      },
+      "RatingForm" : {
+        "properties" : {
+          "stars" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "ReceivedForm" : {
         "properties" : {
           "deliveryBack" : {
@@ -4284,6 +4307,9 @@
           "pin" : {
             "type" : "string"
           },
+          "rating" : {
+            "$ref" : "#/components/schemas/Rating"
+          },
           "shownName" : {
             "type" : "string"
           },
@@ -4298,7 +4324,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "address", "appliedAt", "bankLast4", "businessName", "contactName", "email", "gstin", "holder", "ifsc", "mobile", "pan", "pin", "shownName", "state", "status", "town" ],
+        "required" : [ "address", "appliedAt", "bankLast4", "businessName", "contactName", "email", "gstin", "holder", "ifsc", "mobile", "pan", "pin", "rating", "shownName", "state", "status", "town" ],
         "type" : "object"
       },
       "SellerApplication" : {
@@ -4669,6 +4695,9 @@
           "officerPhone" : {
             "type" : "string"
           },
+          "rating" : {
+            "$ref" : "#/components/schemas/SellerRating"
+          },
           "selling" : {
             "type" : "boolean"
           },
@@ -4683,7 +4712,21 @@
             "type" : "string"
           }
         },
-        "required" : [ "address", "business", "careEmail", "carePhone", "gstin", "id", "name", "officerDesignation", "officerEmail", "officerName", "officerPhone", "selling", "udyam", "website" ],
+        "required" : [ "address", "business", "careEmail", "carePhone", "gstin", "id", "name", "officerDesignation", "officerEmail", "officerName", "officerPhone", "rating", "selling", "udyam", "website" ],
+        "type" : "object"
+      },
+      "SellerRating" : {
+        "properties" : {
+          "average" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "ratings" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "average", "ratings" ],
         "type" : "object"
       },
       "SellerReason" : {
@@ -4753,6 +4796,27 @@
           }
         },
         "required" : [ "applications", "signedIn", "states" ],
+        "type" : "object"
+      },
+      "SellerToRate" : {
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "ordered" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "seller" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "stars" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "name", "ordered", "seller" ],
         "type" : "object"
       },
       "SendingState" : {
@@ -5112,6 +5176,9 @@
           },
           "place" : {
             "type" : "string"
+          },
+          "rating" : {
+            "$ref" : "#/components/schemas/SellerRating"
           }
         },
         "required" : [ "name", "place" ],
@@ -11238,6 +11305,92 @@
           }
         },
         "tags" : [ "review-controller" ]
+      }
+    },
+    "/api/shop/ratings" : {
+      "get" : {
+        "operationId" : "sellersToRate",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/SellerToRate"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-rating-controller" ]
+      }
+    },
+    "/api/shop/ratings/{seller}" : {
+      "delete" : {
+        "operationId" : "unrateSeller",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "seller",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/SellerToRate"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-rating-controller" ]
+      },
+      "put" : {
+        "operationId" : "rateSeller",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "seller",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RatingForm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SellerToRate"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-rating-controller" ]
       }
     },
     "/api/shop/reviews" : {

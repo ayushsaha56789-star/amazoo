@@ -84,19 +84,24 @@ final class Views {
 
     /**
      * Who sells a product. The shop itself has no "id": how to reach it is on the help page. Another seller has the
-     * number of their own page, and "place" says the town and the state their parcels come from.
+     * number of their own page, "place" says the town and the state their parcels come from, and "rating" how buyers
+     * rate them; the shop itself has none, as its products have their reviews.
      */
-    record SoldBy(@Nullable Long id, String name, String place) {}
+    record SoldBy(@Nullable Long id, String name, String place, @Nullable SellerRating rating) {}
+
+    /** How many buyers rated a seller, and their average stars, to one decimal; 0 and 0 when nobody did yet. */
+    record SellerRating(int ratings, double average) {}
 
     /**
      * Another seller as shoppers see them, as the e-commerce rules ask: the name on their products and the business
      * behind it, the address their parcels come from, the GSTIN, the Udyam number and the website ("" when they have
      * none), customer care, and the grievance officer, with a phone, an email address or both. "since" is the day the
-     * shop approved them; "selling" says whether they sell now.
+     * shop approved them; "selling" says whether they sell now, and "rating" how buyers rate them.
      */
     record SellerPage(long id, String name, String business, String address, String gstin, String udyam,
             String carePhone, String careEmail, String website, String officerName, String officerDesignation,
-            String officerPhone, String officerEmail, @Nullable LocalDate since, boolean selling) {}
+            String officerPhone, String officerEmail, @Nullable LocalDate since, boolean selling,
+            SellerRating rating) {}
 
     /** A short video without sound. The caption says what it shows. */
     record Clip(UUID id, String caption, int seconds, int width, int height, List<Integer> widths, Picture poster) {}

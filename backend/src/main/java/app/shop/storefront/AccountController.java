@@ -20,6 +20,7 @@ import app.shop.delivery.Delivery;
 import app.shop.messages.Outbox;
 import app.shop.platform.Refused;
 import app.shop.reviews.Reviews;
+import app.shop.sellers.SellerRatings;
 import app.shop.sellers.Sellers;
 import app.shop.settings.Settings;
 import app.shop.storefront.Checkout.OrderPage;
@@ -56,14 +57,14 @@ class AccountController {
     /**
      * Everything the shop keeps about a shopper, as a file for them: their account with what they agreed to, the
      * browsers signed in to it, their orders, complaints, alerts, price alerts, reviews, wishlist with its link when
-     * it is shared, cart, applications to sell on the shop, and the texts and emails of the last week, with the codes
-     * in them hidden. "alsoKept" says what else the shop keeps, which is not in the file.
+     * it is shared, cart, applications to sell on the shop, ratings of sellers, and the texts and emails of the last
+     * week, with the codes in them hidden. "alsoKept" says what else the shop keeps, which is not in the file.
      */
     record YourData(String shop, Instant madeAt, Customers.About account, List<Sessions.Device> signedIn,
             List<OrderPage> orders, List<ComplaintPage> complaints, List<Alerts.Kept> alerts,
             List<PriceAlerts.KeptPriceAlert> priceAlerts, List<Reviews.KeptReview> reviews, WishlistPage wishlist,
             ListSharing wishlistSharing, CartPage cart, List<SellerSignUpController.SellerApplication> sellerApplications,
-            List<Message> messages, List<String> alsoKept) {}
+            List<SellerRatings.KeptRating> sellerRatings, List<Message> messages, List<String> alsoKept) {}
 
     /** A text or an email to the shopper. "channel" is "text" or "email"; "email" is the address an email went to. */
     record Message(String channel, @Nullable String email, String purpose, String body, Instant at,
@@ -112,6 +113,7 @@ class AccountController {
     private final Alerts alerts;
     private final PriceAlerts priceAlerts;
     private final Reviews reviews;
+    private final SellerRatings ratings;
     private final Shares shares;
     private final Sellers sellers;
     private final Storefront storefront;
@@ -122,8 +124,8 @@ class AccountController {
 
     AccountController(Shoppers shoppers, Guests guests, Codes codes, Leaving leaving, Customers customers,
             Sessions sessions, Checkout checkout, Complaints complaints, Alerts alerts, PriceAlerts priceAlerts,
-            Reviews reviews, Shares shares, Sellers sellers, Storefront storefront, Outbox outbox, Settings settings,
-            JsonMapper json, Clock clock) {
+            Reviews reviews, SellerRatings ratings, Shares shares, Sellers sellers, Storefront storefront,
+            Outbox outbox, Settings settings, JsonMapper json, Clock clock) {
         this.shoppers = shoppers;
         this.guests = guests;
         this.codes = codes;
@@ -135,6 +137,7 @@ class AccountController {
         this.alerts = alerts;
         this.priceAlerts = priceAlerts;
         this.reviews = reviews;
+        this.ratings = ratings;
         this.shares = shares;
         this.sellers = sellers;
         this.storefront = storefront;
@@ -202,7 +205,8 @@ class AccountController {
                 alerts.everyOf(customer), priceAlerts.everyOf(customer), reviews.everyOf(customer),
                 storefront.wishlist(session.owner()), WishlistShareController.sharing(shares.of(session.owner())),
                 storefront.cart(session.owner(), null),
-                SellerSignUpController.applications(sellers.mine(session.phone().number())), messages, ALSO_KEPT);
+                SellerSignUpController.applications(sellers.mine(session.phone().number())),
+                ratings.everyOf(customer), messages, ALSO_KEPT);
     }
 
     static String fileName(String shop, LocalDate day) {

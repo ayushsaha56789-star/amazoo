@@ -11,7 +11,8 @@ import { when } from '../core/time';
  * The one page of a seller: how their seller account stands, the details the shop has of them, and how shoppers reach
  * them, which the seller writes here: the e-commerce rules ask the shop to show it next to everything they sell, so
  * nothing of theirs is on sale until it is written. The bank account shows only its last 4 digits. To change a detail,
- * the seller asks the shop; their password and their phone are on their account page.
+ * the seller asks the shop; their password and their phone are on their account page. The stars their buyers gave
+ * them show at the top, as shoppers see them.
  */
 @Component({
   selector: 'admin-seller-page',
@@ -27,6 +28,14 @@ import { when } from '../core/time';
             You sell as <strong>{{ s.shownName }}</strong>{{ s.approvedAt ? ', since ' + when(s.approvedAt) : '' }}.
           } @else {
             Your seller account is stopped.
+          }
+        </p>
+        <p class="m">
+          @if (s.rating.ratings; as n) {
+            Your buyers rate you {{ s.rating.average.toFixed(1) }} of 5, from {{ n }} {{ n === 1 ? 'buyer' : 'buyers' }}.
+          } @else {
+            No buyer has rated you yet. A buyer may give you 1 to 5 stars once something they ordered from you was
+            delivered; shoppers see how many rated you and the average.
           }
         </p>
         @if (s.status === 'APPROVED' && !s.contact) {

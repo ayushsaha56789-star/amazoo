@@ -2228,6 +2228,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shop/ratings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sellersToRate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shop/ratings/{seller}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["rateSeller"];
+        post?: never;
+        delete: operations["unrateSeller"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop/reviews": {
         parameters: {
             query?: never;
@@ -3913,6 +3945,16 @@ export interface components {
             /** Format: int32 */
             version?: number;
         };
+        Rating: {
+            /** Format: double */
+            average: number;
+            /** Format: int32 */
+            ratings: number;
+        };
+        RatingForm: {
+            /** Format: int32 */
+            stars?: number;
+        };
         ReceivedForm: {
             deliveryBack: boolean;
         };
@@ -4163,6 +4205,7 @@ export interface components {
             mobile: string;
             pan: string;
             pin: string;
+            rating: components["schemas"]["Rating"];
             shownName: string;
             state: string;
             /** @enum {string} */
@@ -4301,11 +4344,18 @@ export interface components {
             officerEmail: string;
             officerName: string;
             officerPhone: string;
+            rating: components["schemas"]["SellerRating"];
             selling: boolean;
             /** Format: date */
             since?: string;
             udyam: string;
             website: string;
+        };
+        SellerRating: {
+            /** Format: double */
+            average: number;
+            /** Format: int32 */
+            ratings: number;
         };
         SellerReason: {
             reason?: string;
@@ -4330,6 +4380,15 @@ export interface components {
             mobile?: string;
             signedIn: boolean;
             states: components["schemas"]["GstState"][];
+        };
+        SellerToRate: {
+            name: string;
+            /** Format: date-time */
+            ordered: string;
+            /** Format: int64 */
+            seller: number;
+            /** Format: int32 */
+            stars?: number;
         };
         SendingState: {
             email: boolean;
@@ -4449,6 +4508,7 @@ export interface components {
             id?: number;
             name: string;
             place: string;
+            rating?: components["schemas"]["SellerRating"];
         };
         Spares: {
             codes: string[];
@@ -4873,6 +4933,8 @@ export type ProductList = components['schemas']['ProductList'];
 export type ProductPage = components['schemas']['ProductPage'];
 export type ProductRow = components['schemas']['ProductRow'];
 export type ProductText = components['schemas']['ProductText'];
+export type Rating = components['schemas']['Rating'];
+export type RatingForm = components['schemas']['RatingForm'];
 export type ReceivedForm = components['schemas']['ReceivedForm'];
 export type Recorded = components['schemas']['Recorded'];
 export type Reel = components['schemas']['Reel'];
@@ -4911,9 +4973,11 @@ export type SellerOrderLine = components['schemas']['SellerOrderLine'];
 export type SellerOrderList = components['schemas']['SellerOrderList'];
 export type SellerOrderRow = components['schemas']['SellerOrderRow'];
 export type SellerPage = components['schemas']['SellerPage'];
+export type SellerRating = components['schemas']['SellerRating'];
 export type SellerReason = components['schemas']['SellerReason'];
 export type SellerRow = components['schemas']['SellerRow'];
 export type SellerSignUp = components['schemas']['SellerSignUp'];
+export type SellerToRate = components['schemas']['SellerToRate'];
 export type SendingState = components['schemas']['SendingState'];
 export type SendingTrouble = components['schemas']['SendingTrouble'];
 export type SentText = components['schemas']['SentText'];
@@ -9023,6 +9087,74 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ReviewsPage"];
+                };
+            };
+        };
+    };
+    sellersToRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SellerToRate"][];
+                };
+            };
+        };
+    };
+    rateSeller: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SellerToRate"];
+                };
+            };
+        };
+    };
+    unrateSeller: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seller: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SellerToRate"][];
                 };
             };
         };

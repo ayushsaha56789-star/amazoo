@@ -1,5 +1,5 @@
 import { inject, Service } from '@angular/core';
-import type { MyReview, MyReviews, ReviewForm, ReviewsPage, ReviewStart } from 'ui';
+import type { MyReview, MyReviews, ReviewForm, ReviewsPage, ReviewStart, SellerToRate } from 'ui';
 
 import { API_BASE, Refused } from './api';
 import { Wrong } from './orders';
@@ -59,6 +59,21 @@ export class Reviews {
   /** Takes a photo away from the review. */
   removePhoto(slug: string, photo: string): Promise<MyReview> {
     return this.ask('DELETE', `${this.path(slug)}/photos/${encodeURIComponent(photo)}`);
+  }
+
+  /** The other sellers the account received something from, with its stars for them; nothing for a guest. */
+  sellersToRate(): Promise<SellerToRate[]> {
+    return this.ask('GET', '/api/shop/ratings');
+  }
+
+  /** Rates the seller with 1 to 5 stars, or changes the stars. */
+  rateSeller(seller: number, stars: number): Promise<SellerToRate> {
+    return this.ask('PUT', `/api/shop/ratings/${seller}`, { stars });
+  }
+
+  /** Takes the rating of the seller back. */
+  unrateSeller(seller: number): Promise<SellerToRate[]> {
+    return this.ask('DELETE', `/api/shop/ratings/${seller}`);
   }
 
   private path(slug: string): string {

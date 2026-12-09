@@ -191,6 +191,8 @@ test('a business applies, the owner approves, and the seller sees only their own
     await expect(heading(p)).toHaveText('Your seller account');
     const waiting = p.getByText('Please write below how shoppers reach you.', { exact: false });
     await expect(waiting).toBeVisible();
+    // a new seller has no stars yet: buyers give them once something came
+    await expect(p.getByText('No buyer has rated you yet.', { exact: false })).toBeVisible();
     const contact = p.getByRole('region', { name: 'How shoppers reach you' });
     const phone = contact.getByRole('textbox', { name: 'Customer care phone' });
     await phone.fill('12345');
@@ -289,4 +291,45 @@ test.describe('the page of a seller', () => {
     await expect(page).toHaveURL(/\/help$/);
     await expect(heading(page)).toHaveText('Help and contact');
   });
+});
+
+test('a buyer gives a seller they received something from 1 to 5 stars on "Your reviews", and takes them back', async ({
+  page,
+}) => {
+  // the server's side, with a real delivered order, is in SellerRatingTests: here the page alone, with its answers
+  const seller = {
+    seller: 999999998,
+    name: 'Test seller of stars',
+    ordered: new Date().toISOString(),
+    stars: null as number | null,
+  };
+  const sent: string[] = [];
+  await page.route('**/api/shop/ratings**', async (route) => {
+    const method = route.request().method();
+    sent.push(method === 'PUT' ? `PUT ${route.request().postData()}` : method);
+    if (method === 'PUT') seller.stars = (route.request().postDataJSON() as { stars: number }).stars;
+    if (method === 'DELETE') seller.stars = null;
+    await route.fulfill({ json: method === 'PUT' ? seller : [seller] });
+  });
+  await open(page, '/account');
+  await page.getByRole('textbox', { name: 'Mobile number' }).fill(newNumber());
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await useCode(page).click();
+  await expect(heading(page)).toHaveText('Your account');
+
+  await open(page, '/reviews');
+  const part = page.getByRole('region', { name: 'Rate the sellers' });
+  await expect(part.getByRole('link', { name: seller.name })).toHaveAttribute('href', `/seller/${seller.seller}`);
+  const stars = part.getByRole('group', { name: `Your stars for ${seller.name}` });
+  const four = stars.getByRole('button', { name: '4 stars' });
+  await expect(four).toHaveAttribute('aria-pressed', 'false');
+  await expect(part.getByRole('button', { name: `Take back your stars for ${seller.name}` })).toHaveCount(0);
+  await four.click();
+  await expect(four).toHaveAttribute('aria-pressed', 'true');
+  expect(sent).toContain('PUT {"stars":4}');
+  await fine(page);
+
+  await part.getByRole('button', { name: `Take back your stars for ${seller.name}` }).click();
+  await expect(four).toHaveAttribute('aria-pressed', 'false');
+  expect(sent).toContain('DELETE');
 });

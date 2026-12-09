@@ -35,6 +35,7 @@ import app.shop.price.Prices;
 import app.shop.search.Ask;
 import app.shop.search.Found.Hit;
 import app.shop.search.Search;
+import app.shop.sellers.SellerRatings;
 import app.shop.sellers.Sellers;
 import app.shop.settings.Settings;
 import app.shop.stock.Stock;
@@ -58,6 +59,7 @@ import app.shop.storefront.Views.ProductPage;
 import app.shop.storefront.Views.Reel;
 import app.shop.storefront.Views.Reels;
 import app.shop.storefront.Views.SellerPage;
+import app.shop.storefront.Views.SellerRating;
 import app.shop.storefront.Views.ShopInfo;
 import app.shop.storefront.Views.SoldBy;
 import app.shop.storefront.Views.Stand;
@@ -91,6 +93,7 @@ class Storefront {
     private final Payments payments;
     private final Coupons coupons;
     private final Sellers sellers;
+    private final SellerRatings ratings;
 
     /** No money, to the paisa, as prices are kept. */
     private static final BigDecimal NOTHING = BigDecimal.ZERO.setScale(2);
@@ -106,7 +109,7 @@ class Storefront {
 
     Storefront(Catalogue catalogue, Prices prices, Stock stock, Delivery delivery, MediaStore media, Settings settings,
             Search search, Carts carts, Wishes wishes, Orders orders, Payments payments, Coupons coupons,
-            Sellers sellers) {
+            Sellers sellers, SellerRatings ratings) {
         this.catalogue = catalogue;
         this.prices = prices;
         this.stock = stock;
@@ -120,6 +123,7 @@ class Storefront {
         this.payments = payments;
         this.coupons = coupons;
         this.sellers = sellers;
+        this.ratings = ratings;
     }
 
     ShopInfo shop(@Nullable String pin) {
@@ -174,14 +178,14 @@ class Storefront {
 
     /**
      * Who sells a product, as its page says it: the shop itself, with no number, whose details are on the help page; or
-     * another seller, with the town and state their parcels come from and the number of their own page.
+     * another seller, with the town and state their parcels come from, the number of their own page and their rating.
      */
     private SoldBy soldBy(long seller) {
         if (seller == catalogue.shopSeller()) {
-            return new SoldBy(null, settings.shopName(), "");
+            return new SoldBy(null, settings.shopName(), "", null);
         }
         return new SoldBy(seller, catalogue.sellers().getOrDefault(seller, ""),
-                sellers.places().getOrDefault(seller, ""));
+                sellers.places().getOrDefault(seller, ""), rating(seller));
     }
 
     /**
@@ -195,7 +199,13 @@ class Storefront {
         return new SellerPage(s.seller(), s.shownName(), s.businessName(),
                 s.address() + ", " + s.town() + ", " + s.state() + " " + s.pin(), s.gstin(), c.udyam(), c.carePhone(),
                 c.careEmail(), c.website(), c.officerName(), c.officerDesignation(), c.officerPhone(), c.officerEmail(),
-                s.since() == null ? null : LocalDate.ofInstant(s.since(), Delivery.INDIA), s.selling());
+                s.since() == null ? null : LocalDate.ofInstant(s.since(), Delivery.INDIA), s.selling(),
+                rating(id));
+    }
+
+    private SellerRating rating(long seller) {
+        var r = ratings.of(seller);
+        return new SellerRating(r.ratings(), r.average());
     }
 
     Reels videos(@Nullable String start, int from, @Nullable String pin) {

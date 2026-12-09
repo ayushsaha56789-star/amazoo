@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, RESPONSE_INIT } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { SellerPage } from 'ui';
+import { type SellerPage, Stars } from 'ui';
 
 import { Shop } from '../core/shop';
 import { call } from '../pages/words';
@@ -34,7 +34,7 @@ export class SellerGone {
  */
 @Component({
   selector: 'shop-seller',
-  imports: [RouterLink, SellerGone, T],
+  imports: [RouterLink, SellerGone, Stars, T],
   template: `
     @if (seller(); as s) {
       <div class="in page">
@@ -45,6 +45,14 @@ export class SellerGone {
           } @else if (!s.selling) {
             <p class="m">{{ 'This seller does not sell here any more. Orders you have from them are still looked after.' | t }}</p>
           }
+          <p class="m rated">
+            @if (s.rating.ratings; as n) {
+              <ui-stars [stars]="s.rating.average" />
+              {{ (n === 1 ? '{average} of 5, from 1 buyer' : '{average} of 5, from {n} buyers') | t: { average: s.rating.average.toFixed(1), n } }}
+            } @else {
+              {{ 'No buyer has rated this seller yet.' | t }}
+            }
+          </p>
         </div>
 
         <section class="panel" aria-labelledby="who">
@@ -141,6 +149,9 @@ export class SellerGone {
     section {
       display: grid;
       gap: 12px;
+    }
+    .rated ui-stars {
+      margin-right: 6px;
     }
     .ways {
       display: grid;
