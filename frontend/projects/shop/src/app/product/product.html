@@ -27,30 +27,34 @@
             </p>
           </div>
         }
-        <div>
-          <p class="l">
-            {{
-              chosen()?.soldOut
-                ? ('Colour: {name}, sold out' | t: { name: chosen()?.name })
-                : left()
-                  ? ('Colour: {name}, only {left} left' | t: { name: chosen()?.name, left: left() })
-                  : ('Colour: {name}' | t: { name: chosen()?.name })
-            }}
-          </p>
-          <div class="sw" role="group" [attr.aria-label]="'Colour' | t">
-            @for (c of p.colours; track c.name) {
-              <button
-                type="button"
-                [class.no]="c.soldOut"
-                [attr.aria-pressed]="c.name === chosen()?.name"
-                [attr.aria-label]="c.soldOut ? ('{name}, sold out' | t: { name: c.name }) : null"
-                (click)="choose(c)"
-              >
-                <i [style.--c]="c.hex"></i>{{ c.name }}
-              </button>
-            }
+        @if (p.colours.length > 1 || p.colours[0]?.name) {
+          <div>
+            <p class="l">
+              {{
+                chosen()?.soldOut
+                  ? ('Colour: {name}, sold out' | t: { name: chosen()?.name })
+                  : left()
+                    ? ('Colour: {name}, only {left} left' | t: { name: chosen()?.name, left: left() })
+                    : ('Colour: {name}' | t: { name: chosen()?.name })
+              }}
+            </p>
+            <div class="sw" role="group" [attr.aria-label]="'Colour' | t">
+              @for (c of p.colours; track c.name) {
+                <button
+                  type="button"
+                  [class.no]="c.soldOut"
+                  [attr.aria-pressed]="c.name === chosen()?.name"
+                  [attr.aria-label]="c.soldOut ? ('{name}, sold out' | t: { name: c.name }) : null"
+                  (click)="choose(c)"
+                >
+                  <i [style.--c]="c.hex"></i>{{ c.name }}
+                </button>
+              }
+            </div>
           </div>
-        </div>
+        } @else if (left() && !chosen()?.soldOut) {
+          <p class="l">{{ 'Only {left} left' | t: { left: left() } }}</p>
+        }
         @if (p.sizes.length) {
           <div>
             <p class="l">{{ 'Size' | t }}</p>

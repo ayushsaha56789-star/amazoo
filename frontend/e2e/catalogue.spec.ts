@@ -204,6 +204,66 @@ test.describe('a product', () => {
     await fine(page);
   });
 
+  test('made in one kind only has no colour to choose, and says how many are left', async ({ page }, info) => {
+    const unique = uniqueOf(info);
+    const name = `Test notebook ${unique}`;
+    await asSampleOwner(page);
+    const key = decodeURIComponent((await page.context().cookies(ADMIN)).find((c) => c.name === 'XSRF-TOKEN')?.value ?? '');
+    const send = async (method: 'post' | 'put', path: string, data: object) => {
+      const answer = await page.request[method](`${ADMIN}/api/admin${path}`, { headers: { 'x-xsrf-token': key }, data });
+      expect(answer.ok(), await answer.text()).toBe(true);
+      return answer.json();
+    };
+
+    // as the admin website makes it: one size without a colour or a size name
+    const fresh = await (await page.request.get(`${ADMIN}/api/admin/products/new`)).json();
+    const departments = await (await page.request.get(`${ADMIN}/api/admin/departments`)).json();
+    let made = await send('post', '/products', {
+      ...fresh,
+      department: departments[0].id,
+      name,
+      summary: 'Ruled pages for school and work.',
+      label: {
+        ...fresh.label,
+        countryOfOrigin: 'India',
+        commonName: 'Notebook',
+        netQuantity: '1 notebook',
+        makerName: 'Test Paper Works',
+        makerAddress: '12 Test Road, Pune 411001',
+        careName: 'Test care desk',
+        careAddress: '12 Test Road, Pune 411001',
+        carePhone: '+91 20 1234 5678',
+        careEmail: 'care@example.com',
+      },
+    });
+    made = await send('put', `/products/${made.id}/variants`, {
+      variants: [{ id: 0, sku: `TEST-${unique}`.toUpperCase(), colour: '', colourHex: '', size: '', mrp: 120 }],
+    });
+    const variant = made.variants[0].id;
+    await send('put', `/prices/${variant}`, { price: 99 });
+    await send('put', `/stock/${variant}`, { left: 2 });
+    const added = await page.request.post(`${ADMIN}/api/admin/products/${made.id}/photos`, {
+      headers: { 'x-xsrf-token': key },
+      multipart: { file: { name: 'notebook.png', mimeType: 'image/png', buffer: await photo(page) }, alt: 'The test notebook' },
+    });
+    expect(added.ok(), await added.text()).toBe(true);
+    made = await send('put', `/products/${made.id}/state`, { state: 'live' });
+
+    try {
+      await open(page, `/p/${made.slug}`);
+      await expect(heading(page)).toHaveText(name);
+      // no empty "Colour:" with a round button that has no name
+      await expect(page.getByRole('group', { name: 'Colour' })).toHaveCount(0);
+      await expect(page.getByText(/^Colour:/)).toHaveCount(0);
+      await expect(page.getByText('Only 2 left', { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Add to cart' })).toBeEnabled();
+      await usableByEverybody(page);
+    } finally {
+      // off sale again, so that the shop does not show it
+      await send('put', `/products/${made.id}/state`, { state: 'stopped' });
+    }
+  });
+
 });
 
 test.describe('a product that is not there', () => {
