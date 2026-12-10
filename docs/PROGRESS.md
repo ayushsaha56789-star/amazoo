@@ -15,8 +15,8 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 | 6 | Launch small, cash on delivery only | 0 of 3 | 0 % | 2 | not started |
 | 7 | Online payment | 4 of 4 | 100 % | 1 | built, waits for you |
 | 8 | Grow | 8 of 8 | 100 % | 0 | finished |
-| 9 | Other sellers | 0 of 5 | 0 % | 1 | not started |
-|  | **Whole project** | 78 of 90 | **86 %** | 16 |  |
+| 9 | Other sellers | 5 of 5 | 100 % | 1 | built, waits for you |
+|  | **Whole project** | 83 of 90 | **92 %** | 16 |  |
 <!-- table:end -->
 
 ## Phase 0: Design and foundation
@@ -157,9 +157,9 @@ running shop or by a test. "Share" counts lines, not days of work. Lines marked 
 
 ## Phase 9: Other sellers
 
-- [ ] Seller sign-up with checks
-- [ ] Seller panel for products, stock and orders
-- [ ] Commission and payouts
-- [ ] Ratings
-- [ ] The duties of a marketplace
+- [x] Seller sign-up with checks
+- [x] Seller panel for products, stock and orders
+- [x] Commission and payouts
+- [x] Ratings
+- [x] The duties of a marketplace
 - [ ] **(you)** Seller agreement, commission, the accountant's answer on tax
