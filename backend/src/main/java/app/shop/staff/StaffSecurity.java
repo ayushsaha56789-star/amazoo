@@ -61,7 +61,7 @@ class StaffSecurity {
                         .requestMatchers("/api/admin/staff/**", "/api/admin/log/**", "/api/admin/shop-details",
                                 "/api/admin/shop-details/**", "/api/admin/problems", "/api/admin/problems/**",
                                 "/api/admin/delivery-areas", "/api/admin/delivery-areas/**", "/api/admin/sellers",
-                                "/api/admin/sellers/**")
+                                "/api/admin/sellers/**", "/api/admin/payouts/rates", "/api/admin/payouts/rates/**")
                         .hasRole("OWNER")
                         // a seller's own page
                         .requestMatchers("/api/seller/**").hasRole("SELLER")
@@ -77,6 +77,8 @@ class StaffSecurity {
                         .requestMatchers("/api/admin/cash", "/api/admin/cash/**").hasRole("MONEY")
                         // the money paid online, matched with the gateway, and refunds that need a person: the same
                         .requestMatchers("/api/admin/payments", "/api/admin/payments/**").hasRole("MONEY")
+                        // what the shop pays other sellers, with their bank accounts
+                        .requestMatchers("/api/admin/payouts", "/api/admin/payouts/**").hasRole("MONEY")
                         // complaints, with what shoppers wrote and the texts that went to their phones
                         .requestMatchers("/api/admin/complaints", "/api/admin/complaints/**").hasRole("ANSWERS")
                         // reviews, read before they show (a hidden one may hold a phone number), and the shop's answers

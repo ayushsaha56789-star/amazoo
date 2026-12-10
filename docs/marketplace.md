@@ -198,18 +198,22 @@ June 2025.
 
 ## Commission, payouts and taxes
 
-The plan for the phase 9 line "Commission and payouts":
+What the shop does (phase 9; see "How a seller is paid" in [sellers.md](sellers.md)):
 
 - The commission is the setting `marketplace.commission`, which only owners change in the admin. It stays empty
   until the owner picks a rate: no rate is written in the code, the sample data, these notes or the tests, and no
-  seller can start selling while it is empty. Later it can differ by department. The shop's commission invoice to the
-  seller adds GST on it.
-- A seller's sale is paid out once it is delivered and its return days are over. A return before the payout takes it
-  out; a return after it comes off the next payout.
-- The owner pays from the shop's bank account (NEFT, IMPS or UPI) and types the bank's reference (UTR) in the admin.
-  That costs nothing extra; a paid payout service only if the owner asks for one later.
-- Each seller sees every payout with its lines and deductions, and can download a statement.
-- Every rate is a setting marked "the accountant confirms", never a number in the code. As checked on 9 December 2026:
+  seller can start selling while it is empty. A department may have a commission of its own, which only owners write
+  on **Payouts to sellers**. The shop's commission invoice to the seller adds GST on it once the shop has a GSTIN.
+- A seller's thing is paid out once its order is delivered, its return days are over and no return of the order is
+  under way; what came back and was refunded is not paid. A refund after a payout is settled by the owner and the
+  seller (open: the seller agreement may say it comes off the next payout).
+- Somebody who looks after the money pays from the shop's bank account (NEFT, IMPS or UPI) and types the bank's
+  reference (UTR) in the admin. That costs nothing extra; a paid payout service only if the owner asks for one later.
+- Each seller sees every payout with its things and deductions, and prints its statement, which is also the shop's
+  invoice for its commission.
+- Every rate is a setting marked "the accountant confirms", never a number in the code: the TCS and TDS rates and the
+  GST on the commission are empty, and no payout is made until the owner writes the TCS and TDS rates. As checked on
+  9 December 2026:
   - Tax collected at source under GST (section 52 of the CGST Act): 0.5% of the net value of the sellers' taxable
     sales (0.25% CGST + 0.25% SGST, or 0.5% IGST) since 10 July 2024, with a return every month (GSTR-8).
   - Tax deducted at source on sellers' sales (the old section 194-O of the Income-tax Act, 1961): 0.1% of the gross
@@ -227,6 +231,9 @@ Questions for the accountant:
 5. A coupon on a seller's thing: if the shop pays for it and the seller gets the full price, how do the invoice and the
    tax collected at source show it?
 6. Delivery of a seller's thing: the shop pays the courier. Whose supply is the delivery charge?
+7. The payouts work out the commission thing by thing on the value without GST, and the TCS and the TDS on the value
+   without GST of the whole payout, each to the paisa. Is that right, and what must the payout statement say to be the
+   shop's commission invoice?
 
 ## Who does what
 

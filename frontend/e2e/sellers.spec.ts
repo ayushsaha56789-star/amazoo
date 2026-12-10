@@ -166,6 +166,7 @@ test('a business applies, the owner approves, and the seller sees only their own
       'Your products',
       'Stock and prices',
       'Your orders',
+      'Your payouts',
     ]);
     await fine(p);
 
@@ -185,6 +186,12 @@ test('a business applies, the owner approves, and the seller sees only their own
     await expect(heading(p)).toHaveText('Your orders');
     await expect(p.getByText('No orders with your things yet.')).toBeVisible();
     await fine(p);
+    // what the shop paid them, nothing yet, and the shop's payouts stay closed to them
+    await menu.getByRole('link', { name: 'Your payouts' }).click();
+    await expect(heading(p)).toHaveText('Your payouts');
+    await expect(p.getByText('No payout yet.')).toBeVisible();
+    await fine(p);
+    expect((await p.request.get(`${ADMIN}/api/admin/payouts`)).status()).toBe(403);
 
     // nothing of theirs is on sale before they write how shoppers reach them, which the shop then shows
     await menu.getByRole('link', { name: 'Your seller account' }).click();
@@ -272,6 +279,21 @@ test('a business that chose Hindi finds "Sell on …" at the foot of the page, a
   await expect(page).toHaveTitle(new RegExp(sell));
   await expect(page.getByText(HI['Please sign in first.'])).toBeVisible();
   await expect(page.getByText(HI['We know sellers by their mobile number, as we know shoppers.'])).toBeVisible();
+  await fine(page);
+});
+
+test('the owner finds the payouts to sellers, with no rate written in the code', async ({ page }) => {
+  await asSampleOwner(page);
+  await open(page, `${ADMIN}/payouts`);
+  await expect(heading(page)).toHaveText('Payouts to sellers');
+  await expect(page.getByRole('heading', { name: 'Due today' })).toBeVisible();
+  const taxes = page.getByRole('form', { name: 'The tax rates' });
+  const tcs = taxes.getByRole('textbox', { name: 'TCS, in percent' });
+  await expect(tcs).toBeVisible();
+  // a percent is below 100, with at most 2 digits after the point, and the page says so at the box
+  await tcs.fill('100');
+  await taxes.getByRole('button', { name: 'Save the rates' }).click();
+  await expect(tcs).toHaveAccessibleDescription(/a percent from 0 to 99.99/);
   await fine(page);
 });
 

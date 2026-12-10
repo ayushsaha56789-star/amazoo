@@ -1338,6 +1338,30 @@
         "required" : [ "name", "slug" ],
         "type" : "object"
       },
+      "DepartmentCommission" : {
+        "properties" : {
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "percent" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "id", "name" ],
+        "type" : "object"
+      },
+      "DepartmentCommissionForm" : {
+        "properties" : {
+          "percent" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
       "DepartmentRow" : {
         "properties" : {
           "id" : {
@@ -2933,6 +2957,253 @@
           }
         },
         "required" : [ "days", "differences", "gateway", "more", "on", "refunds" ],
+        "type" : "object"
+      },
+      "PayoutBank" : {
+        "properties" : {
+          "account" : {
+            "type" : "string"
+          },
+          "holder" : {
+            "type" : "string"
+          },
+          "ifsc" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "account", "holder", "ifsc" ],
+        "type" : "object"
+      },
+      "PayoutDue" : {
+        "properties" : {
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PayoutLine"
+            },
+            "type" : "array"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "sales" : {
+            "type" : "number"
+          },
+          "seller" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "lines", "name", "sales", "seller" ],
+        "type" : "object"
+      },
+      "PayoutLine" : {
+        "properties" : {
+          "colour" : {
+            "type" : "string"
+          },
+          "commission" : {
+            "type" : "number"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "order" : {
+            "type" : "string"
+          },
+          "percent" : {
+            "type" : "number"
+          },
+          "quantity" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "type" : "string"
+          },
+          "sku" : {
+            "type" : "string"
+          },
+          "sold" : {
+            "type" : "number"
+          },
+          "taxable" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "colour", "name", "order", "quantity", "size", "sku", "sold", "taxable" ],
+        "type" : "object"
+      },
+      "PayoutOverview" : {
+        "properties" : {
+          "due" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PayoutDue"
+            },
+            "type" : "array"
+          },
+          "payouts" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PayoutRow"
+            },
+            "type" : "array"
+          },
+          "rates" : {
+            "$ref" : "#/components/schemas/PayoutRates"
+          }
+        },
+        "required" : [ "due", "payouts", "rates" ],
+        "type" : "object"
+      },
+      "PayoutPaidForm" : {
+        "properties" : {
+          "reference" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PayoutRates" : {
+        "properties" : {
+          "commission" : {
+            "type" : "number"
+          },
+          "commissionGst" : {
+            "type" : "number"
+          },
+          "departments" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DepartmentCommission"
+            },
+            "type" : "array"
+          },
+          "tcs" : {
+            "type" : "number"
+          },
+          "tds" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "departments" ],
+        "type" : "object"
+      },
+      "PayoutRatesForm" : {
+        "properties" : {
+          "commissionGst" : {
+            "type" : "number"
+          },
+          "tcs" : {
+            "type" : "number"
+          },
+          "tds" : {
+            "type" : "number"
+          }
+        },
+        "type" : "object"
+      },
+      "PayoutRow" : {
+        "properties" : {
+          "amount" : {
+            "type" : "number"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "madeAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "string"
+          },
+          "paidAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "reference" : {
+            "type" : "string"
+          },
+          "sales" : {
+            "type" : "number"
+          },
+          "seller" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "sellerName" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "id", "madeAt", "number", "sales", "seller", "sellerName", "status" ],
+        "type" : "object"
+      },
+      "PayoutStatement" : {
+        "properties" : {
+          "bankLast4" : {
+            "type" : "string"
+          },
+          "business" : {
+            "type" : "string"
+          },
+          "commission" : {
+            "type" : "number"
+          },
+          "commissionGst" : {
+            "type" : "number"
+          },
+          "gstRate" : {
+            "type" : "number"
+          },
+          "holder" : {
+            "type" : "string"
+          },
+          "ifsc" : {
+            "type" : "string"
+          },
+          "lines" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PayoutLine"
+            },
+            "type" : "array"
+          },
+          "payout" : {
+            "$ref" : "#/components/schemas/PayoutRow"
+          },
+          "sellerAddress" : {
+            "type" : "string"
+          },
+          "sellerGstin" : {
+            "type" : "string"
+          },
+          "shopAddress" : {
+            "type" : "string"
+          },
+          "shopGstin" : {
+            "type" : "string"
+          },
+          "shopName" : {
+            "type" : "string"
+          },
+          "taxable" : {
+            "type" : "number"
+          },
+          "tcs" : {
+            "type" : "number"
+          },
+          "tcsRate" : {
+            "type" : "number"
+          },
+          "tds" : {
+            "type" : "number"
+          },
+          "tdsRate" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "bankLast4", "business", "commission", "commissionGst", "holder", "ifsc", "lines", "payout", "sellerAddress", "sellerGstin", "shopAddress", "shopGstin", "shopName", "taxable", "tcs", "tcsRate", "tds", "tdsRate" ],
         "type" : "object"
       },
       "Phone" : {
@@ -7190,6 +7461,201 @@
         "tags" : [ "payments-controller" ]
       }
     },
+    "/api/admin/payouts" : {
+      "get" : {
+        "operationId" : "payouts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PayoutOverview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "payouts-controller" ]
+      }
+    },
+    "/api/admin/payouts/make" : {
+      "post" : {
+        "operationId" : "makePayouts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/PayoutRow"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "payouts-controller" ]
+      }
+    },
+    "/api/admin/payouts/rates" : {
+      "put" : {
+        "operationId" : "changePayoutRates",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PayoutRatesForm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PayoutRates"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "payouts-controller" ]
+      }
+    },
+    "/api/admin/payouts/rates/departments/{id}" : {
+      "put" : {
+        "operationId" : "changeDepartmentCommission",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DepartmentCommissionForm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PayoutRates"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "payouts-controller" ]
+      }
+    },
+    "/api/admin/payouts/{id}" : {
+      "get" : {
+        "operationId" : "payoutStatement",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PayoutStatement"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "payouts-controller" ]
+      }
+    },
+    "/api/admin/payouts/{id}/bank" : {
+      "post" : {
+        "operationId" : "payoutBank",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PayoutBank"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "payouts-controller" ]
+      }
+    },
+    "/api/admin/payouts/{id}/paid" : {
+      "post" : {
+        "operationId" : "payoutPaid",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PayoutPaidForm"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PayoutRow"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "payouts-controller" ]
+      }
+    },
     "/api/admin/prices/{variant}" : {
       "put" : {
         "operationId" : "price",
@@ -9266,6 +9732,54 @@
           }
         },
         "tags" : [ "seller-panel-controller" ]
+      }
+    },
+    "/api/seller/payouts" : {
+      "get" : {
+        "operationId" : "sellerPayouts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/PayoutRow"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-payout-controller" ]
+      }
+    },
+    "/api/seller/payouts/{id}" : {
+      "get" : {
+        "operationId" : "sellerPayout",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PayoutStatement"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-payout-controller" ]
       }
     },
     "/api/seller/prices/{variant}" : {

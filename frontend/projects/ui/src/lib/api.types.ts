@@ -516,6 +516,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/payouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["payouts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/payouts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["payoutStatement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/payouts/{id}/bank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["payoutBank"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/payouts/{id}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["payoutPaid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/payouts/make": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["makePayouts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/payouts/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["changePayoutRates"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/payouts/rates/departments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["changeDepartmentCommission"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/prices/{variant}": {
         parameters: {
             query?: never;
@@ -1372,6 +1484,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["sellerOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/seller/payouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sellerPayouts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/seller/payouts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sellerPayout"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3182,6 +3326,15 @@ export interface components {
             name: string;
             slug: string;
         };
+        DepartmentCommission: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            percent?: number;
+        };
+        DepartmentCommissionForm: {
+            percent?: number;
+        };
         DepartmentRow: {
             /** Format: int64 */
             id: number;
@@ -3731,6 +3884,88 @@ export interface components {
             paidOn: string;
             parcels: string;
             reference: string;
+        };
+        PayoutBank: {
+            account: string;
+            holder: string;
+            ifsc: string;
+        };
+        PayoutDue: {
+            lines: components["schemas"]["PayoutLine"][];
+            name: string;
+            sales: number;
+            /** Format: int64 */
+            seller: number;
+        };
+        PayoutLine: {
+            colour: string;
+            commission?: number;
+            name: string;
+            order: string;
+            percent?: number;
+            /** Format: int32 */
+            quantity: number;
+            size: string;
+            sku: string;
+            sold: number;
+            taxable: number;
+        };
+        PayoutOverview: {
+            due: components["schemas"]["PayoutDue"][];
+            payouts: components["schemas"]["PayoutRow"][];
+            rates: components["schemas"]["PayoutRates"];
+        };
+        PayoutPaidForm: {
+            reference?: string;
+        };
+        PayoutRates: {
+            commission?: number;
+            commissionGst?: number;
+            departments: components["schemas"]["DepartmentCommission"][];
+            tcs?: number;
+            tds?: number;
+        };
+        PayoutRatesForm: {
+            commissionGst?: number;
+            tcs?: number;
+            tds?: number;
+        };
+        PayoutRow: {
+            amount: number;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            madeAt: string;
+            number: string;
+            /** Format: date-time */
+            paidAt?: string;
+            reference?: string;
+            sales: number;
+            /** Format: int64 */
+            seller: number;
+            sellerName: string;
+            status: string;
+        };
+        PayoutStatement: {
+            bankLast4: string;
+            business: string;
+            commission: number;
+            commissionGst: number;
+            gstRate?: number;
+            holder: string;
+            ifsc: string;
+            lines: components["schemas"]["PayoutLine"][];
+            payout: components["schemas"]["PayoutRow"];
+            sellerAddress: string;
+            sellerGstin: string;
+            shopAddress: string;
+            shopGstin: string;
+            shopName: string;
+            taxable: number;
+            tcs: number;
+            tcsRate: number;
+            tds: number;
+            tdsRate: number;
         };
         Phone: {
             address: string;
@@ -4841,6 +5076,8 @@ export type DeliveryAreaRow = components['schemas']['DeliveryAreaRow'];
 export type DeliveryAreas = components['schemas']['DeliveryAreas'];
 export type DeliveryAreaText = components['schemas']['DeliveryAreaText'];
 export type Department = components['schemas']['Department'];
+export type DepartmentCommission = components['schemas']['DepartmentCommission'];
+export type DepartmentCommissionForm = components['schemas']['DepartmentCommissionForm'];
 export type DepartmentRow = components['schemas']['DepartmentRow'];
 export type DepartmentText = components['schemas']['DepartmentText'];
 export type Discount = components['schemas']['Discount'];
@@ -4910,6 +5147,15 @@ export type PaymentRow = components['schemas']['PaymentRow'];
 export type PaymentsDone = components['schemas']['PaymentsDone'];
 export type PaymentsView = components['schemas']['PaymentsView'];
 export type PaymentText = components['schemas']['PaymentText'];
+export type PayoutBank = components['schemas']['PayoutBank'];
+export type PayoutDue = components['schemas']['PayoutDue'];
+export type PayoutLine = components['schemas']['PayoutLine'];
+export type PayoutOverview = components['schemas']['PayoutOverview'];
+export type PayoutPaidForm = components['schemas']['PayoutPaidForm'];
+export type PayoutRates = components['schemas']['PayoutRates'];
+export type PayoutRatesForm = components['schemas']['PayoutRatesForm'];
+export type PayoutRow = components['schemas']['PayoutRow'];
+export type PayoutStatement = components['schemas']['PayoutStatement'];
 export type Phone = components['schemas']['Phone'];
 export type PhotoRow = components['schemas']['PhotoRow'];
 export type PhotoText = components['schemas']['PhotoText'];
@@ -5941,6 +6187,166 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PaymentsDone"];
+                };
+            };
+        };
+    };
+    payouts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PayoutOverview"];
+                };
+            };
+        };
+    };
+    payoutStatement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PayoutStatement"];
+                };
+            };
+        };
+    };
+    payoutBank: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PayoutBank"];
+                };
+            };
+        };
+    };
+    payoutPaid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayoutPaidForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PayoutRow"];
+                };
+            };
+        };
+    };
+    makePayouts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PayoutRow"][];
+                };
+            };
+        };
+    };
+    changePayoutRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayoutRatesForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PayoutRates"];
+                };
+            };
+        };
+    };
+    changeDepartmentCommission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepartmentCommissionForm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PayoutRates"];
                 };
             };
         };
@@ -7546,6 +7952,48 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SellerOrderList"];
+                };
+            };
+        };
+    };
+    sellerPayouts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PayoutRow"][];
+                };
+            };
+        };
+    };
+    sellerPayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PayoutStatement"];
                 };
             };
         };

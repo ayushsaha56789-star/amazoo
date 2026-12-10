@@ -34,7 +34,7 @@ export const routes: Routes = [
       },
       {
         // a seller's own page, their own products, prices and stock on the same pages as the shop's staff use, and the
-        // orders that hold their things
+        // orders that hold their things, and what the shop paid them
         path: 'seller',
         canActivate: [sellers],
         providers: [{ provide: PANEL, useValue: SELLER_PANEL }],
@@ -58,6 +58,16 @@ export const routes: Routes = [
             path: 'orders',
             title: 'Your orders · Admin',
             loadComponent: () => import('./seller/seller-orders-page').then((m) => m.SellerOrdersPage),
+          },
+          {
+            path: 'payouts',
+            title: 'Your payouts · Admin',
+            loadComponent: () => import('./seller/seller-payouts-page').then((m) => m.SellerPayoutsPage),
+          },
+          {
+            path: 'payouts/:id',
+            title: 'Payout statement · Admin',
+            loadComponent: () => import('./payouts/statement-page').then((m) => m.StatementPage),
           },
         ],
       },

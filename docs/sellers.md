@@ -128,12 +128,47 @@ sellers, with stars only:
 - The shop's own row is not rated: its products have their reviews.
 - The seller sees their rating at the top of their own page on the admin website.
 
+## How a seller is paid
+
+The shop takes the money from the shopper (cash on delivery, or online) and pays each seller what is theirs, on the
+admin website page **Payouts to sellers**, which only those who look after the money open:
+
+- A thing is the seller's once its order was **delivered**, its days to send it back are over (as the returns count
+  them), and no return of that order is under way. A thing that came back and was refunded is not paid; a thing
+  bought twice and sent back once is paid once.
+- **Due today** lists, seller by seller, what is theirs and not paid yet. **Make the payouts** makes one payout for
+  each of them, with a number of its own (the prefix of the shop's invoices, then `C/`, the financial year and a
+  serial number), and writes the rates of that day into it. Each thing of an order is paid once.
+- A payout shows what shoppers paid for the seller's things (coupon taken off), the same without GST, and what the
+  shop keeps:
+  - **the commission**: the department's own, or else the one of the Shop details page;
+  - **GST on the commission**, once the shop has a GSTIN;
+  - **TCS**, the tax a marketplace collects under section 52 of the CGST Act, on the value without GST;
+  - **TDS**, the tax a marketplace deducts on sellers' sales (section 194-O of the old Income-tax Act), on the value
+    without GST.
+  The rest goes into the seller's bank account.
+- **No rate is in the code**. The TCS and TDS rates, the GST on the commission and a department's own commission are
+  settings that only owners write, on the same page, **as the accountant confirms them**. Until the TCS and TDS rates
+  are written, no payout is made.
+- To pay, somebody who looks after the money opens the payout, asks for **the whole account number** (which goes into
+  the log), pays from the shop's bank (NEFT, IMPS or UPI, nothing paid to another company), and writes the bank's
+  number for the payment (UTR). The payout is then **paid**, and the whole number is not shown any more.
+- The payout's **statement** is also the shop's invoice for its commission: the shop and its GSTIN, the seller's
+  business, GSTIN and address, the bank account by its last 4 digits, each thing with its order number, and the sums.
+  The Print button prints it.
+- The seller finds **Your payouts** in their menu and on their own page, each with its statement. A seller never sees
+  another seller's payouts, and nothing of who bought.
+- A stopped seller is still paid what is theirs.
+
 ## In the database
 
 - `seller_rating` keeps the stars, one row for each buyer and seller, with when they were given and last changed. It
   goes with the buyer's account.
 - `seller_contact` keeps how shoppers reach a seller, one row a seller, written by the seller. The shop's own row has
   none.
+- `payout` keeps each payout, with the rates of its day, the shop as its invoice names it, and who made and paid it,
+  with the UTR; `payout_line` keeps its things, each thing of an order once; `payout_year` counts the numbers of
+  each financial year; `department_commission` keeps the commission of a department that has its own.
 - `seller_application` keeps every application, with how it stands: waiting, approved, refused or stopped.
 - `seller` is the table the products belong to (`product.seller_id`). Its first row is the shop itself, Amazoo, which
   sells its own products: it stays as it is. Approving an application adds a row to `seller`, under the name shoppers
@@ -156,5 +191,8 @@ key changes, the locked numbers can no longer be read.
 - **For the lawyer**: how long to keep an application that was approved or stopped, once the seller deletes their shop
   account. Today it stays.
 - **For the accountant**: GST and TCS. A marketplace collects TCS on what sellers sell through it and files GSTR-8 every
-  month; it may also need to deduct TDS under section 194-O. Which applies to the shop, from when, and what the invoices
-  must say.
+  month; it may also need to deduct TDS under section 194-O. Which applies to the shop, from when, the rates to write
+  on **Payouts to sellers**, and what the payout statement must say to be the shop's invoice for its commission. See
+  the questions in [marketplace.md](marketplace.md).
+- **For the owner and the seller**: a refund after a payout (for example after a complaint, once the days to send a
+  thing back are over) does not come off a later payout by itself: they settle it between them.

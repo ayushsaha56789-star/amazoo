@@ -1,5 +1,6 @@
 package app.shop.sellers;
 
+import java.sql.Types;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -61,6 +62,11 @@ public class SellerRatings {
 
     /** The sellers the account received something from, the latest order first: 20 at most. */
     public List<ToRate> toRate(long customer, String phone) {
+        return sellers(customer, phone, null);
+    }
+
+    /** The sellers the account received something from, or only the one given, however long ago. */
+    private List<ToRate> sellers(long customer, String phone, @Nullable Long one) {
         return jdbc.sql("""
                 select s.id, s.name, d.ordered, r.stars
                 from (select p.seller_id, max(o.placed_at) as ordered
@@ -68,11 +74,13 @@ public class SellerRatings {
                       group by p.seller_id) d
                 join seller s on s.id = d.seller_id
                 left join seller_rating r on r.seller_id = s.id and r.customer_id = :customer
+                where cast(:one as bigint) is null or s.id = :one
                 order by d.ordered desc, s.id
                 limit 20
                 """)
                 .param("customer", customer)
                 .param("phone", phone)
+                .param("one", one, Types.BIGINT)
                 .query((rs, n) -> new ToRate(rs.getLong("id"), rs.getString("name"),
                         rs.getObject("ordered", OffsetDateTime.class).toInstant(), (Integer) rs.getObject("stars")))
                 .list();
@@ -108,7 +116,8 @@ public class SellerRatings {
                 .param("stars", stars)
                 .param("now", OffsetDateTime.ofInstant(now, ZoneOffset.UTC))
                 .update();
-        return toRate(customer, phone).stream().filter(t -> t.seller() == seller).findFirst()
+        // that one seller, also when the account received things from more than 20
+        return sellers(customer, phone, seller).stream().findFirst()
                 .orElseThrow(() -> new NotFound("There is no such seller on the shop."));
     }
 

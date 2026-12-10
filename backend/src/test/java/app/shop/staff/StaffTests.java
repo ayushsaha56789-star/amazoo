@@ -641,7 +641,7 @@ class StaffTests {
     /** The rules of StaffSecurity, written out once more. */
     private static Set<Role> allowed(RequestMethod method, String path) {
         var owner = Set.of(Role.OWNER);
-        if (path.matches("/api/admin/(staff|log|shop-details|problems|delivery-areas|sellers)(/.*)?")) {
+        if (path.matches("/api/admin/(staff|log|shop-details|problems|delivery-areas|sellers|payouts/rates)(/.*)?")) {
             return owner;
         }
         if (method == RequestMethod.GET && path.matches("/api/admin/orders/[^/]+/invoice")) {
@@ -659,7 +659,7 @@ class StaffTests {
         if (path.matches("/api/admin/returns(/.*)?")) {
             return Set.of(Role.OWNER, Role.PACKING, Role.MONEY);
         }
-        if (path.matches("/api/admin/(cash|payments)(/.*)?")) {
+        if (path.matches("/api/admin/(cash|payments|payouts)(/.*)?")) {
             return Set.of(Role.OWNER, Role.MONEY);
         }
         if (path.matches("/api/admin/(complaints|reviews)(/.*)?")) {

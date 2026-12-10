@@ -60,6 +60,10 @@ Businesses that apply on the shop's page "Sell on Amazoo": see [sellers.md](sell
 An approved seller sees the orders that hold their things, with only those things, and nothing of the shopper who
 placed them: no name, phone number or address.
 
+Those who look after the shop's money see a seller's payouts, with the business, its GSTIN and address from the
+application. To pay a payout that is due, they may ask for the whole bank account number, which goes into the log;
+once the payout is paid, it is not shown any more. A seller sees only their own payouts.
+
 | What | Where | Why | How long |
 | --- | --- | --- | --- |
 | The application: the name shoppers see, the business, who we talk to, the mobile number and email address of the shop account, PAN, GSTIN, the pickup address, the name on the bank account, IFSC | `seller_application` | Deciding, picking up the parcels, paying the seller | Waiting or refused: until the shop account is deleted. Approved or stopped: while the shop works with the seller, and after it for what the law asks (**to check with the lawyer**) |
@@ -68,6 +72,7 @@ placed them: no name, phone number or address.
 | The seller's account on the admin website | `staff`, as for the staff, with the work "Seller" | Signing in to their own page | Until it is stopped, which switches it off |
 | The name shoppers see, once approved, and when the seller was stopped | `seller`, the row its products belong to | Knowing whose products they are | As long as products or orders of the seller are kept |
 | How shoppers reach the seller: the customer care phone and email, the website, the Udyam number, the grievance officer's name, what they are in the business, their phone and email | `seller_contact`, written by the seller | Showing them on the seller's page and next to their products, as the e-commerce rules ask | The same, and the seller changes them whenever they like |
+| The payouts: what the seller sold and was paid, the commission and the taxes, the shop as its invoice named it that day, who made and paid each payout, the bank's number for the payment (UTR) | `payout`, `payout_line` | Paying the seller, the shop's invoice for its commission, and the tax returns | As long as the tax laws ask (**to check with the accountant**), also after the seller stops |
 
 ## Who else sees it
 

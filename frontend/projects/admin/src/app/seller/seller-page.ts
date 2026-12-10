@@ -50,6 +50,10 @@ import { when } from '../core/time';
             <a class="lk" routerLink="/seller/stock">Stock and prices</a>.
           </p>
           <p>See the orders that hold your things: <a class="lk" routerLink="/seller/orders">Your orders</a>.</p>
+          <p>
+            See what the shop paid you, with a statement for each:
+            <a class="lk" routerLink="/seller/payouts">Your payouts</a>.
+          </p>
         }
         <section class="panel" aria-labelledby="details-title">
           <h2 class="h" id="details-title">What the shop has of you</h2>
