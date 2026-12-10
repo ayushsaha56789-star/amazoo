@@ -172,6 +172,16 @@ const API = '/api/admin/payouts';
     }
     .facts dd {
       margin: 0;
+      overflow-wrap: anywhere;
+    }
+    /* on a phone the long names of the taxes leave no room beside them, so each value goes under its name */
+    @media (max-width: 640px) {
+      .facts {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .facts dd + dt {
+        margin-top: 8px;
+      }
     }
     .rows {
       display: grid;
