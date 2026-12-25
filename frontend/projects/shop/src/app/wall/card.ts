@@ -19,6 +19,17 @@ const HUES: Record<string, number> = {
 /** Black, white, grey, steel, iron: one of the shop's own colours, always the same one for the same thing. */
 const SPARE = [350, 300, 190, 90, 40, 250];
 
+/**
+ * The colour of the card around a thing: one of the shop's three bright colours, the one that stands out most against
+ * the thing's own colour. Red, orange and brown things stand on violet, yellow and green ones on pink, blue and purple
+ * ones on lime.
+ */
+export function toneOf(hue: number): 'violet' | 'pink' | 'lime' {
+  if (hue >= 60 && hue < 190) return 'pink';
+  if (hue >= 190 && hue < 330) return 'lime';
+  return 'violet';
+}
+
 /** "Sky blue" is blue, "Olive green" is green: the last word that is a colour counts. */
 export function hueOf(colour: string, slug: string): number {
   const words = colour.toLowerCase().match(/[a-z]+/g) ?? [];
@@ -32,7 +43,12 @@ export function hueOf(colour: string, slug: string): number {
 /** One product on the wall: the photo, the name, the price at the door, a heart that saves it, and a "+" that puts it in the cart. */
 @Component({
   selector: 'shop-card',
-  host: { '[style.--h]': 'hue()' },
+  host: {
+    '[style.--h]': 'hue()',
+    '[class.violet]': "tone() === 'violet'",
+    '[class.pink]': "tone() === 'pink'",
+    '[class.lime]': "tone() === 'lime'",
+  },
   imports: [RouterLink, Photo, Rupees, Icon, Counter, Heart, T],
   template: `
     @let c = card();
@@ -84,19 +100,21 @@ export function hueOf(colour: string, slug: string): number {
     </div>
   `,
   styles: `
-    /* a card that lifts towards the hand */
+    /* a card in full colour with a crisp ink outline and a hard shadow, that lifts towards the hand */
     :host {
       display: flex;
       flex-direction: column;
       position: relative;
       border-radius: var(--radius-l);
-      background: var(--s2);
+      background: var(--card);
+      color: var(--card-ink);
       padding: 8px 8px 14px;
-      box-shadow: var(--lift);
+      border: 2px solid var(--edge);
+      box-shadow: var(--hard);
       transition:
-        transform var(--t-move) var(--ease),
+        translate var(--t-move) var(--ease),
         box-shadow var(--t-move) var(--ease);
-      /* the photo's white melts into a soft tile of the thing's own colour (--h), deeper at the edges and at night */
+      /* the photo's white melts into a soft tile of the thing's own colour (--h) */
       --stage: radial-gradient(
         circle at 50% 42%,
         light-dark(oklch(0.985 0.025 var(--h)), oklch(0.93 0.04 var(--h))),
@@ -105,19 +123,52 @@ export function hueOf(colour: string, slug: string): number {
       --blend: multiply;
       --fit: contain;
     }
-    /* pointed at: it rises, glows in its own colour and comes a little closer */
+    /* white words on violet read at 6.4 : 1, ink words on pink at 5.9 and on lime at 14.4 */
+    :host(.violet) {
+      --card: #5b2eff;
+      --card-ink: #fff;
+    }
+    :host(.pink) {
+      --card: #ff4d9d;
+      --card-ink: #17102b;
+    }
+    :host(.lime) {
+      --card: #c8f526;
+      --card-ink: #17102b;
+    }
+    /* pointed at: it rises out of its shadow and the photo comes a little closer */
     @media (hover: hover) {
       :host(:hover) {
-        transform: translateY(-4px);
-        box-shadow:
-          var(--lift-l),
-          0 16px 40px -12px oklch(0.72 0.16 var(--h) / 0.6);
-        --zoom: 1.05;
+        translate: -3px -3px;
+        box-shadow: var(--hard-l);
+        --zoom: 1.06;
+      }
+    }
+    /* coming into the screen, it rises into its place: it only slides, never shrinks, so that its buttons stay as big as a finger */
+    @supports (animation-timeline: view()) {
+      @media (prefers-reduced-motion: no-preference) {
+        :host {
+          animation: come linear both;
+          animation-timeline: view();
+          animation-range: entry 0% entry 70%;
+        }
+      }
+    }
+    @keyframes come {
+      from {
+        translate: 0 40px;
       }
     }
     .pic {
       position: relative;
       order: -1;
+      border: 2px solid #17102b;
+      border-radius: calc(var(--radius-l) - 8px);
+      /* clips the photo to the frame; no stacking of its own, so the heart and the + stay above the link of the card */
+      overflow: hidden;
+    }
+    .pic ui-photo {
+      border-radius: 0;
     }
     .nm {
       display: block;
@@ -135,25 +186,43 @@ export function hueOf(colour: string, slug: string): number {
       outline: 0;
     }
     .nm:focus-visible::after {
-      outline: 2px solid var(--acc);
-      outline-offset: 2px;
+      outline: 3px solid var(--acc);
+      outline-offset: 4px;
     }
     b {
       display: block;
-      font-weight: 500;
+      font-weight: 600;
       line-height: 20px;
     }
     .pr {
+      font-family: var(--display);
       font-weight: 800;
-      font-size: 19px;
-      line-height: 26px;
+      font-size: 22px;
+      line-height: 28px;
       letter-spacing: -0.01em;
       display: block;
+      margin-top: 2px;
     }
+    /* when it comes and what delivery costs: a line of its own under the price, in short even lines */
     .pr span {
-      font-weight: 400;
-      font-size: 14px;
-      color: var(--mut);
+      display: block;
+      margin-top: 2px;
+      font-family: var(--body);
+      letter-spacing: 0;
+      font-weight: 500;
+      font-size: 13px;
+      line-height: 18px;
+      text-wrap: balance;
+    }
+    /* the heart and the +, white with an ink ring on the photo, by day and at night (they read these colours) */
+    .put,
+    .heart {
+      --s2: #fff;
+      --s3: #c8f526;
+      --ink: #17102b;
+      --mut: #585366;
+      --lift: 0 0 0 2px #17102b;
+      color: #17102b;
     }
     .put {
       position: absolute;
@@ -173,8 +242,9 @@ export function hueOf(colour: string, slug: string): number {
       width: var(--tap);
       height: var(--tap);
       border-radius: 50%;
-      background: var(--s2);
-      box-shadow: var(--lift);
+      background: #fff;
+      color: #17102b;
+      border: 2px solid #17102b;
       transition:
         transform var(--t-press) ease-out,
         background var(--t-press) ease-out;
@@ -184,7 +254,7 @@ export function hueOf(colour: string, slug: string): number {
     }
     @media (hover: hover) {
       .add:hover {
-        background: var(--s3);
+        background: #c8f526;
       }
     }
     .sold {
@@ -193,9 +263,10 @@ export function hueOf(colour: string, slug: string): number {
       right: 8px;
       bottom: 8px;
       background: #fff;
-      color: #0a0a0a;
-      border-radius: var(--radius);
-      padding: 6px 10px;
+      color: #17102b;
+      border: 2px solid #17102b;
+      border-radius: var(--round);
+      padding: 4px 10px;
       font-size: 13px;
       line-height: 18px;
       font-weight: 600;
@@ -213,4 +284,5 @@ export class Card {
   protected readonly cart = inject(Cart);
   protected readonly isZero = isZero;
   protected readonly hue = computed(() => hueOf(this.card().colour, this.card().slug));
+  protected readonly tone = computed(() => toneOf(this.hue()));
 }

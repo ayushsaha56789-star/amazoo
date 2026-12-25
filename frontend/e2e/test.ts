@@ -46,8 +46,9 @@ export async function watchMovement(page: Page): Promise<void> {
 export const seenMoving = (page: Page) => page.evaluate(() => [...new Set((window as unknown as Watched).moving)]);
 
 /**
- * Waits until nothing moves any more, except what never stops: the bar of a video that plays, and what repeats forever
- * on purpose (the soft lights behind the shop, the light behind the staff door, the dot that says the server runs).
+ * Waits until nothing moves any more, except what never stops: the bar of a video that plays, what repeats forever
+ * on purpose (the soft lights behind the shop, the light behind the staff door, the dot that says the server runs),
+ * and what moves only as the page scrolls (the cards rising into their place), which is still while nobody scrolls.
  * The message bar is a ".bar" too, but it is waited for: while it fades in, its words would be measured too pale.
  */
 export const stillness = (page: Page) =>
@@ -56,6 +57,7 @@ export const stillness = (page: Page) =>
       const effect = a.effect as KeyframeEffect;
       return (
         a.playState !== 'running' ||
+        !(a.timeline instanceof DocumentTimeline) ||
         effect.getComputedTiming().iterations === Infinity ||
         effect.target?.closest('shop-reel .bar')
       );

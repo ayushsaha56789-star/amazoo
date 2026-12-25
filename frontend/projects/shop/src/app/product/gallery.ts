@@ -1,6 +1,7 @@
 import { Component, computed, ElementRef, input, linkedSignal, viewChild } from '@angular/core';
 import { calm, type Colour, Photo } from 'ui';
 
+import { Tilt } from '../wall/tilt';
 import { T } from '../words/t';
 
 /**
@@ -9,9 +10,9 @@ import { T } from '../words/t';
  */
 @Component({
   selector: 'shop-gallery',
-  imports: [Photo, T],
+  imports: [Photo, T, Tilt],
   template: `
-    <div class="stage">
+    <div class="stage" shopTilt>
       <div class="field" [style.background-color]="colour().pictures[0]?.tone">
         @for (c of shown(); track c.key) {
           @let many = c.pictures.length > 1;

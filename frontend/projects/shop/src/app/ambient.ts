@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 
 /**
- * Three soft lights, coral, lilac and mint, that drift slowly behind every page. Only decoration: hidden from screen
+ * Three soft lights, lime, violet and pink, that drift slowly behind every page. Only decoration: hidden from screen
  * readers, never in the way of a finger, and still for everybody whose device asks for less movement.
  * It comes after the first page (see app.html), so the shop is not a byte slower to open.
  * The tests wait for a still page; they leave out what repeats forever, as this does (see stillness in e2e/test.ts).
@@ -18,10 +18,11 @@ import { Component } from '@angular/core';
       overflow: hidden;
       pointer-events: none;
       animation: appear 1.2s ease-out both;
-      /* pale enough that every word stays as easy to read as on the plain page (4.5 : 1 and more) */
-      --b1: light-dark(rgb(255 122 89 / 0.2), rgb(255 112 84 / 0.2));
-      --b2: light-dark(rgb(150 100 255 / 0.15), rgb(139 92 246 / 0.28));
-      --b3: light-dark(rgb(45 212 191 / 0.2), rgb(45 212 191 / 0.16));
+      /* the shop's lime, violet and pink, pale enough that every word stays as easy to read as on the plain page
+         (4.5 : 1 and more) */
+      --b1: light-dark(rgb(200 245 38 / 0.22), rgb(200 245 38 / 0.08));
+      --b2: light-dark(rgb(91 46 255 / 0.1), rgb(91 46 255 / 0.22));
+      --b3: light-dark(rgb(255 77 157 / 0.12), rgb(255 77 157 / 0.12));
     }
     i {
       position: absolute;

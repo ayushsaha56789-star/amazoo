@@ -926,7 +926,7 @@ export const HI = {
     'एक रैंडम नंबर, जिससे साइन इन करने से पहले आपका कार्ट, आपकी विशलिस्ट और इस ब्राउज़र पर किए गए ऑर्डर मिलते हैं, एक साल के लिए। इससे कोई ऑर्डर उसके डिलीवर या कैंसिल होने के 30 दिन बाद तक दिखता है।',
   'Your PIN code': 'आपका पिन कोड',
   'To show the day things arrive, for a year.': 'सामान पहुँचने का दिन दिखाने के लिए, एक साल के लिए।',
-  'Light or dark': 'लाइट या डार्क',
+  'Look and colours': 'लुक और रंग',
   'The look you chose, until you change it.': 'आपका चुना हुआ लुक, जब तक आप उसे बदल न दें।',
   'The language you chose, English or Hindi, for a year.':
     'आपकी चुनी हुई भाषा, अंग्रेज़ी या हिंदी, एक साल के लिए।',
@@ -1765,4 +1765,9 @@ export const HI = {
   "{0}, only if you give some: 1 to 5 stars for another seller you received something from. Everybody sees how many buyers rated a seller and the average, never who. Your stars go when you take them back, or delete your account.":
     '{0}, सिर्फ़ तब जब आप देते हैं: किसी दूसरे विक्रेता के लिए 1 से 5 स्टार, जिससे आपको कोई सामान मिला हो। सबको दिखता है कि कितने खरीदारों ने किसी विक्रेता को रेटिंग दी और औसत क्या है, कभी यह नहीं कि किसने। आपके स्टार तब हटते हैं जब आप उन्हें वापस लेते हैं, या अपना अकाउंट मिटाते हैं।',
   'Your stars for sellers': 'विक्रेताओं के लिए आपके स्टार',
+  'Colours': 'रंग',
+  'Colours: {look}': 'रंग: {look}',
+  'Same as your device': 'आपके डिवाइस जैसा',
+  'Day': 'दिन',
+  'Night': 'रात',
 };

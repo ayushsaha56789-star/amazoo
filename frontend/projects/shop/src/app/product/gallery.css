@@ -1,8 +1,39 @@
 :host {
   display: block;
 }
+/* the photo stands like a thing on a table: it leans towards the mouse (tilt.ts), with a shine where the light falls */
 .stage {
   position: relative;
+  border-radius: var(--radius-l);
+  /* the ink outline is a ring outside the photo, not a border, so the photo keeps its whole width */
+  box-shadow:
+    0 0 0 2px var(--edge),
+    4px 4px 0 2px var(--shade);
+  transform: perspective(1400px) rotateX(calc(var(--rx, 0) * 5deg))
+    rotateY(calc(var(--ry, 0) * 5deg));
+  transition: transform var(--t-move) var(--ease);
+}
+.stage.tilt {
+  transition: transform 120ms ease-out;
+}
+.stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at var(--mx, 50%) var(--my, 0%),
+    rgb(255 255 255 / 0.28),
+    transparent 55%
+  );
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-move) ease-out;
+}
+.stage.tilt::after {
+  opacity: 1;
 }
 .field {
   position: relative;
@@ -64,7 +95,7 @@
   width: 56px;
   height: 56px;
   padding: 3px;
-  border: 1px solid var(--line);
+  border: 2px solid var(--line);
   border-radius: var(--radius);
   background: var(--s2);
   transition:
@@ -72,8 +103,8 @@
     box-shadow var(--t-chip) var(--ease);
 }
 .thumbs button[aria-current='true'] {
-  border-color: var(--acc);
-  box-shadow: inset 0 0 0 2px var(--acc);
+  border-color: var(--edge);
+  box-shadow: var(--hard-s);
 }
 .thumbs ui-photo {
   width: 100%;

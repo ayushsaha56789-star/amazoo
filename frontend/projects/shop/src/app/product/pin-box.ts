@@ -36,18 +36,25 @@ import { T, Tx, injectWords } from '../words/t';
     }
   `,
   styles: `
+    /* the day and the place on the left, in even lines however narrow the screen, and "Change" always at the right */
     :host {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0 10px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0 12px;
       align-items: center;
       min-height: 56px;
+    }
+    :host > span {
+      text-wrap: pretty;
+    }
+    form,
+    .err {
+      grid-column: 1 / -1;
     }
     form {
       display: flex;
       gap: 8px;
       align-items: center;
-      flex-basis: 100%;
       padding-block: 6px;
     }
     input {

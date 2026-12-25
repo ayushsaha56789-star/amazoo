@@ -117,3 +117,10 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* an angle that can move smoothly, for rings of colour that go round */
+@property --spin {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}

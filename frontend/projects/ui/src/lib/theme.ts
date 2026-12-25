@@ -1,68 +1,146 @@
 import { isPlatformBrowser } from '@angular/common';
 import { afterNextRender, Component, computed, DOCUMENT, inject, PLATFORM_ID, signal } from '@angular/core';
 
-type Look = 'device' | 'light' | 'dark';
+import { Words } from './words';
 
-const NEXT: Record<Look, Look> = { device: 'light', light: 'dark', dark: 'device' };
-const SAY: Record<Look, string> = {
-  device: 'Colours: same as your device',
-  light: 'Colours: light',
-  dark: 'Colours: dark',
-};
-/* the moon, the sun, and a circle half dark for "whatever the device says" */
-const DRAW: Record<Look, string> = {
-  device: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18',
-  light:
-    'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4',
-  dark: 'M20 14.6A8.4 8.4 0 0 1 9.4 4a8.4 8.4 0 1 0 10.6 10.6z',
-};
+/** "device" follows the device's light or dark; the others stay as chosen. "light" and "dark" are Day and Night. */
+export type Look = 'device' | 'light' | 'dark';
+
+interface Choice {
+  look: Look;
+  name: string;
+  /** the page, the main colour and its partner, for the little sample of each look */
+  paint: readonly [string, string, string];
+  scheme: 'light' | 'dark' | '';
+}
+
+const CHOICES: readonly Choice[] = [
+  { look: 'device', name: 'Same as your device', paint: ['#ffffff', '#5b2eff', '#c8f526'], scheme: '' },
+  { look: 'light', name: 'Day', paint: ['#ffffff', '#5b2eff', '#ff4d9d'], scheme: 'light' },
+  { look: 'dark', name: 'Night', paint: ['#17102b', '#c8f526', '#ff4d9d'], scheme: 'dark' },
+];
+
+const KNOWN = new Set<string>(CHOICES.map((c) => c.look));
 
 /**
- * Light, dark, or whatever the device says: one round button that goes round the three.
- * The choice is kept on this device. A line in index.html puts it back before the first paint, so nothing flashes.
+ * The colours of the website: the device's own light or dark, or Day or Night whatever the device says. One round
+ * button opens a small panel of samples; the browser closes it again with Esc or a tap beside it. The choice is kept
+ * on this device, and a line in index.html puts it back before the first paint, so nothing flashes.
  */
 @Component({
   selector: 'ui-theme',
   template: `
-    <button type="button" class="ib" [attr.aria-label]="say()" [title]="say()" (click)="next()">
-      @for (l of [look()]; track l) {
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path [attr.d]="draw()" />
-          @if (l === 'device') {
-            <path class="half" d="M12 3a9 9 0 0 1 0 18z" />
-          }
-        </svg>
-      }
+    <button
+      type="button"
+      class="ib"
+      popovertarget="looks"
+      [attr.aria-label]="words.t('Colours: {look}', { look: words.t(chosen().name) })"
+      [title]="words.t('Colours: {look}', { look: words.t(chosen().name) })"
+    >
+      <span class="dot" aria-hidden="true" [style.--a]="chosen().paint[1]" [style.--b]="chosen().paint[2]"></span>
     </button>
+    <div id="looks" popover class="looks" role="group" [attr.aria-label]="words.t('Colours')">
+      <p>{{ words.t('Colours') }}</p>
+      @for (c of choices; track c.look) {
+        <button type="button" [attr.aria-pressed]="look() === c.look" (click)="choose(c.look)">
+          <span
+            class="sample"
+            aria-hidden="true"
+            [class.half]="c.look === 'device'"
+            [style.--p]="c.paint[0]"
+            [style.--a]="c.paint[1]"
+            [style.--b]="c.paint[2]"
+          ></span>
+          {{ words.t(c.name) }}
+        </button>
+      }
+    </div>
   `,
   styles: `
     :host {
       display: inline-grid;
       flex: none;
     }
-    button {
+    .ib {
       width: var(--tap);
       height: var(--tap);
       border-radius: var(--round);
     }
-    svg {
-      width: 20px;
-      height: 20px;
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
+    /* the button: a small ball in the look's two colours, which turns when the look changes */
+    .dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: conic-gradient(from 200deg, var(--a), var(--b), var(--a));
+      box-shadow:
+        0 0 0 2px var(--s2),
+        0 0 0 3.5px color-mix(in oklab, var(--ink) 30%, transparent);
       animation: turn var(--t-move) var(--ease);
     }
+    .looks {
+      position: fixed;
+      /* under the button: at the right end of the top bar, which is at most 1280px wide */
+      inset: calc(var(--head) + 6px + env(safe-area-inset-top, 0px))
+        max(var(--pr), calc((100vw - 1280px) / 2 + var(--pr) - 8px)) auto auto;
+      margin: 0;
+      width: min(260px, calc(100vw - 32px));
+      padding: 10px;
+      border: 2px solid var(--edge);
+      border-radius: 20px;
+      background: var(--s2);
+      color: var(--ink);
+      box-shadow: var(--hard);
+      transform-origin: top right;
+    }
+    .looks:popover-open {
+      display: grid;
+      gap: 2px;
+      animation: pop var(--t-chip) var(--ease);
+    }
+    p {
+      padding: 6px 10px 8px;
+      font-size: 13px;
+      line-height: 18px;
+      font-weight: 700;
+      color: var(--mut);
+    }
+    .looks button {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: var(--tap);
+      padding: 0 10px;
+      border-radius: 14px;
+      font-weight: 550;
+      transition: background var(--t-press) ease-out;
+    }
+    .looks [aria-pressed='true'] {
+      background: var(--acc);
+      color: var(--on);
+      font-weight: 750;
+    }
+    .sample {
+      flex: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 70% 30%, var(--b) 0 22%, transparent 24%),
+        linear-gradient(135deg, var(--p) 50%, var(--a) 50%);
+      box-shadow: inset 0 0 0 1.5px #17102b;
+    }
     .half {
-      fill: currentColor;
-      stroke: none;
+      background: linear-gradient(135deg, #fff 50%, #17102b 50%);
+    }
+    @media (hover: hover) {
+      .looks button:not([aria-pressed='true']):hover {
+        background: var(--s3);
+      }
     }
     @keyframes turn {
       from {
         opacity: 0;
-        transform: rotate(-90deg) scale(0.6);
+        transform: rotate(-120deg) scale(0.6);
       }
     }
   `,
@@ -70,9 +148,10 @@ const DRAW: Record<Look, string> = {
 export class Theme {
   private readonly document = inject(DOCUMENT);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  protected readonly words = inject(Words);
+  protected readonly choices = CHOICES;
   protected readonly look = signal<Look>('device');
-  protected readonly say = computed(() => SAY[this.look()]);
-  protected readonly draw = computed(() => DRAW[this.look()]);
+  protected readonly chosen = computed(() => CHOICES.find((c) => c.look === this.look()) ?? CHOICES[0]);
 
   constructor() {
     afterNextRender(() => {
@@ -84,8 +163,7 @@ export class Theme {
     });
   }
 
-  protected next(): void {
-    const look = NEXT[this.look()];
+  protected choose(look: Look): void {
     this.look.set(look);
     this.paint(look);
     try {
@@ -99,7 +177,7 @@ export class Theme {
   private read(): Look {
     try {
       const kept = localStorage.getItem('theme');
-      return kept === 'light' || kept === 'dark' ? kept : 'device';
+      return kept && KNOWN.has(kept) ? (kept as Look) : 'device';
     } catch {
       return 'device';
     }
@@ -109,9 +187,11 @@ export class Theme {
   private paint(look: Look): void {
     if (!this.browser) return;
     const root = this.document.documentElement;
-    root.style.colorScheme = look === 'device' ? '' : look;
+    const choice = CHOICES.find((c) => c.look === look) ?? CHOICES[0];
+    root.style.colorScheme = choice.scheme;
     const bar = look === 'device' ? null : getComputedStyle(this.document.body).backgroundColor;
-    for (const meta of this.document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    // a colour for light and one for dark follow the choice; a single colour, as the shop's solid ink bar, stays
+    for (const meta of this.document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"][media]')) {
       meta.dataset['was'] ??= meta.content;
       meta.content = bar ?? meta.dataset['was'];
     }

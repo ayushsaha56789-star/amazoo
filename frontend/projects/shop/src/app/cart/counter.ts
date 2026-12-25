@@ -108,10 +108,11 @@ const SETTLE = 300;
       border-radius: var(--round);
       display: inline-flex;
       gap: 8px;
-      background: var(--acc) var(--brand);
+      background: var(--acc);
       color: var(--on);
-      font-weight: 600;
-      box-shadow: 0 6px 18px -6px color-mix(in oklab, var(--acc) 70%, transparent);
+      font-weight: 650;
+      border: 2px solid var(--edge);
+      box-shadow: var(--hard-s);
     }
     .pill {
       display: flex;
@@ -130,7 +131,7 @@ const SETTLE = 300;
       height: 48px;
       border-radius: var(--round);
       box-shadow: none;
-      border: 1px solid var(--bold);
+      border: 2px solid var(--edge);
       justify-content: space-between;
     }
     output {
@@ -176,8 +177,8 @@ const SETTLE = 300;
         background: var(--s3);
       }
       :host(.wide) .add:hover {
-        background: var(--acc) var(--brand);
-        box-shadow: 0 10px 24px -8px color-mix(in oklab, var(--acc) 80%, transparent);
+        background: var(--acc);
+        box-shadow: var(--hard);
       }
     }
   `,

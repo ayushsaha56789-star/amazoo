@@ -60,9 +60,9 @@ import { T } from '../words/t';
       height: 48px;
       padding: 0 16px;
       border-radius: var(--round);
-      border: 1px solid var(--bold);
+      border: 2px solid var(--edge);
       box-shadow: none;
-      font-weight: 600;
+      font-weight: 650;
       white-space: nowrap;
     }
     button:active {

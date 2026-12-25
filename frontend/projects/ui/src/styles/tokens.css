@@ -1,62 +1,75 @@
 /*
- * Every colour, size and distance of both websites.
- * By day warm paper, white cards and one deep teal for what matters most; at night a deep blue-black with a bright
- * mint. The goods bring the other colours. Light, dark or the device's choice: see theme.ts, which sets color-scheme.
+ * Every colour, size and distance of both websites. Five colours and nothing else: white, ink (#17102B), violet
+ * (#5B2EFF), lime (#C8F526) and pink (#FF4D9D), and mixes of ink and white for quiet words and lines.
+ * By day a white page, ink words and crisp ink outlines, with violet for what matters most; at night an ink page,
+ * white words and outlines, with lime. Lime and pink always carry ink words; violet carries white ones. Every pair of
+ * words and what is behind them reads at 4.5 : 1 or more: violet on white 6.4, ink on lime 14.4, ink on pink 5.9,
+ * pink on ink 5.9, the quiet words 7.4 by day and 9 at night. theme.ts sets the color-scheme for Day or Night.
  */
 :root {
   color-scheme: light dark;
 
-  --s1: light-dark(#f7f3ec, #0e1116); /* page */
-  --s2: light-dark(#fff, #161a21); /* panel, field */
-  --s3: light-dark(#efe8dc, #212732); /* pointed at */
-  --line: light-dark(#e6ddcf, #2a313d);
-  --bold: light-dark(#8f8576, #677285); /* border of something you can press */
-  --ink: light-dark(#1d1a16, #f2efe9);
-  --mut: light-dark(#5b5248, #a8a299); /* dark enough to read on the soft colours behind the page too */
-  --acc: light-dark(#0b6e66, #3fd6c2); /* the one main button */
-  --acc2: light-dark(#1d6f9a, #7cc4ff); /* its other end, ocean blue: the brand sweeps from teal to sea */
-  --on: light-dark(#fff, #04201c); /* words on the main button */
-  --tint: light-dark(#e3f2ee, #12302d); /* a quiet wash of the main colour: what is chosen */
-  --pop: light-dark(#ff7a59, #ff8f73); /* a warm spark behind dark words: new, saved money */
-  --sig: light-dark(#c81e1e, #f87171); /* only for mistakes */
-  --love: light-dark(#d81b4f, #ff6f8f); /* only for the heart of a saved thing */
+  --s1: light-dark(#fff, #17102b); /* page */
+  --s2: light-dark(#fff, #211a3a); /* panel, field */
+  --s3: light-dark(#f2eeff, #2d2550); /* pointed at: a breath of violet */
+  --line: light-dark(#dcdae2, #3d3658);
+  --bold: light-dark(#5e5a6b, #a7a3b8); /* border of something you can press: 3 : 1 and more */
+  --ink: light-dark(#17102b, #fff);
+  --mut: light-dark(#585366, #c3c0cf); /* ink or white, 72 parts in 100 */
+  --acc: light-dark(#5b2eff, #c8f526); /* the one main button: violet by day, lime at night */
+  --acc2: #ff4d9d; /* pink, its partner */
+  --on: light-dark(#fff, #17102b); /* words on the main button */
+  --tint: light-dark(#efeaff, #2f3420); /* a quiet wash of the main colour: what is chosen */
+  --pop: light-dark(#c8f526, #ff4d9d); /* a bright sticker behind ink words: new, saved money, how many */
+  --on-pop: #17102b;
+  --sig: light-dark(#c8104f, #ff4d9d); /* only for mistakes */
+  --love: #ff4d9d; /* only for the heart of a saved thing */
   --dim: light-dark(transparent, rgb(0 0 0 / 0.08)); /* over photos and films at night, so white does not glare */
 
-  --brand: linear-gradient(135deg, var(--acc), var(--acc2));
-  /* the bright sweep, coral to pink to violet: the word that matters, the department you are in. White words on it by
-     day and near-black at night both read at 4.5 : 1 or more along the whole sweep. */
-  --g1: light-dark(#d43c22, #ff8a65);
-  --g2: light-dark(#d6246e, #ff5fa2);
-  --g3: light-dark(#7c3aed, #b69cff);
-  --hot: linear-gradient(100deg, var(--g1), var(--g2) 50%, var(--g3));
-  --on-hot: light-dark(#fff, #1a0f1f);
-  /* the same sweep running on into sea blue, for rings */
-  --aurora: linear-gradient(100deg, var(--g1), var(--g2) 35%, var(--g3) 65%, var(--acc2));
-  /* a bar that is nearly solid: the page shows through a little, blurred where the browser can. Chrome keeps the
-     blur inside a bar with a view-transition-name, so without this much colour the page would show through sharp. */
-  --glass: color-mix(in oklab, var(--s1) 94%, transparent);
-  --lift:
-    0 1px 2px light-dark(rgb(70 50 20 / 0.06), rgb(0 0 0 / 0.5)),
-    0 6px 20px light-dark(rgb(70 50 20 / 0.07), rgb(0 0 0 / 0.35));
-  --lift-l:
-    0 2px 6px light-dark(rgb(70 50 20 / 0.06), rgb(0 0 0 / 0.5)),
-    0 18px 48px light-dark(rgb(70 50 20 / 0.12), rgb(0 0 0 / 0.5));
+  /* the crisp outline around what stands on the page, and the hard shadow that it casts */
+  --edge: light-dark(#17102b, #fff);
+  --shade: light-dark(#17102b, #5b2eff);
+  --hard: 4px 4px 0 var(--shade);
+  --hard-s: 3px 3px 0 var(--shade);
+  --hard-l: 6px 6px 0 var(--shade);
 
-  --radius: 12px;
-  --radius-l: 20px;
+  /* solid: no sweeps of colour any more, but the names stay, so everything that used them is solid now */
+  --brand: linear-gradient(var(--acc), var(--acc));
+  /* the bright sweep, only for big words and rings that are there for the eye */
+  --g1: light-dark(#5b2eff, #c8f526);
+  --g2: #ff4d9d;
+  --g3: light-dark(#5b2eff, #c8f526);
+  --hot: linear-gradient(100deg, var(--g1), var(--g2) 50%, var(--g3));
+  --on-hot: #17102b;
+  --aurora: linear-gradient(100deg, var(--g1), var(--g2) 35%, var(--g3) 65%, var(--g1));
+  --glass: var(--s2);
+  --lift:
+    0 1px 2px light-dark(rgb(23 16 43 / 0.06), rgb(0 0 0 / 0.5)),
+    0 8px 24px light-dark(rgb(23 16 43 / 0.08), rgb(0 0 0 / 0.4));
+  --lift-l:
+    0 2px 6px light-dark(rgb(23 16 43 / 0.06), rgb(0 0 0 / 0.5)),
+    0 24px 56px light-dark(rgb(23 16 43 / 0.16), rgb(0 0 0 / 0.6));
+  --glow: var(--hard-s);
+
+  /* the bold letters of headings and prices; the shop brings its own font (shop styles.css), the staff website does not */
+  --body: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --display: 'Bricolage Grotesque', var(--body);
+
+  --radius: 14px;
+  --radius-l: 22px;
   --round: 999px; /* pill */
   --tap: 44px; /* nothing to press is smaller */
 
   --pad: max(3vw, 16px);
   --pl: max(var(--pad), env(safe-area-inset-left, 0px));
   --pr: max(var(--pad), env(safe-area-inset-right, 0px));
-  --head: 64px;
+  --head: 68px;
   --tabs: 0px;
 }
 
 @media (max-width: 640px) {
   :root {
-    --head: 56px;
-    --tabs: calc(65px + env(safe-area-inset-bottom, 0px));
+    --head: 60px;
+    --tabs: calc(72px + env(safe-area-inset-bottom, 0px));
   }
 }

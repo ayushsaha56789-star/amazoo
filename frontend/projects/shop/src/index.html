@@ -6,13 +6,15 @@
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="Prices include tax and delivery. No adverts. Pay when it arrives." />
-    <meta name="theme-color" content="#f7f3ec" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0e1116" media="(prefers-color-scheme: dark)" />
+    <!-- the colour of the phone's own bar: the ink of the shop's top bar, by day and at night -->
+    <meta name="theme-color" content="#17102b" />
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <!-- to keep the shop as an app (server.ts); a browser asks for it without the password of the test website unless
          it is told to send it -->
     <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <!-- the letters of headings and prices, asked for at once so they come with the first paint (styles.css) -->
+    <link rel="preload" href="fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin />
     <!-- light or dark, as chosen on this device, before the first paint -->
     <script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.style.colorScheme=t}catch(e){}</script>
   </head>

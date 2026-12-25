@@ -12,6 +12,10 @@
   border-radius: var(--radius-l);
   overflow: hidden;
   background: var(--s3);
+  /* the ink outline as a ring, as round the photo, so the film keeps its whole width */
+  box-shadow:
+    0 0 0 2px var(--edge),
+    4px 4px 0 2px var(--shade);
   cursor: pointer;
 }
 .ib {

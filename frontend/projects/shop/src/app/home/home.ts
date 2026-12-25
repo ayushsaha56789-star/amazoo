@@ -172,6 +172,14 @@ export class Home {
     this.go({ ...on.reduce<Asked>(pick, this.wanted()), sort: 'match' });
   }
 
+  /**
+   * A department that the keyboard reached comes wholly into sight: the browser leaves one that is half seen at the
+   * end of the sliding row where it is, half under the words next to it.
+   */
+  protected reveal(event: FocusEvent): void {
+    if (event.target instanceof HTMLElement) event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
   protected order(sort: Sort): void {
     this.go({ ...this.wanted(), sort });
   }

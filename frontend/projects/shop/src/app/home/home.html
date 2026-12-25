@@ -1,5 +1,8 @@
 @if (goods(); as g) {
   <div class="in ask">
+    @if (idle()) {
+      <p class="hey"><i aria-hidden="true"></i>{{ 'Pay when it arrives' | t }} <b aria-hidden="true"></b> {{ 'No adverts.' | t }}</p>
+    }
     <h1 class="xl" tabindex="-1"><ui-t [text]="'What do you need {0}' | t"><ng-template><span class="glow">{{ 'today?' | t }}</span></ng-template></ui-t></h1>
     <shop-box
       [q]="asked().q"
@@ -45,7 +48,7 @@
       }
     }
     <div class="row">
-      <nav class="cats" [attr.aria-label]="'Departments' | t">
+      <nav class="cats" [attr.aria-label]="'Departments' | t" (focusin)="reveal($event)">
         <a routerLink="/" [queryParams]="carried()" info="stay" [attr.aria-current]="department() ? null : 'page'">{{ 'All' | t }}</a>
         @for (d of departments(); track d.slug) {
           <a
@@ -105,12 +108,25 @@
     @if (strip().length) {
       <shop-strip [reels]="strip()" />
     }
+    <!-- the same promises as below, going by on a slanted ribbon; for the eye only -->
+    <div class="ribbon" aria-hidden="true">
+      <div class="track">
+        @for (round of [1, 2, 3]; track round) {
+          <span>{{ 'Pay when it arrives' | t }}</span>
+          <span>{{ 'No adverts.' | t }}</span>
+          <span>{{ 'The price at your door' | t }}</span>
+          <span>{{ 'Nobody pays to be first' | t }}</span>
+        }
+      </div>
+    </div>
     <div class="in prom">
       <div>
+        <ui-icon name="tag" />
         <h2 class="h">{{ 'The price at your door' | t }}</h2>
         <p class="m">{{ 'Every price you see first already includes tax and delivery to you.' | t }}</p>
       </div>
       <div>
+        <ui-icon name="star" />
         <h2 class="h">{{ 'Nobody pays to be first' | t }}</h2>
         <p class="m">
           {{ 'Results are sorted by how well they match. No adverts sit between them.' | t }}
@@ -118,6 +134,7 @@
         </p>
       </div>
       <div>
+        <ui-icon name="van" />
         <h2 class="h">{{ 'Pay when it arrives' | t }}</h2>
         <p class="m">{{ 'Cash on delivery, confirmed with a code on your phone. Most things can be sent back within 7 days.' | t }}</p>
       </div>

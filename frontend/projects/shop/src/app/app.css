@@ -18,35 +18,31 @@ main {
   pointer-events: none;
 }
 
+/* a solid bar of ink, by day and at night: inside it the colours of the night (color-scheme: dark), so the words are
+   white, what is chosen is lime, and the ring of the keyboard is lime too */
 header {
   position: sticky;
   top: 0;
   z-index: 20;
-  border-bottom: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
+  color-scheme: dark;
   padding-top: env(safe-area-inset-top, 0px);
+  background: #17102b;
+  color: var(--ink);
+  border-bottom: 2px solid var(--line);
   view-transition-name: frame;
 }
-/* glass (see --glass): the blur sits on a layer behind the bar. On the bar itself it would hold the phone's tabs,
-   which are fixed to the bottom of the screen, inside the bar. */
-header::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(18px) saturate(1.6);
-  backdrop-filter: blur(18px) saturate(1.6);
-}
 header .in {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
   height: var(--head);
 }
 .logo {
+  font-family: var(--display);
   font-weight: 800;
-  font-size: 22px;
-  letter-spacing: -0.04em;
+  font-size: 24px;
+  letter-spacing: -0.03em;
   text-decoration: none;
   margin-right: auto;
   display: inline-flex;
@@ -57,19 +53,20 @@ header .in {
 .mark {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 11px;
-  background: var(--acc) var(--brand);
-  color: var(--on);
-  box-shadow: 0 6px 16px -6px color-mix(in oklab, var(--acc) 80%, transparent);
+  background: #c8f526;
+  color: #17102b;
+  box-shadow: 3px 3px 0 #ff4d9d;
+  transform: rotate(-6deg);
   transition: transform var(--t-move) var(--ease);
 }
 .mark ui-icon {
   width: 18px;
   height: 18px;
 }
-/* keeps the place of the light and dark switch until it comes (see app.html), so nothing moves when it does */
+/* keeps the place of the colours button until it comes (see app.html), so nothing moves when it does */
 .theme {
   flex: none;
   width: var(--tap);
@@ -89,12 +86,12 @@ header .in {
   width: 22px;
   height: 22px;
 }
-/* only what takes longer than a moment is worth a sign */
+/* only what takes longer than a moment is worth a sign: a lime line along the foot of the bar */
 .run {
   position: absolute;
   inset: auto 0 -2px;
-  height: 2px;
-  background: var(--acc) var(--brand);
+  height: 3px;
+  background: #c8f526;
   transform-origin: left;
   animation: run var(--t-run) var(--ease) 0.3s both;
 }
@@ -114,10 +111,11 @@ nav a,
   font-weight: 500;
   transition: background var(--t-press) ease-out;
 }
+/* where you are: a lime pill */
 nav a[aria-current],
 .me[aria-current] {
-  background: var(--tint);
-  color: var(--acc);
+  background: var(--acc);
+  color: var(--on);
   font-weight: 650;
 }
 /* signing in stays at the top, on the phone too */
@@ -128,9 +126,13 @@ nav a[aria-current],
 .bump {
   animation: pop var(--t-chip) var(--ease);
 }
+/* the foot of every page: ink like the bar at the top, with the name of the shop in lime */
 footer {
-  border-top: 1px solid var(--line);
-  padding-block: 16px 40px;
+  overflow: hidden;
+  margin-top: 48px;
+  color-scheme: dark;
+  background: #17102b;
+  padding-block: 24px 0;
   color: var(--mut);
   font-size: 14px;
 }
@@ -148,6 +150,18 @@ footer .lk {
 }
 footer p {
   margin: 0;
+}
+/* the name of the shop, as big as the page is wide */
+footer .big {
+  flex-basis: 100%;
+  margin: 24px 0 0;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(64px, 17vw, 230px);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: #c8f526;
+  user-select: none;
 }
 footer .langs {
   display: inline-flex;
@@ -171,7 +185,7 @@ footer .langs [aria-pressed='true'] {
     background: var(--s3);
   }
   .logo:hover .mark {
-    transform: rotate(-8deg) scale(1.06);
+    transform: rotate(6deg) scale(1.1);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -190,15 +204,18 @@ footer .langs [aria-pressed='true'] {
   }
 }
 @media (max-width: 640px) {
+  .logo {
+    font-size: 22px;
+  }
+  /* the places: a solid bar of ink along the foot of the screen, like the one at the top */
   nav {
     position: fixed;
     z-index: 22;
     inset: auto 0 0;
-    background: color-mix(in oklab, var(--s2) 94%, transparent);
-    -webkit-backdrop-filter: blur(18px) saturate(1.6);
-    backdrop-filter: blur(18px) saturate(1.6);
-    border-top: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
-    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    background: #17102b;
+    border-top: 2px solid var(--line);
+    padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px))
+      max(6px, env(safe-area-inset-left, 0px));
     display: grid;
     /* four places or five: "Videos" is there only while some product has a film */
     grid-auto-flow: column;

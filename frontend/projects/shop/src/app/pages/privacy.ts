@@ -156,7 +156,7 @@ import { T } from '../words/t';
             <dd>{{ 'To show the day things arrive, for a year.' | t }}</dd>
           </div>
           <div>
-            <dt>{{ 'Light or dark' | t }}</dt>
+            <dt>{{ 'Look and colours' | t }}</dt>
             <dd>{{ 'The look you chose, until you change it.' | t }}</dd>
           </div>
           <div>

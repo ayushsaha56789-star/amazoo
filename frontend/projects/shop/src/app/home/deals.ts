@@ -72,32 +72,30 @@ const shown = (c: Card) => !!c.picture && !c.soldOut;
       border-radius: var(--radius-l);
       color: var(--tx);
       text-decoration: none;
-      background: linear-gradient(135deg, var(--x), var(--y));
-      box-shadow: 0 10px 20px -12px var(--y);
+      background: var(--x);
+      border: 2px solid var(--edge);
+      box-shadow: var(--hard);
       transition:
         transform var(--t-move) var(--ease),
         box-shadow var(--t-move) var(--ease);
     }
-    /* white words on every point of these sweeps read at 4.7 : 1 or more; the lemon one has dark words */
+    /* the shop's colours: white words on violet (6.4 : 1), ink words on pink (5.9) and lime (14.4), and the last tile
+       in ink by day and white at night, with the page's colour for its words */
     .a {
-      --x: #d43c22;
-      --y: #d6246e;
+      --x: #5b2eff;
       --tx: #fff;
     }
     .b {
-      --x: #7c3aed;
-      --y: #2563eb;
-      --tx: #fff;
+      --x: #ff4d9d;
+      --tx: #17102b;
     }
     .c {
-      --x: #0f766e;
-      --y: #15803d;
-      --tx: #fff;
+      --x: #c8f526;
+      --tx: #17102b;
     }
     .d {
-      --x: #fde047;
-      --y: #fbbf24;
-      --tx: #1d1a16;
+      --x: var(--ink);
+      --tx: var(--s1);
     }
     /* a soft shine in the top corner */
     .deal::before {
@@ -112,16 +110,17 @@ const shown = (c: Card) => !!c.picture && !c.soldOut;
       background: radial-gradient(closest-side, rgb(255 255 255 / 0.3), transparent);
     }
     .deal:focus-visible {
-      outline: 3px solid var(--ink);
-      outline-offset: 3px;
+      outline: 3px solid var(--acc);
+      outline-offset: 4px;
     }
     /* "Here by Wednesday", the longest, stays on one line on the narrowest tile at this size */
     .t {
       grid-column: 1 / -1;
+      font-family: var(--display);
       font-size: clamp(22px, 1.9vw, 24px);
       line-height: 1.12;
       font-weight: 800;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.01em;
     }
     .l {
       grid-column: 1 / -1;
@@ -139,7 +138,7 @@ const shown = (c: Card) => !!c.picture && !c.soldOut;
       height: 36px;
       margin-bottom: 4px;
       border-radius: 50%;
-      background: color-mix(in srgb, var(--tx) 18%, transparent);
+      border: 2px solid var(--tx);
       transition: translate var(--t-move) var(--ease);
     }
     .go ui-icon {
@@ -161,9 +160,8 @@ const shown = (c: Card) => !!c.picture && !c.soldOut;
       width: 72px;
       margin-left: -22px;
       border-radius: 50%;
-      border: 3px solid #fff;
+      border: 2px solid #17102b;
       background: #fff;
-      box-shadow: 0 8px 16px -8px rgb(0 0 0 / 0.5);
       --stage: linear-gradient(#fff, #fff);
       --fit: contain;
       rotate: -8deg;
@@ -190,8 +188,8 @@ const shown = (c: Card) => !!c.picture && !c.soldOut;
     }
     @media (hover: hover) {
       .deal:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 14px 24px -12px var(--y);
+        transform: translate(-3px, -3px);
+        box-shadow: var(--hard-l);
       }
       .deal:hover .go {
         translate: 4px 0;
