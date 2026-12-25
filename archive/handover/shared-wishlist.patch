@@ -1,0 +1,2278 @@
+From bfbc5a6421b28efbb26db99bd753baa699129a8f Mon Sep 17 00:00:00 2001
+From: ayushsaha56789-star <ayushsaha56789-star@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 16:18:14 +0530
+Subject: [PATCH] A wishlist that can be shared: in their wishlist, a shopper
+ who signed in presses "Share this list", may give it a name, and gets a link
+ to copy, or to hand to an app on a phone; whoever has the link sees the
+ things on the list that are still sold, at today's prices, and can put them
+ into a cart of their own, but never sees who made it; a new name keeps the
+ link, and "Stop sharing" ends it for good, so that sharing again makes a new
+ one; as everybody with the link sees the name, it may not hold a web or email
+ address or a phone number; and the link is in the shopper's copy of their
+ data, and goes with the list when they delete their account (phase 8, line 4)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ backend/openapi.json                          | 155 ++++++++
+ .../main/java/app/shop/platform/Security.java |   4 +-
+ .../shop/storefront/AccountController.java    |  18 +-
+ .../main/java/app/shop/storefront/Views.java  |  19 +
+ .../storefront/WishlistShareController.java   |  91 +++++
+ .../src/main/java/app/shop/watch/Noticed.java |   2 +-
+ .../main/java/app/shop/wishlist/Shares.java   | 110 ++++++
+ .../db/migration/V37__wishlist_share.sql      |  10 +
+ .../src/test/java/app/shop/AccountTests.java  |   1 +
+ .../java/app/shop/WishlistShareTests.java     | 309 ++++++++++++++++
+ docs/personal-data.md                         |  11 +-
+ frontend/e2e/shared-wishlist.spec.ts          | 289 +++++++++++++++
+ .../projects/shop/src/app/account/delete.ts   |   2 +-
+ frontend/projects/shop/src/app/app.routes.ts  |  23 +-
+ .../projects/shop/src/app/core/sharing.ts     | 117 ++++++
+ .../projects/shop/src/app/pages/privacy.ts    |   5 +
+ .../projects/shop/src/app/wishlist/page.ts    |   4 +-
+ .../projects/shop/src/app/wishlist/share.ts   | 340 ++++++++++++++++++
+ .../projects/shop/src/app/wishlist/shared.ts  | 249 +++++++++++++
+ frontend/projects/ui/src/lib/api.types.ts     | 133 +++++++
+ 20 files changed, 1875 insertions(+), 17 deletions(-)
+ create mode 100644 backend/src/main/java/app/shop/storefront/WishlistShareController.java
+ create mode 100644 backend/src/main/java/app/shop/wishlist/Shares.java
+ create mode 100644 backend/src/main/resources/db/migration/V37__wishlist_share.sql
+ create mode 100644 backend/src/test/java/app/shop/WishlistShareTests.java
+ create mode 100644 frontend/e2e/shared-wishlist.spec.ts
+ create mode 100644 frontend/projects/shop/src/app/core/sharing.ts
+ create mode 100644 frontend/projects/shop/src/app/wishlist/share.ts
+ create mode 100644 frontend/projects/shop/src/app/wishlist/shared.ts
+
+diff --git a/backend/openapi.json b/backend/openapi.json
+index a1e0236..0d7263a 100644
+--- a/backend/openapi.json
++++ b/backend/openapi.json
+@@ -1724,6 +1724,36 @@
+         "required" : [ "id", "token" ],
+         "type" : "object"
+       },
++      "ListSharing" : {
++        "properties" : {
++          "shared" : {
++            "type" : "boolean"
++          },
++          "since" : {
++            "format" : "date-time",
++            "type" : "string"
++          },
++          "title" : {
++            "type" : "string"
++          },
++          "token" : {
++            "type" : "string"
++          }
++        },
++        "required" : [ "shared", "title" ],
++        "type" : "object"
++      },
++      "ListSharingChange" : {
++        "properties" : {
++          "shared" : {
++            "type" : "boolean"
++          },
++          "title" : {
++            "type" : "string"
++          }
++        },
++        "type" : "object"
++      },
+       "Lists" : {
+         "properties" : {
+           "cart" : {
+@@ -4008,6 +4038,61 @@
+         "required" : [ "parcel", "said" ],
+         "type" : "object"
+       },
++      "SharedList" : {
++        "properties" : {
++          "count" : {
++            "format" : "int32",
++            "type" : "integer"
++          },
++          "rows" : {
++            "items" : {
++              "$ref" : "#/components/schemas/SharedThing"
++            },
++            "type" : "array"
++          },
++          "title" : {
++            "type" : "string"
++          }
++        },
++        "required" : [ "count", "rows", "title" ],
++        "type" : "object"
++      },
++      "SharedThing" : {
++        "properties" : {
++          "colour" : {
++            "type" : "string"
++          },
++          "left" : {
++            "format" : "int32",
++            "type" : "integer"
++          },
++          "name" : {
++            "type" : "string"
++          },
++          "picture" : {
++            "$ref" : "#/components/schemas/Picture"
++          },
++          "price" : {
++            "type" : "string"
++          },
++          "size" : {
++            "type" : "string"
++          },
++          "slug" : {
++            "type" : "string"
++          },
++          "stand" : {
++            "enum" : [ "OK", "FEW", "SOLD_OUT", "STOPPED" ],
++            "type" : "string"
++          },
++          "variant" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        },
++        "required" : [ "colour", "name", "price", "size", "slug", "stand" ],
++        "type" : "object"
++      },
+       "ShipTo" : {
+         "properties" : {
+           "area" : {
+@@ -8300,6 +8385,32 @@
+         "tags" : [ "storefront-controller" ]
+       }
+     },
++    "/api/shop/lists/{token}" : {
++      "get" : {
++        "operationId" : "shared",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "token",
++          "required" : true,
++          "schema" : {
++            "type" : "string"
++          }
++        } ],
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/SharedList"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "wishlist-share-controller" ]
++      }
++    },
+     "/api/shop/me" : {
+       "get" : {
+         "operationId" : "me_1",
+@@ -9347,6 +9458,50 @@
+         "tags" : [ "wishlist-controller" ]
+       }
+     },
++    "/api/shop/wishlist-share" : {
++      "get" : {
++        "operationId" : "sharing",
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/ListSharing"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "wishlist-share-controller" ]
++      },
++      "put" : {
++        "operationId" : "changeSharing",
++        "requestBody" : {
++          "content" : {
++            "application/json" : {
++              "schema" : {
++                "$ref" : "#/components/schemas/ListSharingChange"
++              }
++            }
++          },
++          "required" : true
++        },
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/ListSharing"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "wishlist-share-controller" ]
++      }
++    },
+     "/api/shop/wishlist/{slug}" : {
+       "put" : {
+         "operationId" : "save",
+diff --git a/backend/src/main/java/app/shop/platform/Security.java b/backend/src/main/java/app/shop/platform/Security.java
+index ff9daa1..3d1e633 100644
+--- a/backend/src/main/java/app/shop/platform/Security.java
++++ b/backend/src/main/java/app/shop/platform/Security.java
+@@ -47,6 +47,7 @@ class Security {
+                         .requestMatchers(HttpMethod.DELETE, "/api/shop/reviews/*", "/api/shop/reviews/*/photos/*")
+                         .permitAll()
+                         .requestMatchers(HttpMethod.PUT, "/api/shop/price-alerts/*").permitAll()
++                        .requestMatchers(HttpMethod.PUT, "/api/shop/wishlist-share").permitAll()
+                         .anyRequest().denyAll())
+                 // A missed search, and a failure a page tells of, belong to no account. A change of the cart, the
+                 // wishlist or the alerts, signing in or out, placing, confirming, paying for or cancelling an order,
+@@ -64,7 +65,8 @@ class Security {
+                         "/api/shop/complaints", "/api/shop/complaints/*/messages", "/api/shop/email/code",
+                         "/api/shop/email", "/api/shop/email/remove", "/api/shop/account/delete/code",
+                         "/api/shop/account/delete", "/api/shop/page-error", "/api/shop/reviews/*",
+-                        "/api/shop/reviews/*/photos", "/api/shop/reviews/*/photos/*", "/api/shop/price-alerts/*"))
++                        "/api/shop/reviews/*/photos", "/api/shop/reviews/*/photos/*", "/api/shop/price-alerts/*",
++                        "/api/shop/wishlist-share"))
+                 .headers(h -> h.contentSecurityPolicy(c -> c.policyDirectives("default-src 'none'; frame-ancestors 'none'")))
+                 .requestCache(c -> c.disable())
+                 .build();
+diff --git a/backend/src/main/java/app/shop/storefront/AccountController.java b/backend/src/main/java/app/shop/storefront/AccountController.java
+index f70443a..483aaf6 100644
+--- a/backend/src/main/java/app/shop/storefront/AccountController.java
++++ b/backend/src/main/java/app/shop/storefront/AccountController.java
+@@ -25,7 +25,9 @@ import app.shop.storefront.Checkout.OrderPage;
+ import app.shop.storefront.ComplaintController.ComplaintPage;
+ import app.shop.storefront.SignInController.CodeSent;
+ import app.shop.storefront.Views.CartPage;
++import app.shop.storefront.Views.ListSharing;
+ import app.shop.storefront.Views.WishlistPage;
++import app.shop.wishlist.Shares;
+ 
+ import org.jspecify.annotations.Nullable;
+ import org.springframework.http.CacheControl;
+@@ -52,14 +54,14 @@ class AccountController {
+ 
+     /**
+      * Everything the shop keeps about a shopper, as a file for them: their account with what they agreed to, the
+-     * browsers signed in to it, their orders, complaints, alerts, price alerts, reviews, wishlist and cart, and the
+-     * texts and emails of the last week, with the codes in them hidden. "alsoKept" says what else the shop keeps,
+-     * which is not in the file.
++     * browsers signed in to it, their orders, complaints, alerts, price alerts, reviews, wishlist with its link when
++     * it is shared, and cart, and the texts and emails of the last week, with the codes in them hidden. "alsoKept" says
++     * what else the shop keeps, which is not in the file.
+      */
+     record YourData(String shop, Instant madeAt, Customers.About account, List<Sessions.Device> signedIn,
+             List<OrderPage> orders, List<ComplaintPage> complaints, List<Alerts.Kept> alerts,
+             List<PriceAlerts.KeptPriceAlert> priceAlerts, List<Reviews.KeptReview> reviews, WishlistPage wishlist,
+-            CartPage cart, List<Message> messages, List<String> alsoKept) {}
++            ListSharing wishlistSharing, CartPage cart, List<Message> messages, List<String> alsoKept) {}
+ 
+     /** A text or an email to the shopper. "channel" is "text" or "email"; "email" is the address an email went to. */
+     record Message(String channel, @Nullable String email, String purpose, String body, Instant at,
+@@ -105,6 +107,7 @@ class AccountController {
+     private final Alerts alerts;
+     private final PriceAlerts priceAlerts;
+     private final Reviews reviews;
++    private final Shares shares;
+     private final Storefront storefront;
+     private final Outbox outbox;
+     private final Settings settings;
+@@ -113,7 +116,8 @@ class AccountController {
+ 
+     AccountController(Shoppers shoppers, Guests guests, Codes codes, Leaving leaving, Customers customers,
+             Sessions sessions, Checkout checkout, Complaints complaints, Alerts alerts, PriceAlerts priceAlerts,
+-            Reviews reviews, Storefront storefront, Outbox outbox, Settings settings, JsonMapper json, Clock clock) {
++            Reviews reviews, Shares shares, Storefront storefront, Outbox outbox, Settings settings, JsonMapper json,
++            Clock clock) {
+         this.shoppers = shoppers;
+         this.guests = guests;
+         this.codes = codes;
+@@ -125,6 +129,7 @@ class AccountController {
+         this.alerts = alerts;
+         this.priceAlerts = priceAlerts;
+         this.reviews = reviews;
++        this.shares = shares;
+         this.storefront = storefront;
+         this.outbox = outbox;
+         this.settings = settings;
+@@ -188,7 +193,8 @@ class AccountController {
+         return new YourData(settings.shopName(), clock.instant(), customers.about(customer), sessions.of(customer),
+                 checkout.every(session), complaints.everyOf(customer).stream().map(ComplaintController::page).toList(),
+                 alerts.everyOf(customer), priceAlerts.everyOf(customer), reviews.everyOf(customer),
+-                storefront.wishlist(session.owner()), storefront.cart(session.owner(), null), messages, ALSO_KEPT);
++                storefront.wishlist(session.owner()), WishlistShareController.sharing(shares.of(session.owner())),
++                storefront.cart(session.owner(), null), messages, ALSO_KEPT);
+     }
+ 
+     static String fileName(String shop, LocalDate day) {
+diff --git a/backend/src/main/java/app/shop/storefront/Views.java b/backend/src/main/java/app/shop/storefront/Views.java
+index 7faa0f7..a939d00 100644
+--- a/backend/src/main/java/app/shop/storefront/Views.java
++++ b/backend/src/main/java/app/shop/storefront/Views.java
+@@ -117,6 +117,25 @@ final class Views {
+     /** Both lists, after a thing moved from one to the other. */
+     record Lists(CartPage cart, WishlistPage wishlist) {}
+ 
++    /**
++     * Whether the wishlist of the shopper is shared. "token" is the end of its link and "since" when the link was made,
++     * both not said while it is not shared; "title" is the name the list shows, "" for none.
++     */
++    record ListSharing(boolean shared, @Nullable String token, String title, @Nullable Instant since) {}
++
++    /**
++     * A wishlist as its link shows it to anybody: the name its owner gave it ("" for none), and the things on it that
++     * are still sold, at today's prices, newest first. Never who made it, when a thing was saved, or what it cost then.
++     */
++    record SharedList(String title, int count, List<SharedThing> rows) {}
++
++    /**
++     * One thing on a shared list, as in the wishlist: "variant" is what goes into the cart, and there is none while a
++     * size is still to be chosen. "left" is only said when it is fewer than a person may order. Stand is OK or SOLD_OUT.
++     */
++    record SharedThing(String slug, String name, String colour, String size, @Nullable Picture picture,
++            @Nullable Long variant, String price, @Nullable Integer left, Stand stand) {}
++
+     /**
+      * What the things that can be sent cost. "toFree" is what is missing for free delivery, and is not said when
+      * delivery is free. Cash on delivery goes up to "cashLimit" at the door.
+diff --git a/backend/src/main/java/app/shop/storefront/WishlistShareController.java b/backend/src/main/java/app/shop/storefront/WishlistShareController.java
+new file mode 100644
+index 0000000..48c36ac
+--- /dev/null
++++ b/backend/src/main/java/app/shop/storefront/WishlistShareController.java
+@@ -0,0 +1,91 @@
++package app.shop.storefront;
++
++import java.util.ArrayList;
++import java.util.Optional;
++
++import jakarta.servlet.http.HttpServletRequest;
++
++import app.shop.platform.NotFound;
++import app.shop.platform.Refused;
++import app.shop.storefront.Views.ListSharing;
++import app.shop.storefront.Views.SharedList;
++import app.shop.storefront.Views.SharedThing;
++import app.shop.wishlist.Shares;
++import app.shop.wishlist.Wishes;
++
++import org.jspecify.annotations.Nullable;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.PathVariable;
++import org.springframework.web.bind.annotation.PutMapping;
++import org.springframework.web.bind.annotation.RequestBody;
++import org.springframework.web.bind.annotation.RestController;
++
++/**
++ * Sharing a wishlist. Its owner, signed in, makes a link and may give the list a name; whoever has the link sees the
++ * things on it at today's prices and can put them into a cart of their own, but never sees who made it. Stopping ends
++ * the link for good.
++ */
++@RestController
++class WishlistShareController {
++
++    static final String GONE = "This list is not shared any more.";
++
++    private static final ListSharing NOT_SHARED = new ListSharing(false, null, "", null);
++
++    /** "shared" says whether the wishlist is shared; "title" is the name the list shows, none if it is left out. */
++    record ListSharingChange(@Nullable Boolean shared, @Nullable String title) {}
++
++    private final Shares shares;
++    private final Wishes wishes;
++    private final Storefront storefront;
++    private final Shoppers shoppers;
++
++    WishlistShareController(Shares shares, Wishes wishes, Storefront storefront, Shoppers shoppers) {
++        this.shares = shares;
++        this.wishes = wishes;
++        this.storefront = storefront;
++        this.shoppers = shoppers;
++    }
++
++    /** Whether the wishlist of the shopper is shared. A guest has nothing shared. */
++    @GetMapping("/api/shop/wishlist-share")
++    ListSharing sharing(HttpServletRequest request) {
++        return shoppers.session(request).map(session -> sharing(shares.of(session.owner()))).orElse(NOT_SHARED);
++    }
++
++    /** Shares the wishlist of the shopper, gives it another name, or stops sharing it. */
++    @PutMapping("/api/shop/wishlist-share")
++    ListSharing changeSharing(@RequestBody ListSharingChange change, HttpServletRequest request) {
++        var shared = change.shared();
++        if (shared == null) {
++            throw new Refused("shared", "A change says whether the list is shared.");
++        }
++        var owner = shoppers.session(request)
++                .orElseThrow(() -> new Refused("phone", "Please sign in first: a list is shared from an account."))
++                .owner();
++        if (shared) {
++            return sharing(Optional.of(shares.share(owner, change.title())));
++        }
++        shares.stop(owner);
++        return NOT_SHARED;
++    }
++
++    /** The list a link shows, to anybody: the things that are still sold. */
++    @GetMapping("/api/shop/lists/{token}")
++    SharedList shared(@PathVariable String token) {
++        var share = shares.byToken(token).orElseThrow(() -> new NotFound(GONE));
++        var things = new ArrayList<SharedThing>();
++        for (var row : storefront.wishlist(wishes.of(share.owner())).rows()) {
++            var price = row.price();
++            if (price != null) {
++                things.add(new SharedThing(row.slug(), row.name(), row.colour(), row.size(), row.picture(),
++                        row.variant(), price, row.left(), row.stand()));
++            }
++        }
++        return new SharedList(share.title(), things.size(), things);
++    }
++
++    static ListSharing sharing(Optional<Shares.Share> share) {
++        return share.map(s -> new ListSharing(true, s.token(), s.title(), s.since())).orElse(NOT_SHARED);
++    }
++}
+diff --git a/backend/src/main/java/app/shop/watch/Noticed.java b/backend/src/main/java/app/shop/watch/Noticed.java
+index aabcc96..d4a3bd9 100644
+--- a/backend/src/main/java/app/shop/watch/Noticed.java
++++ b/backend/src/main/java/app/shop/watch/Noticed.java
+@@ -88,7 +88,7 @@ record Noticed(Watch.Kind kind, String what, String place, String code, String s
+      */
+     static final Set<String> PAGES = Set.of("/", "/p/:slug", "/wishlist", "/orders", "/orders/:number", "/complaints",
+             "/complaints/new", "/complaints/:number", "/reviews", "/review/:slug", "/cart", "/checkout", "/account",
+-            "/account/delete", "/help", "/returns", "/terms", "/privacy", "/app", "/trouble", "/**");
++            "/account/delete", "/help", "/returns", "/terms", "/privacy", "/app", "/trouble", "/list/:token", "/**");
+ 
+     /**
+      * A place in the files the build of the shop makes, such as "/main-QSB2SOWM.js:1:2345" in a browser, or
+diff --git a/backend/src/main/java/app/shop/wishlist/Shares.java b/backend/src/main/java/app/shop/wishlist/Shares.java
+new file mode 100644
+index 0000000..d4ed082
+--- /dev/null
++++ b/backend/src/main/java/app/shop/wishlist/Shares.java
+@@ -0,0 +1,110 @@
++package app.shop.wishlist;
++
++import java.security.SecureRandom;
++import java.time.Instant;
++import java.util.Base64;
++import java.util.Optional;
++import java.util.UUID;
++import java.util.regex.Pattern;
++
++import app.shop.platform.Refused;
++
++import org.jspecify.annotations.Nullable;
++import org.springframework.jdbc.core.RowMapper;
++import org.springframework.jdbc.core.simple.JdbcClient;
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++
++/**
++ * Wishlists that their owners share. A link with a long random token shows the things on a list, at today's prices, to
++ * whoever has it, and never who made it. Only an account shares its list: the list of a guest joins the account's when
++ * the guest signs in. Stopping ends the link for good, and sharing again makes a new one; deleting the account deletes
++ * the wishlist, and its link with it.
++ */
++@Service
++public class Shares {
++
++    /** How many letters the name of a shared list has at most. */
++    public static final int LONGEST_TITLE = 40;
++
++    /**
++     * A shared list: whose it is, the token of its link, the name it shows ("" for none), and since when it is shared.
++     */
++    public record Share(UUID owner, String token, String title, Instant since) {}
++
++    private static final RowMapper<Share> SHARE = (rs, n) -> new Share(rs.getObject("owner", UUID.class),
++            rs.getString("token"), rs.getString("title"), rs.getTimestamp("made_at").toInstant());
++    private static final SecureRandom RANDOM = new SecureRandom();
++    private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{22}");
++    private static final Pattern UNSEEN = Pattern.compile("[\\p{Cc}\\p{Z}\\u202A-\\u202E\\u2066-\\u2069\\s]+");
++    /** A web or email address, as people write them. */
++    private static final Pattern ADDRESS = Pattern.compile(
++            "(?i)(://|www\\.|@|\\.(com|in|net|org|co|io|me|info|biz|xyz|app|shop|store|link|ly)\\b)");
++    /** A phone number: 9 digits or more, also with a space, a dot or a dash between them. A date has fewer. */
++    private static final Pattern PHONE = Pattern.compile("\\p{Nd}(?:[ .-]?\\p{Nd}){8,}");
++
++    private final JdbcClient jdbc;
++
++    Shares(JdbcClient jdbc) {
++        this.jdbc = jdbc;
++    }
++
++    /** The shared list of an owner. Empty while their list is not shared. */
++    public Optional<Share> of(UUID owner) {
++        return jdbc.sql("select owner, token, title, made_at from wishlist_share where owner = :o").param("o", owner)
++                .query(SHARE).optional();
++    }
++
++    /** The list a link shows. Empty for a link that was never made, or that was stopped. */
++    public Optional<Share> byToken(String token) {
++        if (!TOKEN.matcher(token).matches()) {
++            return Optional.empty();
++        }
++        return jdbc.sql("select owner, token, title, made_at from wishlist_share where token = :t").param("t", token)
++                .query(SHARE).optional();
++    }
++
++    /**
++     * Shares the wishlist of an owner under a name, which may be empty, or gives a shared list a new name: its link
++     * stays the same. Everybody with the link sees the name, so it has no web or email address and no phone number.
++     */
++    @Transactional
++    public Share share(UUID owner, @Nullable String title) {
++        var name = title(title);
++        jdbc.sql("insert into wishlist (owner) values (:o) on conflict do nothing").param("o", owner).update();
++        jdbc.sql("""
++                insert into wishlist_share (owner, token, title) values (:o, :token, :title)
++                on conflict (owner) do update set title = excluded.title
++                """)
++                .param("o", owner).param("token", token()).param("title", name).update();
++        return of(owner).orElseThrow();
++    }
++
++    /** Stops sharing: the link shows nothing any more, also once the list is shared again. */
++    public void stop(UUID owner) {
++        jdbc.sql("delete from wishlist_share where owner = :o").param("o", owner).update();
++    }
++
++    /** The name of a list on one line, as everybody with the link would see it. */
++    static String title(@Nullable String title) {
++        var line = title == null ? "" : UNSEEN.matcher(title).replaceAll(" ").strip();
++        if (line.length() > LONGEST_TITLE) {
++            throw new Refused("title", "A name has at most " + LONGEST_TITLE + " letters.");
++        }
++        if (ADDRESS.matcher(line).find()) {
++            throw new Refused("title", "Please leave web and email addresses out of the name: everybody with the link"
++                    + " sees it.");
++        }
++        if (PHONE.matcher(line).find()) {
++            throw new Refused("title", "Please leave phone numbers out of the name: everybody with the link sees it.");
++        }
++        return line;
++    }
++
++    /** 16 random bytes, written with letters, digits, "-" and "_", as a web address can have them. */
++    private static String token() {
++        var bytes = new byte[16];
++        RANDOM.nextBytes(bytes);
++        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
++    }
++}
+diff --git a/backend/src/main/resources/db/migration/V37__wishlist_share.sql b/backend/src/main/resources/db/migration/V37__wishlist_share.sql
+new file mode 100644
+index 0000000..f08ba0b
+--- /dev/null
++++ b/backend/src/main/resources/db/migration/V37__wishlist_share.sql
+@@ -0,0 +1,10 @@
++-- A wishlist its owner shares: whoever has the link sees the things on it at today's prices, never who made it. Only
++-- an account shares its list, and the token is long and random, so that nobody finds a list by trying. Stopping
++-- deletes the row, and sharing again makes a new link; deleting the account deletes the wishlist, and its link with it.
++
++create table wishlist_share (
++  owner   uuid primary key references wishlist on delete cascade,
++  token   text not null unique check (token ~ '^[A-Za-z0-9_-]{22}$'),   -- 16 random bytes, as the link has them
++  title   text not null default '' check (char_length(title) <= 40),   -- the name the list shows, '' for none
++  made_at timestamptz not null default now()
++);
+diff --git a/backend/src/test/java/app/shop/AccountTests.java b/backend/src/test/java/app/shop/AccountTests.java
+index 414955c..2e77fb3 100644
+--- a/backend/src/test/java/app/shop/AccountTests.java
++++ b/backend/src/test/java/app/shop/AccountTests.java
+@@ -98,6 +98,7 @@ class AccountTests {
+             assertThat(data.get("orders").get(0)).isEqualTo(read(browser.page(number)));
+             assertThat(data.get("cart").get("count").asInt()).isEqualTo(2);
+             assertThat(data.get("wishlist").get("count").asInt()).isOne();
++            assertThat(data.get("wishlistSharing").get("shared").asBoolean()).isFalse();
+             assertThat(data.get("complaints")).isEmpty();
+             assertThat(data.get("alerts")).isEmpty();
+             assertThat(data.get("priceAlerts")).isEmpty();
+diff --git a/backend/src/test/java/app/shop/WishlistShareTests.java b/backend/src/test/java/app/shop/WishlistShareTests.java
+new file mode 100644
+index 0000000..e85d11a
+--- /dev/null
++++ b/backend/src/test/java/app/shop/WishlistShareTests.java
+@@ -0,0 +1,309 @@
++package app.shop;
++
++import static org.assertj.core.api.Assertions.assertThat;
++
++import java.nio.charset.StandardCharsets;
++import java.util.Arrays;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.UUID;
++import java.util.concurrent.ThreadLocalRandom;
++import java.util.regex.Matcher;
++import java.util.regex.Pattern;
++
++import jakarta.servlet.http.Cookie;
++
++import org.jspecify.annotations.Nullable;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.http.HttpStatus;
++import org.springframework.http.MediaType;
++import org.springframework.jdbc.core.simple.JdbcClient;
++import org.springframework.test.web.servlet.assertj.MockMvcTester;
++import org.springframework.test.web.servlet.assertj.MvcTestResult;
++import tools.jackson.databind.JsonNode;
++import tools.jackson.databind.json.JsonMapper;
++
++/**
++ * Sharing a wishlist: a shopper who signed in makes a link, and anybody with it sees the things on the list at today's
++ * prices, but never who made it. Every test is a shopper of their own, with a number of their own.
++ */
++@ShopTest
++class WishlistShareTests {
++
++    private static final String SHARING = "/api/shop/wishlist-share";
++    private static final String LISTS = "/api/shop/lists/";
++    private static final String MUG = "chai-mug-320-ml";
++    private static final String KURTA = "cotton-kurta";
++    private static final String SHOES = "everyday-shoes";
++    private static final String GONE = "This list is not shared any more.";
++    private static final Pattern CODE = Pattern.compile("(\\d{6}) is your .+ sign-in code\\. It works for 10 minutes\\."
++            + " Nobody from .+ will ever ask you for it\\.");
++
++    @Autowired
++    MockMvcTester mvc;
++
++    @Autowired
++    JsonMapper json;
++
++    @Autowired
++    JdbcClient jdbc;
++
++    @Test
++    void aLinkShowsTheListToAnybodyButNotWhoMadeIt() {
++        var phone = phone();
++        var shopper = new Browser();
++        // a guest shares nothing: a list is shared from an account
++        assertThat(read(shopper.sharing()).get("shared").asBoolean()).isFalse();
++        refused(shopper.share("Gifts"), "Please sign in first: a list is shared from an account.");
++
++        shopper.signIn(phone);
++        shopper.wish(SHOES, "Black");
++        shopper.wish(KURTA, "Yellow");
++        shopper.wish(MUG, "Pink");
++        var none = read(shopper.sharing());
++        assertThat(none.get("shared").asBoolean()).isFalse();
++        assertThat(none.hasNonNull("token")).isFalse();
++
++        var sharing = read(shopper.share("  Diwali \t gifts  "));
++        assertThat(sharing.get("shared").asBoolean()).isTrue();
++        assertThat(sharing.get("title").asString()).isEqualTo("Diwali gifts");
++        assertThat(sharing.hasNonNull("since")).isTrue();
++        var token = sharing.get("token").asString();
++        assertThat(token).matches("[A-Za-z0-9_-]{22}");
++        assertThat(read(shopper.sharing())).isEqualTo(sharing);
++
++        // somebody else, who is not signed in, sees the things, newest first, at today's prices
++        var stranger = new Browser();
++        var answer = stranger.list(token);
++        var list = read(answer);
++        assertThat(list.get("title").asString()).isEqualTo("Diwali gifts");
++        assertThat(list.get("count").asInt()).isEqualTo(3);
++        var rows = list.get("rows");
++        assertThat(rows.valueStream().map(row -> row.get("slug").asString())).containsExactly(MUG, KURTA, SHOES);
++        var own = read(shopper.send(mvc.get().uri("/api/shop/wishlist"))).get("rows");
++        for (int i = 0; i < 3; i++) {
++            for (var field : List.of("slug", "name", "colour", "size", "picture", "variant", "price", "left", "stand")) {
++                assertThat(rows.get(i).get(field)).as(field).isEqualTo(own.get(i).get(field));
++            }
++            // neither when it was saved nor what it cost then
++            assertThat(rows.get(i).has("saved")).isFalse();
++            assertThat(rows.get(i).has("was")).isFalse();
++        }
++        assertThat(rows.get(0).hasNonNull("variant")).isTrue();
++        assertThat(rows.get(1).hasNonNull("variant")).as("the size is to be chosen").isFalse();
++        assertThat(rows.get(2).get("stand").asString()).isEqualTo("SOLD_OUT");
++        var body = new String(answer.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8);
++        assertThat(body).doesNotContain(phone, owner(phone).toString());
++
++        // a new name keeps the link
++        var renamed = read(shopper.share("Birthday"));
++        assertThat(renamed.get("token").asString()).isEqualTo(token);
++        assertThat(read(stranger.list(token)).get("title").asString()).isEqualTo("Birthday");
++        assertThat(read(shopper.share(null)).get("title").asString()).isEmpty();
++
++        // the link belongs to the account, not to the browser
++        shopper.signOut();
++        assertThat(read(shopper.sharing()).get("shared").asBoolean()).isFalse();
++        assertThat(read(stranger.list(token)).get("count").asInt()).isEqualTo(3);
++        var phoneToo = new Browser();
++        phoneToo.signIn(phone);
++        assertThat(read(phoneToo.sharing()).get("token").asString()).isEqualTo(token);
++        // and is in the file of what the shop keeps
++        var data = read(phoneToo.send(mvc.get().uri("/api/shop/account/data")));
++        assertThat(data.get("wishlistSharing").get("token").asString()).isEqualTo(token);
++
++        // stopped, the link shows nothing any more, also once the list is shared again
++        var stopped = read(phoneToo.stop());
++        assertThat(stopped.get("shared").asBoolean()).isFalse();
++        assertThat(stopped.hasNonNull("token")).isFalse();
++        gone(stranger.list(token));
++        var again = read(phoneToo.share("")).get("token").asString();
++        assertThat(again).isNotEqualTo(token);
++        gone(stranger.list(token));
++        assertThat(read(stranger.list(again)).get("count").asInt()).isEqualTo(3);
++    }
++
++    @Test
++    void whatIsNotSoldAnyMoreIsLeftOut() {
++        var phone = phone();
++        var shopper = new Browser();
++        shopper.signIn(phone);
++        shopper.wish(MUG, "Blue");
++        // a colour of the shoes that is not sold any more, as if it had been taken out of the shop since
++        jdbc.sql("""
++                insert into wish (owner, product_id, colour, size, price)
++                select :o, id, 'Gold', '', 499 from product where slug = :s
++                """).param("o", owner(phone)).param("s", SHOES).update();
++        var own = read(shopper.send(mvc.get().uri("/api/shop/wishlist"))).get("rows");
++        assertThat(own.valueStream().map(row -> row.get("stand").asString())).containsExactlyInAnyOrder("OK", "STOPPED");
++
++        var list = read(new Browser().list(read(shopper.share("")).get("token").asString()));
++        assertThat(list.get("count").asInt()).isOne();
++        assertThat(list.get("rows")).singleElement().satisfies(row -> {
++            assertThat(row.get("slug").asString()).isEqualTo(MUG);
++            assertThat(row.get("colour").asString()).isEqualTo("Blue");
++        });
++    }
++
++    @Test
++    void theNameOfAListHasNoAddressNorPhoneNumber() {
++        var shopper = new Browser();
++        shopper.signIn(phone());
++        refused(shopper.share("x".repeat(41)), "A name has at most 40 letters.");
++        var address = "Please leave web and email addresses out of the name: everybody with the link sees it.";
++        for (var name : List.of("www.example.com", "See https://shop.example", "me@example.com", "Gifts.in")) {
++            refused(shopper.share(name), address);
++        }
++        var number = "Please leave phone numbers out of the name: everybody with the link sees it.";
++        for (var name : List.of("Call 9800000012", "Call 98000 00012", "+91 98000-00012", "Ring ९८०००००००१२")) {
++            refused(shopper.share(name), number);
++        }
++        assertThat(read(shopper.sharing()).get("shared").asBoolean()).isFalse();
++
++        // a year, a date or a size is fine
++        for (var name : List.of("Diwali 2026", "Wedding 12-12-2026", "Size 10 shoes", "x".repeat(40))) {
++            assertThat(read(shopper.share(name)).get("title").asString()).isEqualTo(name);
++        }
++        // the unseen characters that turn text around are taken out
++        assertThat(read(shopper.share("Gifts‮ for Asha")).get("title").asString()).isEqualTo("Gifts for Asha");
++
++        refused(shopper.put("{}"), "A change says whether the list is shared.");
++        refused(shopper.put("{\"title\":\"Gifts\"}"), "A change says whether the list is shared.");
++        // whatever is not JSON is turned away unread
++        for (var type : Arrays.asList(MediaType.TEXT_PLAIN_VALUE, MediaType.APPLICATION_FORM_URLENCODED_VALUE, null)) {
++            var request = mvc.put().uri(SHARING).content("{\"shared\":false}");
++            var answer = shopper.send(type == null ? request : request.contentType(type));
++            assertThat(answer).hasStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
++        }
++        assertThat(read(shopper.sharing()).get("shared").asBoolean()).isTrue();
++    }
++
++    @Test
++    void aLinkThatWasNeverMadeShowsNothing() {
++        var stranger = new Browser();
++        gone(stranger.list("AAAAAAAAAAAAAAAAAAAAAA"));
++        gone(stranger.list("short"));
++        gone(stranger.list("A".repeat(23)));
++        gone(stranger.list("AAAAAAAAAAAAAAAAAAAAA."));
++    }
++
++    @Test
++    void deletingTheAccountEndsTheLink() {
++        var phone = phone();
++        var shopper = new Browser();
++        shopper.signIn(phone);
++        shopper.wish(MUG, "Pink");
++        var token = read(shopper.share("Gifts")).get("token").asString();
++        var stranger = new Browser();
++        assertThat(read(stranger.list(token)).get("count").asInt()).isOne();
++
++        read(shopper.post("/api/shop/account/delete/code", Map.of()));
++        read(shopper.post("/api/shop/account/delete", Map.of("code", code(phone))));
++        gone(stranger.list(token));
++        assertThat(jdbc.sql("select count(*) from wishlist_share where token = :t").param("t", token).query(Long.class)
++                .single()).isZero();
++    }
++
++    /** A browser of its own: it sends the cookies it was given, keeps those it gets, and drops those it is told to forget. */
++    private final class Browser {
++
++        private final Map<String, Cookie> cookies = new LinkedHashMap<>();
++
++        MvcTestResult send(MockMvcTester.MockMvcRequestBuilder request) {
++            for (var cookie : cookies.values()) {
++                request = request.cookie(cookie);
++            }
++            var answer = request.exchange();
++            for (var cookie : answer.getResponse().getCookies()) {
++                if (cookie.getMaxAge() == 0) {
++                    cookies.remove(cookie.getName());
++                } else {
++                    cookies.put(cookie.getName(), cookie);
++                }
++            }
++            return answer;
++        }
++
++        /** Asks for a code, reads it from the test inbox and signs in with it. */
++        void signIn(String phone) {
++            read(post("/api/shop/sign-in/code", Map.of("phone", phone)));
++            read(post("/api/shop/sign-in", Map.of("phone", phone, "code", code(phone))));
++        }
++
++        void signOut() {
++            read(post("/api/shop/sign-out", Map.of("everywhere", false)));
++        }
++
++        /** Saves a product in a colour, without choosing a size. */
++        void wish(String slug, String colour) {
++            var change = Map.of("colour", colour, "size", "", "saved", true, "key", UUID.randomUUID().toString());
++            read(send(mvc.put().uri("/api/shop/wishlist/" + slug).contentType(MediaType.APPLICATION_JSON)
++                    .content(json.writeValueAsString(change))));
++        }
++
++        MvcTestResult sharing() {
++            return send(mvc.get().uri(SHARING));
++        }
++
++        MvcTestResult share(@Nullable String title) {
++            var change = new LinkedHashMap<String, Object>();
++            change.put("shared", true);
++            if (title != null) {
++                change.put("title", title);
++            }
++            return put(json.writeValueAsString(change));
++        }
++
++        MvcTestResult stop() {
++            return put("{\"shared\":false}");
++        }
++
++        MvcTestResult put(String body) {
++            return send(mvc.put().uri(SHARING).contentType(MediaType.APPLICATION_JSON).content(body));
++        }
++
++        MvcTestResult list(String token) {
++            return send(mvc.get().uri(LISTS + token));
++        }
++
++        MvcTestResult post(String path, Map<String, ?> body) {
++            return send(mvc.post().uri(path).contentType(MediaType.APPLICATION_JSON)
++                    .content(json.writeValueAsString(body)));
++        }
++    }
++
++    /** The newest sign-in code in the test inbox of a phone. */
++    private String code(String phone) {
++        var texts = read(mvc.get().uri("/api/shop/test-inbox").param("phone", phone).exchange()).get("texts");
++        return texts.valueStream().map(text -> CODE.matcher(text.get("body").asString())).filter(Matcher::matches)
++                .findFirst().map(m -> m.group(1)).orElseThrow(() -> new AssertionError("No code came to " + phone + "."));
++    }
++
++    /** Whose cart and wishlist the account of a phone has. */
++    private UUID owner(String phone) {
++        return jdbc.sql("select owner from customer where phone = :p").param("p", "+91" + phone).query(UUID.class)
++                .single();
++    }
++
++    /** A number of its own for each test: ten digits, from 9. */
++    private static String phone() {
++        return "9%09d".formatted(ThreadLocalRandom.current().nextInt(1_000_000_000));
++    }
++
++    private JsonNode read(MvcTestResult answer) {
++        assertThat(answer).hasStatusOk();
++        return json.readTree(answer.getResponse().getContentAsByteArray());
++    }
++
++    private static void refused(MvcTestResult answer, String message) {
++        assertThat(answer).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
++        assertThat(new String(answer.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8)).contains(message);
++    }
++
++    private static void gone(MvcTestResult answer) {
++        assertThat(answer).hasStatus(HttpStatus.NOT_FOUND);
++        assertThat(new String(answer.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8)).contains(GONE);
++    }
++}
+diff --git a/docs/personal-data.md b/docs/personal-data.md
+index f721555..9ce3de3 100644
+--- a/docs/personal-data.md
++++ b/docs/personal-data.md
+@@ -22,6 +22,7 @@ Points marked **to check with the lawyer** are the shop's best reading of it, no
+ | "Tell me when it is back" | `alert_request`, with the number | The text when it is back | While the account lives |
+ | "Tell me when the price comes down" | `price_alert`, with the number, the price asked for and the price then | The text when the price comes down | While the account lives |
+ | Cart and wishlist | `cart`, `cart_line`, `wishlist`, `wish`: under the random number of the browser, not the person | Keeping them | Of a guest: 30 days after the last change. Of an account: while it lives |
++| A wishlist they share, if they do | `wishlist_share`: the random token of the link, and the name they gave the list. The link shows the things on the list and their prices to whoever has it, never who made it | Showing the list to the people they send the link to | Until they stop sharing it, or delete the account |
+ | The texts and emails sent | `outbox_message`: number or address, and the words | Sending them, and showing staff that they went | 7 days |
+ | The codes texted | `phone_code`: only a hash of the code | Signing in, adding an email address, deleting an account | 1 day |
+ | Where a code or an order was asked from | `phone_code.asker` and `wide`, `orders.asker` and `wide`, `code_refusal`: hashes made with a secret of the server, which cannot be turned back into an internet address | Stopping anyone who asks again and again | Codes: 1 day. Refused codes: 1 hour. Orders: while they wait for their code |
+@@ -61,9 +62,9 @@ since then come back too, for a moment: the server deletes them again within the
+ On their account page, under "What we keep about you", a shopper downloads a file such as
+ `amazoo-your-data-2026-12-05.json`. It holds what the shop shows them: their account and what they agreed to, the
+ browsers signed in, their orders, their complaints with the answers, their reviews, their alerts (when a thing is back
+-and when its price comes down), wishlist and cart, and the texts and emails of the last 7 days (with the codes in them
+-hidden). Its "alsoKept" lines say what else the shop keeps, which is not in the file: the activity log, the codes for a
+-day, and the backups. Hashes and the browser's random number are never in it.
++and when its price comes down), wishlist with its link when it is shared, and cart, and the texts and emails of the
++last 7 days (with the codes in them hidden). Its "alsoKept" lines say what else the shop keeps, which is not in the
++file: the activity log, the codes for a day, and the backups. Hashes and the browser's random number are never in it.
+ 
+ ## Deleting an account
+ 
+@@ -76,8 +77,8 @@ account page and the privacy page. Staff cannot do it for them: if somebody asks
+    can delete the account, not somebody who only has a browser that is signed in.
+ 3. When the code is right, at once:
+    - **Goes**: the account with the number and the email address, what they agreed to, every browser signed in (they
+-     are all signed out), complaints, reviews, alerts, price alerts, cart, wishlist, and the texts and emails to the
+-     number.
++     are all signed out), complaints, reviews, alerts, price alerts, cart, wishlist with the link that shares it, and
++     the texts and emails to the number.
+    - **Stays, for the law only**: the orders, with their invoices, returns, refunds, credit notes and cash. They are set apart: no
+      longer tied to the account or to any browser, and the shop shows them to nobody any more, not even to somebody who
+      gets the same number later. Staff can still look them up, for the law. The words the shopper wrote in a return go.
+diff --git a/frontend/e2e/shared-wishlist.spec.ts b/frontend/e2e/shared-wishlist.spec.ts
+new file mode 100644
+index 0000000..cb48804
+--- /dev/null
++++ b/frontend/e2e/shared-wishlist.spec.ts
+@@ -0,0 +1,289 @@
++import type { Browser, Page } from '@playwright/test';
++
++import { bigEnoughToPress, expect, fitsTheScreen, heading, open, test, usableByEverybody } from './test';
++
++const MUG = 'Chai mug, 320 ml';
++const KURTA = 'Cotton kurta';
++const TRAIN = 'Wooden toy train';
++
++const shareButton = (page: Page) => page.getByRole('button', { name: 'Share this list' });
++const sheet = (page: Page) => page.getByRole('dialog', { name: 'Share your wishlist' });
++const nameBox = (page: Page) => sheet(page).getByRole('textbox', { name: 'A name for the list (if you like)' });
++const linkBox = (page: Page) => sheet(page).getByRole('textbox', { name: 'The link' });
++const makeLink = (page: Page) => sheet(page).getByRole('button', { name: 'Make a link' });
++// the paragraph goes on after these words; a pattern is matched against its text with the spaces around it, so no "^"
++const notShared = (page: Page) => sheet(page).getByText(/We make a link to your wishlist\./);
++const shared = (page: Page) => sheet(page).getByText('Your wishlist is shared.');
++const cartTab = (page: Page) => page.getByRole('link', { name: /^Cart(,|$)/ });
++const heart = (page: Page, name: string) => page.getByRole('button', { name: `Save ${name} to your wishlist` });
++/** A link of a shared list ends in 22 letters, digits, "-" and "_". */
++const A_LINK = /\/list\/[\w-]{22}$/;
++
++// a name with a phone number in it is refused by the server, and the sheet says so
++test.use({ expected: /\b422\b/ });
++
++// signing in, as in sign-in.spec.ts
++const phoneBox = (page: Page) => page.getByRole('textbox', { name: 'Mobile number' });
++const inbox = (page: Page) => page.getByRole('complementary', { name: 'Test inbox' });
++const useCode = (page: Page) => inbox(page).getByRole('button', { name: 'Use this code' });
++const newNumber = () => `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
++const shown = (number: string) => `+91 ${number.slice(0, 5)} ${number.slice(5)}`;
++
++async function askForCode(page: Page, number: string): Promise<void> {
++  await phoneBox(page).fill(number);
++  await page.getByRole('button', { name: 'Send code' }).click();
++  await expect(page.getByText(shown(number), { exact: true })).toBeVisible();
++  await expect(useCode(page)).toBeVisible();
++}
++
++async function signIn(page: Page, number: string): Promise<void> {
++  await open(page, '/account');
++  await askForCode(page, number);
++  await useCode(page).click();
++  await expect(heading(page)).toHaveText('Your account');
++}
++
++/** The server has the change of the wishlist. */
++const kept = (page: Page) =>
++  page.waitForResponse((r) => r.url().includes('/api/shop/wishlist/') && r.request().method() === 'PUT' && r.ok());
++
++/** Saves things with the hearts on the first page, and waits until the server has them. */
++async function save(page: Page, ...names: string[]): Promise<void> {
++  await open(page, '/');
++  for (const name of names) {
++    const done = kept(page);
++    await heart(page, name).click();
++    await done;
++  }
++}
++
++/** Opens the wishlist and its sheet, and makes a link under the name given. The link, as the box shows it. */
++async function share(page: Page, name = ''): Promise<string> {
++  await open(page, '/wishlist');
++  await shareButton(page).click();
++  await expect(notShared(page)).toBeVisible();
++  await nameBox(page).fill(name);
++  await makeLink(page).click();
++  await expect(shared(page)).toBeVisible();
++  await expect(linkBox(page)).toHaveValue(A_LINK);
++  return linkBox(page).inputValue();
++}
++
++/** The copying goes to a stand-in, to leave the clipboard of the computer alone; one that fails, if asked. */
++async function standInClipboard(page: Page, fails = false): Promise<void> {
++  await page.evaluate((fails) => {
++    const copied: string[] = ((window as unknown as { copied: string[] }).copied = []);
++    Object.defineProperty(navigator, 'clipboard', {
++      configurable: true,
++      value: {
++        writeText: async (text: string) => {
++          if (fails) throw new DOMException('Not allowed', 'NotAllowedError');
++          copied.push(text);
++        },
++      },
++    });
++  }, fails);
++}
++
++const copied = (page: Page) => page.evaluate(() => (window as unknown as { copied: string[] }).copied);
++
++/** A second shopper, in a browser of their own: not signed in, with a cart of their own. */
++async function stranger(browser: Browser) {
++  const context = await browser.newContext();
++  return { page: await context.newPage(), close: () => context.close() };
++}
++
++test('the owner names the list and makes a link; whoever has it sees the things, never who made it', async ({
++  page,
++  browser,
++}) => {
++  const number = newNumber();
++  await signIn(page, number);
++  await save(page, KURTA, MUG);
++  await open(page, '/wishlist');
++  await shareButton(page).click();
++  await expect(notShared(page)).toBeVisible();
++  await usableByEverybody(page);
++  await bigEnoughToPress(page);
++  await fitsTheScreen(page);
++
++  // everybody with the link sees the name, so a phone number stays out of it
++  await nameBox(page).fill('Call 98000 00012');
++  await makeLink(page).click();
++  await expect(
++    sheet(page).getByText('Please leave phone numbers out of the name: everybody with the link sees it.'),
++  ).toBeVisible();
++  await expect(nameBox(page)).toHaveAttribute('aria-invalid', 'true');
++  await expect(nameBox(page)).toBeFocused();
++  await expect(shared(page)).toHaveCount(0);
++
++  await nameBox(page).fill('Diwali gifts');
++  await makeLink(page).click();
++  await expect(shared(page)).toBeVisible();
++  await expect(linkBox(page)).toHaveValue(A_LINK);
++  // the link is chosen, ready to be copied
++  await expect(linkBox(page)).toBeFocused();
++  await expect(nameBox(page)).toHaveValue('Diwali gifts');
++  await expect(sheet(page).getByRole('button', { name: 'Save the name' })).toHaveCount(0);
++  const link = await linkBox(page).inputValue();
++  expect(new URL(link).origin).toBe(new URL(page.url()).origin);
++  await usableByEverybody(page);
++  await bigEnoughToPress(page);
++  await fitsTheScreen(page);
++
++  await standInClipboard(page);
++  await sheet(page).getByRole('button', { name: 'Copy link' }).click();
++  // the sheet shows the messages of the page too while it is open, so a message is looked for in it
++  await expect(sheet(page).getByText('The link is copied. Paste it in a message to whoever you like.')).toBeVisible();
++  expect(await copied(page)).toEqual([link]);
++  await page.keyboard.press('Escape');
++  await expect(sheet(page)).toBeHidden();
++
++  const other = await stranger(browser);
++  try {
++    const answer = await other.page.goto(new URL(link).pathname, { waitUntil: 'networkidle' });
++    expect(answer?.status()).toBe(200);
++    // nothing of the owner, also not in what the server sent
++    const sent = (await answer?.text()) ?? '';
++    expect(sent).not.toContain(number);
++    expect(sent).not.toContain(shown(number));
++    await expect(other.page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
++    await expect(heading(other.page)).toHaveText('Diwali gifts');
++    await expect(other.page.getByText("Somebody shared this list with you. The prices are today's.")).toBeVisible();
++    const rows = other.page.getByRole('listitem');
++    await expect(rows).toHaveCount(2);
++    const kurta = rows.filter({ hasText: KURTA });
++    const mug = rows.filter({ hasText: MUG });
++    await expect(kurta).toContainText('from ₹899');
++    await expect(mug).toContainText('₹249');
++    await usableByEverybody(other.page);
++    await bigEnoughToPress(other.page);
++    await fitsTheScreen(other.page);
++
++    // they put the things into a cart of their own
++    await mug.getByRole('button', { name: 'Add to cart' }).click();
++    await expect(other.page.getByText('Added to your cart.')).toBeVisible();
++    await expect(mug).toContainText('In your cart.');
++    await expect(mug.getByRole('button', { name: 'View cart' })).toBeVisible();
++    await kurta.getByRole('button', { name: 'Choose size' }).click();
++    const sizes = other.page.getByRole('dialog', { name: 'Choose a size' });
++    await sizes.getByRole('button', { name: /^M\b/ }).click();
++    await expect(sizes).toBeHidden();
++    await expect(cartTab(other.page)).toHaveAccessibleName('Cart, 2 things');
++  } finally {
++    await other.close();
++  }
++
++  // the cart of the owner did not change, and the owner sees the list as the others see it
++  await open(page, new URL(link).pathname);
++  await expect(cartTab(page)).toHaveAccessibleName('Cart');
++  await expect(heading(page)).toHaveText('Diwali gifts');
++  await expect(page.getByText('This is your list as others see it, without your name or your number.')).toBeVisible();
++  await page.getByRole('link', { name: 'Go to your wishlist' }).click();
++  await expect(heading(page)).toHaveText('Wishlist');
++});
++
++test('the owner renames the list or stops sharing it; a stopped link shows nothing, also once shared again', async ({
++  page,
++  browser,
++}) => {
++  await signIn(page, newNumber());
++  await save(page, TRAIN);
++  const first = new URL(await share(page)).pathname;
++
++  const other = await stranger(browser);
++  try {
++    await open(other.page, first);
++    await expect(heading(other.page)).toHaveText('A wishlist');
++
++    // a new name keeps the link
++    await nameBox(page).fill('  Birthday   gifts ');
++    await sheet(page).getByRole('button', { name: 'Save the name' }).click();
++    await expect(sheet(page).getByText('The list is called "Birthday gifts" now.')).toBeVisible();
++    await expect(nameBox(page)).toBeFocused();
++    await expect(nameBox(page)).toHaveValue('Birthday gifts');
++    await expect(sheet(page).getByRole('button', { name: 'Save the name' })).toHaveCount(0);
++    expect(new URL(await linkBox(page).inputValue()).pathname).toBe(first);
++    await other.page.reload({ waitUntil: 'networkidle' });
++    await expect(heading(other.page)).toHaveText('Birthday gifts');
++
++    // where copying does not work, the link is chosen, to be copied by hand
++    await standInClipboard(page, true);
++    await sheet(page).getByRole('button', { name: 'Copy link' }).click();
++    await expect(sheet(page).getByText('Copying did not work here. The link is chosen: please copy it.')).toBeVisible();
++    await expect(linkBox(page)).toBeFocused();
++
++    // an empty list stays shared, and says so
++    await page.keyboard.press('Escape');
++    const done = kept(page);
++    await page.getByRole('button', { name: `Take ${TRAIN} out of the wishlist` }).click();
++    await expect(page.getByText(`${TRAIN} was taken out.`)).toBeVisible();
++    await done;
++    await other.page.reload({ waitUntil: 'networkidle' });
++    await expect(other.page.getByText('There is nothing on this list right now.')).toBeVisible();
++    await fitsTheScreen(other.page);
++
++    // stopped, the link shows nothing any more
++    await shareButton(page).click();
++    await expect(shared(page)).toBeVisible();
++    await sheet(page).getByRole('button', { name: 'Stop sharing' }).click();
++    await expect(sheet(page)).toBeHidden();
++    await expect(page.getByText('Stopped. The link shows nothing any more.')).toBeVisible();
++    // the list is empty and not shared: there is nothing to share, and the focus went from the button to the heading
++    await expect(shareButton(page)).toHaveCount(0);
++    await expect(heading(page)).toBeFocused();
++    const gone = await other.page.reload({ waitUntil: 'networkidle' });
++    expect(gone?.status()).toBe(404);
++    await expect(heading(other.page)).toHaveText('This list is not shared any more');
++    await expect(other.page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
++    await usableByEverybody(other.page);
++
++    // shared again, the list has a new link, and the old one stays dead
++    await save(page, MUG);
++    const second = new URL(await share(page)).pathname;
++    expect(second).not.toBe(first);
++    expect((await other.page.goto(first))?.status()).toBe(404);
++    await open(other.page, second);
++    await expect(heading(other.page)).toHaveText('A wishlist');
++    await expect(other.page.getByRole('listitem').filter({ hasText: MUG })).toBeVisible();
++  } finally {
++    await other.close();
++  }
++});
++
++test('a guest signs in to share, and comes back to the sheet', async ({ page }) => {
++  await save(page, MUG);
++  await open(page, '/wishlist');
++  await shareButton(page).click();
++  await expect(sheet(page).getByText(/A list is shared from an account\./)).toBeVisible();
++  await expect(sheet(page).getByText('To sign in, we text you a code. There is no password.')).toBeVisible();
++  await expect(nameBox(page)).toHaveCount(0);
++  await usableByEverybody(page);
++  await bigEnoughToPress(page);
++
++  await sheet(page).getByRole('button', { name: 'Sign in with your phone' }).click();
++  await expect(heading(page)).toHaveText('Sign in');
++  await askForCode(page, newNumber());
++  await useCode(page).click();
++  await expect(page).toHaveURL(/\/wishlist$/);
++  await expect(notShared(page)).toBeVisible();
++
++  // Enter in the box makes the link
++  await nameBox(page).fill('Wedding');
++  await nameBox(page).press('Enter');
++  await expect(shared(page)).toBeVisible();
++  await expect(linkBox(page)).toHaveValue(A_LINK);
++});
++
++test.describe('a link that shows nothing', () => {
++  test.use({ expected: /404/ });
++
++  test('a link with a mistake in it answers with 404, and a way on', async ({ page }) => {
++    const answer = await page.goto('/list/abcdefghijklmnopqrstuv');
++    expect(answer?.status()).toBe(404);
++    await expect(heading(page)).toHaveText('This list is not shared any more');
++    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
++    await page.getByRole('link', { name: 'Go to the shop' }).click();
++    await expect(page).toHaveURL(/\/$/);
++  });
++});
+diff --git a/frontend/projects/shop/src/app/account/delete.ts b/frontend/projects/shop/src/app/account/delete.ts
+index f746435..35ff8d0 100644
+--- a/frontend/projects/shop/src/app/account/delete.ts
++++ b/frontend/projects/shop/src/app/account/delete.ts
+@@ -86,7 +86,7 @@ type View = 'wait' | 'failed' | 'guest' | 'ready' | 'code' | 'gone';
+               <h2 class="h">What goes</h2>
+               <ul class="stays">
+                 <li>Your account: your mobile number, your email address and what you agreed to.</li>
+-                <li>Your cart, your wishlist and your alerts.</li>
++                <li>Your cart, your wishlist and its link if you shared it, and your alerts.</li>
+                 <li>Your complaints, once they are closed.</li>
+                 <li>The texts and emails we sent you.</li>
+                 <li>You are signed out on all your devices. This cannot be undone.</li>
+diff --git a/frontend/projects/shop/src/app/app.routes.ts b/frontend/projects/shop/src/app/app.routes.ts
+index f2f0297..ccae4f7 100644
+--- a/frontend/projects/shop/src/app/app.routes.ts
++++ b/frontend/projects/shop/src/app/app.routes.ts
+@@ -7,10 +7,11 @@ import {
+   type UrlMatchResult,
+   type UrlSegment,
+ } from '@angular/router';
+-import type { Help, ProductPage, Reel } from 'ui';
++import type { Help, ProductPage, Reel, SharedList } from 'ui';
+ 
+ import { Account } from './core/account';
+-import { Refused } from './core/api';
++import { Api, Refused } from './core/api';
++import { sharedList } from './core/sharing';
+ import { type Feed, type Goods, Shop } from './core/shop';
+ import { Home } from './home/home';
+ import { asked, searching } from './search/asked';
+@@ -72,6 +73,18 @@ const productTitle: ResolveFn<string> = (route) => {
+   return orNothing(shop.product(route.params['slug'])).then((p) => (p ? `${p.name} - ${name}` : name));
+ };
+ 
++/** The wishlist a link shows. Null for a link that shows nothing any more. */
++const list: ResolveFn<SharedList | null> = (route) =>
++  orNothing(inject(Api).get<SharedList>(sharedList(route.params['token'])));
++
++/** "Diwali gifts - Amazoo": the name its owner gave the list. */
++const listTitle: ResolveFn<string> = (route) => {
++  const name = inject(Shop).info()?.name ?? 'Shop';
++  return orNothing(inject(Api).get<SharedList>(sharedList(route.params['token']))).then(
++    (l) => `${l ? l.title || 'A wishlist' : 'Not shared any more'} - ${name}`,
++  );
++};
++
+ /** What is not there any more is shown as a page of its own. Everything else is trouble and stops here. */
+ function orNothing<T>(answer: Promise<T>): Promise<T | null> {
+   return answer.catch((e) => {
+@@ -122,6 +135,12 @@ export const routes: Routes = [
+     loadComponent: () => import('./wishlist/page').then((m) => m.WishlistScreen),
+     title: titled('Wishlist'),
+   },
++  {
++    path: 'list/:token',
++    loadComponent: () => import('./wishlist/shared').then((m) => m.SharedListScreen),
++    resolve: { list },
++    title: listTitle,
++  },
+   {
+     path: 'orders',
+     loadComponent: () => import('./orders/list-page').then((m) => m.OrdersScreen),
+diff --git a/frontend/projects/shop/src/app/core/sharing.ts b/frontend/projects/shop/src/app/core/sharing.ts
+new file mode 100644
+index 0000000..1d75634
+--- /dev/null
++++ b/frontend/projects/shop/src/app/core/sharing.ts
+@@ -0,0 +1,117 @@
++import { isPlatformBrowser } from '@angular/common';
++import { computed, DOCUMENT, effect, inject, PLATFORM_ID, Service, signal, untracked } from '@angular/core';
++import type { ListSharing, ListSharingChange } from 'ui';
++
++import { Account } from './account';
++import { API_BASE, Refused } from './api';
++import { Wrong } from './orders';
++
++const PATIENCE = 10_000;
++
++/** Where the server has the list that a link shows, to anybody. */
++export const sharedList = (token: string) => `/api/shop/lists/${encodeURIComponent(token)}`;
++
++/**
++ * Sharing the wishlist. Its owner, signed in, makes a link and may give the list a name; whoever has the link sees the
++ * things on the list at today's prices, never who made it. Stopping ends the link for good, and sharing again makes a
++ * new one. Only the browser asks whether the list is shared.
++ */
++@Service()
++export class Sharing {
++  private readonly base = inject(API_BASE);
++  private readonly account = inject(Account);
++  private readonly document = inject(DOCUMENT);
++  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
++  private readonly tabs =
++    this.browser && 'BroadcastChannel' in globalThis ? new BroadcastChannel('wishlist-share') : null;
++
++  /** Whether the wishlist of the account is shared, as the server said last. Null until asked, and for a guest. */
++  readonly sharing = signal<ListSharing | null>(null);
++
++  /** The link that shows the list, such as "https://shop.example/list/…". Empty while it is not shared. */
++  readonly link = computed(() => {
++    const token = this.sharing()?.token;
++    return token ? `${this.document.location.origin}/list/${token}` : '';
++  });
++
++  /** When a guest went to sign in to share their list: the sheet opens again when they come back soon. */
++  signingIn = 0;
++
++  /** The number of the account, '' for a guest, null until the server has said. */
++  private readonly phone = computed(() => {
++    const me = this.account.me();
++    return me ? (me.phone ?? '') : null;
++  });
++
++  /** Counts the questions to the server, so that an answer that was overtaken changes nothing. */
++  private turn = 0;
++
++  constructor() {
++    if (!this.browser) return;
++    // signed in or out, here or in another tab
++    effect(() => {
++      const phone = this.phone();
++      untracked(() => {
++        if (phone === null) return;
++        this.turn++;
++        this.sharing.set(null);
++        if (phone) void this.load();
++      });
++    });
++    // shared, named or stopped in another tab
++    this.tabs?.addEventListener('message', () => void this.load());
++  }
++
++  /** Shares the list under a name, which may be empty, or gives the shared list a new name: its link stays the same. */
++  share(title: string): Promise<void> {
++    return this.change({ shared: true, title });
++  }
++
++  /** Stops sharing: the link shows nothing any more, also once the list is shared again. */
++  stop(): Promise<void> {
++    return this.change({ shared: false });
++  }
++
++  /** Asks the server whether the list is shared. False when it could not say. */
++  async load(): Promise<boolean> {
++    const phone = this.phone();
++    if (!this.browser || !phone) return true;
++    const turn = ++this.turn;
++    try {
++      const sharing = await this.ask<ListSharing>('GET');
++      if (turn === this.turn && phone === this.phone()) this.sharing.set(sharing);
++      return true;
++    } catch {
++      // it stays as it was; the sheet asks again when it opens
++      return false;
++    }
++  }
++
++  private async change(change: ListSharingChange): Promise<void> {
++    const phone = this.phone();
++    const sharing = await this.ask<ListSharing>('PUT', change);
++    if (phone !== this.phone()) return;
++    // an answer asked for before this one came is older than it
++    this.turn++;
++    this.sharing.set(sharing);
++    this.tabs?.postMessage('changed');
++  }
++
++  private async ask<T>(method: 'GET' | 'PUT', body?: unknown): Promise<T> {
++    let response: Response;
++    try {
++      response = await fetch(this.base + '/api/shop/wishlist-share', {
++        method,
++        headers: { accept: 'application/json', ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
++        body: body === undefined ? undefined : JSON.stringify(body),
++        cache: 'no-store',
++        signal: AbortSignal.timeout(PATIENCE),
++      });
++    } catch {
++      throw new Refused(0, 'We cannot reach the shop. Check your connection and try again.');
++    }
++    if (response.ok) return response.json();
++    const problem: { detail?: string; fields?: Record<string, string> } = await response.json().catch(() => ({}));
++    throw new Wrong(response.status, problem.detail ?? 'That did not work. Please try again.', problem.fields ?? {});
++  }
++}
+diff --git a/frontend/projects/shop/src/app/pages/privacy.ts b/frontend/projects/shop/src/app/pages/privacy.ts
+index 3c993a0..3558e74 100644
+--- a/frontend/projects/shop/src/app/pages/privacy.ts
++++ b/frontend/projects/shop/src/app/pages/privacy.ts
+@@ -70,6 +70,11 @@ import { call } from './words';
+             <strong>"Tell me when the price comes down"</strong>, only if you ask: the price you said, what it cost
+             then, and the words you agreed to, to send you one text once it costs that or less.
+           </li>
++          <li>
++            <strong>A wishlist you share</strong>, only if you do: a link, and the name you gave the list. Whoever has
++            the link sees the things on your list and their prices, never your name or your number. The link stops
++            working when you stop sharing, or delete your account.
++          </li>
+           <li>
+             <strong>Your yes</strong>: when you agree to something, we keep what you agreed to, and the day.
+           </li>
+diff --git a/frontend/projects/shop/src/app/wishlist/page.ts b/frontend/projects/shop/src/app/wishlist/page.ts
+index b566ac2..bd990a4 100644
+--- a/frontend/projects/shop/src/app/wishlist/page.ts
++++ b/frontend/projects/shop/src/app/wishlist/page.ts
+@@ -17,6 +17,7 @@ import { TellMe } from '../alerts/tell-me';
+ import { named } from '../core/alerts';
+ import { Cart } from '../core/cart';
+ import { rowId, Wishlist } from '../core/wishlist';
++import { ShareList } from './share';
+ 
+ /** How long a thing that was taken out offers to come back. */
+ const UNDO = 6000;
+@@ -46,11 +47,12 @@ interface Shown {
+  */
+ @Component({
+   selector: 'shop-wishlist',
+-  imports: [RouterLink, Icon, Photo, Rupees, TellMe],
++  imports: [RouterLink, Icon, Photo, Rupees, TellMe, ShareList],
+   template: `
+     <div class="in">
+       <div class="top">
+         <h1 class="d" tabindex="-1">Wishlist</h1>
++        <shop-share [things]="wishlist.rows().length" />
+         @if (movable().length > 1) {
+           <button class="btn s" type="button" animate.enter="appear" (click)="moveAll()">Move all to cart</button>
+         }
+diff --git a/frontend/projects/shop/src/app/wishlist/share.ts b/frontend/projects/shop/src/app/wishlist/share.ts
+new file mode 100644
+index 0000000..0048f8b
+--- /dev/null
++++ b/frontend/projects/shop/src/app/wishlist/share.ts
+@@ -0,0 +1,340 @@
++import {
++  afterNextRender,
++  afterRenderEffect,
++  Component,
++  computed,
++  DOCUMENT,
++  effect,
++  type ElementRef,
++  inject,
++  Injector,
++  input,
++  linkedSignal,
++  signal,
++  untracked,
++  viewChild,
++} from '@angular/core';
++import { Router } from '@angular/router';
++import { Icon, Messages, Sheet } from 'ui';
++
++import { Account } from '../core/account';
++import { why } from '../core/alerts';
++import { Wrong } from '../core/orders';
++import { Sharing } from '../core/sharing';
++import { pick } from '../core/typed';
++
++/** A guest who went to sign in comes back to the sheet when that was soon: a code works 10 minutes. */
++const SOON = 15 * 60_000;
++
++/** The server could not say whether the list is shared. */
++const UNSURE = 'We cannot say now whether your list is shared. Please try again.';
++
++/** The name of a list on one line, as the server keeps it. */
++const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
++
++/**
++ * "Share this list": the owner of the wishlist makes a link, and may give the list a name. Whoever has the link sees
++ * the things on the list at today's prices, never who made it. A list is shared from an account, so a guest signs in
++ * first and then comes back here.
++ */
++@Component({
++  selector: 'shop-share',
++  imports: [Sheet, Icon],
++  template: `
++    @let me = account.me();
++    @let state = sharing.sharing();
++    @if (things() || state?.shared) {
++      <button #opener class="btn s" type="button" aria-haspopup="dialog" (click)="open()">Share this list</button>
++    }
++    <ui-sheet name="Share your wishlist" (closed)="opened.set(false)">
++      @if (!me || (me.phone && !state)) {
++        @if (!error()) {
++          <p class="m wait">One moment…</p>
++        }
++      } @else if (!me.phone) {
++        <p>
++          A list is shared from an account. Sign in, and we make a link to your wishlist: whoever has it sees the things
++          on your list and their prices today, never your name or your number.
++        </p>
++        <p class="m">To sign in, we text you a code. There is no password.</p>
++      } @else {
++        @if (state?.shared) {
++          <p class="said"><ui-icon name="tick" />Your wishlist is shared.</p>
++          <div class="field">
++            <label class="l" for="share-link">The link</label>
++            <input
++              #link
++              id="share-link"
++              class="field-in link"
++              readonly
++              [value]="sharing.link()"
++              (focus)="link.select()"
++              (click)="link.select()"
++            />
++          </div>
++          <p class="m">
++            Whoever has the link sees the things on your list and their prices today, never your name or your number.
++          </p>
++        } @else {
++          <p>
++            We make a link to your wishlist. Whoever has it sees the things on your list and their prices today, never
++            your name or your number.
++          </p>
++          <p class="m">You can stop sharing at any time, and then the link shows nothing any more.</p>
++        }
++        <div class="field">
++          <label class="l" for="share-title">A name for the list (if you like)</label>
++          <input
++            #box
++            id="share-title"
++            class="field-in"
++            autocomplete="off"
++            maxlength="40"
++            [value]="title()"
++            (input)="typed(box.value)"
++            (keydown.enter)="enter()"
++            [attr.aria-invalid]="wrong() ? true : null"
++            aria-describedby="share-title-hint share-title-error"
++          />
++          <p class="m hint" id="share-title-hint">Such as "Diwali gifts". Everybody with the link sees it.</p>
++          <p class="err" id="share-title-error" role="status">{{ wrong() }}</p>
++        </div>
++      }
++      <div class="acts" foot>
++        @if (me && !me.phone) {
++          <button class="btn p" type="button" (click)="signIn()">Sign in with your phone</button>
++          <button class="lk" type="button" (click)="close()">No, thank you</button>
++        } @else if (state?.shared) {
++          <button class="btn p" type="button" (click)="copy()">Copy link</button>
++          @if (canSend) {
++            <button class="btn" type="button" (click)="send()">Send in an app</button>
++          }
++          @if (renamed()) {
++            <button class="btn" type="button" [disabled]="busy()" (click)="rename()">Save the name</button>
++          }
++          <button class="lk" type="button" [disabled]="busy()" (click)="stop()">Stop sharing</button>
++        } @else if (me && state) {
++          <button class="btn p" type="button" [disabled]="busy()" (click)="make()">Make a link</button>
++          <button class="lk" type="button" (click)="close()">No, thank you</button>
++        }
++        <p class="err" role="status">{{ error() }}</p>
++      </div>
++    </ui-sheet>
++  `,
++  styles: `
++    :host {
++      margin-left: auto;
++    }
++    .said {
++      display: flex;
++      align-items: center;
++      gap: 8px;
++      margin: 16px 0 12px;
++      font-weight: 600;
++    }
++    .field {
++      display: grid;
++      gap: 6px;
++      margin-bottom: 16px;
++    }
++    .link {
++      font-size: 14px;
++      text-overflow: ellipsis;
++    }
++    .hint,
++    .field .err {
++      margin: 0;
++      font-size: 14px;
++      line-height: 20px;
++    }
++    .wait {
++      padding: 8px 0 24px;
++      animation: wait 0.6s 0.3s ease-in-out infinite alternate both;
++    }
++    .acts {
++      display: flex;
++      flex-wrap: wrap;
++      align-items: center;
++      gap: 8px 20px;
++    }
++    .acts > .err {
++      flex-basis: 100%;
++      margin: 0;
++    }
++  `,
++})
++export class ShareList {
++  /** How many things are on the list. An empty list that is not shared has nothing to share. */
++  readonly things = input(0);
++
++  protected readonly sharing = inject(Sharing);
++  protected readonly account = inject(Account);
++  private readonly messages = inject(Messages);
++  private readonly router = inject(Router);
++  private readonly injector = inject(Injector);
++  private readonly document = inject(DOCUMENT);
++  private readonly sheet = viewChild.required(Sheet);
++  private readonly box = viewChild<ElementRef<HTMLInputElement>>('box');
++  private readonly linkBox = viewChild<ElementRef<HTMLInputElement>>('link');
++  private readonly opener = viewChild<ElementRef<HTMLButtonElement>>('opener');
++
++  protected readonly opened = signal(false);
++
++  /** The name as typed, starting from the one the list has. */
++  protected readonly title = linkedSignal(() => this.sharing.sharing()?.title ?? '');
++
++  /** The list is shared, and the name typed is not the one it has. */
++  protected readonly renamed = computed(() => {
++    const shared = this.sharing.sharing();
++    return !!shared?.shared && oneLine(this.title()) !== shared.title;
++  });
++
++  /** What is wrong with the name typed, such as "A name has at most 40 letters." */
++  protected readonly wrong = signal('');
++
++  /** Why a press did not work. */
++  protected readonly error = signal('');
++
++  protected readonly busy = signal(false);
++
++  /** The phone can hand the link to an app, such as one for messages. */
++  protected readonly canSend = typeof navigator !== 'undefined' && 'share' in navigator;
++
++  /** The number of the account, '' for a guest, null until the server has said. */
++  private readonly phone = computed(() => {
++    const me = this.account.me();
++    return me ? (me.phone ?? '') : null;
++  });
++
++  constructor() {
++    afterRenderEffect(() => {
++      if (this.opened()) {
++        this.sheet().open();
++        // a link that is there is what there is to take: it is chosen, ready to be copied
++        pick(untracked(this.linkBox));
++      } else {
++        this.sheet().close();
++      }
++    });
++    // a guest who went to sign in is back, signed in: the sheet opens again
++    effect(() => {
++      const phone = this.phone();
++      untracked(() => {
++        if (!phone || !this.sharing.signingIn) return;
++        const soon = Date.now() - this.sharing.signingIn < SOON;
++        this.sharing.signingIn = 0;
++        if (soon) this.open();
++      });
++    });
++  }
++
++  protected open(): void {
++    this.title.set(this.sharing.sharing()?.title ?? '');
++    this.wrong.set('');
++    this.error.set('');
++    this.opened.set(true);
++    // it may have been shared or stopped somewhere else meanwhile
++    void this.sharing.load().then((answered) => {
++      if (!answered && !this.sharing.sharing()) this.error.set(UNSURE);
++    });
++  }
++
++  protected close(): void {
++    // the sheet goes first, so that a message that follows shows on the page, once
++    this.sheet().close();
++    this.opened.set(false);
++  }
++
++  protected typed(text: string): void {
++    this.title.set(text);
++    this.wrong.set('');
++  }
++
++  /** The sign-in page goes back where it came from, and the sheet opens there again. */
++  protected signIn(): void {
++    this.sharing.signingIn = Date.now();
++    this.close();
++    void this.router.navigateByUrl('/account');
++  }
++
++  protected enter(): void {
++    if (!this.sharing.sharing()?.shared) void this.make();
++    else if (this.renamed()) void this.rename();
++  }
++
++  protected async make(): Promise<void> {
++    if (await this.save()) afterNextRender(() => pick(this.linkBox()), { injector: this.injector });
++  }
++
++  protected async rename(): Promise<void> {
++    if (!(await this.save())) return;
++    // the button went away with the change: the focus stays with the name
++    this.box()?.nativeElement.focus();
++    const title = this.sharing.sharing()?.title;
++    this.messages.say(title ? `The list is called "${title}" now.` : 'The list has no name now.');
++  }
++
++  protected async copy(): Promise<void> {
++    try {
++      await navigator.clipboard.writeText(this.sharing.link());
++      this.messages.say('The link is copied. Paste it in a message to whoever you like.');
++    } catch {
++      pick(this.linkBox());
++      this.messages.say('Copying did not work here. The link is chosen: please copy it.');
++    }
++  }
++
++  protected async send(): Promise<void> {
++    const title = this.sharing.sharing()?.title || 'My wishlist';
++    try {
++      await navigator.share({ title, url: this.sharing.link() });
++    } catch {
++      // the shopper changed their mind, or the phone could not: the link is still here to copy
++    }
++  }
++
++  protected async stop(): Promise<void> {
++    if (this.busy()) return;
++    this.busy.set(true);
++    this.error.set('');
++    try {
++      await this.sharing.stop();
++      this.close();
++      // an empty list that is not shared any more has no button to come back to: the focus goes to the heading
++      afterNextRender(
++        () => {
++          if (!this.opener()) this.document.querySelector<HTMLElement>('h1')?.focus();
++        },
++        { injector: this.injector },
++      );
++      this.messages.say('Stopped. The link shows nothing any more.');
++    } catch (e) {
++      this.error.set(why(e));
++    } finally {
++      this.busy.set(false);
++    }
++  }
++
++  /** Shares the list under the name typed, or gives it that name. True when it worked. */
++  private async save(): Promise<boolean> {
++    if (this.busy()) return false;
++    this.busy.set(true);
++    this.wrong.set('');
++    this.error.set('');
++    try {
++      await this.sharing.share(this.title());
++      return true;
++    } catch (e) {
++      const about = e instanceof Wrong && e.status === 422 ? e.fields : {};
++      if (about['title']) {
++        this.wrong.set(about['title']);
++        pick(this.box());
++      } else {
++        this.error.set(why(e));
++      }
++      return false;
++    } finally {
++      this.busy.set(false);
++    }
++  }
++}
+diff --git a/frontend/projects/shop/src/app/wishlist/shared.ts b/frontend/projects/shop/src/app/wishlist/shared.ts
+new file mode 100644
+index 0000000..b95cfd7
+--- /dev/null
++++ b/frontend/projects/shop/src/app/wishlist/shared.ts
+@@ -0,0 +1,249 @@
++import { Component, computed, DestroyRef, inject, input, RESPONSE_INIT } from '@angular/core';
++import { Meta } from '@angular/platform-browser';
++import { RouterLink } from '@angular/router';
++import { Photo, Rupees, type SharedList, type SharedThing } from 'ui';
++
++import { Cart } from '../core/cart';
++import { Sharing } from '../core/sharing';
++import { rowId } from '../core/wishlist';
++
++/** What a row offers: into the cart as it is, a size to choose first, the cart it is in already, or nothing. */
++type Action = 'add' | 'size' | 'cart' | null;
++
++/** A link that shows nothing: it was stopped, or it has a mistake in it. */
++@Component({
++  selector: 'shop-list-gone',
++  imports: [RouterLink],
++  template: `
++    <div class="in plain">
++      <h1 class="d" tabindex="-1">This list is not shared any more</h1>
++      <p class="m">Whoever shared it may have stopped sharing it, or the link may have a mistake in it.</p>
++      <a class="btn p" routerLink="/">Go to the shop</a>
++    </div>
++  `,
++  styleUrl: '../pages/plain.css',
++})
++export class ListGone {
++  constructor() {
++    const answer = inject(RESPONSE_INIT, { optional: true });
++    if (answer) answer.status = 404;
++  }
++}
++
++/**
++ * A wishlist that somebody shared, as its link shows it to anybody: the things on it that are still sold, at today's
++ * prices, and never who made it. Whoever looks puts them into a cart of their own. Search engines are asked to leave
++ * the page out: a list is for the people its owner sent the link to.
++ */
++@Component({
++  selector: 'shop-shared-list',
++  imports: [RouterLink, Photo, Rupees, ListGone],
++  template: `
++    @if (list(); as l) {
++      <div class="in">
++        <h1 class="d" tabindex="-1">{{ l.title || 'A wishlist' }}</h1>
++        @if (mine()) {
++          <p class="m about">
++            This is your list as others see it, without your name or your number.
++            <a class="lk" routerLink="/wishlist">Go to your wishlist</a>
++          </p>
++        } @else {
++          <p class="m about">Somebody shared this list with you. The prices are today's.</p>
++        }
++        @if (!l.rows.length) {
++          <div class="none">
++            <p class="h">There is nothing on this list right now.</p>
++            <a class="btn p" routerLink="/">Go to the shop</a>
++          </div>
++        } @else {
++          <ul>
++            @for (row of l.rows; track rowId(row)) {
++              @let action = act(row);
++              <li>
++                <a
++                  class="pic"
++                  tabindex="-1"
++                  aria-hidden="true"
++                  [routerLink]="['/p', row.slug]"
++                  [queryParams]="kind(row)"
++                >
++                  @if (row.picture; as p) {
++                    <ui-photo [picture]="p" sizes="72px" [quiet]="true" />
++                  }
++                </a>
++                <div class="what">
++                  <a class="nm" [routerLink]="['/p', row.slug]" [queryParams]="kind(row)">
++                    <span class="t">{{ row.name }}<span class="unseen">,</span></span>
++                    <span class="m">{{ row.colour }}@if (row.size) {<!---->, size {{ row.size }}}</span>
++                  </a>
++                  <b class="pr">{{ row.variant ? '' : 'from ' }}{{ row.price | rupees }}</b>
++                  @if (note(row); as n) {
++                    <span class="note">{{ n }}</span>
++                  }
++                  @if (action === 'cart') {
++                    <span class="note">In your cart.</span>
++                  }
++                </div>
++                <div class="end">
++                  @switch (action) {
++                    @case ('add') {
++                      <button class="btn s" type="button" (click)="add(row)">Add to cart</button>
++                    }
++                    @case ('size') {
++                      <button class="btn s" type="button" aria-haspopup="dialog" (click)="chooseSize(row)">
++                        {{ row.size ? 'Choose another size' : 'Choose size' }}
++                      </button>
++                    }
++                    @case ('cart') {
++                      <button class="btn s" type="button" aria-haspopup="dialog" (click)="cart.open.set(true)">
++                        View cart
++                      </button>
++                    }
++                  }
++                </div>
++              </li>
++            }
++          </ul>
++        }
++      </div>
++    } @else {
++      <shop-list-gone />
++    }
++  `,
++  styles: `
++    :host {
++      display: block;
++    }
++    .in {
++      padding-block: clamp(20px, 4vw, 40px) 48px;
++    }
++    h1 {
++      overflow-wrap: anywhere;
++    }
++    .about {
++      max-width: 820px;
++      margin: 4px 0 8px;
++    }
++    ul {
++      list-style: none;
++      margin: 0;
++      padding: 0;
++      max-width: 820px;
++    }
++    li {
++      display: grid;
++      grid-template-columns: 72px 1fr auto;
++      gap: 12px;
++      padding: 16px 0;
++      border-bottom: 1px solid var(--line);
++    }
++    li:last-child {
++      border-bottom: 0;
++    }
++    .pic {
++      display: block;
++      width: 72px;
++    }
++    .what {
++      display: flex;
++      flex-direction: column;
++      gap: 2px;
++      min-width: 0;
++      font-size: 14px;
++      line-height: 20px;
++    }
++    .nm {
++      display: flex;
++      flex-direction: column;
++      gap: 2px;
++      min-height: var(--tap);
++      text-decoration: none;
++    }
++    .t {
++      font-size: 16px;
++      font-weight: 500;
++      line-height: 22px;
++      overflow-wrap: anywhere;
++    }
++    .pr {
++      font-size: 16px;
++      line-height: 24px;
++      font-variant-numeric: tabular-nums;
++    }
++    .note {
++      font-weight: 600;
++    }
++    .end {
++      display: flex;
++      align-items: center;
++      gap: 8px;
++      align-self: start;
++    }
++    .none {
++      display: grid;
++      justify-items: start;
++      gap: 8px;
++      padding: 24px 0;
++    }
++    .none .btn {
++      margin-top: 8px;
++    }
++    @media (max-width: 560px) {
++      li {
++        grid-template-columns: 56px 1fr;
++      }
++      .pic {
++        width: 56px;
++      }
++      .end {
++        grid-column: 2;
++      }
++    }
++  `,
++})
++export class SharedListScreen {
++  /** The list, from the server: null for a link that shows nothing. */
++  readonly list = input.required<SharedList | null>();
++
++  /** The end of the link, from the address. */
++  readonly token = input.required<string>();
++
++  protected readonly cart = inject(Cart);
++  private readonly sharing = inject(Sharing);
++
++  /** The shopper looks at their own list, as the people they sent the link to see it. */
++  protected readonly mine = computed(() => this.sharing.sharing()?.token === this.token());
++
++  protected readonly rowId = rowId;
++
++  constructor() {
++    const meta = inject(Meta);
++    meta.updateTag({ name: 'robots', content: 'noindex' });
++    inject(DestroyRef).onDestroy(() => meta.removeTag("name='robots'"));
++  }
++
++  protected kind(row: SharedThing): Record<string, string> {
++    return row.size ? { colour: row.colour, size: row.size } : { colour: row.colour };
++  }
++
++  /** How it can be had today. */
++  protected note(row: SharedThing): string | null {
++    if (row.stand === 'SOLD_OUT') return row.size ? `Size ${row.size} is sold out.` : 'Sold out.';
++    return row.left ? `Only ${row.left} left.` : null;
++  }
++
++  protected act(row: SharedThing): Action {
++    if (row.variant && this.cart.quantity(row.variant)) return 'cart';
++    if (row.stand === 'SOLD_OUT') return row.size ? 'size' : null;
++    return row.variant ? 'add' : 'size';
++  }
++
++  protected add(row: SharedThing): void {
++    if (row.variant) this.cart.add(row.variant);
++  }
++
++  /** The sizes open over the page; one press on a size puts the thing in the cart in that size. */
++  protected chooseSize(row: SharedThing): void {
++    this.cart.choosing.set({ slug: row.slug, name: row.name, colour: row.colour });
++  }
++}
+diff --git a/frontend/projects/ui/src/lib/api.types.ts b/frontend/projects/ui/src/lib/api.types.ts
+index 6ba7de2..ef06b3f 100644
+--- a/frontend/projects/ui/src/lib/api.types.ts
++++ b/frontend/projects/ui/src/lib/api.types.ts
+@@ -1428,6 +1428,22 @@ export interface paths {
+         patch?: never;
+         trace?: never;
+     };
++    "/api/shop/lists/{token}": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get: operations["shared"];
++        put?: never;
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
+     "/api/shop/me": {
+         parameters: {
+             query?: never;
+@@ -1924,6 +1940,22 @@ export interface paths {
+         patch?: never;
+         trace?: never;
+     };
++    "/api/shop/wishlist-share": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get: operations["sharing"];
++        put: operations["changeSharing"];
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
+     "/api/shop/wishlist/{slug}": {
+         parameters: {
+             query?: never;
+@@ -2753,6 +2785,17 @@ export interface components {
+             cart: components["schemas"]["CartPage"];
+             wishlist: components["schemas"]["WishlistPage"];
+         };
++        ListSharing: {
++            shared: boolean;
++            /** Format: date-time */
++            since?: string;
++            title: string;
++            token?: string;
++        };
++        ListSharingChange: {
++            shared?: boolean;
++            title?: string;
++        };
+         LogEntry: {
+             /** Format: date-time */
+             at: string;
+@@ -3541,6 +3584,26 @@ export interface components {
+             parcel: components["schemas"]["CashRow"];
+             said: string;
+         };
++        SharedList: {
++            /** Format: int32 */
++            count: number;
++            rows: components["schemas"]["SharedThing"][];
++            title: string;
++        };
++        SharedThing: {
++            colour: string;
++            /** Format: int32 */
++            left?: number;
++            name: string;
++            picture?: components["schemas"]["Picture"];
++            price: string;
++            size: string;
++            slug: string;
++            /** @enum {string} */
++            stand: "OK" | "FEW" | "SOLD_OUT" | "STOPPED";
++            /** Format: int64 */
++            variant?: number;
++        };
+         ShipTo: {
+             area: string;
+             city: string;
+@@ -3936,6 +3999,8 @@ export type LabelLine = components['schemas']['LabelLine'];
+ export type LabelText = components['schemas']['LabelText'];
+ export type Link = components['schemas']['Link'];
+ export type Lists = components['schemas']['Lists'];
++export type ListSharing = components['schemas']['ListSharing'];
++export type ListSharingChange = components['schemas']['ListSharingChange'];
+ export type LogEntry = components['schemas']['LogEntry'];
+ export type MatchDifference = components['schemas']['MatchDifference'];
+ export type MatchedDay = components['schemas']['MatchedDay'];
+@@ -4025,6 +4090,8 @@ export type SentText = components['schemas']['SentText'];
+ export type SentTexts = components['schemas']['SentTexts'];
+ export type Sequence = components['schemas']['Sequence'];
+ export type Settled = components['schemas']['Settled'];
++export type SharedList = components['schemas']['SharedList'];
++export type SharedThing = components['schemas']['SharedThing'];
+ export type ShipTo = components['schemas']['ShipTo'];
+ export type ShopDetails = components['schemas']['ShopDetails'];
+ export type ShopDetailsText = components['schemas']['ShopDetailsText'];
+@@ -6657,6 +6724,28 @@ export interface operations {
+             };
+         };
+     };
++    shared: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                token: string;
++            };
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["SharedList"];
++                };
++            };
++        };
++    };
+     me_1: {
+         parameters: {
+             query?: never;
+@@ -7464,6 +7553,50 @@ export interface operations {
+             };
+         };
+     };
++    sharing: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["ListSharing"];
++                };
++            };
++        };
++    };
++    changeSharing: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["ListSharingChange"];
++            };
++        };
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["ListSharing"];
++                };
++            };
++        };
++    };
+     save: {
+         parameters: {
+             query?: never;
+-- 
+2.51.0.windows.1
+

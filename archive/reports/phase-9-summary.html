@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Phase 9 Summary</title>
+<style>
+@page { size: A4; margin: 14mm 15mm 15mm;
+  @bottom-center { content: "Phase 9 Summary · page " counter(page) " of " counter(pages); font: 9pt "Segoe UI", Arial, sans-serif; color: #8a94a6; } }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 12pt; line-height: 1.45; color: #1d2430; margin: 0; }
+.cover { background: #123c69; color: #fff; border-radius: 14px; padding: 22px 26px 20px; margin: 0 0 16px; }
+.cover h1 { margin: 0 0 2px; font-size: 27pt; line-height: 1.15; }
+.cover p { margin: 0; font-size: 14pt; color: #dbe6f3; }
+.cover .tag { display: inline-block; margin-top: 12px; background: #f2c14e; color: #1d2430; border-radius: 20px; padding: 3px 12px; font-size: 10.5pt; font-weight: 600; }
+.short { background: #fff6e0; border: 2px solid #f2c14e; border-radius: 12px; padding: 12px 18px; font-size: 13.5pt; margin: 0 0 6px; page-break-inside: avoid; }
+.short p { margin: 0 0 6px; } .short p:last-child { margin: 0; }
+h2 { font-size: 17pt; color: #123c69; margin: 16px 0 6px; page-break-after: avoid; }
+.flow { display: grid; grid-template-columns: 1fr 22px 1fr 22px 1fr 22px 1fr; margin: 6px 0 8px; page-break-inside: avoid; }
+.b { border: 2px solid #123c69; background: #f4f7fb; border-radius: 12px; padding: 8px 6px; text-align: center; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; line-height: 1.3; }
+.b .e { font-size: 22pt; line-height: 1.25; }
+.b b { display: block; font-size: 11.5pt; color: #123c69; }
+.b small { display: block; font-size: 10pt; color: #5a6577; }
+.b.warm { border-color: #e0a400; background: #fff6e0; }
+.arr { display: flex; align-items: center; justify-content: center; font-size: 17pt; color: #123c69; font-weight: 700; }
+.note { font-size: 11.5pt; color: #3c4656; margin: 4px 0 0; }
+/* nine pictures in three rows: two rows fit on one page */
+.phones { display: grid; grid-template-columns: repeat(3, 48mm); column-gap: 11mm; justify-content: center; margin: 6px 0 0; page-break-inside: avoid; }
+figure { margin: 0; }
+.phones img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 12px; }
+figcaption { font-size: 10.5pt; line-height: 1.4; color: #3c4656; margin-top: 6px; }
+figcaption b { color: #123c69; }
+.item { display: flex; gap: 14px; border: 1px solid #d5dbe5; border-radius: 12px; padding: 9px 14px; margin: 7px 0; page-break-inside: avoid; }
+.icon { flex: 0 0 48px; height: 48px; border-radius: 50%; background: #eef3f9; display: flex; align-items: center; justify-content: center; font-size: 21pt; }
+.item h3 { margin: 0 0 3px; font-size: 13.5pt; color: #123c69; }
+.item h3 .n { color: #8a94a6; margin-right: 6px; }
+.flag { display: inline-block; vertical-align: 2px; margin-left: 8px; background: #fff6e0; border: 1px solid #e0a400; color: #6b4c00; border-radius: 20px; padding: 0 9px; font-size: 9.5pt; font-weight: 600; }
+.item p { margin: 0 0 3px; }
+.item p.why { margin: 0; color: #3c4656; }
+.item p.why b { color: #0f7a3d; }
+.box { border-radius: 12px; padding: 12px 18px; margin: 10px 0; page-break-inside: avoid; background: #f4f7fb; border-left: 5px solid #123c69; }
+.box.you { background: #fff6e0; border-left-color: #e0a400; }
+.box ul, .box ol { margin: 6px 0 0; padding-left: 22px; } .box li { margin: 4px 0; }
+.small { font-size: 10.5pt; color: #5a6577; }
+table { width: 100%; border-collapse: collapse; font-size: 11.5pt; }
+td { border-bottom: 1px solid #e3e7ee; padding: 5px 8px; vertical-align: top; }
+td:first-child { font-weight: 700; color: #123c69; width: 24%; }
+tr { page-break-inside: avoid; }
+.phones + .phones { margin-top: 12px; }
+/* twelve pictures in rows of four */
+.phones.four { grid-template-columns: repeat(4, 40mm); column-gap: 6.6mm; }
+.phones.four figcaption { font-size: 10pt; }
+/* the team's pages on a laptop, and the papers of a parcel */
+.laptop { margin: 10px 0 0; page-break-inside: avoid; }
+.laptop img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 10px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8mm; align-items: start; margin: 10px 0 0; page-break-inside: avoid; }
+.pair img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 8px; }
+.papers { display: grid; grid-template-columns: 102mm 1fr; column-gap: 9mm; align-items: start; margin: 10px 0 0; page-break-inside: avoid; }
+.papers img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 6px; }
+/* real texts of a test order, as a phone shows them */
+.sms { background: #eef1f5; border-radius: 14px; padding: 8px 14px 10px; margin: 8px 0 4px; page-break-inside: avoid; }
+.sms p { background: #fff; border: 1px solid #d5dbe5; border-radius: 12px 12px 12px 4px; padding: 6px 11px; margin: 6px 0 0; font-size: 10.5pt; line-height: 1.4; max-width: 92%; }
+.sms p.l { background: none; border: 0; padding: 0; margin: 0; font-size: 9.5pt; color: #5a6577; max-width: none; }
+/* a long box may go on over a page, but not in the middle of a point */
+.box.flows { page-break-inside: auto; } .box.flows li { page-break-inside: avoid; }
+.box.new { background: #eefaf2; border-left-color: #0f7a3d; }
+.later { border: 2px dashed #c3ccd8; border-radius: 12px; padding: 10px 14px; margin: 7px 0; color: #5a6577; }
+.emo { width: 1.28em; height: 1.28em; vertical-align: -0.3em; }
+.emo { width: 1.28em; height: 1.28em; vertical-align: -0.3em; }
+</style></head><body>
+<div class="cover">
+  <h1>Phase 9 Summary</h1>
+  <p>Other sellers on Amazoo: their sign-up, their own pages, ratings, payouts, and the duties of a marketplace</p>
+  <span class="tag">Built and checked · 10 December 2026</span>
+</div>
+
+<div class="short">
+<p>Phase 9 lets <b>other businesses sell on Amazoo</b>, next to the shop's own products, the way a big market hall
+rents stalls to other shopkeepers.</p>
+<p>A business <b>applies</b> on the shop, and <b>you approve</b> it. The seller then adds <b>their own products</b>,
+sees <b>their own orders</b> and is <b>paid</b> what is theirs. Customers see <b>who sells</b> each thing, how to reach
+them, and their <b>stars</b>, and they can read <b>how the search puts things in order</b>.</p>
+<p>All of it is built and checked. <b>No other seller sells yet</b>: that starts only when you set the shop's
+commission, after your lawyer writes the seller agreement. Phase 9 is finished.</p>
+</div>
+
+<h2>Pictures from your shop</h2>
+<div class="phones four">
+<figure><img src="phase-9-pictures/sell-top.jpg" alt="The page Sell on Amazoo on a phone: businesses with a GSTIN may apply, and the start of the form">
+<figcaption><b>Sell on Amazoo.</b> Businesses with a GSTIN apply here.</figcaption></figure>
+<figure><img src="phase-9-pictures/sell-form.jpg" alt="The form on a phone, filled in for Test Clay Works, with the PAN and GSTIN hidden except their last letters">
+<figcaption><b>The form.</b> Every number is checked as it is typed.</figcaption></figure>
+<figure><img src="phase-9-pictures/sell-received.jpg" alt="Application received: we read it and email the business when we have decided">
+<figcaption><b>Application received.</b> It waits for you.</figcaption></figure>
+<figure><img src="phase-9-pictures/sold-by.jpg" alt="A product page on a phone: Sold by Test Clay Works, Khurja, Uttar Pradesh, with five stars from one buyer">
+<figcaption><b>Sold by.</b> The seller's name, town and stars on the product.</figcaption></figure>
+</div>
+<div class="phones four">
+<figure><img src="phase-9-pictures/seller-page.jpg" alt="The seller's page: Test Clay Works, selling since December 2026, 5.0 of 5 from 1 buyer, the business, its address and GSTIN">
+<figcaption><b>The seller's page.</b> Who they are, and their stars.</figcaption></figure>
+<figure><img src="phase-9-pictures/seller-page-2.jpg" alt="Further down the seller's page: Talk to the seller with a phone and an email, and Complaints with the grievance officer">
+<figcaption><b>How to reach them.</b> Customer care and the grievance officer.</figcaption></figure>
+<figure><img src="phase-9-pictures/rate-seller.jpg" alt="Your reviews on a phone: Rate the sellers, five stars for Test Clay Works, and a Take back button">
+<figcaption><b>Rate the sellers.</b> Stars, once the parcel came.</figcaption></figure>
+<figure><img src="phase-9-pictures/how-we-sort.jpg" alt="The page How we sort search results: Nobody pays to be first, then Best match and its rules">
+<figcaption><b>How we sort.</b> What puts a thing first, in easy words.</figcaption></figure>
+</div>
+<p class="note" style="margin-top:10px">Your shop on a phone. The seller "Test Clay Works" and its details are
+made up for the test, the products are samples, the orders are tests, and the mobile numbers were made up: the
+pictures show at most their last two digits.</p>
+
+<h2>What we made for customers</h2>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f3ea.png" alt=""></div><div>
+<h3><span class="n">1</span>"Sold by" and the seller's own page</h3>
+<p>Every product now says <b>"Sold by"</b> with the seller's name and town, and a cart line of another seller says
+who sells it. The name opens the <b>seller's own page</b>: the name shoppers see, since when they sell here, the
+business with its address and GSTIN, the customer care phone and email, and the <b>grievance officer</b> who answers
+complaints, as the e-commerce rules ask. It also says a customer may always complain to <b>Amazoo itself</b>, which
+answers within <b>48 hours</b>.</p>
+<p>It never shows the seller's PAN, bank account or own mobile number, and nothing about their customers. The shop's
+own products say "Sold by Amazoo", as before.</p>
+<p class="why"><b>Why it helps:</b> like the name board above each stall in a market hall: the customer always knows
+whom they are buying from, and where to go if something is wrong.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/2b50.png" alt=""></div><div>
+<h3><span class="n">2</span>Stars for sellers</h3>
+<p>Once a parcel from another seller was <b>delivered</b>, the customer can give that seller <b>1 to 5 stars</b> on
+<b>Your reviews</b>, under <b>"Rate the sellers"</b>: one rating for each seller, which they may change or take back.
+Everybody sees how many buyers rated the seller and the average, next to "Sold by" and on the seller's page. Nobody
+sees <b>who</b> rated, or one rating on its own. The seller sees their stars on their own page.</p>
+<p class="why"><b>Why it helps:</b> like asking neighbours which stall in the market is honest, before you buy
+there.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f50e.png" alt=""></div><div>
+<h3><span class="n">3</span>How we sort search results</h3>
+<p>A new page, <b>How we sort</b>, in English and Hindi, says what puts a thing first when a customer searches:
+first what can be bought now, then what matches more of the words, then the price or the quickest delivery when
+asked, and last what came to the shop first. It also says what <b>never</b> changes the order: who the customer is,
+what they looked at, and what the shop earns. <b>Nobody can pay to be first.</b> It is at the foot of every page and
+next to the number of things a search finds.</p>
+<p class="why"><b>Why it helps:</b> like a market that tells everybody how the stalls are placed, so no stall gets
+the best spot by a secret deal.</p>
+</div></div>
+
+<h2>What we made for sellers</h2>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4dd.png" alt=""></div><div>
+<h3><span class="n">A</span>Sell on Amazoo: applying</h3>
+<p>A business signs in on the shop with its mobile number, adds an email address, and fills in <b>"Sell on
+Amazoo"</b>: its name, the business and its PAN and GSTIN, the pickup address, and the bank account for its money.
+The shop checks how each number is written, for example that the PAN sits inside the GSTIN and that the GSTIN's
+last character fits. One business applies once at a time, and a mobile number at most <b>3 times in 30
+days</b>.</p>
+<p class="why"><b>Why it helps:</b> like the form a market hall asks a new stallholder to fill in: mistakes are
+caught at the counter, not weeks later.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4e6.png" alt=""></div><div>
+<h3><span class="n">B</span>Their own products, stock and prices</h3>
+<p>An approved seller signs in on your team's website, with a password and the phone app for codes, as your staff
+do. They see only <b>Your seller account</b>, <b>Your products</b>, <b>Stock and prices</b>, <b>Your orders</b> and
+<b>Your payouts</b>. They use the same pages and the same checks as your team, for <b>their own products
+only</b>: another seller's product, the shop's coupons and its settings stay closed to them.</p>
+<p>A seller's product is on sale only when they put it on sale, they wrote how customers reach them, they are not
+stopped, and <b>you have set the commission</b>. Until then their page says "Not selling yet".</p>
+<p class="why"><b>Why it helps:</b> like giving each stallholder the key to their own stall, not to the whole
+hall.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f69a.png" alt=""></div><div>
+<h3><span class="n">C</span>Their orders</h3>
+<p><b>Your orders</b> lists the orders that hold the seller's things, newest first, with how far each one is and the
+day the customer was promised. It shows only <b>their own things</b>: never who ordered, their phone or their
+address. Amazoo packs and sends the parcels as before.</p>
+<p class="why"><b>Why it helps:</b> the seller knows what sold, and your customers' details stay with you.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4b0.png" alt=""></div><div>
+<h3><span class="n">D</span>Their payouts</h3>
+<p>A thing becomes the seller's money once its parcel was <b>delivered</b> and the days to send it back are over.
+The shop keeps its commission and the taxes the law asks a marketplace to take, and pays the rest into the seller's
+bank account. Each payout has a <b>statement</b> that prints, and the seller finds them all under <b>Your
+payouts</b>.</p>
+<p class="why"><b>Why it helps:</b> like a market hall that collects at the till for every stall and pays each
+stallholder their share, with a slip that shows every rupee.</p>
+</div></div>
+
+<h2>What we made for your team</h2>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/2705.png" alt=""></div><div>
+<h3><span class="n">E</span>Sellers: approve, refuse, stop</h3>
+<p>Only you, the owner, open the new page <b>Sellers</b>. You read each application, look the GSTIN up on the GST
+portal, and press <b>Approve</b> or <b>Refuse</b> with a reason. Approving emails the seller a link to set up their
+account, which works once, for <b>3 days</b>. <b>Stop</b>, with a reason, takes all of a seller's products off sale at
+once. Your staff see "Sold by" on every product and can list one seller's products only.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f3e6.png" alt=""></div><div>
+<h3><span class="n">F</span>Payouts to sellers</h3>
+<p>A new page, <b>Payouts to sellers</b>, opens only for the people who look after the money. <b>"Due today"</b>
+lists, seller by seller, what is theirs, and <b>"Make the payouts"</b> makes one payout each, with its own number and
+statement. You pay from the shop's own bank (NEFT, IMPS or UPI: nothing paid to another company) and write the bank's
+number for the payment, the <b>UTR</b>. The statement is also the shop's bill to the seller for its commission.</p>
+<p><b>No rate is written in the shop's program.</b> The commission, the GST on it and the two taxes are empty boxes
+that only you fill in, once your accountant confirms them. Until the tax rates are written, no payout is made.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4dc.png" alt=""></div><div>
+<h3><span class="n">G</span>The duties of a marketplace, written down</h3>
+<p>A new guide in the project, "Marketplace", lists what the e-commerce rules and the tax laws ask of a shop that
+lets others sell: what Amazoo already does, what is still open, who does it, and the questions for your lawyer and
+your accountant.</p>
+</div></div>
+
+<h2>Pictures from your team's website</h2>
+<div class="pair">
+<figure><img src="phase-9-pictures/admin-application.jpg" alt="The admin website: the application of Test Clay Works, Waiting, with its details and the buttons Approve and Refuse">
+<figcaption><b>An application.</b> Read it, check the GSTIN, approve or refuse.</figcaption></figure>
+<figure><img src="phase-9-pictures/seller-rated.jpg" alt="The seller's own page on the admin website: you sell as Test Clay Works, your buyers rate you 5.0 of 5 from 1 buyer, and links to products, orders and payouts">
+<figcaption><b>The seller's own page.</b> Their stars, and links to all they need.</figcaption></figure>
+</div>
+<div class="pair">
+<figure><img src="phase-9-pictures/seller-orders.jpg" alt="Your orders on the seller's admin page: one delivered order with a pink chai mug, 1 at ₹249, and nothing about the buyer">
+<figcaption><b>Your orders.</b> Only the seller's own things, nothing of the buyer.</figcaption></figure>
+<figure><img src="phase-9-pictures/payouts-due.jpg" alt="Payouts to sellers on the admin website: an empty commission box for a department, Due today Test Clay Works 1 thing ₹249 sold, Make the payouts, and no payout made yet">
+<figcaption><b>Payouts to sellers.</b> What is due today, seller by seller.</figcaption></figure>
+</div>
+
+<div class="box new"><b>Also new: who may see what</b>
+<p style="margin:6px 0 0">A seller's bank account number is locked in the database and shows only by its last 4
+digits. The privacy page now says what the shop keeps about sellers, and the stars a customer gave go into the copy
+of their data they can download, and away when they delete their account.</p></div>
+
+<h2>How we checked it</h2>
+<div class="box flows"><ul style="margin-top:0">
+<li><b>A seller's whole way</b>, in a real browser: a business applies, the owner approves it, the seller sets up
+their account, writes how customers reach them, adds a product, a customer buys it, the parcel is delivered, the
+customer gives stars, and the seller's payout comes due. The pictures above come from such a run.</li>
+<li><b>Closed doors</b>, like a stall's key that does not open the next stall: a seller tries another seller's
+products, orders and payouts, the shop's settings and the staff's pages, and the staff try the sellers' pages. Each
+one says "not found" or "not allowed".</li>
+<li><b>Tricks</b>: a wrong GSTIN or PAN, one business applying twice, stars from somebody who did not receive a
+parcel, and a thing paid twice. Each one is refused.</li>
+<li><b>Money to the paisa</b>: what a seller is paid, the commission and the taxes always add up to what customers
+paid, and a thing that came back is not paid.</li>
+<li><b>Pages for everybody</b>: every new page was checked against the web's rules that make pages work for
+everybody (WCAG 2.2), in English and in Hindi.</li>
+</ul>
+<p style="margin:6px 0 0">GitHub ran all the tests of the shop again for each part, in a real browser and on the
+server. Once, a phone test found a link too narrow to tap on the payouts page; it was fixed the same day, and
+after that none of them failed.</p></div>
+
+<h2>Numbers the shop uses now</h2>
+<div class="box"><ul style="margin-top:0">
+<li>Applying: one application at a time for each business, at most <b>3</b> in <b>30 days</b> for each mobile
+number.</li>
+<li>The link for a new seller: works <b>once</b>, for <b>3 days</b>.</li>
+<li>Stars for a seller: <b>1 to 5</b>, one rating for each seller, the average shown to <b>one decimal</b>.</li>
+<li>Complaints about a seller: Amazoo answers within <b>48 hours</b>.</li>
+<li>A seller is paid once the parcel was delivered and the <b>7 days</b> to send it back are over.</li>
+<li>The commission and the tax rates: <b>empty</b>, until you write them as your lawyer and your accountant
+confirm.</li>
+</ul>
+<p style="margin:6px 0 0">To change any of them, just tell me.</p></div>
+
+<h2>What is left</h2>
+<div class="box you flows"><b>Waiting for you <img class="emo" src="emoji/1f4dd.png" alt=""></b>
+<p style="margin:6px 0 0"><b>For your lawyer:</b> the seller agreement, which sellers accept before they sell
+(who answers to the customer for a product, returns, the commission, stopping a seller), and how long to keep an
+application.</p>
+<p style="margin:8px 0 0"><b>For your accountant:</b> whether and from when the shop collects TCS and deducts TDS on
+sellers' sales, their rates, the monthly GSTR-8 return, and what the payout statement must say. The questions are in
+the project's guide "Marketplace".</p>
+<p style="margin:8px 0 0"><b>For you:</b> once the agreement is ready, write the commission on the Shop details
+page. Only then do other sellers' products go on sale.</p>
+<p style="margin:8px 0 0">Still open from earlier phases: the server, the text-message and email services, the
+domain name, Razorpay, Backblaze B2 for the backups, the Shiprocket contract, the answers of your lawyer and your
+accountant, and a grievance officer.</p></div>
+
+<h2>What comes next</h2>
+<p><b>All the phases we could build without you are done.</b> As you asked, all work now stops until you say
+<b>"continue"</b>.</p>
+<div class="box"><b>Why phase 6 has not started</b>
+<p style="margin:6px 0 0">Phase 6 opens the shop to real buyers. That needs things only you can get: the server and
+the domain name, a text-message service, Shiprocket, stock, and one person who answers buyers every day. Tell me when
+you have these, and phase 6 starts.</p></div>
+
+<h2>See it yourself</h2>
+<div class="box"><ol style="margin-top:0">
+<li>Double-click <b>start.cmd</b> and keep its window open.</li>
+<li>Open <b>http://localhost:4200</b>, sign in with a made-up mobile number that starts with 9 and the code from the
+<b>Test inbox</b>, add an email address on your account page, and open <b>Sell on Amazoo</b> at the foot of the
+page.</li>
+<li>Open <b>http://localhost:4201</b>, press <b>"Sign in as the sample owner"</b>, and open <b>Sellers</b> to read
+the application. Open <b>Payouts to sellers</b> to see the empty rates.</li>
+<li>On any product of the shop, see <b>"Sold by"</b>. At the foot of any page, open <b>How we sort</b>.</li>
+</ol>
+<p class="small" style="margin:6px 0 0">These addresses work only on this laptop. No real text or email is sent:
+the test inbox keeps them instead.</p></div>
+
+<h2>Words you may hear</h2>
+<table>
+<tr><td>Marketplace</td><td>A shop where other businesses sell too, like a market hall with many stalls.</td></tr>
+<tr><td>Seller</td><td>A business that sells its own products on Amazoo.</td></tr>
+<tr><td>Commission</td><td>The part of each sale the shop keeps for letting a seller sell.</td></tr>
+<tr><td>Payout</td><td>The money the shop sends a seller for what they sold.</td></tr>
+<tr><td>UTR</td><td>The number a bank gives each payment, to find it again.</td></tr>
+<tr><td>TCS and TDS</td><td>Two small taxes the law asks a marketplace to take from sellers' sales and pay to the
+government for them.</td></tr>
+<tr><td>GSTIN</td><td>A business's 15-character GST number.</td></tr>
+<tr><td>Grievance officer</td><td>The person who must answer customers' complaints.</td></tr>
+</table>
+
+</body></html>

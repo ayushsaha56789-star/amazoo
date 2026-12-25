@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Phase 8 Summary</title>
+<style>
+@page { size: A4; margin: 14mm 15mm 15mm;
+  @bottom-center { content: "Phase 8 Summary · page " counter(page) " of " counter(pages); font: 9pt "Segoe UI", Arial, sans-serif; color: #8a94a6; } }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 12pt; line-height: 1.45; color: #1d2430; margin: 0; }
+.cover { background: #123c69; color: #fff; border-radius: 14px; padding: 22px 26px 20px; margin: 0 0 16px; }
+.cover h1 { margin: 0 0 2px; font-size: 27pt; line-height: 1.15; }
+.cover p { margin: 0; font-size: 14pt; color: #dbe6f3; }
+.cover .tag { display: inline-block; margin-top: 12px; background: #f2c14e; color: #1d2430; border-radius: 20px; padding: 3px 12px; font-size: 10.5pt; font-weight: 600; }
+.short { background: #fff6e0; border: 2px solid #f2c14e; border-radius: 12px; padding: 12px 18px; font-size: 13.5pt; margin: 0 0 6px; page-break-inside: avoid; }
+.short p { margin: 0 0 6px; } .short p:last-child { margin: 0; }
+h2 { font-size: 17pt; color: #123c69; margin: 16px 0 6px; page-break-after: avoid; }
+.flow { display: grid; grid-template-columns: 1fr 22px 1fr 22px 1fr 22px 1fr; margin: 6px 0 8px; page-break-inside: avoid; }
+.b { border: 2px solid #123c69; background: #f4f7fb; border-radius: 12px; padding: 8px 6px; text-align: center; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; line-height: 1.3; }
+.b .e { font-size: 22pt; line-height: 1.25; }
+.b b { display: block; font-size: 11.5pt; color: #123c69; }
+.b small { display: block; font-size: 10pt; color: #5a6577; }
+.b.warm { border-color: #e0a400; background: #fff6e0; }
+.arr { display: flex; align-items: center; justify-content: center; font-size: 17pt; color: #123c69; font-weight: 700; }
+.note { font-size: 11.5pt; color: #3c4656; margin: 4px 0 0; }
+/* nine pictures in three rows: two rows fit on one page */
+.phones { display: grid; grid-template-columns: repeat(3, 48mm); column-gap: 11mm; justify-content: center; margin: 6px 0 0; page-break-inside: avoid; }
+figure { margin: 0; }
+.phones img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 12px; }
+figcaption { font-size: 10.5pt; line-height: 1.4; color: #3c4656; margin-top: 6px; }
+figcaption b { color: #123c69; }
+.item { display: flex; gap: 14px; border: 1px solid #d5dbe5; border-radius: 12px; padding: 9px 14px; margin: 7px 0; page-break-inside: avoid; }
+.icon { flex: 0 0 48px; height: 48px; border-radius: 50%; background: #eef3f9; display: flex; align-items: center; justify-content: center; font-size: 21pt; }
+.item h3 { margin: 0 0 3px; font-size: 13.5pt; color: #123c69; }
+.item h3 .n { color: #8a94a6; margin-right: 6px; }
+.flag { display: inline-block; vertical-align: 2px; margin-left: 8px; background: #fff6e0; border: 1px solid #e0a400; color: #6b4c00; border-radius: 20px; padding: 0 9px; font-size: 9.5pt; font-weight: 600; }
+.item p { margin: 0 0 3px; }
+.item p.why { margin: 0; color: #3c4656; }
+.item p.why b { color: #0f7a3d; }
+.box { border-radius: 12px; padding: 12px 18px; margin: 10px 0; page-break-inside: avoid; background: #f4f7fb; border-left: 5px solid #123c69; }
+.box.you { background: #fff6e0; border-left-color: #e0a400; }
+.box ul, .box ol { margin: 6px 0 0; padding-left: 22px; } .box li { margin: 4px 0; }
+.small { font-size: 10.5pt; color: #5a6577; }
+table { width: 100%; border-collapse: collapse; font-size: 11.5pt; }
+td { border-bottom: 1px solid #e3e7ee; padding: 5px 8px; vertical-align: top; }
+td:first-child { font-weight: 700; color: #123c69; width: 24%; }
+tr { page-break-inside: avoid; }
+.phones + .phones { margin-top: 12px; }
+/* twelve pictures in rows of four */
+.phones.four { grid-template-columns: repeat(4, 40mm); column-gap: 6.6mm; }
+.phones.four figcaption { font-size: 10pt; }
+/* the team's pages on a laptop, and the papers of a parcel */
+.laptop { margin: 10px 0 0; page-break-inside: avoid; }
+.laptop img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 10px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8mm; align-items: start; margin: 10px 0 0; page-break-inside: avoid; }
+.pair img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 8px; }
+.papers { display: grid; grid-template-columns: 102mm 1fr; column-gap: 9mm; align-items: start; margin: 10px 0 0; page-break-inside: avoid; }
+.papers img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 6px; }
+/* real texts of a test order, as a phone shows them */
+.sms { background: #eef1f5; border-radius: 14px; padding: 8px 14px 10px; margin: 8px 0 4px; page-break-inside: avoid; }
+.sms p { background: #fff; border: 1px solid #d5dbe5; border-radius: 12px 12px 12px 4px; padding: 6px 11px; margin: 6px 0 0; font-size: 10.5pt; line-height: 1.4; max-width: 92%; }
+.sms p.l { background: none; border: 0; padding: 0; margin: 0; font-size: 9.5pt; color: #5a6577; max-width: none; }
+/* a long box may go on over a page, but not in the middle of a point */
+.box.flows { page-break-inside: auto; } .box.flows li { page-break-inside: avoid; }
+.box.new { background: #eefaf2; border-left-color: #0f7a3d; }
+.later { border: 2px dashed #c3ccd8; border-radius: 12px; padding: 10px 14px; margin: 7px 0; color: #5a6577; }
+.emo { width: 1.28em; height: 1.28em; vertical-align: -0.3em; }
+</style></head><body>
+<div class="cover">
+  <h1>Phase 8 Summary</h1>
+  <p>Growing the shop: honest reviews, coupons, price alerts, lists to share, what others bought, the shop as an app, Hindi, and a search that understands</p>
+  <span class="tag">Built and checked · 9 December 2026</span>
+</div>
+
+<div class="short">
+<p>Phase 8 helps the shop <b>grow</b>: more people come back, buy, and tell their friends.</p>
+<p>Customers now read <b>reviews from real buyers only</b>. They type a <b>coupon code</b> in the cart, ask for a
+text when a <b>price comes down</b>, <b>share their wishlist</b> with a link, see what <b>goes well with</b> a
+product and what others <b>often bought with</b> it, and keep the shop on their phone <b>as an app</b>.</p>
+<p>They can read the whole shop in <b>Hindi</b>, and the search now understands <b>what people mean</b>, the free
+way you chose. Phase 8 is finished.</p>
+</div>
+
+<h2>Pictures from your shop</h2>
+<div class="phones four">
+<figure><img src="phase-8-pictures/reviews.jpg" alt="The page of the Chai mug on a phone, under Reviews from buyers: 4.5 stars from 2 reviews, a bar for each number of stars, and the note that only people who bought it here can review it and that a person of the shop reads every review before it shows.">
+<figcaption><b>Reviews.</b> The stars of people who bought it here, with a bar for each number.</figcaption></figure>
+<figure><img src="phase-8-pictures/review-cards.jpg" alt="Two reviews of the mug, each marked Bought here: Ravi's 4 stars, Good mug, handle a bit small, with the Answer from Amazoo under it, and Meera's 5 stars, Keeps the chai hot.">
+<figcaption><b>Bought here.</b> Every review says so, and the shop may answer.</figcaption></figure>
+<figure><img src="phase-8-pictures/coupon.jpg" alt="The cart with the coupon WELCOME50, its rules and You save ₹50: Items ₹498, Coupon minus ₹50, Delivery ₹49, To pay in cash ₹497.">
+<figcaption><b>A coupon.</b> Its rules and what it saves, in the cart.</figcaption></figure>
+<figure><img src="phase-8-pictures/price-alert.jpg" alt="The toy train's sheet Tell me when the price comes down: ₹649 now, ₹500 typed in, the words the customer agrees to, and Yes, text me once.">
+<figcaption><b>A price alert.</b> The price they would pay, and one text when it comes.</figcaption></figure>
+</div>
+<div class="phones four">
+<figure><img src="phase-8-pictures/share.jpg" alt="Your wishlist is shared: the link, the name Diwali gifts, and the buttons Copy link, Send in an app and Stop sharing.">
+<figcaption><b>Sharing a list.</b> A name if they like, and a link to send.</figcaption></figure>
+<figure><img src="phase-8-pictures/shared.jpg" alt="The list Diwali gifts as a friend sees it: Somebody shared this list with you. The prices are today's. The kurta from ₹899 with Choose size, the lamp ₹1,299 and the mug ₹249 with Add to cart.">
+<figcaption><b>The shared list.</b> Today's prices, without who made it.</figcaption></figure>
+<figure><img src="phase-8-pictures/often-bought.jpg" alt="The page of the Chai mug on a phone, further down: Often bought with this, with the Reading lamp, warm light, &#8377;1,299 by Saturday, and the Table plant with clay pot, &#8377;398 by Friday, with &#8377;49 delivery; below them More in Kitchen, with the Steel bottle, 750 ml and the Iron kadhai, 24 cm; each card with a heart for the wishlist and a plus for the cart.">
+<figcaption><b>Often bought with this.</b> What 3 or more customers bought with it.</figcaption></figure>
+<figure><img src="phase-8-pictures/app.jpg" alt="The page Get the app, with the steps for an Android phone with Chrome and for an iPhone or iPad with Safari.">
+<figcaption><b>Get the app.</b> The steps for each phone and computer.</figcaption></figure>
+</div>
+<div class="phones">
+<figure><img src="phase-8-pictures/hindi.jpg" alt="The page of the Chai mug in Hindi on a phone: शॉप पर वापस जाएँ, the price &#8377;298 आपके दरवाज़े पर, the colours, कार्ट में डालें, and the menu at the bottom: शॉप, वीडियो, विशलिस्ट, ऑर्डर, कार्ट.">
+<figcaption><b>In Hindi.</b> The buttons, the prices and the menu. The product keeps its English name for now.</figcaption></figure>
+<figure><img src="phase-8-pictures/meaning.jpg" alt="The search box with पानी की बोतल typed in, the line These come closest to what you mean, and 1 product: the Steel bottle, 750 ml, &#8377;499 by Friday.">
+<figcaption><b>Search by meaning.</b> पानी की बोतल (water bottle) finds the steel bottle.</figcaption></figure>
+<figure><img src="phase-8-pictures/goes-well.jpg" alt="The page of the Wireless headphones on a phone, further down: Goes well with this, Chosen by the Amazoo team to go with this, with the Rainproof backpack, 24 L, &#8377;1,149 by Friday, and the Steel bottle, 750 ml, &#8377;499 by Friday; below them More in Tech.">
+<figcaption><b>Goes well with this.</b> What your team chose, first under a product.</figcaption></figure>
+</div>
+<p class="note" style="margin-top:10px">Your shop on a phone. The products are samples, the orders are tests, and
+the mobile numbers were made up: the pictures show at most their last two digits.</p>
+
+<h2>What we made for customers</h2>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/2b50.png" alt=""></div><div>
+<h3><span class="n">1</span>Reviews from real buyers only</h3>
+<p>Only a customer whose parcel <b>was delivered</b> can review that product, once: 1 to 5 stars, and if they like a
+title, words and up to <b>4 photos</b>, under a name they choose. Every review says <b>"Bought here"</b>. The product's
+page shows the stars, the newest reviews first, and a bar for each number of stars to read only those.</p>
+<p>Your team reads every new or changed review <b>before it shows</b>. It may hide one only for one of <b>six
+reasons</b> the shop publishes, such as rude words or a phone number in it. <b>Never for few stars</b>, and nobody
+changes the words. The writer is told why, and the shop may answer under a review.</p>
+<p class="why"><b>Why it helps:</b> like a shop's visitors' book that only people who bought something may sign, and
+the shopkeeper cannot tear out the bad pages.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f39f-fe0f.png" alt=""></div><div>
+<h3><span class="n">2</span>Coupons with clear rules</h3>
+<p>A customer types a code, such as DIWALI10, in the cart or at the checkout. They see its rules and <b>"You save
+₹50"</b>. When the cart is too small yet, it says so: "Add ₹51 more to use this coupon". A wrong code is refused
+with the reason.</p>
+<p>A coupon takes money off the things, <b>never off the delivery</b>, and at most <b>half</b> of them. Free delivery
+from ₹499 counts the things before the coupon. The order, the invoice, the cash at the door and any money back are
+all after it.</p>
+<p class="why"><b>Why it helps:</b> like a voucher in a newspaper that the cashier checks at the till: it either works
+or the customer is told why, with no arguing.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f514.png" alt=""></div><div>
+<h3><span class="n">3</span>Price alerts</h3>
+<p>On a product's page, <b>"Tell me when the price comes down"</b> asks the price a customer would pay, in whole
+rupees. When it costs that or less and can be bought, the shop sends <b>one text</b>, and an email if they gave one.
+They stop it on the page or in their account, under <b>Texts you asked for</b>.</p>
+<p class="why"><b>Why it helps:</b> like a shopkeeper who writes your number down and phones you when the sale
+starts, instead of losing you to the shop next door.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f49d.png" alt=""></div><div>
+<h3><span class="n">4</span>A wishlist to share</h3>
+<p>In their wishlist, <b>"Share this list"</b> gives a link to copy or send with WhatsApp or another app, with a
+name if they like, such as "Diwali gifts". Whoever opens it sees the things still sold, at <b>today's prices</b>, and
+can put them in their own cart. They never see <b>who made the list</b>. <b>"Stop sharing"</b> ends the link for
+good.</p>
+<p class="why"><b>Why it helps:</b> like a wedding list at a shop: friends know what to buy, and the shop gets the
+sales.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f6cd-fe0f.png" alt=""></div><div>
+<h3><span class="n">5</span>"Goes well with this" and "Often bought with this"</h3>
+<p>Under a product, the row <b>"Goes well with this"</b> comes first: up to <b>8</b> things your team chose to go
+with it, with one line that says so. Next, <b>"Often bought with this"</b> shows what at least <b>3 different
+customers</b> bought in one order with it in the last year. A row <b>"More in"</b> its department comes last, and a
+thing shows in one row only. Under the cart, the same for what is in the cart. The rows slide sideways and show only what can be bought now, with its price and the day it
+would come. One press puts a thing in the cart or the wishlist, right there.</p>
+<p>Your team's choice uses nothing about customers. For the rest, the shop only <b>counts orders</b>: it keeps
+nothing new and does <b>not follow what people look at</b>. The privacy page says so.</p>
+<p class="why"><b>Why it helps:</b> like a shopkeeper who puts the cups next to the kettle and says "people who take
+this kettle often take these cups too", without writing down who looked at what.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4f1.png" alt=""></div><div>
+<h3><span class="n">6</span>The shop as an app</h3>
+<p>A phone or computer can keep the shop <b>as an app</b>, with its icon next to the other apps. It opens with one
+press, in its own window. It is the same shop, so nothing comes from an app store and there is nothing to update. A
+new page, <b>Get the app</b>, at the foot of every page, shows the steps for Android, iPhone and computers. Chrome
+and Edge add it with one button.</p>
+<p class="why"><b>Why it helps:</b> like a shop's loyalty card in the wallet: the shop is one press away, every
+day.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f5e3-fe0f.png" alt=""></div><div>
+<h3><span class="n">7</span>The shop in Hindi</h3>
+<p>At the foot of every page a customer presses <b>हिंदी</b> or <b>English</b>. The whole shop then speaks Hindi: its
+buttons and messages, the days and months, and the long pages Help, Returns, Terms and Privacy. The shop remembers
+the choice for a year. A product keeps its English words until Hindi ones are written for it. Your team's website,
+the texts and the emails stay in English for now.</p>
+<p class="why"><b>Why it helps:</b> like a shopkeeper who answers in the customer's own language: more people feel
+at home, and buy.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f50e.png" alt=""></div><div>
+<h3><span class="n">8</span>A search that understands what people mean</h3>
+<p>Before, the search found only the words people typed: <b>पानी की बोतल</b> ("water bottle" in Hindi) found
+nothing. Now, when the words find nothing, or leave some words out, a small program on the shop's own server finds
+the products that come <b>closest to what was meant</b>, and says so: <b>पानी की बोतल</b> now finds the steel
+bottle. It reads Hindi, English and Hinglish alike. It is the free way you chose: nothing is paid for each search, and
+nothing leaves the shop. If it ever stops, the old search still works.</p>
+<p class="why"><b>Why it helps:</b> like a shop assistant who hears "something for my tea" and brings the mug, even
+though nobody said "mug".</p>
+</div></div>
+
+<h2>What we made for your team</h2>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f9d0.png" alt=""></div><div>
+<h3><span class="n">A</span>Reviews to read</h3>
+<p>A new page, <b>Reviews</b>, lists the reviews that wait, the longest waiting first, as they were written. Each
+has <b>"Show it"</b>, <b>"Do not show it"</b> with one of the six reasons, and <b>"Answer under the
+review"</b>.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f3f7-fe0f.png" alt=""></div><div>
+<h3><span class="n">B</span>Making coupons</h3>
+<p>A new page, <b>Coupons</b>. You, and staff who may change prices, make a coupon: its code, a percent or an amount
+off, the least the things must cost, a first and a last day, how many orders may use it, and whether each mobile
+number may use it once. <b>"Stop"</b> ends it, also in carts that have it. A coupon is never changed: to change one,
+stop it and make a new one. Every coupon made or stopped is in the log.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f91d.png" alt=""></div><div>
+<h3><span class="n">C</span>Choosing what goes well</h3>
+<p>A product's page on your team's website has a new part, <b>"Goes well with this"</b>. You, and staff who may
+change products, find other products by their name, add up to <b>8</b>, put them in order and take them away.
+Customers see only those on sale and in stock. Every change is in the log.</p>
+</div></div>
+
+<h2>Pictures from your team's website</h2>
+<div class="pair">
+<figure><img src="phase-8-pictures/admin-reviews.jpg" alt="The Reviews page of the team's website: Waiting 1, 1 review waits: the longest waiting first, and Kavya's 3 stars for the Chai mug, Nice, but a lighter pink, with Show it, Why it does not show, Do not show it and Answer under the review.">
+<figcaption><b>Reviews.</b> Read first, then shown, or not for a published reason.</figcaption></figure>
+<figure><img src="phase-8-pictures/admin-coupons.jpg" alt="The end of the coupon form on the team&#8217;s website, with Orders in all, One order for each mobile number and Make the coupon, and below it the list The coupons: WELCOME50, On, &#8377;50 off when the things come to &#8377;300 or more, for 500 orders in all, one order of each mobile number, used in 0 of 500 orders; DIWALI10, On, 10% off, up to &#8377;100, when the things come to &#8377;499 or more, used in 0 orders; each with a Stop button.">
+<figcaption><b>Coupons.</b> Their rules, and how many orders used each.</figcaption></figure>
+</div>
+
+<div class="box new"><b>Also new: Where we deliver</b>
+<p style="margin:6px 0 0">A page on your team's website lists the areas the shop delivers to, by the first digits
+of their PIN codes, with the extra days each adds. <b>"Deliver to all of India"</b> adds every region, as you chose.
+A new shop delivers nowhere until you say where.</p></div>
+
+<h2>How we checked it</h2>
+<div class="box flows"><ul style="margin-top:0">
+<li><b>Real customers' ways</b>, in a real browser on a phone and on a laptop: a buyer gets the parcel, writes a
+review, your team shows it and answers it; a coupon works, waits for a bigger cart, and is refused when stopped; a
+price comes down and the text goes once; a list is shared, opened by a friend, and stopped; three customers buy
+two things together, and each then shows next to the other and next to the cart; your team chooses what goes
+well with a product, and it shows first; a customer switches to
+Hindi and back; a search in everyday words finds the right products, checked with the real program.</li>
+<li><b>Hindi without gaps</b>: a new sentence of the shop must come with its Hindi, or the shop is not built. A
+sentence without Hindi shows in English, never as an empty space.</li>
+<li><b>Tricks</b>, like a cashier trained to spot fake notes: reviews from people who did not buy, coupons used twice
+by one number, codes guessed one after another (at most 20 wrong ones an hour), a shared list that would show a
+phone number, and one number buying the same two things again and again, which counts only once.</li>
+<li><b>Pages for everybody</b>, like a ramp next to the steps: every new page was checked against the web's rules
+that make pages work for everybody (WCAG 2.2).</li>
+</ul>
+<p style="margin:6px 0 0">GitHub ran all the tests again on 9 December 2026, with Hindi, the new search and "Goes well with this": more
+than 470 in a real browser and more than 580 of the server. None of them failed.</p></div>
+
+<h2>Numbers the shop uses now</h2>
+<div class="box"><ul style="margin-top:0">
+<li>Reviews: 1 to 5 stars, up to <b>4 photos</b>, one review for each product a customer received.</li>
+<li>Coupons: at most <b>half</b> of the things, never the delivery. A percent goes up to <b>50</b>.</li>
+<li>Price alerts: up to <b>50</b> at a time for each customer, <b>one</b> text each.</li>
+<li>Wishlist: up to <b>200</b> things. A shared list's name: up to <b>40</b> letters.</li>
+<li>Goes well with this: up to <b>8</b> for each product, chosen by your team.</li>
+<li>Often bought with this: at least <b>3</b> different customers, in the orders of the last <b>year</b>.</li>
+<li>Hindi or English: the shop remembers the choice for <b>a year</b>.</li>
+<li>Delivery, returns and cash stay as they were: <b>₹49</b> (free from <b>₹499</b>), <b>7 days</b> to send back,
+cash up to <b>₹5,000</b>.</li>
+</ul>
+<p style="margin:6px 0 0">To change any of them, just tell me.</p></div>
+
+<h2>What is left</h2>
+<div class="box you flows"><b>Waiting for you <img class="emo" src="emoji/1f4dd.png" alt=""></b>
+<p style="margin:6px 0 0"><b>For your accountant:</b> two questions on coupons, written in the project's guide
+"Coupons": the GST after a coupon, and how coupons count for the GST threshold.</p>
+<p style="margin:8px 0 0">Still open from earlier phases: the server, the text-message and email services, the
+domain name, Razorpay, Backblaze B2 for the backups, the Shiprocket contract, the answers of your lawyer and your
+accountant, and a grievance officer.</p></div>
+
+<h2>What comes next</h2>
+<p><b>Phase 9: other sellers.</b> Other shops could sell on Amazoo too: their sign-up with checks, a panel for their
+products and orders, commission and payouts, ratings, and the duties of a marketplace. <b>It waits until you say
+"continue".</b></p>
+<div class="box"><b>Why phase 6 has not started</b>
+<p style="margin:6px 0 0">Phase 6 opens the shop to real buyers. That needs things only you can get: the server and
+the domain name, a text-message service, Shiprocket, stock, and one person who answers buyers every day. You asked
+us to keep what needs you for the end. Tell me when you have these, and phase 6 starts.</p></div>
+
+<h2>See it yourself</h2>
+<div class="box"><ol style="margin-top:0">
+<li>Double-click <b>start.cmd</b> and keep its window open.</li>
+<li>Open <b>http://localhost:4201</b>, press <b>"Sign in as the sample owner"</b>, open <b>Coupons</b> and make
+one. Under <b>Products</b>, open a product and fill its part <b>"Goes well with this"</b>.</li>
+<li>Open <b>http://localhost:4200</b>, put something in the cart and type the code under <b>"Have a coupon
+code?"</b>.</li>
+<li>Sign in with a made-up mobile number that starts with 9 and the code from the <b>Test inbox</b>. On a
+product's page, press <b>"Tell me when the price comes down"</b>. In the wishlist, press <b>"Share this
+list"</b>.</li>
+<li>At the foot of any page, open <b>Get the app</b>, or press <b>हिंदी</b> to see the shop in Hindi (and
+<b>English</b> to go back).</li>
+<li>Search for <b>पानी की बोतल</b> (water bottle) or <b>चाय के लिए कुछ</b> (something for tea).</li>
+</ol>
+<p class="small" style="margin:6px 0 0">These addresses work only on this laptop. No real text or email is sent:
+the test inbox keeps them instead. The first start after this update fetches the search program once (about
+490 MB), so it takes a few minutes longer.</p></div>
+
+<h2>Words you may hear</h2>
+<table>
+<tr><td>Coupon code</td><td>A word such as DIWALI10 that takes money off an order.</td></tr>
+<tr><td>Verified buyer</td><td>Someone who really bought the product. Here, "Bought here".</td></tr>
+<tr><td>Moderation</td><td>Reading reviews before they show, to keep out rude words and private details.</td></tr>
+<tr><td>Price alert</td><td>A message when a product costs what the customer wanted to pay.</td></tr>
+<tr><td>Recommendations</td><td>Other things the shop suggests. Here, "Goes well with this", "Often bought with this" and "More in".</td></tr>
+<tr><td>Installable app</td><td>A website a phone keeps like an app. Experts call it a PWA.</td></tr>
+<tr><td>Meaning-based search</td><td>A search that finds what people mean, not only their words.</td></tr>
+</table>
+
+</body></html>

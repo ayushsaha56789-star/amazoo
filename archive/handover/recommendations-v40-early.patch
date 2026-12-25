@@ -1,0 +1,1283 @@
+From 85aad15f0caab8774f0ec2a869a7d1bea46d3952 Mon Sep 17 00:00:00 2001
+From: ayushsaha56789-star <ayushsaha56789-star@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 16:44:02 +0530
+Subject: [PATCH] Recommendations: on the page of a product, "Often bought with
+ this" shows what at least 3 different shoppers bought in one order with it in
+ the last year, then "More in" its department; under the cart, the same for
+ what is in it; each row slides sideways, has only what can be bought now,
+ with its price and day for the shopper's PIN code, and its things go in the
+ cart or the wishlist from their cards, where they are; the orders are only
+ counted: nothing new is kept, and what somebody looks at is not followed, as
+ the privacy page now says; and the test of the cart counts its own lines, not
+ the cards under them (phase 8, line 5)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ backend/openapi.json                          |  90 +++++++
+ .../main/java/app/shop/picks/Together.java    |  76 ++++++
+ .../java/app/shop/picks/package-info.java     |   7 +
+ .../java/app/shop/storefront/Picking.java     |  89 +++++++
+ .../app/shop/storefront/PicksController.java  |  40 +++
+ .../java/app/shop/storefront/Storefront.java  |  15 ++
+ .../main/java/app/shop/storefront/Views.java  |  16 ++
+ .../src/test/java/app/shop/PicksTests.java    | 230 ++++++++++++++++++
+ docs/personal-data.md                         |   6 +
+ frontend/e2e/cart.spec.ts                     |   3 +-
+ frontend/e2e/picks.spec.ts                    | 165 +++++++++++++
+ frontend/projects/shop/src/app/cart/page.ts   |   4 +-
+ frontend/projects/shop/src/app/core/picks.ts  |  49 ++++
+ .../projects/shop/src/app/pages/privacy.ts    |   6 +
+ frontend/projects/shop/src/app/picks/picks.ts | 121 +++++++++
+ .../shop/src/app/product/product.html         |   1 +
+ .../projects/shop/src/app/product/product.ts  |   3 +-
+ frontend/projects/ui/src/lib/api.types.ts     |  89 +++++++
+ 18 files changed, 1007 insertions(+), 3 deletions(-)
+ create mode 100644 backend/src/main/java/app/shop/picks/Together.java
+ create mode 100644 backend/src/main/java/app/shop/picks/package-info.java
+ create mode 100644 backend/src/main/java/app/shop/storefront/Picking.java
+ create mode 100644 backend/src/main/java/app/shop/storefront/PicksController.java
+ create mode 100644 backend/src/test/java/app/shop/PicksTests.java
+ create mode 100644 frontend/e2e/picks.spec.ts
+ create mode 100644 frontend/projects/shop/src/app/core/picks.ts
+ create mode 100644 frontend/projects/shop/src/app/picks/picks.ts
+
+diff --git a/backend/openapi.json b/backend/openapi.json
+index 0d7263a..81ceff6 100644
+--- a/backend/openapi.json
++++ b/backend/openapi.json
+@@ -2701,6 +2701,37 @@
+         "required" : [ "alt", "colour" ],
+         "type" : "object"
+       },
++      "PickRow" : {
++        "properties" : {
++          "cards" : {
++            "items" : {
++              "$ref" : "#/components/schemas/Card"
++            },
++            "type" : "array"
++          },
++          "reason" : {
++            "enum" : [ "TOGETHER", "DEPARTMENT" ],
++            "type" : "string"
++          },
++          "title" : {
++            "type" : "string"
++          }
++        },
++        "required" : [ "cards", "reason", "title" ],
++        "type" : "object"
++      },
++      "Picks" : {
++        "properties" : {
++          "rows" : {
++            "items" : {
++              "$ref" : "#/components/schemas/PickRow"
++            },
++            "type" : "array"
++          }
++        },
++        "required" : [ "rows" ],
++        "type" : "object"
++      },
+       "Picture" : {
+         "properties" : {
+           "alt" : {
+@@ -8063,6 +8094,32 @@
+         "tags" : [ "cart-controller" ]
+       }
+     },
++    "/api/shop/cart/picks" : {
++      "get" : {
++        "operationId" : "cartPicks",
++        "parameters" : [ {
++          "in" : "query",
++          "name" : "pin",
++          "required" : false,
++          "schema" : {
++            "type" : [ "string", "null" ]
++          }
++        } ],
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/Picks"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "picks-controller" ]
++      }
++    },
+     "/api/shop/cart/{variant}" : {
+       "put" : {
+         "operationId" : "set",
+@@ -9034,6 +9091,39 @@
+         "tags" : [ "storefront-controller" ]
+       }
+     },
++    "/api/shop/products/{slug}/picks" : {
++      "get" : {
++        "operationId" : "productPicks",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "slug",
++          "required" : true,
++          "schema" : {
++            "type" : "string"
++          }
++        }, {
++          "in" : "query",
++          "name" : "pin",
++          "required" : false,
++          "schema" : {
++            "type" : [ "string", "null" ]
++          }
++        } ],
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/Picks"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "picks-controller" ]
++      }
++    },
+     "/api/shop/products/{slug}/reviews" : {
+       "get" : {
+         "operationId" : "productReviews",
+diff --git a/backend/src/main/java/app/shop/picks/Together.java b/backend/src/main/java/app/shop/picks/Together.java
+new file mode 100644
+index 0000000..5d8e69c
+--- /dev/null
++++ b/backend/src/main/java/app/shop/picks/Together.java
+@@ -0,0 +1,76 @@
++package app.shop.picks;
++
++import java.sql.Timestamp;
++import java.time.Clock;
++import java.time.Duration;
++import java.util.Collection;
++import java.util.List;
++
++import org.springframework.jdbc.core.simple.JdbcClient;
++import org.springframework.stereotype.Service;
++
++/**
++ * What shoppers often buy together. An order counts once it was confirmed, while it is on its way and once it was
++ * delivered: not while it waits for its code or its money, nor when it was cancelled or did not reach the shopper, nor
++ * once its shopper deleted their account and it is kept for the law only. Each mobile number counts once, however often
++ * it bought the two.
++ */
++@Service
++public class Together {
++
++    /** A pair is told only when at least so many different shoppers bought both in one order. */
++    public static final int FEWEST_SHOPPERS = 3;
++    /** Only the orders of the last year count, so that what is told is about what is bought now. */
++    public static final Duration YEAR = Duration.ofDays(365);
++    /** At most so many products are told for one question; the shop shows fewer. */
++    static final int MOST = 40;
++
++    /**
++     * A product bought in one order with one of the products asked about: "with" is that one, and "shoppers" how many
++     * different shoppers bought the two together.
++     */
++    public record Pair(long product, long with, int shoppers) {}
++
++    private final JdbcClient jdbc;
++    private final Clock clock;
++
++    Together(JdbcClient jdbc, Clock clock) {
++        this.jdbc = jdbc;
++        this.clock = clock;
++    }
++
++    /**
++     * The other products that at least {@link #FEWEST_SHOPPERS} shoppers bought in one order with one of these, those of
++     * the most shoppers first. Each comes once, with the one of these that most of them bought it with. Shoppers are
++     * counted for each pair alone, never added up over several of these.
++     */
++    public List<Pair> boughtWith(Collection<Long> products) {
++        if (products.isEmpty()) {
++            return List.of();
++        }
++        return jdbc.sql("""
++                select product, bought_with, shoppers
++                from (select distinct on (vb.product_id)
++                             vb.product_id as product, va.product_id as bought_with, count(distinct o.phone) as shoppers
++                      from orders o
++                      join order_item ia on ia.order_id = o.id
++                      join product_variant va on va.id = ia.variant_id
++                      join order_item ib on ib.order_id = o.id
++                      join product_variant vb on vb.id = ib.variant_id
++                      where va.product_id in (:products) and vb.product_id not in (:products)
++                        and o.status in ('confirmed', 'packed', 'shipped', 'out', 'delivered')
++                        and o.hidden_at is null and o.placed_at > :since
++                      group by vb.product_id, va.product_id
++                      having count(distinct o.phone) >= :fewest
++                      order by vb.product_id, shoppers desc, va.product_id) pairs
++                order by shoppers desc, product
++                limit :most
++                """)
++                .param("products", products)
++                .param("since", Timestamp.from(clock.instant().minus(YEAR)))
++                .param("fewest", FEWEST_SHOPPERS)
++                .param("most", MOST)
++                .query((rs, n) -> new Pair(rs.getLong("product"), rs.getLong("bought_with"), rs.getInt("shoppers")))
++                .list();
++    }
++}
+diff --git a/backend/src/main/java/app/shop/picks/package-info.java b/backend/src/main/java/app/shop/picks/package-info.java
+new file mode 100644
+index 0000000..a5dd61c
+--- /dev/null
++++ b/backend/src/main/java/app/shop/picks/package-info.java
+@@ -0,0 +1,7 @@
++/**
++ * What shoppers often buy together, read from the orders: which products were in one order, counted by the different
++ * mobile numbers that bought them. A pair is told only when at least 3 shoppers bought both, so that nobody's own order
++ * can be told from it. It keeps nothing of its own, and what somebody looks at is not followed.
++ */
++@org.jspecify.annotations.NullMarked
++package app.shop.picks;
+diff --git a/backend/src/main/java/app/shop/storefront/Picking.java b/backend/src/main/java/app/shop/storefront/Picking.java
+new file mode 100644
+index 0000000..dcc3d62
+--- /dev/null
++++ b/backend/src/main/java/app/shop/storefront/Picking.java
+@@ -0,0 +1,89 @@
++package app.shop.storefront;
++
++import java.util.ArrayList;
++import java.util.HashSet;
++import java.util.List;
++import java.util.Set;
++import java.util.UUID;
++
++import app.shop.cart.Carts;
++import app.shop.catalogue.Catalogue;
++import app.shop.catalogue.Category;
++import app.shop.catalogue.Product;
++import app.shop.delivery.Delivery;
++import app.shop.picks.Together;
++import app.shop.platform.NotFound;
++import app.shop.storefront.Views.PickReason;
++import app.shop.storefront.Views.PickRow;
++import app.shop.storefront.Views.Picks;
++
++import org.jspecify.annotations.Nullable;
++import org.springframework.stereotype.Service;
++
++/**
++ * Other things to look at, next to a product or the cart: first what shoppers often bought with it, then more of its
++ * department. Never what is already on the page or in the cart, and only what can be bought now. Nothing is kept for
++ * them, and what somebody looks at is not followed: they come from the orders alone, see {@link Together}.
++ */
++@Service
++class Picking {
++
++    /** At most so many things in a row. */
++    static final int ROW = 8;
++
++    private final Catalogue catalogue;
++    private final Carts carts;
++    private final Delivery delivery;
++    private final Together together;
++    private final Storefront storefront;
++
++    Picking(Catalogue catalogue, Carts carts, Delivery delivery, Together together, Storefront storefront) {
++        this.catalogue = catalogue;
++        this.carts = carts;
++        this.delivery = delivery;
++        this.together = together;
++        this.storefront = storefront;
++    }
++
++    /** Next to a product on sale. */
++    Picks product(String slug, @Nullable String pin) {
++        var p = catalogue.live(slug).orElseThrow(() -> new NotFound("This product is not in the shop any more."));
++        return picks(Set.of(p.id()), p.category(), "Often bought with this", pin);
++    }
++
++    /**
++     * Next to the cart of a browser: none while it is empty. The department is the one of the newest thing in it, which
++     * the cart has first.
++     */
++    Picks cart(@Nullable UUID owner, @Nullable String pin) {
++        var lines = owner == null ? List.<Carts.Line>of() : carts.of(owner).lines();
++        if (lines.isEmpty()) {
++            return new Picks(List.of());
++        }
++        var inCart = Set.copyOf(catalogue.productsOf(lines.stream().map(Carts.Line::variant).toList()));
++        var department = catalogue.products(List.copyOf(catalogue.productsOf(List.of(lines.getFirst().variant()))))
++                .stream().map(Product::category).findFirst().orElse(null);
++        return picks(inCart, department, "Often bought with what is in your cart", pin);
++    }
++
++    private Picks picks(Set<Long> shown, @Nullable Category department, String title, @Nullable String pin) {
++        var area = delivery.areaOrHome(pin);
++        var rows = new ArrayList<PickRow>();
++        var bought = storefront.buyable(together.boughtWith(shown).stream().map(Together.Pair::product).toList(), area)
++                .stream().limit(ROW).toList();
++        if (!bought.isEmpty()) {
++            rows.add(new PickRow(PickReason.TOGETHER, title, bought));
++        }
++        if (department != null) {
++            var taken = new HashSet<String>();
++            bought.forEach(c -> taken.add(c.slug()));
++            var more = catalogue.live(department.slug(), 0, ROW + shown.size() + bought.size()).stream()
++                    .filter(p -> !shown.contains(p.id()) && !taken.contains(p.slug())).map(Product::id).toList();
++            var cards = storefront.buyable(more, area).stream().limit(ROW).toList();
++            if (!cards.isEmpty()) {
++                rows.add(new PickRow(PickReason.DEPARTMENT, "More in " + department.name(), cards));
++            }
++        }
++        return new Picks(rows);
++    }
++}
+diff --git a/backend/src/main/java/app/shop/storefront/PicksController.java b/backend/src/main/java/app/shop/storefront/PicksController.java
+new file mode 100644
+index 0000000..ce7e4f3
+--- /dev/null
++++ b/backend/src/main/java/app/shop/storefront/PicksController.java
+@@ -0,0 +1,40 @@
++package app.shop.storefront;
++
++import jakarta.servlet.http.HttpServletRequest;
++
++import app.shop.storefront.Views.Picks;
++
++import org.jspecify.annotations.Nullable;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.PathVariable;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RequestParam;
++import org.springframework.web.bind.annotation.RestController;
++
++/**
++ * Other things to look at: next to a product, the same for everybody, and next to the cart of the browser that asks.
++ * "pin" is the PIN code the shopper has chosen, if any.
++ */
++@RestController
++@RequestMapping("/api/shop")
++class PicksController {
++
++    private final Picking picking;
++    private final Shoppers shoppers;
++
++    PicksController(Picking picking, Shoppers shoppers) {
++        this.picking = picking;
++        this.shoppers = shoppers;
++    }
++
++    @GetMapping("/products/{slug}/picks")
++    Picks productPicks(@PathVariable String slug, @RequestParam(required = false) @Nullable String pin) {
++        return picking.product(slug, pin);
++    }
++
++    /** A browser without a cart has none, and is not given a cookie for asking. */
++    @GetMapping("/cart/picks")
++    Picks cartPicks(HttpServletRequest request, @RequestParam(required = false) @Nullable String pin) {
++        return picking.cart(shoppers.known(request).orElse(null), pin);
++    }
++}
+diff --git a/backend/src/main/java/app/shop/storefront/Storefront.java b/backend/src/main/java/app/shop/storefront/Storefront.java
+index 73fecde..5b09f76 100644
+--- a/backend/src/main/java/app/shop/storefront/Storefront.java
++++ b/backend/src/main/java/app/shop/storefront/Storefront.java
+@@ -320,6 +320,21 @@ class Storefront {
+         return cards;
+     }
+ 
++    /**
++     * Cards of these products, in this order, each in a kind that can be bought now: a product that is not on sale, or
++     * of which nothing is left, is left out.
++     */
++    List<Card> buyable(List<Long> products, Area area) {
++        var live = catalogue.products(products).stream().filter(p -> p.state() == Product.State.LIVE).toList();
++        var facts = facts(live);
++        var cards = new ArrayList<Card>();
++        for (var p : live) {
++            facts.sellable(p).stream().filter(v -> facts.left(v) > 0).findFirst()
++                    .ifPresent(v -> cards.add(card(p, v, facts, area)));
++        }
++        return cards;
++    }
++
+     private Card card(Product p, Product.Variant v, Facts facts, Area area) {
+         var picture = facts.pictures(p, v.colour()).stream().findFirst().orElse(null);
+         var kinds = facts.sellable(p).stream().filter(x -> x.colour().equals(v.colour())).toList();
+diff --git a/backend/src/main/java/app/shop/storefront/Views.java b/backend/src/main/java/app/shop/storefront/Views.java
+index a939d00..3684ac6 100644
+--- a/backend/src/main/java/app/shop/storefront/Views.java
++++ b/backend/src/main/java/app/shop/storefront/Views.java
+@@ -59,6 +59,22 @@ final class Views {
+ 
+     record Arrival(LocalDate date, String day, String label) {}
+ 
++    /**
++     * Other things to look at, next to a product or the cart, in rows that each say why their things are there. A row
++     * without things is left out, so there may be none.
++     */
++    record Picks(List<PickRow> rows) {}
++
++    /**
++     * A row of other things, as cards of things that can be bought now. TOGETHER: what at least 3 different shoppers
++     * bought in one order with the product, or with a thing in the cart, those of the most shoppers first. DEPARTMENT:
++     * more of the department of the product, or of the newest thing in the cart, in the shop's order. "title" says why
++     * in words.
++     */
++    record PickRow(PickReason reason, String title, List<Card> cards) {}
++
++    enum PickReason { TOGETHER, DEPARTMENT }
++
+     record ProductPage(String slug, String name, String summary, Department department, List<Colour> colours,
+             List<String> sizes, List<Choice> choices, List<String> facts, int returnDays, List<LabelLine> label,
+             Arrival arrival, Place place, List<Clip> videos) {}
+diff --git a/backend/src/test/java/app/shop/PicksTests.java b/backend/src/test/java/app/shop/PicksTests.java
+new file mode 100644
+index 0000000..d706ff4
+--- /dev/null
++++ b/backend/src/test/java/app/shop/PicksTests.java
+@@ -0,0 +1,230 @@
++package app.shop;
++
++import static java.util.stream.Collectors.joining;
++import static org.assertj.core.api.Assertions.assertThat;
++
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.UUID;
++
++import jakarta.servlet.http.Cookie;
++
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.http.HttpStatus;
++import org.springframework.http.MediaType;
++import org.springframework.jdbc.core.simple.JdbcClient;
++import org.springframework.test.web.servlet.assertj.MockMvcTester;
++import org.springframework.test.web.servlet.assertj.MvcTestResult;
++import org.springframework.transaction.annotation.Transactional;
++import tools.jackson.databind.JsonNode;
++import tools.jackson.databind.json.JsonMapper;
++
++/**
++ * Other things to look at, next to a product and next to the cart: what at least 3 different shoppers bought in one
++ * order with it, and more of its department. Each test hides the orders that other tests left behind and makes its
++ * own; as each test is one transaction, all of that goes again at its end.
++ */
++@ShopTest
++@Transactional
++class PicksTests {
++
++    private static final String SHOP = "/api/shop";
++    private static final String MUG = "chai-mug-320-ml";
++    private static final String BOTTLE = "steel-bottle-750-ml";
++    private static final String KADHAI = "iron-kadhai-24-cm";
++    private static final String UMBRELLA = "wide-umbrella-one-hand-open";
++    private static final String BACKPACK = "rainproof-backpack-24-l";
++    private static final String HEADPHONES = "wireless-headphones";
++
++    @Autowired
++    MockMvcTester mvc;
++
++    @Autowired
++    JsonMapper json;
++
++    @Autowired
++    JdbcClient jdbc;
++
++    @BeforeEach
++    void withoutTheOrdersOfOtherTests() {
++        jdbc.sql("update orders set hidden_at = now() where hidden_at is null").update();
++    }
++
++    @Test
++    void withoutOrdersAProductShowsMoreOfItsDepartment() {
++        var mug = read(mvc.get().uri(SHOP + "/products/" + MUG + "/picks").exchange());
++        assertThat(rows(mug)).containsExactly("DEPARTMENT More in Kitchen: " + BOTTLE + ", " + KADHAI);
++        assertThat(mug.get("rows").get(0).get("cards")).allSatisfy(card -> {
++            assertThat(card.get("soldOut").asBoolean()).isFalse();
++            assertThat(card.get("price").get("door").asString()).isNotBlank();
++            assertThat(card.get("picture").get("alt").asString()).isNotBlank();
++        });
++        // the toy train is all there is of its department
++        assertThat(rows(product("wooden-toy-train"))).isEmpty();
++        assertThat(mvc.get().uri(SHOP + "/products/nothing-here/picks")).hasStatus(HttpStatus.NOT_FOUND);
++        stop(MUG);
++        assertThat(mvc.get().uri(SHOP + "/products/" + MUG + "/picks")).hasStatus(HttpStatus.NOT_FOUND);
++    }
++
++    @Test
++    void whatThreeDifferentShoppersBoughtWithItComesFirst() {
++        order("+919800000001", "delivered", 3, MUG, UMBRELLA);
++        order("+919800000002", "confirmed", 1, MUG, UMBRELLA);
++        // the same number again counts once; waiting, cancelled, not delivered, too old or hidden counts not at all
++        order("+919800000001", "delivered", 10, MUG, UMBRELLA);
++        order("+919800000003", "waiting", 0, MUG, UMBRELLA);
++        order("+919800000004", "cancelled", 2, MUG, UMBRELLA);
++        order("+919800000005", "back", 5, MUG, UMBRELLA);
++        order("+919800000006", "delivered", 366, MUG, UMBRELLA);
++        var hidden = order("+919800000007", "delivered", 4, MUG, UMBRELLA);
++        jdbc.sql("update orders set hidden_at = now() where id = :id").param("id", hidden).update();
++        assertThat(rows(product(MUG))).containsExactly("DEPARTMENT More in Kitchen: " + BOTTLE + ", " + KADHAI);
++
++        order("+919800000008", "shipped", 2, MUG, UMBRELLA);
++        assertThat(rows(product(MUG))).containsExactly("TOGETHER Often bought with this: " + UMBRELLA,
++                "DEPARTMENT More in Kitchen: " + BOTTLE + ", " + KADHAI);
++        assertThat(rows(product(UMBRELLA))).containsExactly("TOGETHER Often bought with this: " + MUG,
++                "DEPARTMENT More in Carry: " + BACKPACK);
++
++        // those of the most shoppers first, and what is in the first row is not in the second
++        for (int i = 0; i < 5; i++) {
++            order("+91980000002" + i, "delivered", 20 + i, MUG, HEADPHONES);
++        }
++        for (int i = 0; i < 4; i++) {
++            order("+91980000003" + i, "out", 1, BOTTLE, MUG);
++        }
++        assertThat(rows(product(MUG))).containsExactly(
++                "TOGETHER Often bought with this: " + HEADPHONES + ", " + BOTTLE + ", " + UMBRELLA,
++                "DEPARTMENT More in Kitchen: " + KADHAI);
++
++        // only what can be bought now
++        jdbc.sql("""
++                update stock set quantity = 0
++                where variant_id in (select v.id from product_variant v join product p on p.id = v.product_id
++                                     where p.slug = :slug)
++                """).param("slug", HEADPHONES).update();
++        stop(BOTTLE);
++        assertThat(rows(product(MUG))).containsExactly("TOGETHER Often bought with this: " + UMBRELLA,
++                "DEPARTMENT More in Kitchen: " + KADHAI);
++    }
++
++    @Test
++    void nextToTheCartComesWhatOthersBoughtWithWhatIsInIt() {
++        for (int i = 0; i < 3; i++) {
++            order("+91980000004" + i, "delivered", 7, MUG, UMBRELLA);
++        }
++        var browser = new Browser();
++        // a browser without a cart has none, and gets no cookie for asking
++        var none = browser.send(mvc.get().uri(SHOP + "/cart/picks"));
++        assertThat(rows(read(none))).isEmpty();
++        assertThat(none.getResponse().getCookies()).isEmpty();
++
++        var mug = variant(MUG);
++        browser.put(mug, 1);
++        assertThat(rows(browser.picks())).containsExactly(
++                "TOGETHER Often bought with what is in your cart: " + UMBRELLA,
++                "DEPARTMENT More in Kitchen: " + BOTTLE + ", " + KADHAI);
++
++        // what is in the cart is not shown again, and the department is the one of the newest thing in it
++        var umbrella = variant(UMBRELLA);
++        browser.put(umbrella, 1);
++        jdbc.sql("update cart_line set added_at = added_at - interval '1 minute' where variant_id = :v")
++                .param("v", mug).update();
++        assertThat(rows(browser.picks())).containsExactly("DEPARTMENT More in Carry: " + BACKPACK);
++
++        browser.put(mug, 0);
++        browser.put(umbrella, 0);
++        assertThat(rows(browser.picks())).isEmpty();
++    }
++
++    /** A browser that keeps the cookies it is given. */
++    private final class Browser {
++
++        private final Map<String, Cookie> cookies = new LinkedHashMap<>();
++
++        MvcTestResult send(MockMvcTester.MockMvcRequestBuilder request) {
++            for (var cookie : cookies.values()) {
++                request = request.cookie(cookie);
++            }
++            var answer = request.exchange();
++            for (var cookie : answer.getResponse().getCookies()) {
++                cookies.put(cookie.getName(), cookie);
++            }
++            return answer;
++        }
++
++        void put(long variant, int quantity) {
++            read(send(mvc.put().uri(SHOP + "/cart/" + variant).contentType(MediaType.APPLICATION_JSON)
++                    .content(json.writeValueAsString(Map.of("quantity", quantity, "key", UUID.randomUUID())))));
++        }
++
++        JsonNode picks() {
++            return read(send(mvc.get().uri(SHOP + "/cart/picks")));
++        }
++    }
++
++    private JsonNode product(String slug) {
++        return read(mvc.get().uri(SHOP + "/products/" + slug + "/picks").exchange());
++    }
++
++    /** Each row as its reason, its title and the products of its cards, in their order. */
++    private static List<String> rows(JsonNode picks) {
++        return picks.get("rows").valueStream()
++                .map(row -> row.get("reason").asString() + " " + row.get("title").asString() + ": "
++                        + row.get("cards").valueStream().map(card -> card.get("slug").asString()).collect(joining(", ")))
++                .toList();
++    }
++
++    /**
++     * An order of a number, in a state, placed so many days ago, of one of each product, in its first kind. Its money
++     * and address are made up: only who bought what, and when, counts here.
++     */
++    private long order(String phone, String status, int daysAgo, String... slugs) {
++        long id = jdbc.sql("""
++                insert into orders (number, key, owner, phone, name, house, city, state, pin, items, delivery, total,
++                                    arrives_on, status, until, placed_at, confirmed_at, cancelled_by)
++                values ((select coalesce(max(number), 100000000) + 1 from orders), gen_random_uuid(), gen_random_uuid(),
++                        :phone, 'Asha Rao', 'Flat 12', 'Bengaluru', 'Karnataka', '560001', 100, 0, 100, current_date,
++                        :status, now(), now() - make_interval(days => :days),
++                        case when :status <> 'waiting' then now() - make_interval(days => :days) end,
++                        case when :status = 'cancelled' then 'shopper' end)
++                returning id
++                """)
++                .param("phone", phone).param("status", status).param("days", daysAgo)
++                .query(Long.class).single();
++        for (int i = 0; i < slugs.length; i++) {
++            jdbc.sql("""
++                    insert into order_item (order_id, position, variant_id, slug, name, sku, quantity, price, return_days)
++                    select :order, :position, v.id, p.slug, p.name, v.sku, 1, 100, 7
++                    from product_variant v join product p on p.id = v.product_id
++                    where p.slug = :slug
++                    order by v.position, v.id
++                    limit 1
++                    """)
++                    .param("order", id).param("position", i).param("slug", slugs[i]).update();
++        }
++        return id;
++    }
++
++    /** The first kind of a product. */
++    private long variant(String slug) {
++        return jdbc.sql("""
++                select v.id from product_variant v join product p on p.id = v.product_id
++                where p.slug = :slug
++                order by v.position, v.id
++                limit 1
++                """).param("slug", slug).query(Long.class).single();
++    }
++
++    private void stop(String slug) {
++        jdbc.sql("update product set state = 'stopped' where slug = :slug").param("slug", slug).update();
++    }
++
++    private JsonNode read(MvcTestResult answer) {
++        assertThat(answer).hasStatusOk();
++        return json.readTree(answer.getResponse().getContentAsByteArray());
++    }
++}
+diff --git a/docs/personal-data.md b/docs/personal-data.md
+index 9ce3de3..4b6239d 100644
+--- a/docs/personal-data.md
++++ b/docs/personal-data.md
+@@ -36,6 +36,12 @@ light or dark.
+ **Searches** (`search_log`) keep only the words that found nothing, with no person or browser attached: not personal
+ data.
+ 
++**Often bought together**: next to a product and next to the cart, the shop shows what at least 3 different mobile
++numbers bought in one order with it, counted from the orders of the last year that went ahead (not those waiting for
++their code, cancelled, or come back to the shop). The orders of a deleted account do not count (`orders.hidden_at`).
++Only the count is used: no number is shown, nothing new is kept, and what a person looks at is not followed. **To check
++with the lawyer**: that counting the orders this way needs no consent of its own, beyond the line on the privacy page.
++
+ ## Staff
+ 
+ | What | Where | How long |
+diff --git a/frontend/e2e/cart.spec.ts b/frontend/e2e/cart.spec.ts
+index 5fcaa62..aef1773 100644
+--- a/frontend/e2e/cart.spec.ts
++++ b/frontend/e2e/cart.spec.ts
+@@ -213,7 +213,8 @@ for (const scheme of ['light', 'dark'] as const) {
+ 
+       await page.keyboard.press('Escape');
+       await open(page, '/cart');
+-      await expect(page.locator('shop-cart-page').getByRole('listitem')).toHaveCount(2);
++      // its two lines, not the other things to look at under them
++      await expect(page.locator('shop-cart-page shop-cart-lines').getByRole('listitem')).toHaveCount(2);
+       await fine();
+     });
+   });
+diff --git a/frontend/e2e/picks.spec.ts b/frontend/e2e/picks.spec.ts
+new file mode 100644
+index 0000000..b2a3ca6
+--- /dev/null
++++ b/frontend/e2e/picks.spec.ts
+@@ -0,0 +1,165 @@
++import type { Browser, Locator, Page } from '@playwright/test';
++
++import { addMug, MUG, newNumber, order, putInCart, restock } from './buying';
++import {
++  bigEnoughToPress,
++  expect,
++  fitsTheScreen,
++  heading,
++  open,
++  stillness,
++  test,
++  usableByEverybody,
++  wideLetters,
++} from './test';
++
++/**
++ * Other things to look at, next to a product and next to the cart: what at least 3 shoppers bought with it, then more
++ * of its department. The orders of other tests may make a row of things bought together, so a test finds the row it
++ * means by its words, and a thing by its name in any row.
++ */
++
++const MUG_PAGE = '/p/chai-mug-320-ml';
++const BOTTLE = 'Steel bottle, 750 ml';
++const KADHAI = 'Iron kadhai, 24 cm';
++const WATCH = 'Fitness watch';
++/** No other test buys these two, so what is bought with them is only what this one buys. */
++const HEADPHONES_SLUG = 'wireless-headphones';
++const WATCH_SLUG = 'fitness-watch';
++
++const picks = (page: Page) => page.locator('shop-picks');
++/** A row of other things, by the words above it. */
++const row = (page: Page, title: string) => picks(page).getByRole('region', { name: title, exact: true });
++/** The card of a product among other things. */
++const pick = (where: Locator, name: string) => where.locator('shop-card', { hasText: name });
++
++/** The first size or colour of a product, as the shop's website knows it. */
++async function firstKind(page: Page, slug: string): Promise<number> {
++  const answer = await page.request.get(`/api/shop/products/${slug}`);
++  expect(answer.ok(), await answer.text()).toBe(true);
++  return (await answer.json()).choices[0].id;
++}
++
++/** Another shopper, in a browser of their own, orders one of each, cash on delivery, and confirms it with the code. */
++async function buyBoth(browser: Browser, baseURL: string, a: number, b: number): Promise<void> {
++  const context = await browser.newContext({ baseURL, locale: 'en-IN', timezoneId: 'Asia/Kolkata' });
++  try {
++    const page = await context.newPage();
++    await putInCart(page, a, 1);
++    await putInCart(page, b, 1);
++    await open(page, '/checkout');
++    await order(page, newNumber());
++  } finally {
++    await context.close();
++  }
++}
++
++test('next to a product come more of its department, and a press on one opens it', async ({ page }) => {
++  await open(page, MUG_PAGE);
++  await expect(row(page, 'More in Kitchen')).toBeVisible();
++  await expect(pick(picks(page), BOTTLE)).toBeVisible();
++  // the product itself is not among them
++  await expect(pick(picks(page), MUG)).toHaveCount(0);
++
++  await pick(picks(page), BOTTLE).getByRole('link').click();
++  await expect(heading(page)).toHaveText(BOTTLE);
++  await expect(pick(picks(page), KADHAI)).toBeVisible();
++  await expect(pick(picks(page), BOTTLE)).toHaveCount(0);
++});
++
++test('next to the cart come other things for what is in it, and one goes in with a press where it is', async ({
++  page,
++}) => {
++  // nothing in the cart, nothing to go with it
++  await open(page, '/cart');
++  await expect(page.getByText('Your cart is empty.')).toBeVisible();
++  await expect(picks(page).getByRole('region')).toHaveCount(0);
++
++  await addMug(page);
++  await open(page, '/cart');
++  const bottle = pick(picks(page), BOTTLE);
++  await expect(bottle).toBeVisible();
++  await expect(pick(picks(page), MUG)).toHaveCount(0);
++
++  // its + puts it in the cart; the row stays as it is, so the hand finds the same card, now with "− 1 +"
++  await bottle.getByRole('button', { name: `Add ${BOTTLE} to the cart` }).focus();
++  await page.keyboard.press('Enter');
++  const pill = bottle.getByRole('group', { name: `${BOTTLE} in the cart` });
++  await expect(pill.getByRole('button', { name: 'One more' })).toBeFocused();
++  await expect(page.locator('shop-cart-page shop-cart-lines')).toContainText(BOTTLE);
++});
++
++test('what 3 shoppers bought with a thing comes first, next to it and next to the cart', async ({
++  page,
++  browser,
++  baseURL,
++}) => {
++  test.slow();
++  const headphones = await firstKind(page, HEADPHONES_SLUG);
++  const watch = await firstKind(page, WATCH_SLUG);
++  try {
++    for (let shopper = 0; shopper < 3; shopper++) await buyBoth(browser, baseURL!, headphones, watch);
++
++    await open(page, `/p/${HEADPHONES_SLUG}`);
++    const together = row(page, 'Often bought with this');
++    await expect(together.locator('shop-card').first()).toContainText(WATCH);
++
++    await putInCart(page, headphones, 1);
++    await open(page, '/cart');
++    const withCart = row(page, 'Often bought with what is in your cart');
++    await expect(withCart.locator('shop-card').first()).toContainText(WATCH);
++  } finally {
++    // the next run finds the sample shop as it was
++    await restock(browser, headphones);
++    await restock(browser, watch);
++  }
++});
++
++/** The widths of the other tests that everything fits, with the edges of every layout. */
++const WIDTHS = [320, 360, 414, 600, 640, 641, 768, 820, 821, 1000, 1001, 1100, 1101, 1280, 1920];
++
++/** Both places: next to a product, and next to a cart with a thing in it. */
++async function eachPlace(page: Page, check: () => Promise<void>): Promise<void> {
++  await open(page, MUG_PAGE);
++  await expect(row(page, 'More in Kitchen')).toBeVisible();
++  await check();
++
++  await addMug(page);
++  await open(page, '/cart');
++  await expect(pick(picks(page), BOTTLE)).toBeVisible();
++  await check();
++}
++
++test.describe('both places', () => {
++  for (const scheme of ['light', 'dark'] as const) {
++    test.describe(scheme, () => {
++      test.use({ colorScheme: scheme });
++
++      test('other things to look at can be used by everybody', async ({ page }) => {
++        await eachPlace(page, async () => {
++          // the menu stays at the top of a big screen, and a button half under it would be measured as too small
++          await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
++          await usableByEverybody(page);
++          await bigEnoughToPress(page);
++          await fitsTheScreen(page);
++        });
++      });
++    });
++  }
++
++  for (const wide of [false, true]) {
++    const letters = wide ? 'much wider letters' : 'its own letters';
++    test(`other things to look at fit every screen with ${letters}`, async ({ page, isMobile }) => {
++      test.skip(isMobile, 'the widths are set here');
++      await eachPlace(page, async () => {
++        if (wide) await wideLetters(page);
++        await stillness(page);
++        for (const width of WIDTHS) {
++          await page.setViewportSize({ width, height: 800 });
++          await fitsTheScreen(page);
++        }
++        await page.setViewportSize({ width: 1280, height: 800 });
++      });
++    });
++  }
++});
+diff --git a/frontend/projects/shop/src/app/cart/page.ts b/frontend/projects/shop/src/app/cart/page.ts
+index 69cc2dd..1728585 100644
+--- a/frontend/projects/shop/src/app/cart/page.ts
++++ b/frontend/projects/shop/src/app/cart/page.ts
+@@ -1,13 +1,14 @@
+ import { Component, inject } from '@angular/core';
+ 
+ import { Cart } from '../core/cart';
++import { Picks } from '../picks/picks';
+ import { Lines } from './lines';
+ import { Total } from './total';
+ 
+ /** The cart as a page of its own, for a link or a new tab. The drawer shows the same. */
+ @Component({
+   selector: 'shop-cart-page',
+-  imports: [Lines, Total],
++  imports: [Lines, Total, Picks],
+   template: `
+     <div class="in">
+       <h1 class="d" tabindex="-1">Cart</h1>
+@@ -17,6 +18,7 @@ import { Total } from './total';
+           <aside class="panel"><shop-cart-total /></aside>
+         }
+       </div>
++      <shop-picks />
+     </div>
+   `,
+   styles: `
+diff --git a/frontend/projects/shop/src/app/core/picks.ts b/frontend/projects/shop/src/app/core/picks.ts
+new file mode 100644
+index 0000000..5fce145
+--- /dev/null
++++ b/frontend/projects/shop/src/app/core/picks.ts
+@@ -0,0 +1,49 @@
++import { inject, Service } from '@angular/core';
++import type { Picks } from 'ui';
++
++import { API_BASE, Api, Refused } from './api';
++import { Pin } from './pin';
++
++const PATIENCE = 10_000;
++
++/**
++ * Other things to look at: what other shoppers often bought in one order with a product, then more of its department.
++ * Next to a product they are the same for everybody, so they are kept a minute like the page of the product, and come
++ * along with it from the server. Next to the cart they are those of this browser's cart, which the server knows by its
++ * cookie, so what is in a cart is never written in an address; they are asked for anew every time.
++ */
++@Service()
++export class Picking {
++  private readonly api = inject(Api);
++  private readonly base = inject(API_BASE);
++  private readonly pin = inject(Pin);
++
++  /** Next to a product on sale. */
++  product(slug: string): Promise<Picks> {
++    return this.api.get(this.path(`/products/${encodeURIComponent(slug)}/picks`));
++  }
++
++  /** Next to the cart of this browser: none while it is empty. */
++  async cart(abort?: AbortSignal): Promise<Picks> {
++    const late = AbortSignal.timeout(PATIENCE);
++    let response: Response;
++    try {
++      response = await fetch(this.base + this.path('/cart/picks'), {
++        headers: { accept: 'application/json' },
++        cache: 'no-store',
++        signal: abort ? AbortSignal.any([abort, late]) : late,
++      });
++    } catch {
++      throw new Refused(0, 'We cannot reach the shop. Check your connection and try again.');
++    }
++    if (response.ok) return response.json();
++    const problem: { detail?: string } = await response.json().catch(() => ({}));
++    throw new Refused(response.status, problem.detail ?? 'That did not work. Please try again.');
++  }
++
++  /** Prices and days are those for the PIN code of the person. */
++  private path(path: string): string {
++    const pin = this.pin.code();
++    return `/api/shop${path}${pin ? `?${new URLSearchParams({ pin })}` : ''}`;
++  }
++}
+diff --git a/frontend/projects/shop/src/app/pages/privacy.ts b/frontend/projects/shop/src/app/pages/privacy.ts
+index 3558e74..b3672af 100644
+--- a/frontend/projects/shop/src/app/pages/privacy.ts
++++ b/frontend/projects/shop/src/app/pages/privacy.ts
+@@ -53,6 +53,12 @@ import { call } from './words';
+             <strong>Your orders, invoices, returns and complaints</strong>: to deliver, to put things right, and because
+             the tax law asks us to keep invoices.
+           </li>
++          <li>
++            <strong>"Often bought with this"</strong>: next to a product and next to your cart, we show what at least 3
++            different people bought in one order with it in the last year. We only count the orders: we never show who
++            bought what, keep nothing more for it, or follow what you look at. The orders of a deleted account do not
++            count.
++          </li>
+           <li>
+             <strong>Your reviews and their photos</strong>, only if you write one: everybody can read a review once it
+             shows, with the name you chose for it, never your number. We keep nothing the camera wrote into a photo,
+diff --git a/frontend/projects/shop/src/app/picks/picks.ts b/frontend/projects/shop/src/app/picks/picks.ts
+new file mode 100644
+index 0000000..90934f5
+--- /dev/null
++++ b/frontend/projects/shop/src/app/picks/picks.ts
+@@ -0,0 +1,121 @@
++import { Component, computed, inject, input, linkedSignal, resource } from '@angular/core';
++import type { Picks as PickList } from 'ui';
++
++import { Cart } from '../core/cart';
++import { Picking } from '../core/picks';
++import { Pin } from '../core/pin';
++import { Card } from '../wall/card';
++
++/**
++ * Other things to look at, each row sliding sideways and saying why its things are there: next to a product what other
++ * shoppers often bought with it, then more of its department; next to the cart the same for what is in it. It is
++ * something extra: while nothing fits, or the shop cannot be reached, there is nothing at all.
++ */
++@Component({
++  selector: 'shop-picks',
++  host: { '[class.none]': '!rows().length' },
++  imports: [Card],
++  template: `
++    @for (row of rows(); track row.reason) {
++      <section [attr.aria-labelledby]="'picks-' + row.reason.toLowerCase()">
++        <h2 class="h" [id]="'picks-' + row.reason.toLowerCase()">{{ row.title }}</h2>
++        <ul class="cards" [class.dim]="picks.isLoading()">
++          @for (c of row.cards; track c.slug) {
++            <li><shop-card [card]="c" sizes="(max-width: 524px) 42vw, 204px" /></li>
++          }
++        </ul>
++      </section>
++    }
++  `,
++  styles: `
++    :host {
++      display: grid;
++      gap: clamp(24px, 4vw, 40px);
++      margin-top: clamp(32px, 6vw, 64px);
++    }
++    :host(.none) {
++      display: none;
++    }
++    section {
++      animation: appear var(--t-page) ease-out both;
++    }
++    h2,
++    ul {
++      margin: 0;
++    }
++    /* a row that slides from edge to edge of the screen, its first thing in line with the page */
++    .cards {
++      display: flex;
++      gap: 12px;
++      list-style: none;
++      overflow-x: auto;
++      overscroll-behavior-x: contain;
++      scroll-snap-type: x mandatory;
++      scroll-padding-inline: var(--pl, 0px) var(--pr, 0px);
++      scrollbar-width: none;
++      /* room for the shadows of the cards, which a sliding row would cut off; the margins give the room back */
++      margin: 0 calc(-1 * var(--pr, 0px)) -12px calc(-1 * var(--pl, 0px));
++      padding: 10px var(--pr, 0px) 26px var(--pl, 0px);
++      transition: opacity var(--t-fade) ease-out;
++    }
++    /* with a mouse, a thin bar shows that there is more and slides the row */
++    @media (hover: hover) and (pointer: fine) {
++      .cards {
++        scrollbar-width: thin;
++      }
++    }
++    .cards > li {
++      display: flex;
++      flex: 0 0 clamp(150px, 42vw, 220px);
++      scroll-snap-align: start;
++    }
++    shop-card {
++      flex: 1;
++    }
++    .dim {
++      opacity: 0.6;
++    }
++  `,
++})
++export class Picks {
++  /** The product whose page this is; none next to the cart. */
++  readonly slug = input<string | null>(null);
++
++  private readonly picking = inject(Picking);
++  private readonly cart = inject(Cart);
++  private readonly pin = inject(Pin);
++
++  /**
++   * Next to the cart, they come once there is something in it, and again for another PIN code, not with every change:
++   * a thing put in the cart from a row stays where it is, under the hand.
++   */
++  private readonly filled = computed(() => !!this.cart.page()?.lines.length);
++
++  /** Next to a product they come along with its page, so they show at once. */
++  protected readonly picks = resource({
++    id: 'picks',
++    params: () => {
++      const slug = this.slug();
++      const pin = this.pin.code();
++      return slug ? { slug, pin } : this.filled() ? { slug: '', pin } : undefined;
++    },
++    loader: ({ params, abortSignal }) =>
++      params.slug ? this.picking.product(params.slug) : this.picking.cart(abortSignal),
++  });
++
++  /** The rows on the screen: those before stay while the next ones come, for the same product or cart. */
++  protected readonly shown = linkedSignal<
++    { slug: string | null; on: boolean; picks?: PickList },
++    PickList | undefined
++  >({
++    source: () => ({
++      slug: this.slug(),
++      on: this.picks.status() !== 'idle',
++      picks: this.picks.hasValue() ? this.picks.value() : undefined,
++    }),
++    computation: (now, before) =>
++      now.on ? (now.picks ?? (before?.source.slug === now.slug ? before.value : undefined)) : undefined,
++  });
++
++  protected readonly rows = computed(() => this.shown()?.rows ?? []);
++}
+diff --git a/frontend/projects/shop/src/app/product/product.html b/frontend/projects/shop/src/app/product/product.html
+index 7fd057d..60db83b 100644
+--- a/frontend/projects/shop/src/app/product/product.html
++++ b/frontend/projects/shop/src/app/product/product.html
+@@ -134,6 +134,7 @@
+         }
+       </div>
+     </div>
++    <shop-picks [slug]="p.slug" />
+     <shop-reviews [slug]="p.slug" />
+   </div>
+ } @else {
+diff --git a/frontend/projects/shop/src/app/product/product.ts b/frontend/projects/shop/src/app/product/product.ts
+index a3eb4ef..37bf4fc 100644
+--- a/frontend/projects/shop/src/app/product/product.ts
++++ b/frontend/projects/shop/src/app/product/product.ts
+@@ -24,6 +24,7 @@ import { Pages } from '../core/pages';
+ import { takes } from '../core/press';
+ import { Shop } from '../core/shop';
+ import { Missing } from '../pages/missing';
++import { Picks } from '../picks/picks';
+ import { ProductReviews } from '../reviews/product-reviews';
+ import { Heart } from '../wishlist/heart';
+ import { Chart } from './chart';
+@@ -35,7 +36,7 @@ const TODAY = makeStateKey<string>('today');
+ 
+ @Component({
+   selector: 'shop-product',
+-  imports: [Icon, Rupees, Missing, Chart, Gallery, Moving, PinBox, Counter, Heart, TellMe, PriceWatch, ProductReviews],
++  imports: [Icon, Rupees, Missing, Chart, Gallery, Moving, PinBox, Counter, Heart, TellMe, PriceWatch, Picks, ProductReviews],
+   templateUrl: './product.html',
+   styleUrl: './product.css',
+ })
+diff --git a/frontend/projects/ui/src/lib/api.types.ts b/frontend/projects/ui/src/lib/api.types.ts
+index ef06b3f..d1b248e 100644
+--- a/frontend/projects/ui/src/lib/api.types.ts
++++ b/frontend/projects/ui/src/lib/api.types.ts
+@@ -1300,6 +1300,22 @@ export interface paths {
+         patch?: never;
+         trace?: never;
+     };
++    "/api/shop/cart/picks": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get: operations["cartPicks"];
++        put?: never;
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
+     "/api/shop/checkout": {
+         parameters: {
+             query?: never;
+@@ -1748,6 +1764,22 @@ export interface paths {
+         patch?: never;
+         trace?: never;
+     };
++    "/api/shop/products/{slug}/picks": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get: operations["productPicks"];
++        put?: never;
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
+     "/api/shop/products/{slug}/reviews": {
+         parameters: {
+             query?: never;
+@@ -3124,6 +3156,15 @@ export interface components {
+             alt: string;
+             colour: string;
+         };
++        PickRow: {
++            cards: components["schemas"]["Card"][];
++            /** @enum {string} */
++            reason: "TOGETHER" | "DEPARTMENT";
++            title: string;
++        };
++        Picks: {
++            rows: components["schemas"]["PickRow"][];
++        };
+         Picture: {
+             alt: string;
+             /** Format: int32 */
+@@ -4040,6 +4081,8 @@ export type PaymentText = components['schemas']['PaymentText'];
+ export type Phone = components['schemas']['Phone'];
+ export type PhotoRow = components['schemas']['PhotoRow'];
+ export type PhotoText = components['schemas']['PhotoText'];
++export type PickRow = components['schemas']['PickRow'];
++export type Picks = components['schemas']['Picks'];
+ export type Picture = components['schemas']['Picture'];
+ export type Place = components['schemas']['Place'];
+ export type Placed = components['schemas']['Placed'];
+@@ -6518,6 +6561,28 @@ export interface operations {
+             };
+         };
+     };
++    cartPicks: {
++        parameters: {
++            query?: {
++                pin?: string | null;
++            };
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["Picks"];
++                };
++            };
++        };
++    };
+     checkout: {
+         parameters: {
+             query?: {
+@@ -7227,6 +7292,30 @@ export interface operations {
+             };
+         };
+     };
++    productPicks: {
++        parameters: {
++            query?: {
++                pin?: string | null;
++            };
++            header?: never;
++            path: {
++                slug: string;
++            };
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["Picks"];
++                };
++            };
++        };
++    };
+     productReviews: {
+         parameters: {
+             query?: {
+-- 
+2.51.0.windows.1
+

@@ -1,0 +1,4745 @@
+From 913dbbdab0a5a1e584c088371cd1384408842549 Mon Sep 17 00:00:00 2001
+From: ayushsaha56789-star <ayushsaha56789-star@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 03:21:10 +0530
+Subject: [PATCH] Seller panel: an approved seller signs in on the admin
+ website and finds, beside their own page, "Your products" and "Stock and
+ prices", the same pages the shop's staff use with the same checks (the label
+ the law asks for, the GST rate, photos, films, sizes and colours, a price no
+ higher than the MRP), but only for their own products: another product's
+ number is "not found", the shop's addresses stay closed to them and theirs to
+ the staff; a seller picks one of the shop's departments and never adds one,
+ and what goes well with a product, the search words, coupons and the shop's
+ settings stay the shop's work; a seller's product is on sale only when it is
+ put on sale, its seller is not stopped and the owner has set the commission,
+ a new setting on the Shop page, empty at first, with no number in the code;
+ until then the product page tells the seller it goes on sale by itself once
+ the commission is set; stopping a seller takes all their products off sale at
+ once, from the search, their pages and the carts that hold them; the owner
+ and the staff see "Sold by" on every product and can show one seller's
+ products only; every change a seller makes goes into the log under their
+ name; V43 adds the setting and an index; server tests, unit tests and the
+ sellers browser test cover it, and docs/sellers.md says it all in easy words
+ (phase 9, line 2)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ backend/openapi.json                          | 821 +++++++++++++++++-
+ .../src/main/java/app/shop/alerts/Alerts.java |   2 +-
+ .../app/shop/backoffice/DepartmentDesk.java   |   7 +-
+ .../main/java/app/shop/backoffice/Forms.java  |  25 +-
+ .../shop/backoffice/ProductController.java    |  77 +-
+ .../java/app/shop/backoffice/ProductDesk.java | 138 +--
+ .../main/java/app/shop/backoffice/Scope.java  |  19 +
+ .../backoffice/SellerPanelController.java     | 213 +++++
+ .../backoffice/ShopDetailsController.java     |  13 +
+ .../app/shop/backoffice/ShopDetailsDesk.java  |  38 +-
+ .../app/shop/backoffice/StockController.java  |   6 +-
+ .../java/app/shop/backoffice/StockDesk.java   |  29 +-
+ .../src/main/java/app/shop/cart/Carts.java    |   2 +-
+ .../java/app/shop/catalogue/Catalogue.java    |  88 +-
+ .../app/shop/catalogue/CatalogueEditor.java   |  22 +-
+ .../main/java/app/shop/catalogue/Product.java |  15 +-
+ .../main/java/app/shop/sellers/Sellers.java   |   7 +-
+ .../java/app/shop/storefront/Storefront.java  |   8 +-
+ .../main/java/app/shop/wishlist/Wishes.java   |   2 +-
+ .../db/migration/V43__seller_panel.sql        |   8 +
+ .../test/java/app/shop/backoffice/Admin.java  |  24 +-
+ .../app/shop/backoffice/SellerPanelTests.java | 287 ++++++
+ .../app/shop/backoffice/ShopDetailsTests.java |  53 ++
+ docs/sellers.md                               |  28 +-
+ frontend/e2e/sellers.spec.ts                  |  16 +-
+ frontend/projects/admin/src/app/app.html      |   2 +-
+ frontend/projects/admin/src/app/app.routes.ts |  22 +-
+ frontend/projects/admin/src/app/app.ts        |   8 +-
+ frontend/projects/admin/src/app/core/forms.ts |   2 +-
+ .../admin/src/app/core/guards.spec.ts         |   3 +
+ frontend/projects/admin/src/app/core/panel.ts |  36 +
+ .../admin/src/app/products/product-details.ts |   6 +-
+ .../app/products/product-goes-with.spec.ts    |   1 +
+ .../src/app/products/product-page.spec.ts     |  98 +++
+ .../admin/src/app/products/product-page.ts    |  48 +-
+ .../admin/src/app/products/product-photos.ts  |   4 +-
+ .../src/app/products/product-variants.ts      |   6 +-
+ .../admin/src/app/products/product-videos.ts  |   4 +-
+ .../admin/src/app/products/products-page.ts   |  45 +-
+ .../admin/src/app/seller/seller-page.ts       |   7 +
+ .../admin/src/app/shop/shop-page.spec.ts      |  30 +
+ .../projects/admin/src/app/shop/shop-page.ts  |  60 +-
+ .../admin/src/app/stock/stock-line.ts         |  14 +-
+ .../admin/src/app/stock/stock-page.ts         |   4 +-
+ frontend/projects/ui/src/lib/api.types.ts     | 773 ++++++++++++++++-
+ 45 files changed, 2911 insertions(+), 210 deletions(-)
+ create mode 100644 backend/src/main/java/app/shop/backoffice/Scope.java
+ create mode 100644 backend/src/main/java/app/shop/backoffice/SellerPanelController.java
+ create mode 100644 backend/src/main/resources/db/migration/V43__seller_panel.sql
+ create mode 100644 backend/src/test/java/app/shop/backoffice/SellerPanelTests.java
+ create mode 100644 frontend/projects/admin/src/app/core/panel.ts
+ create mode 100644 frontend/projects/admin/src/app/products/product-page.spec.ts
+ create mode 100644 frontend/projects/admin/src/app/shop/shop-page.spec.ts
+
+diff --git a/backend/openapi.json b/backend/openapi.json
+index 27f08b0..3fbc30f 100644
+--- a/backend/openapi.json
++++ b/backend/openapi.json
+@@ -761,6 +761,24 @@
+         "required" : [ "hex", "name", "pictures", "soldOut" ],
+         "type" : "object"
+       },
++      "Commission" : {
++        "properties" : {
++          "percent" : {
++            "type" : "number"
++          }
++        },
++        "type" : "object"
++      },
++      "CommissionText" : {
++        "properties" : {
++          "percent" : {
++            "exclusiveMinimum" : 0,
++            "maximum" : 99.99,
++            "type" : "number"
++          }
++        },
++        "type" : "object"
++      },
+       "ComplaintAsk" : {
+         "properties" : {
+           "about" : {
+@@ -3268,12 +3286,18 @@
+             },
+             "type" : "array"
+           },
++          "notOnSale" : {
++            "type" : "string"
++          },
+           "photos" : {
+             "items" : {
+               "$ref" : "#/components/schemas/PhotoRow"
+             },
+             "type" : "array"
+           },
++          "seller" : {
++            "type" : "string"
++          },
+           "slug" : {
+             "type" : "string"
+           },
+@@ -3296,7 +3320,7 @@
+             "type" : "array"
+           }
+         },
+-        "required" : [ "canFilm", "id", "missing", "photos", "slug", "state", "text", "variants", "videos" ],
++        "required" : [ "canFilm", "id", "missing", "photos", "seller", "slug", "state", "text", "variants", "videos" ],
+         "type" : "object"
+       },
+       "ProductList" : {
+@@ -3315,12 +3339,18 @@
+             },
+             "type" : "array"
+           },
++          "sellers" : {
++            "items" : {
++              "$ref" : "#/components/schemas/SellerChoice"
++            },
++            "type" : "array"
++          },
+           "total" : {
+             "format" : "int32",
+             "type" : "integer"
+           }
+         },
+-        "required" : [ "page", "pages", "rows", "total" ],
++        "required" : [ "page", "pages", "rows", "sellers", "total" ],
+         "type" : "object"
+       },
+       "ProductPage" : {
+@@ -3412,12 +3442,18 @@
+           "name" : {
+             "type" : "string"
+           },
++          "notOnSale" : {
++            "type" : "string"
++          },
+           "photo" : {
+             "$ref" : "#/components/schemas/Image"
+           },
+           "priceFrom" : {
+             "type" : "number"
+           },
++          "seller" : {
++            "type" : "string"
++          },
+           "sizes" : {
+             "format" : "int32",
+             "type" : "integer"
+@@ -3426,7 +3462,7 @@
+             "type" : "string"
+           }
+         },
+-        "required" : [ "department", "fewLeft", "id", "left", "missing", "name", "sizes", "state" ],
++        "required" : [ "department", "fewLeft", "id", "left", "missing", "name", "seller", "sizes", "state" ],
+         "type" : "object"
+       },
+       "ProductText" : {
+@@ -4316,6 +4352,19 @@
+         },
+         "type" : "object"
+       },
++      "SellerChoice" : {
++        "properties" : {
++          "id" : {
++            "format" : "int64",
++            "type" : "integer"
++          },
++          "name" : {
++            "type" : "string"
++          }
++        },
++        "required" : [ "id", "name" ],
++        "type" : "object"
++      },
+       "SellerFile" : {
+         "properties" : {
+           "address" : {
+@@ -6999,6 +7048,14 @@
+             "format" : "int64",
+             "type" : [ "integer", "null" ]
+           }
++        }, {
++          "in" : "query",
++          "name" : "seller",
++          "required" : false,
++          "schema" : {
++            "format" : "int64",
++            "type" : [ "integer", "null" ]
++          }
+         }, {
+           "in" : "query",
+           "name" : "few",
+@@ -8333,6 +8390,50 @@
+         "tags" : [ "shop-details-controller" ]
+       }
+     },
++    "/api/admin/shop-details/commission" : {
++      "get" : {
++        "operationId" : "commission",
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/Commission"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "shop-details-controller" ]
++      },
++      "put" : {
++        "operationId" : "changeCommission",
++        "requestBody" : {
++          "content" : {
++            "application/json" : {
++              "schema" : {
++                "$ref" : "#/components/schemas/CommissionText"
++              }
++            }
++          },
++          "required" : true
++        },
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/Commission"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "shop-details-controller" ]
++      }
++    },
+     "/api/admin/shop-details/help" : {
+       "get" : {
+         "operationId" : "care",
+@@ -8786,6 +8887,27 @@
+         "tags" : [ "word-controller" ]
+       }
+     },
++    "/api/seller/departments" : {
++      "get" : {
++        "operationId" : "sellerDepartments",
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "items" : {
++                    "$ref" : "#/components/schemas/DepartmentRow"
++                  },
++                  "type" : "array"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-panel-controller" ]
++      }
++    },
+     "/api/seller/me" : {
+       "get" : {
+         "operationId" : "me_2",
+@@ -8804,6 +8926,699 @@
+         "tags" : [ "seller-controller" ]
+       }
+     },
++    "/api/seller/prices/{variant}" : {
++      "put" : {
++        "operationId" : "sellerChangePrice",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "variant",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        } ],
++        "requestBody" : {
++          "content" : {
++            "application/json" : {
++              "schema" : {
++                "$ref" : "#/components/schemas/PriceText"
++              }
++            }
++          },
++          "required" : true
++        },
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/StockRow"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-panel-controller" ]
++      }
++    },
++    "/api/seller/products" : {
++      "get" : {
++        "operationId" : "sellerProducts",
++        "parameters" : [ {
++          "in" : "query",
++          "name" : "q",
++          "required" : false,
++          "schema" : {
++            "default" : "",
++            "type" : "string"
++          }
++        }, {
++          "in" : "query",
++          "name" : "state",
++          "required" : false,
++          "schema" : {
++            "type" : [ "string", "null" ]
++          }
++        }, {
++          "in" : "query",
++          "name" : "department",
++          "required" : false,
++          "schema" : {
++            "format" : "int64",
++            "type" : [ "integer", "null" ]
++          }
++        }, {
++          "in" : "query",
++          "name" : "few",
++          "required" : false,
++          "schema" : {
++            "default" : false,
++            "type" : "boolean"
++          }
++        }, {
++          "in" : "query",
++          "name" : "page",
++          "required" : false,
++          "schema" : {
++            "default" : 1,
++            "format" : "int32",
++            "type" : "integer"
++          }
++        } ],
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/ProductList"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-panel-controller" ]
++      },
++      "post" : {
++        "operationId" : "sellerCreateProduct",
++        "requestBody" : {
++          "content" : {
++            "application/json" : {
++              "schema" : {
++                "$ref" : "#/components/schemas/ProductText"
++              }
++            }
++          },
++          "required" : true
++        },
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/ProductForm"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-panel-controller" ]
++      }
++    },
++    "/api/seller/products/new" : {
++      "get" : {
++        "operationId" : "sellerNewProduct",
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/ProductText"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-panel-controller" ]
++      }
++    },
++    "/api/seller/products/{id}" : {
++      "get" : {
++        "operationId" : "sellerProduct",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "id",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        } ],
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/ProductForm"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-panel-controller" ]
++      },
++      "put" : {
++        "operationId" : "sellerChangeProduct",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "id",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        } ],
++        "requestBody" : {
++          "content" : {
++            "application/json" : {
++              "schema" : {
++                "$ref" : "#/components/schemas/ProductText"
++              }
++            }
++          },
++          "required" : true
++        },
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/ProductForm"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-panel-controller" ]
++      }
++    },
++    "/api/seller/products/{id}/photos" : {
++      "post" : {
++        "operationId" : "sellerAddPhoto",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "id",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        }, {
++          "in" : "query",
++          "name" : "colour",
++          "required" : false,
++          "schema" : {
++            "default" : "",
++            "type" : "string"
++          }
++        }, {
++          "in" : "query",
++          "name" : "alt",
++          "required" : false,
++          "schema" : {
++            "default" : "",
++            "type" : "string"
++          }
++        } ],
++        "requestBody" : {
++          "content" : {
++            "multipart/form-data" : {
++              "schema" : {
++                "properties" : {
++                  "file" : {
++                    "format" : "binary",
++                    "type" : "string"
++                  }
++                },
++                "required" : [ "file" ],
++                "type" : "object"
++              }
++            }
++          }
++        },
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/ProductForm"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-panel-controller" ]
++      },
++      "put" : {
++        "operationId" : "sellerOrderPhotos",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "id",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        } ],
++        "requestBody" : {
++          "content" : {
++            "application/json" : {
++              "schema" : {
++                "$ref" : "#/components/schemas/Sequence"
++              }
++            }
++          },
++          "required" : true
++        },
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/ProductForm"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-panel-controller" ]
++      }
++    },
++    "/api/seller/products/{id}/photos/{photo}" : {
++      "delete" : {
++        "operationId" : "sellerRemovePhoto",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "id",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        }, {
++          "in" : "path",
++          "name" : "photo",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        } ],
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/ProductForm"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-panel-controller" ]
++      },
++      "put" : {
++        "operationId" : "sellerChangePhoto",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "id",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        }, {
++          "in" : "path",
++          "name" : "photo",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        } ],
++        "requestBody" : {
++          "content" : {
++            "application/json" : {
++              "schema" : {
++                "$ref" : "#/components/schemas/PhotoText"
++              }
++            }
++          },
++          "required" : true
++        },
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/ProductForm"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-panel-controller" ]
++      }
++    },
++    "/api/seller/products/{id}/state" : {
++      "put" : {
++        "operationId" : "sellerProductState",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "id",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        } ],
++        "requestBody" : {
++          "content" : {
++            "application/json" : {
++              "schema" : {
++                "$ref" : "#/components/schemas/StateText"
++              }
++            }
++          },
++          "required" : true
++        },
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/ProductForm"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-panel-controller" ]
++      }
++    },
++    "/api/seller/products/{id}/variants" : {
++      "put" : {
++        "operationId" : "sellerProductVariants",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "id",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        } ],
++        "requestBody" : {
++          "content" : {
++            "application/json" : {
++              "schema" : {
++                "$ref" : "#/components/schemas/Variants"
++              }
++            }
++          },
++          "required" : true
++        },
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/ProductForm"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-panel-controller" ]
++      }
++    },
++    "/api/seller/products/{id}/videos" : {
++      "post" : {
++        "operationId" : "sellerAddVideo",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "id",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        }, {
++          "in" : "query",
++          "name" : "caption",
++          "required" : false,
++          "schema" : {
++            "default" : "",
++            "type" : "string"
++          }
++        } ],
++        "requestBody" : {
++          "content" : {
++            "multipart/form-data" : {
++              "schema" : {
++                "properties" : {
++                  "file" : {
++                    "format" : "binary",
++                    "type" : "string"
++                  }
++                },
++                "required" : [ "file" ],
++                "type" : "object"
++              }
++            }
++          }
++        },
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/ProductForm"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-panel-controller" ]
++      },
++      "put" : {
++        "operationId" : "sellerOrderVideos",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "id",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        } ],
++        "requestBody" : {
++          "content" : {
++            "application/json" : {
++              "schema" : {
++                "$ref" : "#/components/schemas/Sequence"
++              }
++            }
++          },
++          "required" : true
++        },
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/ProductForm"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-panel-controller" ]
++      }
++    },
++    "/api/seller/products/{id}/videos/{video}" : {
++      "delete" : {
++        "operationId" : "sellerRemoveVideo",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "id",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        }, {
++          "in" : "path",
++          "name" : "video",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        } ],
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/ProductForm"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-panel-controller" ]
++      },
++      "put" : {
++        "operationId" : "sellerChangeVideo",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "id",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        }, {
++          "in" : "path",
++          "name" : "video",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        } ],
++        "requestBody" : {
++          "content" : {
++            "application/json" : {
++              "schema" : {
++                "$ref" : "#/components/schemas/VideoText"
++              }
++            }
++          },
++          "required" : true
++        },
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/ProductForm"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-panel-controller" ]
++      }
++    },
++    "/api/seller/stock" : {
++      "get" : {
++        "operationId" : "sellerStock",
++        "parameters" : [ {
++          "in" : "query",
++          "name" : "q",
++          "required" : false,
++          "schema" : {
++            "default" : "",
++            "type" : "string"
++          }
++        }, {
++          "in" : "query",
++          "name" : "few",
++          "required" : false,
++          "schema" : {
++            "default" : false,
++            "type" : "boolean"
++          }
++        }, {
++          "in" : "query",
++          "name" : "page",
++          "required" : false,
++          "schema" : {
++            "default" : 1,
++            "format" : "int32",
++            "type" : "integer"
++          }
++        } ],
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/StockList"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-panel-controller" ]
++      }
++    },
++    "/api/seller/stock/{variant}" : {
++      "put" : {
++        "operationId" : "sellerChangeStock",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "variant",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        } ],
++        "requestBody" : {
++          "content" : {
++            "application/json" : {
++              "schema" : {
++                "$ref" : "#/components/schemas/StockText"
++              }
++            }
++          },
++          "required" : true
++        },
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/StockRow"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-panel-controller" ]
++      }
++    },
+     "/api/shop" : {
+       "get" : {
+         "operationId" : "shop",
+diff --git a/backend/src/main/java/app/shop/alerts/Alerts.java b/backend/src/main/java/app/shop/alerts/Alerts.java
+index 1629174..2a16ce5 100644
+--- a/backend/src/main/java/app/shop/alerts/Alerts.java
++++ b/backend/src/main/java/app/shop/alerts/Alerts.java
+@@ -261,6 +261,6 @@ public class Alerts {
+ 
+     /** A variant without a price cannot be sold, as in the shop. */
+     static boolean onSale(Product product, Product.Variant kind, boolean priced) {
+-        return product.state() == Product.State.LIVE && kind.active() && priced;
++        return product.onSale() && kind.active() && priced;
+     }
+ }
+diff --git a/backend/src/main/java/app/shop/backoffice/DepartmentDesk.java b/backend/src/main/java/app/shop/backoffice/DepartmentDesk.java
+index dd35cec..96b24be 100644
+--- a/backend/src/main/java/app/shop/backoffice/DepartmentDesk.java
++++ b/backend/src/main/java/app/shop/backoffice/DepartmentDesk.java
+@@ -30,7 +30,12 @@ class DepartmentDesk {
+     }
+ 
+     List<DepartmentRow> list() {
+-        var counts = catalogue.counts();
++        return list(Scope.ALL);
++    }
++
++    /** A seller sees every department, with how many of its own products are in each. */
++    List<DepartmentRow> list(Scope scope) {
++        var counts = catalogue.counts(scope.seller());
+         return catalogue.categories().stream().map(c -> {
+             var count = counts.getOrDefault(c.id(), new Catalogue.Count(0, 0));
+             return new DepartmentRow(c.id(), c.slug(), c.name(), count.products(), count.live());
+diff --git a/backend/src/main/java/app/shop/backoffice/Forms.java b/backend/src/main/java/app/shop/backoffice/Forms.java
+index 3e32b36..804d94d 100644
+--- a/backend/src/main/java/app/shop/backoffice/Forms.java
++++ b/backend/src/main/java/app/shop/backoffice/Forms.java
+@@ -28,10 +28,18 @@ final class Forms {
+     record Image(UUID id, String alt, String tone, int width, int height, List<Integer> widths) {}
+ 
+     /** One line of the product list. "missing" says what it still needs before it can go on sale. */
++    /**
++     * "seller" is the name shoppers see of whom it belongs to, the shop's own or another seller. "notOnSale" says why a
++     * product put on sale is not on sale all the same: its seller is stopped, or the commission is not set yet.
++     */
+     record ProductRow(long id, String name, String department, String state, @Nullable Image photo, int sizes,
+-            @Nullable BigDecimal priceFrom, int left, boolean fewLeft, List<String> missing) {}
++            @Nullable BigDecimal priceFrom, int left, boolean fewLeft, List<String> missing, String seller,
++            @Nullable String notOnSale) {}
+ 
+-    record ProductList(List<ProductRow> rows, int total, int page, int pages) {}
++    /** "sellers" to keep the products of one, when the shop has other sellers; none on a seller's own pages. */
++    record ProductList(List<ProductRow> rows, int total, int page, int pages, List<SellerChoice> sellers) {}
++
++    record SellerChoice(long id, String name) {}
+ 
+     record TagText(
+             @NotNull @Pattern(regexp = "use|person|material|occasion|word", message = "Choose what this tag says.") String kind,
+@@ -86,7 +94,8 @@ final class Forms {
+ 
+     /** A product as the admin website shows it. "canFilm" says whether this server can take videos. */
+     record ProductForm(long id, String slug, String state, ProductText text, List<VariantRow> variants,
+-            List<PhotoRow> photos, List<VideoRow> videos, List<String> missing, boolean canFilm) {}
++            List<PhotoRow> photos, List<VideoRow> videos, List<String> missing, boolean canFilm, String seller,
++            @Nullable String notOnSale) {}
+ 
+     /** An id of 0 is a new one. The price and stock of a size are kept, also when its name changes. */
+     record VariantText(
+@@ -179,6 +188,16 @@ final class Forms {
+             @NotNull @Size(max = 300, message = "At most 300 letters.") String returnAddress,
+             @NotNull @Size(max = 10, message = "Please write 1 to 3 capital letters or digits, such as AZ.") String invoicePrefix) {}
+ 
++    /**
++     * What Amazoo keeps of the price of a thing another seller sells, in percent, or null while the owner has not set
++     * it: until then nothing of another seller is on sale.
++     */
++    record Commission(@Nullable BigDecimal percent) {}
++
++    record CommissionText(
++            @Nullable @Positive(message = ShopDetailsDesk.PERCENT) @DecimalMax(value = "99.99", message = ShopDetailsDesk.PERCENT)
++            @Digits(integer = 2, fraction = 2, message = ShopDetailsDesk.PERCENT) BigDecimal percent) {}
++
+     /**
+      * How shoppers reach a person, as the help page shows it: customer care, and the grievance officer that the
+      * e-commerce rules ask for. Each may be empty, and the help page leaves out what is.
+diff --git a/backend/src/main/java/app/shop/backoffice/ProductController.java b/backend/src/main/java/app/shop/backoffice/ProductController.java
+index c91741c..d36fe7d 100644
+--- a/backend/src/main/java/app/shop/backoffice/ProductController.java
++++ b/backend/src/main/java/app/shop/backoffice/ProductController.java
+@@ -11,6 +11,7 @@ import app.shop.backoffice.Forms.StateText;
+ import app.shop.backoffice.Forms.Variants;
+ import app.shop.backoffice.Forms.VideoText;
+ import app.shop.media.MediaStore;
++import app.shop.media.Video;
+ import app.shop.platform.Refused;
+ 
+ import jakarta.validation.Valid;
+@@ -47,104 +48,118 @@ class ProductController {
+         this.media = media;
+     }
+ 
+-    /** "q" looks in names, web addresses and SKUs. "few" keeps the products of which a size is running low or gone. */
++    /**
++     * "q" looks in names, web addresses and SKUs. "few" keeps the products of which a size is running low or gone.
++     * "seller" keeps those of one row of seller: the shop's own, or another seller's.
++     */
+     @GetMapping
+     ProductList list(@RequestParam(defaultValue = "") String q, @RequestParam(required = false) @Nullable String state,
+-            @RequestParam(required = false) @Nullable Long department, @RequestParam(defaultValue = "false") boolean few,
++            @RequestParam(required = false) @Nullable Long department,
++            @RequestParam(required = false) @Nullable Long seller, @RequestParam(defaultValue = "false") boolean few,
+             @RequestParam(defaultValue = "1") int page) {
+-        return desk.list(q, state, department, few, page);
++        return desk.list(Scope.ALL, q, state, department, seller, few, page);
+     }
+ 
+     /** What the form of a new product starts with. */
+     @GetMapping("/new")
+     ProductText fresh() {
+-        return desk.fresh();
++        return desk.fresh(Scope.ALL);
+     }
+ 
+     /** A new product is a draft: it goes on sale only when it has everything it needs. */
+     @PostMapping
+     ProductForm create(@Valid @RequestBody ProductText text) {
+-        return desk.create(text);
++        return desk.create(Scope.ALL, text);
+     }
+ 
+     @GetMapping("/{id}")
+     ProductForm form(@PathVariable long id) {
+-        return desk.form(id);
++        return desk.form(Scope.ALL, id);
+     }
+ 
+     @PutMapping("/{id}")
+     ProductForm change(@PathVariable long id, @Valid @RequestBody ProductText text) {
+-        return desk.change(id, text);
++        return desk.change(Scope.ALL, id, text);
+     }
+ 
+     /** All sizes and colours of the product, in their order. Those that are not in the list are no longer offered. */
+     @PutMapping("/{id}/variants")
+     ProductForm variants(@PathVariable long id, @Valid @RequestBody Variants variants) {
+-        return desk.variants(id, variants.variants());
++        return desk.variants(Scope.ALL, id, variants.variants());
+     }
+ 
+     @PutMapping("/{id}/state")
+     ProductForm state(@PathVariable long id, @Valid @RequestBody StateText state) {
+-        return desk.state(id, state.state());
++        return desk.state(Scope.ALL, id, state.state());
+     }
+ 
+     /** "colour" is one of the colours of the product, or empty when the photo shows all of them. */
+     @PostMapping(path = "/{id}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+     ProductForm addPhoto(@PathVariable long id, @RequestParam("file") MultipartFile file,
+             @RequestParam(defaultValue = "") String colour, @RequestParam(defaultValue = "") String alt) throws IOException {
+-        desk.exists(id);
+-        if (file.isEmpty()) {
+-            throw new Refused("file", "Please choose a photo.");
+-        }
+-        if (file.getSize() > LARGEST_PHOTO) {
+-            throw new Refused("file", "This photo is too large: at most 30 MB.");
+-        }
+-        return desk.addPhoto(id, media.addPhoto(file.getBytes()), colour, alt);
++        desk.exists(Scope.ALL, id);
++        return desk.addPhoto(Scope.ALL, id, media.addPhoto(photo(file)), colour, alt);
+     }
+ 
+     @PutMapping("/{id}/photos/{photo}")
+     ProductForm changePhoto(@PathVariable long id, @PathVariable long photo, @Valid @RequestBody PhotoText text) {
+-        return desk.changePhoto(id, photo, text);
++        return desk.changePhoto(Scope.ALL, id, photo, text);
+     }
+ 
+     @DeleteMapping("/{id}/photos/{photo}")
+     ProductForm removePhoto(@PathVariable long id, @PathVariable long photo) {
+-        return desk.removePhoto(id, photo);
++        return desk.removePhoto(Scope.ALL, id, photo);
+     }
+ 
+     /** The ids of all photos of the product, in their new order. */
+     @PutMapping("/{id}/photos")
+     ProductForm orderPhotos(@PathVariable long id, @Valid @RequestBody Sequence order) {
+-        return desk.orderPhotos(id, order.ids());
++        return desk.orderPhotos(Scope.ALL, id, order.ids());
+     }
+ 
+     /** Preparing a video takes some seconds. It happens before the product is touched, so nothing waits for it. */
+     @PostMapping(path = "/{id}/videos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+     ProductForm addVideo(@PathVariable long id, @RequestParam("file") MultipartFile file,
+             @RequestParam(defaultValue = "") String caption) throws IOException {
+-        desk.exists(id);
+-        if (file.isEmpty()) {
+-            throw new Refused("file", "Please choose a video.");
+-        }
+-        try (var in = file.getInputStream()) {
+-            var made = media.addVideo(in);
+-            return desk.addVideo(id, made.video().id(), made.poster().id(), caption);
+-        }
++        desk.exists(Scope.ALL, id);
++        var made = video(media, file);
++        return desk.addVideo(Scope.ALL, id, made.video().id(), made.poster().id(), caption);
+     }
+ 
+     @PutMapping("/{id}/videos/{video}")
+     ProductForm changeVideo(@PathVariable long id, @PathVariable long video, @Valid @RequestBody VideoText text) {
+-        return desk.changeVideo(id, video, text.caption());
++        return desk.changeVideo(Scope.ALL, id, video, text.caption());
+     }
+ 
+     @DeleteMapping("/{id}/videos/{video}")
+     ProductForm removeVideo(@PathVariable long id, @PathVariable long video) {
+-        return desk.removeVideo(id, video);
++        return desk.removeVideo(Scope.ALL, id, video);
+     }
+ 
+     /** The ids of all videos of the product, in their new order. */
+     @PutMapping("/{id}/videos")
+     ProductForm orderVideos(@PathVariable long id, @Valid @RequestBody Sequence order) {
+-        return desk.orderVideos(id, order.ids());
++        return desk.orderVideos(Scope.ALL, id, order.ids());
++    }
++
++    /** The bytes of a photo that was sent, after making sure it is one. */
++    static byte[] photo(MultipartFile file) throws IOException {
++        if (file.isEmpty()) {
++            throw new Refused("file", "Please choose a photo.");
++        }
++        if (file.getSize() > LARGEST_PHOTO) {
++            throw new Refused("file", "This photo is too large: at most 30 MB.");
++        }
++        return file.getBytes();
++    }
++
++    /** A video that was sent, prepared to be shown, with its poster. */
++    static Video.New video(MediaStore media, MultipartFile file) throws IOException {
++        if (file.isEmpty()) {
++            throw new Refused("file", "Please choose a video.");
++        }
++        try (var in = file.getInputStream()) {
++            return media.addVideo(in);
++        }
+     }
+ }
+diff --git a/backend/src/main/java/app/shop/backoffice/ProductDesk.java b/backend/src/main/java/app/shop/backoffice/ProductDesk.java
+index 614efd5..eed69da 100644
+--- a/backend/src/main/java/app/shop/backoffice/ProductDesk.java
++++ b/backend/src/main/java/app/shop/backoffice/ProductDesk.java
+@@ -20,6 +20,7 @@ import app.shop.backoffice.Forms.ProductForm;
+ import app.shop.backoffice.Forms.ProductList;
+ import app.shop.backoffice.Forms.ProductRow;
+ import app.shop.backoffice.Forms.ProductText;
++import app.shop.backoffice.Forms.SellerChoice;
+ import app.shop.backoffice.Forms.TagText;
+ import app.shop.backoffice.Forms.TaxText;
+ import app.shop.backoffice.Forms.VariantRow;
+@@ -79,8 +80,10 @@ class ProductDesk {
+     }
+ 
+     /** Pages count from 1. A page past the end shows the last one. */
+-    ProductList list(String words, @Nullable String state, @Nullable Long department, boolean few, int page) {
+-        var products = catalogue.all(words, state(state), department);
++    /** "seller" keeps the products of one row of seller, for the shop's own staff. */
++    ProductList list(Scope scope, String words, @Nullable String state, @Nullable Long department,
++            @Nullable Long seller, boolean few, int page) {
++        var products = catalogue.all(words, state(state), department, scope.seller() != null ? scope.seller() : seller);
+         var variants = products.stream().flatMap(p -> p.activeVariants().stream()).map(Variant::id).toList();
+         var price = prices.now(variants);
+         var left = stock.left(variants);
+@@ -90,6 +93,8 @@ class ProductDesk {
+         int pages = Math.max(1, (products.size() + PAGE - 1) / PAGE);
+         int at = Math.clamp(page, 1, pages);
+         var shown = products.subList((at - 1) * PAGE, Math.min(products.size(), at * PAGE));
++        var sellers = catalogue.sellers();
++        long shop = catalogue.shopSeller();
+         boolean registered = registered();
+         var photos = media.photos(shown.stream().flatMap(p -> p.photos().stream().limit(1)).map(Product.Photo::media).toList());
+         var rows = shown.stream().map(p -> {
+@@ -99,13 +104,17 @@ class ProductDesk {
+             var from = active.stream().map(v -> price.get(v.id())).filter(Objects::nonNull).min(BigDecimal::compareTo);
+             int stocked = active.stream().mapToInt(v -> left.getOrDefault(v.id(), 0)).sum();
+             return new ProductRow(p.id(), p.name(), p.category().name(), code(p.state()), first.orElse(null), active.size(),
+-                    from.orElse(null), stocked, fewLeft(p, left), missing(p, price, registered));
++                    from.orElse(null), stocked, fewLeft(p, left), missing(p, price, registered || p.seller() != shop),
++                    sellers.getOrDefault(p.seller(), ""), notOnSale(p));
+         }).toList();
+-        return new ProductList(rows, products.size(), at, pages);
++        // the shop's own staff may keep the products of one seller; a seller sees only its own
++        var choices = scope.seller() != null || sellers.size() < 2 ? List.<SellerChoice>of()
++                : sellers.entrySet().stream().map(e -> new SellerChoice(e.getKey(), e.getValue())).toList();
++        return new ProductList(rows, products.size(), at, pages, choices);
+     }
+ 
+-    ProductForm form(long id) {
+-        var p = product(id);
++    ProductForm form(Scope scope, long id) {
++        var p = product(scope, id);
+         var ids = p.activeVariants().stream().map(Variant::id).toList();
+         var price = prices.now(ids);
+         var left = stock.left(ids);
+@@ -123,19 +132,21 @@ class ProductDesk {
+                             image(photos.get(v.poster()), v.caption()));
+                 }).toList();
+         return new ProductForm(p.id(), p.slug(), code(p.state()), text(p), variantRows, photoRows, videoRows,
+-                missing(p, price, registered()), media.canFilm());
++                missing(p, price, registered(p)), media.canFilm(), catalogue.sellers().getOrDefault(p.seller(), ""),
++                notOnSale(p));
+     }
+ 
+     /**
+      * An empty form for a new product. The maker and customer care are those of the product changed last, because they
+      * are mostly the same for a whole shop; what is on the product itself starts empty.
+      */
+-    ProductText fresh() {
++    ProductText fresh(Scope scope) {
+         var departments = catalogue.categories();
+         if (departments.isEmpty()) {
+             throw new Refused("department", "Please add a department first.");
+         }
+-        var last = catalogue.lastChanged();
++        // a seller starts from its own products only: the maker and customer care of others are not theirs
++        var last = catalogue.lastChanged(scope.seller());
+         var department = last.map(p -> p.category().id()).orElse(departments.getFirst().id());
+         var l = last.map(Product::label).orElse(null);
+         var label = new LabelText("", "", "", l == null ? "maker" : l.makerRole(), l == null ? "" : l.makerName(),
+@@ -145,30 +156,30 @@ class ProductDesk {
+     }
+ 
+     @Transactional
+-    ProductForm create(ProductText text) {
++    ProductForm create(Scope scope, ProductText text) {
+         var plain = plain(text);
+-        long id = editor.create(plain);
++        long id = editor.create(plain, scope.seller());
+         log.write("product", id, "Added the product “" + plain.name() + "”.");
+-        return form(id);
++        return form(scope, id);
+     }
+ 
+     @Transactional
+-    ProductForm change(long id, ProductText text) {
+-        var before = product(id);
++    ProductForm change(Scope scope, long id, ProductText text) {
++        var before = product(scope, id);
+         var plain = plain(text);
+         var changes = changes(before, plain);
+         if (changes.isEmpty() && before.version() == text.version()) {
+-            return form(id);
++            return form(scope, id);
+         }
+         editor.change(id, text.version(), plain);
+         log.write("product", id, "Changed the product “" + plain.name() + "”.", changes);
+-        return form(id);
++        return form(scope, id);
+     }
+ 
+     /** The MRP may not fall below the price a size has now: the price has to come down first. */
+     @Transactional
+-    ProductForm variants(long id, List<VariantText> lines) {
+-        var before = product(id);
++    ProductForm variants(Scope scope, long id, List<VariantText> lines) {
++        var before = product(scope, id);
+         var price = prices.now(before.variants().stream().map(Variant::id).toList());
+         var edits = new ArrayList<CatalogueEditor.Edit>();
+         for (int i = 0; i < lines.size(); i++) {
+@@ -184,7 +195,7 @@ class ProductDesk {
+             edits.add(new CatalogueEditor.Edit(line.id(), line.sku(), line.colour(), line.colourHex(), line.size(), line.mrp()));
+         }
+         editor.variants(id, edits);
+-        var after = product(id);
++        var after = product(scope, id);
+         var changes = new ArrayList<Change>();
+         var was = new HashMap<Long, Variant>();
+         before.activeVariants().forEach(v -> was.put(v.id(), v));
+@@ -199,19 +210,19 @@ class ProductDesk {
+         if (!changes.isEmpty()) {
+             log.write("product", id, "Changed the sizes and colours of “" + after.name() + "”.", changes);
+         }
+-        return form(id);
++        return form(scope, id);
+     }
+ 
+     /** Only a product that has everything the law and the shoppers need goes on sale. */
+     @Transactional
+-    ProductForm state(long id, String code) {
+-        var p = product(id);
++    ProductForm state(Scope scope, long id, String code) {
++        var p = product(scope, id);
+         var to = state(code);
+         if (to == null || to == p.state()) {
+-            return form(id);
++            return form(scope, id);
+         }
+         if (to == State.LIVE) {
+-            var missing = missing(p, prices.now(p.activeVariants().stream().map(Variant::id).toList()), registered());
++            var missing = missing(p, prices.now(p.activeVariants().stream().map(Variant::id).toList()), registered(p));
+             if (!missing.isEmpty()) {
+                 throw new Refused("state", "Before it can go on sale, it needs " + Phrases.list(missing) + ".");
+             }
+@@ -223,17 +234,17 @@ class ProductDesk {
+             case DRAFT -> "Made “" + p.name() + "” a draft again.";
+         };
+         log.write("product", id, sentence, List.of(new Change("State", Phrases.state(p.state()), Phrases.state(to))));
+-        return form(id);
++        return form(scope, id);
+     }
+ 
+     /** Before a long upload, so a person learns at once that the product is gone. */
+-    void exists(long id) {
+-        product(id);
++    void exists(Scope scope, long id) {
++        product(scope, id);
+     }
+ 
+     @Transactional
+-    ProductForm addPhoto(long id, Photo photo, String colour, String alt) {
+-        var p = product(id);
++    ProductForm addPhoto(Scope scope, long id, Photo photo, String colour, String alt) {
++        var p = product(scope, id);
+         var plainColour = colour(p, colour);
+         var plainAlt = alt.isBlank() ? (plainColour.isEmpty() ? p.name() : p.name() + ", " + plainColour) : alt.strip();
+         if (plainAlt.length() > 200) {
+@@ -241,12 +252,12 @@ class ProductDesk {
+         }
+         editor.addPhoto(id, photo.id(), plainColour, plainAlt);
+         log.write("product", id, "Added a photo to “" + p.name() + "”.");
+-        return form(id);
++        return form(scope, id);
+     }
+ 
+     @Transactional
+-    ProductForm changePhoto(long id, long photo, PhotoText text) {
+-        var p = product(id);
++    ProductForm changePhoto(Scope scope, long id, long photo, PhotoText text) {
++        var p = product(scope, id);
+         var old = p.photos().stream().filter(f -> f.id() == photo).findFirst()
+                 .orElseThrow(() -> new NotFound("This photo is not there any more."));
+         var plainColour = colour(p, text.colour());
+@@ -257,45 +268,45 @@ class ProductDesk {
+         if (!changes.isEmpty()) {
+             log.write("product", id, "Changed a photo of “" + p.name() + "”.", changes);
+         }
+-        return form(id);
++        return form(scope, id);
+     }
+ 
+     /** The last photo of a product on sale stays: the shop never shows a product without one. */
+     @Transactional
+-    ProductForm removePhoto(long id, long photo) {
+-        var p = product(id);
++    ProductForm removePhoto(Scope scope, long id, long photo) {
++        var p = product(scope, id);
+         if (p.state() == State.LIVE && p.photos().size() == 1 && p.photos().getFirst().id() == photo) {
+             throw new Refused("photo", "A product on sale needs at least one photo. Please add another one first,"
+                     + " or take the product off sale.");
+         }
+         editor.removePhoto(id, photo);
+         log.write("product", id, "Removed a photo from “" + p.name() + "”.");
+-        return form(id);
++        return form(scope, id);
+     }
+ 
+     @Transactional
+-    ProductForm orderPhotos(long id, List<Long> photos) {
+-        var p = product(id);
++    ProductForm orderPhotos(Scope scope, long id, List<Long> photos) {
++        var p = product(scope, id);
+         editor.orderPhotos(id, photos);
+         log.write("product", id, "Changed the order of the photos of “" + p.name() + "”.");
+-        return form(id);
++        return form(scope, id);
+     }
+ 
+     @Transactional
+-    ProductForm addVideo(long id, UUID video, UUID poster, String caption) {
+-        var p = product(id);
++    ProductForm addVideo(Scope scope, long id, UUID video, UUID poster, String caption) {
++        var p = product(scope, id);
+         var plain = caption.isBlank() ? p.name() : caption.strip();
+         if (plain.length() > 200) {
+             throw new Refused("caption", "At most 200 letters.");
+         }
+         editor.addVideo(id, video, poster, plain);
+         log.write("product", id, "Added a video to “" + p.name() + "”.");
+-        return form(id);
++        return form(scope, id);
+     }
+ 
+     @Transactional
+-    ProductForm changeVideo(long id, long video, String caption) {
+-        var p = product(id);
++    ProductForm changeVideo(Scope scope, long id, long video, String caption) {
++        var p = product(scope, id);
+         var old = p.videos().stream().filter(v -> v.id() == video).findFirst()
+                 .orElseThrow(() -> new NotFound("This video is not there any more."));
+         editor.changeVideo(id, video, caption);
+@@ -303,23 +314,23 @@ class ProductDesk {
+             log.write("product", id, "Changed a video of “" + p.name() + "”.",
+                     List.of(new Change("What it shows", old.caption(), caption.strip())));
+         }
+-        return form(id);
++        return form(scope, id);
+     }
+ 
+     @Transactional
+-    ProductForm removeVideo(long id, long video) {
+-        var p = product(id);
++    ProductForm removeVideo(Scope scope, long id, long video) {
++        var p = product(scope, id);
+         editor.removeVideo(id, video);
+         log.write("product", id, "Removed a video from “" + p.name() + "”.");
+-        return form(id);
++        return form(scope, id);
+     }
+ 
+     @Transactional
+-    ProductForm orderVideos(long id, List<Long> videos) {
+-        var p = product(id);
++    ProductForm orderVideos(Scope scope, long id, List<Long> videos) {
++        var p = product(scope, id);
+         editor.orderVideos(id, videos);
+         log.write("product", id, "Changed the order of the videos of “" + p.name() + "”.");
+-        return form(id);
++        return form(scope, id);
+     }
+ 
+     /**
+@@ -375,12 +386,33 @@ class ProductDesk {
+         return !settings.seller().gstin().isBlank();
+     }
+ 
++    /** Whether the invoices of this product are tax invoices: always for another seller, who applied with a GSTIN. */
++    private boolean registered(Product p) {
++        return p.seller() != catalogue.shopSeller() || registered();
++    }
++
++    /**
++     * Why a product that was put on sale is not on sale all the same, in a few words; null when it is, or when it was
++     * not put on sale. Only the products of other sellers wait like this, the shop's own never do.
++     */
++    private @Nullable String notOnSale(Product p) {
++        if (p.state() != State.LIVE || p.sells()) {
++            return null;
++        }
++        if (settings.commission().isEmpty()) {
++            return settings.shopName() + " has not set its commission yet, so nothing of other sellers is on sale. It"
++                    + " goes on sale by itself once it is set.";
++        }
++        return "Its seller is stopped, so it is not on sale.";
++    }
++
+     private boolean fewLeft(Product p, Map<Long, Integer> left) {
+         return p.activeVariants().stream().anyMatch(v -> left.getOrDefault(v.id(), 0) < settings.mostOfOne());
+     }
+ 
+-    private Product product(long id) {
+-        return catalogue.product(id).orElseThrow(() -> new NotFound(GONE));
++    /** Somebody else's product is not found, as if it were not there: a seller learns nothing of the others. */
++    private Product product(Scope scope, long id) {
++        return catalogue.product(id).filter(scope::has).orElseThrow(() -> new NotFound(GONE));
+     }
+ 
+     /** A colour of a photo is one of the colours of the product, written as the product writes it, or none. */
+diff --git a/backend/src/main/java/app/shop/backoffice/Scope.java b/backend/src/main/java/app/shop/backoffice/Scope.java
+new file mode 100644
+index 0000000..bf7b6c9
+--- /dev/null
++++ b/backend/src/main/java/app/shop/backoffice/Scope.java
+@@ -0,0 +1,19 @@
++package app.shop.backoffice;
++
++import app.shop.catalogue.Product;
++
++import org.jspecify.annotations.Nullable;
++
++/**
++ * Whose products somebody looks after: every product, for the shop's own staff, or those of one row of seller, for a
++ * seller on its own pages. A product of somebody else is not found, as if it were not there.
++ */
++record Scope(@Nullable Long seller) {
++
++    /** The shop's own staff: every product, of the shop and of every seller. */
++    static final Scope ALL = new Scope(null);
++
++    boolean has(Product p) {
++        return seller == null || p.seller() == seller;
++    }
++}
+diff --git a/backend/src/main/java/app/shop/backoffice/SellerPanelController.java b/backend/src/main/java/app/shop/backoffice/SellerPanelController.java
+new file mode 100644
+index 0000000..65d2b3a
+--- /dev/null
++++ b/backend/src/main/java/app/shop/backoffice/SellerPanelController.java
+@@ -0,0 +1,213 @@
++package app.shop.backoffice;
++
++import java.io.IOException;
++import java.util.List;
++
++import app.shop.backoffice.Forms.DepartmentRow;
++import app.shop.backoffice.Forms.PhotoText;
++import app.shop.backoffice.Forms.PriceText;
++import app.shop.backoffice.Forms.ProductForm;
++import app.shop.backoffice.Forms.ProductList;
++import app.shop.backoffice.Forms.ProductText;
++import app.shop.backoffice.Forms.Sequence;
++import app.shop.backoffice.Forms.StateText;
++import app.shop.backoffice.Forms.StockList;
++import app.shop.backoffice.Forms.StockRow;
++import app.shop.backoffice.Forms.StockText;
++import app.shop.backoffice.Forms.Variants;
++import app.shop.backoffice.Forms.VideoText;
++import app.shop.media.MediaStore;
++import app.shop.platform.NotFound;
++import app.shop.sellers.Sellers;
++import app.shop.sellers.Sellers.SellerStatus;
++import app.shop.staff.Person;
++
++import io.swagger.v3.oas.annotations.Operation;
++import jakarta.validation.Valid;
++
++import org.jspecify.annotations.Nullable;
++import org.springframework.http.MediaType;
++import org.springframework.security.core.annotation.AuthenticationPrincipal;
++import org.springframework.web.bind.annotation.DeleteMapping;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.PathVariable;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.PutMapping;
++import org.springframework.web.bind.annotation.RequestBody;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RequestParam;
++import org.springframework.web.bind.annotation.RestController;
++import org.springframework.web.multipart.MultipartFile;
++
++/**
++ * A seller's own products, with their sizes, photos, videos, prices and stock, on the admin website. The same work as
++ * the shop's own staff do, with the same checks, but only on the seller's own products: any other product is "not
++ * found", so its number tells nothing. A seller picks from the shop's departments and never adds one; what goes well
++ * with a product, the search words, coupons and the shop's settings stay the shop's work.
++ */
++@RestController
++@RequestMapping("/api/seller")
++class SellerPanelController {
++
++    static final String NO_SELLER = "This account sells nothing on the shop now.";
++
++    private final ProductDesk products;
++    private final StockDesk stock;
++    private final DepartmentDesk departments;
++    private final MediaStore media;
++    private final Sellers sellers;
++
++    SellerPanelController(ProductDesk products, StockDesk stock, DepartmentDesk departments, MediaStore media,
++            Sellers sellers) {
++        this.products = products;
++        this.stock = stock;
++        this.departments = departments;
++        this.media = media;
++        this.sellers = sellers;
++    }
++
++    /** The seller of the account, when it is approved and not stopped. */
++    private Scope scope(Person person) {
++        return sellers.ofAccount(person.id())
++                .filter(s -> s.status() == SellerStatus.APPROVED && s.sellerId() != null && s.stoppedAt() == null)
++                .map(s -> new Scope(s.sellerId())).orElseThrow(() -> new NotFound(NO_SELLER));
++    }
++
++    @Operation(operationId = "sellerProducts")
++    @GetMapping("/products")
++    ProductList list(@AuthenticationPrincipal Person person, @RequestParam(defaultValue = "") String q,
++            @RequestParam(required = false) @Nullable String state,
++            @RequestParam(required = false) @Nullable Long department, @RequestParam(defaultValue = "false") boolean few,
++            @RequestParam(defaultValue = "1") int page) {
++        return products.list(scope(person), q, state, department, null, few, page);
++    }
++
++    @Operation(operationId = "sellerNewProduct")
++    @GetMapping("/products/new")
++    ProductText fresh(@AuthenticationPrincipal Person person) {
++        return products.fresh(scope(person));
++    }
++
++    /** A new product is a draft of the seller's own. */
++    @Operation(operationId = "sellerCreateProduct")
++    @PostMapping("/products")
++    ProductForm create(@AuthenticationPrincipal Person person, @Valid @RequestBody ProductText text) {
++        return products.create(scope(person), text);
++    }
++
++    @Operation(operationId = "sellerProduct")
++    @GetMapping("/products/{id}")
++    ProductForm form(@AuthenticationPrincipal Person person, @PathVariable long id) {
++        return products.form(scope(person), id);
++    }
++
++    @Operation(operationId = "sellerChangeProduct")
++    @PutMapping("/products/{id}")
++    ProductForm change(@AuthenticationPrincipal Person person, @PathVariable long id,
++            @Valid @RequestBody ProductText text) {
++        return products.change(scope(person), id, text);
++    }
++
++    @Operation(operationId = "sellerProductVariants")
++    @PutMapping("/products/{id}/variants")
++    ProductForm variants(@AuthenticationPrincipal Person person, @PathVariable long id,
++            @Valid @RequestBody Variants variants) {
++        return products.variants(scope(person), id, variants.variants());
++    }
++
++    @Operation(operationId = "sellerProductState")
++    @PutMapping("/products/{id}/state")
++    ProductForm state(@AuthenticationPrincipal Person person, @PathVariable long id,
++            @Valid @RequestBody StateText state) {
++        return products.state(scope(person), id, state.state());
++    }
++
++    @Operation(operationId = "sellerAddPhoto")
++    @PostMapping(path = "/products/{id}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
++    ProductForm addPhoto(@AuthenticationPrincipal Person person, @PathVariable long id,
++            @RequestParam("file") MultipartFile file, @RequestParam(defaultValue = "") String colour,
++            @RequestParam(defaultValue = "") String alt) throws IOException {
++        var scope = scope(person);
++        products.exists(scope, id);
++        return products.addPhoto(scope, id, media.addPhoto(ProductController.photo(file)), colour, alt);
++    }
++
++    @Operation(operationId = "sellerChangePhoto")
++    @PutMapping("/products/{id}/photos/{photo}")
++    ProductForm changePhoto(@AuthenticationPrincipal Person person, @PathVariable long id, @PathVariable long photo,
++            @Valid @RequestBody PhotoText text) {
++        return products.changePhoto(scope(person), id, photo, text);
++    }
++
++    @Operation(operationId = "sellerRemovePhoto")
++    @DeleteMapping("/products/{id}/photos/{photo}")
++    ProductForm removePhoto(@AuthenticationPrincipal Person person, @PathVariable long id, @PathVariable long photo) {
++        return products.removePhoto(scope(person), id, photo);
++    }
++
++    @Operation(operationId = "sellerOrderPhotos")
++    @PutMapping("/products/{id}/photos")
++    ProductForm orderPhotos(@AuthenticationPrincipal Person person, @PathVariable long id,
++            @Valid @RequestBody Sequence order) {
++        return products.orderPhotos(scope(person), id, order.ids());
++    }
++
++    @Operation(operationId = "sellerAddVideo")
++    @PostMapping(path = "/products/{id}/videos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
++    ProductForm addVideo(@AuthenticationPrincipal Person person, @PathVariable long id,
++            @RequestParam("file") MultipartFile file, @RequestParam(defaultValue = "") String caption)
++            throws IOException {
++        var scope = scope(person);
++        products.exists(scope, id);
++        var made = ProductController.video(media, file);
++        return products.addVideo(scope, id, made.video().id(), made.poster().id(), caption);
++    }
++
++    @Operation(operationId = "sellerChangeVideo")
++    @PutMapping("/products/{id}/videos/{video}")
++    ProductForm changeVideo(@AuthenticationPrincipal Person person, @PathVariable long id, @PathVariable long video,
++            @Valid @RequestBody VideoText text) {
++        return products.changeVideo(scope(person), id, video, text.caption());
++    }
++
++    @Operation(operationId = "sellerRemoveVideo")
++    @DeleteMapping("/products/{id}/videos/{video}")
++    ProductForm removeVideo(@AuthenticationPrincipal Person person, @PathVariable long id, @PathVariable long video) {
++        return products.removeVideo(scope(person), id, video);
++    }
++
++    @Operation(operationId = "sellerOrderVideos")
++    @PutMapping("/products/{id}/videos")
++    ProductForm orderVideos(@AuthenticationPrincipal Person person, @PathVariable long id,
++            @Valid @RequestBody Sequence order) {
++        return products.orderVideos(scope(person), id, order.ids());
++    }
++
++    /** The shop's departments, with how many of the seller's own products are in each. */
++    @Operation(operationId = "sellerDepartments")
++    @GetMapping("/departments")
++    List<DepartmentRow> departments(@AuthenticationPrincipal Person person) {
++        return departments.list(scope(person));
++    }
++
++    @Operation(operationId = "sellerStock")
++    @GetMapping("/stock")
++    StockList stock(@AuthenticationPrincipal Person person, @RequestParam(defaultValue = "") String q,
++            @RequestParam(defaultValue = "false") boolean few, @RequestParam(defaultValue = "1") int page) {
++        return stock.list(scope(person), q, few, page);
++    }
++
++    @Operation(operationId = "sellerChangeStock")
++    @PutMapping("/stock/{variant}")
++    StockRow changeStock(@AuthenticationPrincipal Person person, @PathVariable long variant,
++            @Valid @RequestBody StockText text) {
++        return stock.stock(scope(person), variant, text.left());
++    }
++
++    @Operation(operationId = "sellerChangePrice")
++    @PutMapping("/prices/{variant}")
++    StockRow changePrice(@AuthenticationPrincipal Person person, @PathVariable long variant,
++            @Valid @RequestBody PriceText text) {
++        return stock.price(scope(person), variant, text.price());
++    }
++}
+diff --git a/backend/src/main/java/app/shop/backoffice/ShopDetailsController.java b/backend/src/main/java/app/shop/backoffice/ShopDetailsController.java
+index d8d7fbc..11613db 100644
+--- a/backend/src/main/java/app/shop/backoffice/ShopDetailsController.java
++++ b/backend/src/main/java/app/shop/backoffice/ShopDetailsController.java
+@@ -1,6 +1,8 @@
+ package app.shop.backoffice;
+ 
+ import app.shop.backoffice.Forms.CareDetails;
++import app.shop.backoffice.Forms.Commission;
++import app.shop.backoffice.Forms.CommissionText;
+ import app.shop.backoffice.Forms.ShopDetails;
+ import app.shop.backoffice.Forms.ShopDetailsText;
+ import app.shop.backoffice.Forms.TextRegistrationText;
+@@ -49,6 +51,17 @@ class ShopDetailsController {
+         return desk.changeCare(text);
+     }
+ 
++    /** What Amazoo keeps of the price of a thing another seller sells, in percent; none until the owner sets it. */
++    @GetMapping("/commission")
++    Commission commission() {
++        return desk.commission();
++    }
++
++    @PutMapping("/commission")
++    Commission changeCommission(@Valid @RequestBody CommissionText text) {
++        return desk.changeCommission(text);
++    }
++
+     /**
+      * The texts as the owner registered them on the DLT platform, and how sending goes. The keys of the SMS and email
+      * services are not here: they are only ever set on the server.
+diff --git a/backend/src/main/java/app/shop/backoffice/ShopDetailsDesk.java b/backend/src/main/java/app/shop/backoffice/ShopDetailsDesk.java
+index 5976c01..f16a63f 100644
+--- a/backend/src/main/java/app/shop/backoffice/ShopDetailsDesk.java
++++ b/backend/src/main/java/app/shop/backoffice/ShopDetailsDesk.java
+@@ -7,9 +7,12 @@ import java.util.Map;
+ import java.util.regex.Pattern;
+ 
+ import app.shop.backoffice.Forms.CareDetails;
++import app.shop.backoffice.Forms.Commission;
++import app.shop.backoffice.Forms.CommissionText;
+ import app.shop.backoffice.Forms.ShopDetails;
+ import app.shop.backoffice.Forms.ShopDetailsText;
+ import app.shop.catalogue.Catalogue;
++import app.shop.catalogue.CatalogueEditor;
+ import app.shop.delivery.States;
+ import app.shop.orders.CreditNotes;
+ import app.shop.orders.Invoices;
+@@ -47,16 +50,20 @@ class ShopDetailsDesk {
+     static final String NOT_A_PHONE = "Please write a phone number of India, such as 98765 43210, 080 4123 4567 or 1800 123"
+             + " 4567.";
+ 
++    static final String PERCENT = "Please write a percent above 0 and below 100, with at most 2 digits after the point.";
++
+     private static final String CHARACTERS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+     private static final String AGAIN = " Please copy it again from the GST certificate.";
+ 
+     private final Settings settings;
+     private final Catalogue catalogue;
++    private final CatalogueEditor editor;
+     private final ActivityLog log;
+ 
+-    ShopDetailsDesk(Settings settings, Catalogue catalogue, ActivityLog log) {
++    ShopDetailsDesk(Settings settings, Catalogue catalogue, CatalogueEditor editor, ActivityLog log) {
+         this.settings = settings;
+         this.catalogue = catalogue;
++        this.editor = editor;
+         this.log = log;
+     }
+ 
+@@ -161,6 +168,35 @@ class ShopDetailsDesk {
+         return care();
+     }
+ 
++    Commission commission() {
++        return new Commission(settings.commission().orElse(null));
++    }
++
++    /**
++     * What Amazoo keeps of the price of a thing another seller sells. Empty takes it away, and with it every product of
++     * another seller off sale, until it is set again.
++     */
++    @Transactional
++    Commission changeCommission(CommissionText text) {
++        var given = text.percent();
++        var percent = given == null ? "" : given.stripTrailingZeros().toPlainString();
++        var was = settings.commission().map(rate -> rate.stripTrailingZeros().toPlainString()).orElse("");
++        if (!percent.equals(was)) {
++            settings.change(Map.of("marketplace.commission", percent));
++            if (was.isEmpty() || percent.isEmpty()) {
++                // the products of other sellers go on sale or off it: the search reads them again
++                editor.sellingChanged(null);
++            }
++            log.write("shop", 0, percent.isEmpty() ? "Took the commission away: nothing of other sellers is on sale."
++                    : "Set the commission of other sellers.", List.of(new Change("Commission", shown(was), shown(percent))));
++        }
++        return commission();
++    }
++
++    private static String shown(String percent) {
++        return percent.isEmpty() ? "" : percent + "%";
++    }
++
+     /** A phone number as it was written, with single spaces; empty stays empty. */
+     private static String phone(String field, String text) {
+         var phone = text.strip().replaceAll("\\s+", " ");
+diff --git a/backend/src/main/java/app/shop/backoffice/StockController.java b/backend/src/main/java/app/shop/backoffice/StockController.java
+index 5add276..ac4d3c7 100644
+--- a/backend/src/main/java/app/shop/backoffice/StockController.java
++++ b/backend/src/main/java/app/shop/backoffice/StockController.java
+@@ -30,17 +30,17 @@ class StockController {
+     @GetMapping("/stock")
+     StockList list(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "false") boolean few,
+             @RequestParam(defaultValue = "1") int page) {
+-        return desk.list(q, few, page);
++        return desk.list(Scope.ALL, q, few, page);
+     }
+ 
+     /** How many are on the shelf now. */
+     @PutMapping("/stock/{variant}")
+     StockRow stock(@PathVariable long variant, @Valid @RequestBody StockText text) {
+-        return desk.stock(variant, text.left());
++        return desk.stock(Scope.ALL, variant, text.left());
+     }
+ 
+     @PutMapping("/prices/{variant}")
+     StockRow price(@PathVariable long variant, @Valid @RequestBody PriceText text) {
+-        return desk.price(variant, text.price());
++        return desk.price(Scope.ALL, variant, text.price());
+     }
+ }
+diff --git a/backend/src/main/java/app/shop/backoffice/StockDesk.java b/backend/src/main/java/app/shop/backoffice/StockDesk.java
+index d59915f..b868016 100644
+--- a/backend/src/main/java/app/shop/backoffice/StockDesk.java
++++ b/backend/src/main/java/app/shop/backoffice/StockDesk.java
+@@ -47,10 +47,10 @@ class StockDesk {
+      * Every size and colour that is offered, in the order of the shop. Words that are in the name of a product show all of
+      * its sizes; words that are only in a SKU show the sizes with that SKU. "few" keeps those that are running low or gone.
+      */
+-    StockList list(String words, boolean few, int page) {
++    StockList list(Scope scope, String words, boolean few, int page) {
+         var needle = words.strip().toLowerCase(Locale.ROOT);
+         var found = new ArrayList<Pair>();
+-        for (var p : catalogue.all(words, null, null)) {
++        for (var p : catalogue.all(words, null, null, scope.seller())) {
+             boolean whole = needle.isEmpty() || p.name().toLowerCase(Locale.ROOT).contains(needle) || p.slug().contains(needle);
+             p.activeVariants().stream().filter(v -> whole || v.sku().toLowerCase(Locale.ROOT).contains(needle))
+                     .forEach(v -> found.add(new Pair(p, v)));
+@@ -69,8 +69,8 @@ class StockDesk {
+ 
+     /** The law does not allow a price above the MRP, the price printed on the product. */
+     @Transactional
+-    StockRow price(long variant, BigDecimal amount) {
+-        var found = find(variant);
++    StockRow price(Scope scope, long variant, BigDecimal amount) {
++        var found = find(scope, variant);
+         var v = found.variant();
+         if (v.mrp() != null && amount.compareTo(v.mrp()) > 0) {
+             throw new Refused("price", "The price can be at most the MRP of " + Phrases.rupees(v.mrp())
+@@ -82,12 +82,12 @@ class StockDesk {
+             log.write("product", found.product().id(), "Changed the price of “" + Phrases.name(found.product(), v) + "”.",
+                     List.of(new Change("Price", Phrases.rupees(before), Phrases.rupees(amount))));
+         }
+-        return row(variant);
++        return row(scope, variant);
+     }
+ 
+     @Transactional
+-    StockRow stock(long variant, int quantity) {
+-        var found = find(variant);
++    StockRow stock(Scope scope, long variant, int quantity) {
++        var found = find(scope, variant);
+         int before = stock.left(List.of(variant)).getOrDefault(variant, 0);
+         if (before != quantity) {
+             stock.set(variant, quantity);
+@@ -95,11 +95,11 @@ class StockDesk {
+                     "Changed the stock of “" + Phrases.name(found.product(), found.variant()) + "”.",
+                     List.of(new Change("Stock", Integer.toString(before), Integer.toString(quantity))));
+         }
+-        return row(variant);
++        return row(scope, variant);
+     }
+ 
+-    private StockRow row(long variant) {
+-        var found = find(variant);
++    private StockRow row(Scope scope, long variant) {
++        var found = find(scope, variant);
+         return row(found.product(), found.variant(), prices.now(List.of(variant)), stock.left(List.of(variant)));
+     }
+ 
+@@ -109,9 +109,12 @@ class StockDesk {
+                 price.get(v.id()), now, now < settings.mostOfOne());
+     }
+ 
+-    /** Only a size that is offered now: one that was taken away only stays for the orders that have it. */
+-    private Pair find(long variant) {
+-        return catalogue.productsOf(List.of(variant)).stream().findFirst().flatMap(catalogue::product)
++    /**
++     * Only a size that is offered now: one that was taken away only stays for the orders that have it. A size of
++     * somebody else's product is not found either.
++     */
++    private Pair find(Scope scope, long variant) {
++        return catalogue.productsOf(List.of(variant)).stream().findFirst().flatMap(catalogue::product).filter(scope::has)
+                 .flatMap(p -> p.activeVariants().stream().filter(v -> v.id() == variant).findFirst().map(v -> new Pair(p, v)))
+                 .orElseThrow(() -> new NotFound(GONE));
+     }
+diff --git a/backend/src/main/java/app/shop/cart/Carts.java b/backend/src/main/java/app/shop/cart/Carts.java
+index ca57fbf..19afe2b 100644
+--- a/backend/src/main/java/app/shop/cart/Carts.java
++++ b/backend/src/main/java/app/shop/cart/Carts.java
+@@ -249,7 +249,7 @@ public class Carts {
+ 
+     private boolean onSale(long variant) {
+         return catalogue.products(List.copyOf(catalogue.productsOf(List.of(variant)))).stream()
+-                .filter(p -> p.state() == Product.State.LIVE)
++                .filter(Product::onSale)
+                 .anyMatch(p -> p.activeVariants().stream().anyMatch(v -> v.id() == variant));
+     }
+ }
+diff --git a/backend/src/main/java/app/shop/catalogue/Catalogue.java b/backend/src/main/java/app/shop/catalogue/Catalogue.java
+index 601a476..d03ed54 100644
+--- a/backend/src/main/java/app/shop/catalogue/Catalogue.java
++++ b/backend/src/main/java/app/shop/catalogue/Catalogue.java
+@@ -5,6 +5,7 @@ import java.sql.SQLException;
+ import java.util.ArrayList;
+ import java.util.Collection;
+ import java.util.HashMap;
++import java.util.LinkedHashMap;
+ import java.util.List;
+ import java.util.Locale;
+ import java.util.Map;
+@@ -28,10 +29,22 @@ import org.springframework.stereotype.Service;
+ @Service
+ public class Catalogue {
+ 
++    /**
++     * Whether the seller "s" may sell now: it was never stopped, and it is the shop itself (the first row of seller), or
++     * the owner has set the commission. The same rule as Sellers.sells, read with the products, so a seller who is
++     * stopped, or a commission taken away, takes their products off sale at once, also in carts and wishlists.
++     */
++    static final String SELLS = """
++            (s.stopped_at is null and (s.id = (select min(id) from seller) or exists (
++              select 1 from shop_setting k where k.key = 'marketplace.commission' and btrim(k.value) <> '')))""";
++
++    /** Whether the product "p" of the seller "s" is on sale: put on sale, and its seller sells. */
++    static final String ON_SALE = "(p.state = 'live' and " + SELLS + ")";
++
+     private static final String PRODUCT = """
+-            select p.*, c.slug as category_slug, c.name as category_name
+-            from product p join category c on c.id = p.category_id
+-            """;
++            select p.*, c.slug as category_slug, c.name as category_name, %s as sells
++            from product p join category c on c.id = p.category_id join seller s on s.id = p.seller_id
++            """.formatted(SELLS);
+ 
+     private final JdbcClient jdbc;
+ 
+@@ -48,9 +61,10 @@ public class Catalogue {
+     public List<Category> departments() {
+         return jdbc.sql("""
+                 select id, slug, name from category c
+-                where exists (select 1 from product p where p.category_id = c.id and p.state = 'live')
++                where exists (select 1 from product p join seller s on s.id = p.seller_id
++                              where p.category_id = c.id and %s)
+                 order by position, id
+-                """).query(Category.class).list();
++                """.formatted(ON_SALE)).query(Category.class).list();
+     }
+ 
+     public Optional<Category> category(String slug) {
+@@ -60,7 +74,7 @@ public class Catalogue {
+ 
+     /** Products on sale, of one department or of all. */
+     public List<Product> live(@Nullable String category, int from, int most) {
+-        var sql = PRODUCT + "where p.state = 'live'" + (category == null ? "" : " and c.slug = :category")
++        var sql = PRODUCT + "where " + ON_SALE + (category == null ? "" : " and c.slug = :category")
+                 + " order by p.position, p.id limit :most offset :from";
+         var query = jdbc.sql(sql).param("most", most).param("from", from);
+         if (category != null) {
+@@ -70,7 +84,7 @@ public class Catalogue {
+     }
+ 
+     public Optional<Product> live(String slug) {
+-        return whole(jdbc.sql(PRODUCT + "where p.slug = :slug and p.state = 'live'").param("slug", slug)
++        return whole(jdbc.sql(PRODUCT + "where p.slug = :slug and " + ON_SALE).param("slug", slug)
+                 .query(Catalogue::row).list()).stream().findFirst();
+     }
+ 
+@@ -83,10 +97,10 @@ public class Catalogue {
+     /** Every product on sale that has a video, in the order of the shop. */
+     public List<Long> filmed() {
+         return jdbc.sql("""
+-                select id from product p
+-                where state = 'live' and exists (select 1 from product_video v where v.product_id = p.id)
+-                order by position, id
+-                """).query(Long.class).list();
++                select p.id from product p join seller s on s.id = p.seller_id
++                where %s and exists (select 1 from product_video v where v.product_id = p.id)
++                order by p.position, p.id
++                """.formatted(ON_SALE)).query(Long.class).list();
+     }
+ 
+     public Optional<Product> product(long id) {
+@@ -120,30 +134,38 @@ public class Catalogue {
+ 
+     /**
+      * Every product, also drafts and stopped ones, in the order of the shop. The words are looked for in the name, the
+-     * web address and the SKUs; empty words find everything.
++     * web address and the SKUs; empty words find everything. "seller" keeps the products of one row of seller.
+      */
+-    public List<Product> all(String words, @Nullable State state, @Nullable Long category) {
++    public List<Product> all(String words, @Nullable State state, @Nullable Long category, @Nullable Long seller) {
+         var like = "%" + words.strip().toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                 + "%";
+         return whole(jdbc.sql(PRODUCT + """
+                 where (cast(:state as text) is null or p.state = :state)
+                   and (cast(:category as bigint) is null or p.category_id = :category)
++                  and (cast(:seller as bigint) is null or p.seller_id = :seller)
+                   and (lower(p.name) like :like or p.slug like :like
+                        or exists (select 1 from product_variant v where v.product_id = p.id and lower(v.sku) like :like))
+                 order by p.position, p.id
+                 """)
+                 .param("state", state == null ? null : state.name().toLowerCase(Locale.ROOT), java.sql.Types.VARCHAR)
+-                .param("category", category, java.sql.Types.BIGINT).param("like", like)
++                .param("category", category, java.sql.Types.BIGINT).param("seller", seller, java.sql.Types.BIGINT)
++                .param("like", like)
+                 .query(Catalogue::row).list());
+     }
+ 
+     /** Per department id. A department without products is left out. */
+     public Map<Long, Count> counts() {
++        return counts(null);
++    }
++
++    /** As {@link #counts()}, of the products of one row of seller only. */
++    public Map<Long, Count> counts(@Nullable Long seller) {
+         var counts = new HashMap<Long, Count>();
+         jdbc.sql("""
+-                select category_id, count(*) as products, count(*) filter (where state = 'live') as live
+-                from product group by category_id
+-                """).query(rs -> {
++                select p.category_id, count(*) as products, count(*) filter (where %s) as live
++                from product p join seller s on s.id = p.seller_id
++                where cast(:seller as bigint) is null or p.seller_id = :seller group by p.category_id
++                """.formatted(ON_SALE)).param("seller", seller).query(rs -> {
+                     counts.put(rs.getLong("category_id"), new Count(rs.getInt("products"), rs.getInt("live")));
+                 });
+         return counts;
+@@ -151,14 +173,30 @@ public class Catalogue {
+ 
+     /** How many products on sale have no GST rate yet. With a GSTIN, their orders cannot be packed until they have. */
+     public int onSaleWithoutGstRate() {
+-        return jdbc.sql("select count(*) from product where state = 'live' and gst_rate is null").query(Integer.class)
++        return jdbc.sql("select count(*) from product p join seller s on s.id = p.seller_id where " + ON_SALE
++                + " and p.gst_rate is null").query(Integer.class)
+                 .single();
+     }
+ 
+-    /** The product somebody changed last, if there is one. */
+-    public Optional<Product> lastChanged() {
+-        return whole(jdbc.sql(PRODUCT + "order by p.changed_at desc, p.id desc limit 1").query(Catalogue::row).list())
+-                .stream().findFirst();
++    /** The product somebody changed last, of one row of seller or of all, if there is one. */
++    public Optional<Product> lastChanged(@Nullable Long seller) {
++        return whole(jdbc.sql(PRODUCT + "where cast(:seller as bigint) is null or p.seller_id = :seller"
++                + " order by p.changed_at desc, p.id desc limit 1").param("seller", seller, java.sql.Types.BIGINT)
++                .query(Catalogue::row).list()).stream().findFirst();
++    }
++
++    /** The shop's own row of seller: the first one. */
++    public long shopSeller() {
++        return jdbc.sql("select min(id) from seller").query(Long.class).single();
++    }
++
++    /** The names shoppers see of every row of seller, the shop's own first. */
++    public Map<Long, String> sellers() {
++        var names = new LinkedHashMap<Long, String>();
++        jdbc.sql("select id, name from seller order by id").query(rs -> {
++            names.put(rs.getLong("id"), rs.getString("name"));
++        });
++        return names;
+     }
+ 
+     private List<Product> whole(List<Product> bare) {
+@@ -192,7 +230,8 @@ public class Catalogue {
+         return bare.stream().map(p -> new Product(p.id(), p.slug(), p.state(), p.version(), p.category(), p.name(),
+                 p.summary(), p.facts(), p.dispatchDays(), p.returnDays(), p.label(), p.tax(),
+                 variants.getOrDefault(p.id(), List.of()), photos.getOrDefault(p.id(), List.of()),
+-                videos.getOrDefault(p.id(), List.of()), tags.getOrDefault(p.id(), List.of()))).toList();
++                videos.getOrDefault(p.id(), List.of()), tags.getOrDefault(p.id(), List.of()), p.seller(), p.sells()))
++                .toList();
+     }
+ 
+     private static <T> void add(Map<Long, List<T>> to, ResultSet rs, T what) throws SQLException {
+@@ -209,6 +248,7 @@ public class Catalogue {
+                 new Category(rs.getLong("category_id"), rs.getString("category_slug"), rs.getString("category_name")),
+                 rs.getString("name"), rs.getString("summary"), List.of((String[]) rs.getArray("facts").getArray()),
+                 rs.getInt("dispatch_days"), rs.getInt("return_days"), label,
+-                new Tax(rs.getString("hsn"), rs.getBigDecimal("gst_rate")), List.of(), List.of(), List.of(), List.of());
++                new Tax(rs.getString("hsn"), rs.getBigDecimal("gst_rate")), List.of(), List.of(), List.of(), List.of(),
++                rs.getLong("seller_id"), rs.getBoolean("sells"));
+     }
+ }
+diff --git a/backend/src/main/java/app/shop/catalogue/CatalogueEditor.java b/backend/src/main/java/app/shop/catalogue/CatalogueEditor.java
+index 03df948..9a1a8f8 100644
+--- a/backend/src/main/java/app/shop/catalogue/CatalogueEditor.java
++++ b/backend/src/main/java/app/shop/catalogue/CatalogueEditor.java
+@@ -89,14 +89,22 @@ public class CatalogueEditor {
+         }
+     }
+ 
++    /** A new draft of the shop's own. */
+     @Transactional
+     public long create(Text text) {
++        return create(text, null);
++    }
++
++    /** A new draft of this row of seller; null: of the shop's own, the first row. */
++    @Transactional
++    public long create(Text text, @Nullable Long seller) {
+         int position = jdbc.sql("select coalesce(max(position), 0) + 10 from product").query(Integer.class).single();
+         long id = jdbc.sql("""
+                 insert into product (slug, seller_id, category_id, name, position)
+-                values (:slug, (select min(id) from seller), :category, :name, :position) returning id
++                values (:slug, coalesce(:seller, (select min(id) from seller)), :category, :name, :position) returning id
+                 """)
+-                .param("slug", freeSlug("product", text.name())).param("category", text.category())
++                .param("slug", freeSlug("product", text.name())).param("seller", seller, java.sql.Types.BIGINT)
++                .param("category", text.category())
+                 .param("name", text.name().strip()).param("position", position).query(Long.class).single();
+         write(id, text);
+         return id;
+@@ -334,6 +342,16 @@ public class CatalogueEditor {
+         }
+     }
+ 
++    /**
++     * The products of this row of seller (null: of every seller but the shop) may have gone on sale or off it, as the
++     * seller was stopped or the commission changed: the search, and the price alerts, read them again.
++     */
++    public void sellingChanged(@Nullable Long seller) {
++        jdbc.sql("select id from product where " + (seller == null ? "seller_id <> (select min(id) from seller)"
++                : "seller_id = :seller")).param("seller", seller, java.sql.Types.BIGINT).query(Long.class).list()
++                .forEach(this::changed);
++    }
++
+     private void changed(long id) {
+         events.publishEvent(new ProductChanged(id));
+     }
+diff --git a/backend/src/main/java/app/shop/catalogue/Product.java b/backend/src/main/java/app/shop/catalogue/Product.java
+index 867c7b9..9a44fb9 100644
+--- a/backend/src/main/java/app/shop/catalogue/Product.java
++++ b/backend/src/main/java/app/shop/catalogue/Product.java
+@@ -6,10 +6,13 @@ import java.util.UUID;
+ 
+ import org.jspecify.annotations.Nullable;
+ 
+-/** A product as people know it. What it costs and how many are left belongs to its variants, in other modules. */
++/**
++ * A product as people know it. What it costs and how many are left belongs to its variants, in other modules. "seller"
++ * is the row of seller it belongs to, the shop's own or another seller's, and "sells" whether that seller may sell now.
++ */
+ public record Product(long id, String slug, State state, int version, Category category, String name, String summary,
+         List<String> facts, int dispatchDays, int returnDays, Label label, Tax tax, List<Variant> variants,
+-        List<Photo> photos, List<Video> videos, List<Tag> tags) {
++        List<Photo> photos, List<Video> videos, List<Tag> tags, long seller, boolean sells) {
+ 
+     public enum State { DRAFT, LIVE, STOPPED }
+ 
+@@ -35,6 +38,14 @@ public record Product(long id, String slug, State state, int version, Category c
+      */
+     public record Tax(String hsn, @Nullable BigDecimal gstRate) {}
+ 
++    /**
++     * Whether shoppers may buy it now: put on sale, and its seller sells. A product of a seller who is stopped, or while
++     * the owner has not set the commission, stays "live" for its seller, but is not on sale.
++     */
++    public boolean onSale() {
++        return state == State.LIVE && sells;
++    }
++
+     public List<Variant> activeVariants() {
+         return variants.stream().filter(Variant::active).toList();
+     }
+diff --git a/backend/src/main/java/app/shop/sellers/Sellers.java b/backend/src/main/java/app/shop/sellers/Sellers.java
+index 0a9aac3..9497e24 100644
+--- a/backend/src/main/java/app/shop/sellers/Sellers.java
++++ b/backend/src/main/java/app/shop/sellers/Sellers.java
+@@ -13,6 +13,7 @@ import java.util.Locale;
+ import java.util.Optional;
+ import java.util.regex.Pattern;
+ 
++import app.shop.catalogue.CatalogueEditor;
+ import app.shop.messages.Outbox;
+ import app.shop.platform.NotFound;
+ import app.shop.platform.Refused;
+@@ -72,6 +73,7 @@ public class Sellers {
+     private final ActivityLog log;
+     private final Outbox outbox;
+     private final Settings settings;
++    private final CatalogueEditor catalogue;
+     private final Clock clock;
+ 
+     public enum SellerStatus {
+@@ -106,13 +108,14 @@ public class Sellers {
+     public record Invited(Seller seller, String token, boolean emailed) {}
+ 
+     Sellers(JdbcClient jdbc, BankNumbers banks, SellerAccounts accounts, ActivityLog log, Outbox outbox,
+-            Settings settings, Clock clock) {
++            Settings settings, CatalogueEditor catalogue, Clock clock) {
+         this.jdbc = jdbc;
+         this.banks = banks;
+         this.accounts = accounts;
+         this.log = log;
+         this.outbox = outbox;
+         this.settings = settings;
++        this.catalogue = catalogue;
+         this.clock = clock;
+     }
+ 
+@@ -294,6 +297,8 @@ public class Sellers {
+                 .param("reason", why).param("id", id).update();
+         jdbc.sql("update seller set stopped_at = :now where id = :seller").param("now", now())
+                 .param("seller", seller.sellerId()).update();
++        // its products are off sale at once, also in carts and wishlists (Catalogue.SELLS); the search reads them again
++        catalogue.sellingChanged(seller.sellerId());
+         log.write("seller", id, "Stopped the seller " + seller.shownName() + " (" + seller.businessName()
+                 + "). The seller's account is switched off: " + why);
+         mail(seller, "Your seller account on " + settings.shopName() + " is stopped", "Hello " + seller.contactName()
+diff --git a/backend/src/main/java/app/shop/storefront/Storefront.java b/backend/src/main/java/app/shop/storefront/Storefront.java
+index 21369d5..46fdb48 100644
+--- a/backend/src/main/java/app/shop/storefront/Storefront.java
++++ b/backend/src/main/java/app/shop/storefront/Storefront.java
+@@ -220,7 +220,7 @@ class Storefront {
+                 continue;
+             }
+             var v = p.variants().stream().filter(x -> x.id() == line.variant()).findFirst().orElseThrow();
+-            var price = p.state() == Product.State.LIVE && v.active() ? facts.prices().get(v.id()) : null;
++            var price = p.onSale() && v.active() ? facts.prices().get(v.id()) : null;
+             int left = price == null ? 0 : facts.left(v) + own.getOrDefault(v.id(), 0);
+             var stand = price == null ? Stand.STOPPED
+                     : left == 0 ? Stand.SOLD_OUT : left < line.quantity() ? Stand.FEW : Stand.OK;
+@@ -309,7 +309,7 @@ class Storefront {
+             if (p == null) {
+                 continue;
+             }
+-            var kinds = p.state() != Product.State.LIVE ? List.<Product.Variant>of()
++            var kinds = !p.onSale() ? List.<Product.Variant>of()
+                     : facts.sellable(p).stream().filter(v -> v.colour().equals(wish.colour())).toList();
+             // a size that is not sold any more is to be chosen again
+             var chosen = kinds.stream().filter(v -> wish.size().isEmpty()
+@@ -337,7 +337,7 @@ class Storefront {
+     private List<Card> cards(List<Hit> hits, Area area) {
+         var best = hits.stream().map(Hit::variant).collect(Collectors.toSet());
+         var products = catalogue.products(hits.stream().map(Hit::product).toList()).stream()
+-                .filter(p -> p.state() == Product.State.LIVE).toList();
++                .filter(Product::onSale).toList();
+         var facts = facts(products);
+         var cards = new ArrayList<Card>();
+         for (var p : products) {
+@@ -354,7 +354,7 @@ class Storefront {
+      * of which nothing is left, is left out.
+      */
+     List<Card> buyable(List<Long> products, Area area) {
+-        var live = catalogue.products(products).stream().filter(p -> p.state() == Product.State.LIVE).toList();
++        var live = catalogue.products(products).stream().filter(Product::onSale).toList();
+         var facts = facts(live);
+         var cards = new ArrayList<Card>();
+         for (var p : live) {
+diff --git a/backend/src/main/java/app/shop/wishlist/Wishes.java b/backend/src/main/java/app/shop/wishlist/Wishes.java
+index 9edfe9d..dc32b11 100644
+--- a/backend/src/main/java/app/shop/wishlist/Wishes.java
++++ b/backend/src/main/java/app/shop/wishlist/Wishes.java
+@@ -261,7 +261,7 @@ public class Wishes {
+     }
+ 
+     private Product live(long product) {
+-        return catalogue.product(product).filter(p -> p.state() == Product.State.LIVE)
++        return catalogue.product(product).filter(Product::onSale)
+                 .orElseThrow(() -> new Refused("product", "This is not sold any more."));
+     }
+ 
+diff --git a/backend/src/main/resources/db/migration/V43__seller_panel.sql b/backend/src/main/resources/db/migration/V43__seller_panel.sql
+new file mode 100644
+index 0000000..623cc4b
+--- /dev/null
++++ b/backend/src/main/resources/db/migration/V43__seller_panel.sql
+@@ -0,0 +1,8 @@
++-- The seller panel: other sellers look after their own products, prices and stock.
++--
++-- What Amazoo keeps of the price of a thing another seller sells, in percent. Empty until the owner sets it on the
++-- admin website (Shop details): until then nothing of another seller is on sale. The repository holds no figure.
++insert into shop_setting (key, value) values ('marketplace.commission', '');
++
++-- A seller's own products, found at once
++create index product_seller on product (seller_id, state);
+diff --git a/backend/src/test/java/app/shop/backoffice/Admin.java b/backend/src/test/java/app/shop/backoffice/Admin.java
+index 3de55c5..3a5b69b 100644
+--- a/backend/src/test/java/app/shop/backoffice/Admin.java
++++ b/backend/src/test/java/app/shop/backoffice/Admin.java
+@@ -43,12 +43,18 @@ final class Admin {
+     private final JsonMapper json;
+     private final JdbcClient jdbc;
+     private final @Nullable MockHttpSession session;
++    private final String api;
+ 
+     private Admin(MockMvcTester mvc, JsonMapper json, JdbcClient jdbc, @Nullable MockHttpSession session) {
++        this(mvc, json, jdbc, session, API);
++    }
++
++    private Admin(MockMvcTester mvc, JsonMapper json, JdbcClient jdbc, @Nullable MockHttpSession session, String api) {
+         this.mvc = mvc;
+         this.json = json;
+         this.jdbc = jdbc;
+         this.session = session;
++        this.api = api;
+     }
+ 
+     /** An owner, who may do everything. */
+@@ -58,12 +64,22 @@ final class Admin {
+ 
+     /** Somebody else with only these kinds of work. Without any they may only look. */
+     Admin with(Role... roles) {
+-        return new Admin(mvc, json, jdbc, SignedIn.as(jdbc, roles));
++        return new Admin(mvc, json, jdbc, SignedIn.as(jdbc, roles), api);
++    }
++
++    /** A seller's account, signed in, on the seller's own addresses under /api/seller. */
++    static Admin seller(MockMvcTester mvc, JsonMapper json, JdbcClient jdbc, MockHttpSession session) {
++        return new Admin(mvc, json, jdbc, session, "/api/seller");
++    }
++
++    /** The same account on the addresses of the shop's own staff, under /api/admin. */
++    Admin onAdmin() {
++        return new Admin(mvc, json, jdbc, session, API);
+     }
+ 
+     /** Somebody who has not signed in. */
+     Admin nobody() {
+-        return new Admin(mvc, json, jdbc, null);
++        return new Admin(mvc, json, jdbc, null, api);
+     }
+ 
+     /** The id of this account, as the log names it. */
+@@ -81,7 +97,7 @@ final class Admin {
+     }
+ 
+     private MvcTestResult send(HttpMethod method, String path, @Nullable Object body, boolean token) {
+-        var request = mvc.method(method).uri(API + path);
++        var request = mvc.method(method).uri(api + path);
+         if (session != null) {
+             request.session(session);
+         }
+@@ -123,7 +139,7 @@ final class Admin {
+     }
+ 
+     JsonNode upload(String path, byte[] file, Map<String, String> fields) {
+-        var request = mvc.post().uri(API + path).multipart().file("file", file);
++        var request = mvc.post().uri(api + path).multipart().file("file", file);
+         fields.forEach((name, value) -> request.param(name, value));
+         if (session != null) {
+             request.session(session);
+diff --git a/backend/src/test/java/app/shop/backoffice/SellerPanelTests.java b/backend/src/test/java/app/shop/backoffice/SellerPanelTests.java
+new file mode 100644
+index 0000000..80e9b2a
+--- /dev/null
++++ b/backend/src/test/java/app/shop/backoffice/SellerPanelTests.java
+@@ -0,0 +1,287 @@
++package app.shop.backoffice;
++
++import static app.shop.backoffice.Admin.each;
++import static app.shop.backoffice.Admin.strings;
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.springframework.http.HttpMethod.GET;
++import static org.springframework.http.HttpMethod.PUT;
++
++import java.awt.Color;
++import java.math.BigDecimal;
++import java.util.List;
++import java.util.Map;
++import java.util.UUID;
++import java.util.concurrent.ThreadLocalRandom;
++
++import jakarta.servlet.http.Cookie;
++
++import app.shop.ShopTest;
++import app.shop.backoffice.Forms.CommissionText;
++import app.shop.backoffice.Forms.LabelText;
++import app.shop.backoffice.Forms.PriceText;
++import app.shop.backoffice.Forms.ProductText;
++import app.shop.backoffice.Forms.StateText;
++import app.shop.backoffice.Forms.StockText;
++import app.shop.backoffice.Forms.TaxText;
++import app.shop.backoffice.Forms.VariantText;
++import app.shop.backoffice.Forms.Variants;
++import app.shop.sellers.Checks;
++import app.shop.sellers.Sellers;
++import app.shop.staff.ActivityLog;
++import app.shop.staff.SignedIn;
++
++import org.jspecify.annotations.Nullable;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.http.HttpStatus;
++import org.springframework.http.MediaType;
++import org.springframework.jdbc.core.simple.JdbcClient;
++import org.springframework.test.web.servlet.assertj.MockMvcTester;
++import org.springframework.transaction.annotation.Transactional;
++import tools.jackson.databind.JsonNode;
++import tools.jackson.databind.json.JsonMapper;
++
++/**
++ * An approved seller's own products, prices and stock on the admin website: what they may see and change, and when
++ * their products are on sale. Every test is undone after it, the commission too.
++ */
++@ShopTest
++@Transactional
++class SellerPanelTests {
++
++    @Autowired
++    MockMvcTester mvc;
++
++    @Autowired
++    JsonMapper json;
++
++    @Autowired
++    JdbcClient jdbc;
++
++    @Autowired
++    Sellers sellers;
++
++    @Autowired
++    ActivityLog log;
++
++    Admin owner;
++    Admin seller;
++    long application;
++    long sellerRow;
++    long department;
++
++    @BeforeEach
++    void anApprovedSeller() {
++        owner = Admin.owner(mvc, json, jdbc);
++        department = owner.get("/departments").get(0).get("id").asLong();
++        var phone = "9%09d".formatted(ThreadLocalRandom.current().nextInt(1_000_000_000));
++        application = sellers.apply("+91" + phone, "panel" + phone + "@example.com", form()).id();
++        owner.post("/sellers/" + application + "/approve", Map.of());
++        var approved = sellers.find(application).orElseThrow();
++        sellerRow = approved.sellerId();
++        seller = Admin.seller(mvc, json, jdbc, SignedIn.of(jdbc, approved.account()));
++    }
++
++    @Test
++    void aSellerMakesAProductOfTheirOwnThatWaitsForTheCommission() {
++        // a new seller starts with an empty form, never with the words of the shop's last product
++        assertThat(seller.get("/products/new").get("label").get("makerName").asString()).isEmpty();
++        var made = seller.post("/products", text("Zqs copper kadhai", 0));
++        long id = made.get("id").asLong();
++        assertThat(made.get("state").asString()).isEqualTo("draft");
++        assertThat(made.get("seller").asString()).isEqualTo(shownName());
++        assertThat(jdbc.sql("select seller_id from product where id = :id").param("id", id).query(Long.class).single())
++                .isEqualTo(sellerRow);
++        // a seller invoices with GST: the rate is needed before it goes on sale
++        assertThat(strings(made.get("missing"))).contains("at least one size or colour", "a photo", "the GST rate");
++
++        int version = made.get("text").get("version").asInt();
++        seller.put("/products/" + id, taxed(text("Zqs copper kadhai", version)));
++        long variant = seller.put("/products/" + id + "/variants", orange()).get("variants").get(0).get("id").asLong();
++        assertThat(seller.refused(PUT, "/prices/" + variant, new PriceText(new BigDecimal("1500")), "price"))
++                .startsWith("The price can be at most the MRP");
++        seller.put("/prices/" + variant, new PriceText(new BigDecimal("1099")));
++        assertThat(seller.put("/stock/" + variant, new StockText(5)).get("left").asInt()).isEqualTo(5);
++        var photographed = seller.upload("/products/" + id + "/photos", Admin.photo(Color.ORANGE),
++                Map.of("colour", "orange"));
++        assertThat(photographed.get("missing")).isEmpty();
++
++        var live = seller.put("/products/" + id + "/state", new StateText("live"));
++        assertThat(live.get("state").asString()).isEqualTo("live");
++        // the commission is not set: the product waits, and the page says why
++        assertThat(live.get("notOnSale").asString()).startsWith("Amazoo has not set its commission yet")
++                .contains("goes on sale by itself");
++        var slug = live.get("slug").asString();
++        assertThat(mvc.get().uri("/api/shop/products/" + slug)).hasStatus(HttpStatus.NOT_FOUND);
++
++        owner.put("/shop-details/commission", new CommissionText(new BigDecimal("4.25")));
++        assertThat(seller.get("/products/" + id).hasNonNull("notOnSale")).isFalse();
++        assertThat(mvc.get().uri("/api/shop/products/" + slug)).hasStatusOk();
++
++        // what the seller did is in the log, as their own work
++        assertThat(log.read(null, "product", id, null)).extracting(e -> e.sentence())
++                .contains("Added the product “Zqs copper kadhai”.", "Put “Zqs copper kadhai” on sale.");
++
++        // the shop's staff see the product with its seller, and can keep the list to one seller
++        var all = owner.get("/products?q=zqs");
++        assertThat(each(all.get("rows")).map(r -> r.get("seller").asString())).containsExactly(shownName());
++        assertThat(each(all.get("sellers")).map(s -> s.get("name").asString())).contains("Amazoo", shownName());
++        assertThat(owner.get("/products?seller=" + sellerRow).get("rows").size()).isEqualTo(1);
++        long shop = jdbc.sql("select min(id) from seller").query(Long.class).single();
++        assertThat(each(owner.get("/products?seller=" + shop + "&q=zqs").get("rows"))).isEmpty();
++
++        // the commission taken away: nothing of other sellers is on sale, the shop's own products stay
++        owner.put("/shop-details/commission", new CommissionText(null));
++        assertThat(mvc.get().uri("/api/shop/products/" + slug)).hasStatus(HttpStatus.NOT_FOUND);
++        assertThat(mvc.get().uri("/api/shop/products/chai-mug-320-ml")).hasStatusOk();
++    }
++
++    @Test
++    void aSellerSeesAndChangesOnlyTheirOwnProducts() {
++        long mine = seller.post("/products", text("Zqs brass lota", 0)).get("id").asLong();
++        long shops = jdbc.sql("select id from product where slug = 'chai-mug-320-ml'").query(Long.class).single();
++        long shopsVariant = jdbc.sql("select id from product_variant where product_id = :p order by id limit 1")
++                .param("p", shops).query(Long.class).single();
++
++        var list = seller.get("/products");
++        assertThat(each(list.get("rows")).map(r -> r.get("id").asLong())).containsExactly(mine);
++        assertThat(list.get("sellers")).isEmpty();
++        assertThat(seller.get("/products/" + mine).get("text").get("name").asString()).isEqualTo("Zqs brass lota");
++        assertThat(seller.get("/stock").get("rows")).isEmpty();
++
++        // the shop's product is "not found" on every address, so its number tells nothing
++        var gone = List.of(
++                seller.send(GET, "/products/" + shops, null),
++                seller.send(PUT, "/products/" + shops, text("Taken", 1)),
++                seller.send(PUT, "/products/" + shops + "/variants", orange()),
++                seller.send(PUT, "/products/" + shops + "/state", new StateText("stopped")),
++                seller.send(PUT, "/products/" + shops + "/photos", Map.of("ids", List.of())),
++                seller.send(PUT, "/prices/" + shopsVariant, new PriceText(BigDecimal.ONE)),
++                seller.send(PUT, "/stock/" + shopsVariant, new StockText(0)));
++        for (var answer : gone) {
++            assertThat(answer).hasStatus(HttpStatus.NOT_FOUND);
++        }
++        assertThat(mvc.get().uri("/api/shop/products/chai-mug-320-ml")).hasStatusOk();
++
++        // the departments are the shop's, with the seller's own products counted, and a seller adds none
++        var departments = seller.get("/departments");
++        assertThat(each(departments).mapToInt(d -> d.get("products").asInt()).sum()).isEqualTo(1);
++        assertThat(seller.send(org.springframework.http.HttpMethod.POST, "/departments", Map.of("name", "Zqs pots")))
++                .hasStatus(HttpStatus.METHOD_NOT_ALLOWED);
++
++        // and the shop's own addresses stay closed to a seller
++        for (var path : List.of("/products", "/products/" + mine, "/stock", "/departments")) {
++            assertThat(seller.onAdmin().send(GET, path, null)).as(path).hasStatus(HttpStatus.FORBIDDEN);
++        }
++        // and the shop's staff, who are not sellers, have nothing under /api/seller
++        assertThat(Admin.seller(mvc, json, jdbc, SignedIn.as(jdbc, app.shop.staff.Role.OWNER)).send(GET, "/products",
++                null)).hasStatus(HttpStatus.FORBIDDEN);
++    }
++
++    @Test
++    void stoppingASellerTakesTheirProductsOffSaleAtOnceEvenInACart() {
++        owner.put("/shop-details/commission", new CommissionText(new BigDecimal("3")));
++        var slug = onSale("Zqs steel tiffin");
++        long variant = jdbc.sql("select v.id from product_variant v join product p on p.id = v.product_id"
++                + " where p.slug = :slug").param("slug", slug).query(Long.class).single();
++
++        var cart = new Cart();
++        cart.set(variant, 1);
++        assertThat(cart.line(slug).get("stand").asString()).isEqualTo("OK");
++
++        owner.post("/sellers/" + application + "/stop", Map.of("reason", "Parcels went out late again and again."));
++
++        assertThat(mvc.get().uri("/api/shop/products/" + slug)).hasStatus(HttpStatus.NOT_FOUND);
++        assertThat(cart.line(slug).get("stand").asString()).isEqualTo("STOPPED");
++        assertThat(cart.answer(variant, 2)).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
++        // the shop's staff see why it is not on sale
++        long id = jdbc.sql("select id from product where slug = :slug").param("slug", slug).query(Long.class).single();
++        var form = owner.get("/products/" + id);
++        assertThat(form.get("state").asString()).isEqualTo("live");
++        assertThat(form.get("notOnSale").asString()).isEqualTo("Its seller is stopped, so it is not on sale.");
++        // and the seller has no panel any more
++        assertThat(seller.send(GET, "/products", null).getResponse().getStatus()).isIn(401, 404);
++    }
++
++    /** A product of the seller's, made and put on sale by the seller. */
++    private String onSale(String name) {
++        long id = seller.post("/products", taxed(text(name, 0))).get("id").asLong();
++        long variant = seller.put("/products/" + id + "/variants", orange()).get("variants").get(0).get("id").asLong();
++        seller.put("/prices/" + variant, new PriceText(new BigDecimal("1099")));
++        seller.put("/stock/" + variant, new StockText(5));
++        seller.upload("/products/" + id + "/photos", Admin.photo(Color.ORANGE), Map.of("colour", "orange"));
++        var live = seller.put("/products/" + id + "/state", new StateText("live"));
++        assertThat(live.hasNonNull("notOnSale")).isFalse();
++        return live.get("slug").asString();
++    }
++
++    private String shownName() {
++        return sellers.find(application).orElseThrow().shownName();
++    }
++
++    private ProductText text(String name, int version) {
++        return new ProductText(version, department, name, "Hand-beaten, with a lid, for slow cooking.",
++                List.of("Hand-beaten"), 2, 7,
++                new LabelText("India", "Cooking pot", "1 piece", "maker", "Zqs Metal Works",
++                        "2 Test Lane, Moradabad 244001", null, "", "Zqs Care", "2 Test Lane, Moradabad 244001",
++                        "1800 123 4567", "care@test.invalid"),
++                new TaxText("", null), List.of());
++    }
++
++    private static ProductText taxed(ProductText t) {
++        return ProductAdminTests.taxed(t, "", "18");
++    }
++
++    private static Variants orange() {
++        return new Variants(List.of(new VariantText(0, "ZQS-" + UUID.randomUUID().toString().substring(0, 8), "Orange",
++                "#ff8800", "", new BigDecimal("1299"))));
++    }
++
++    /** An application of a firm in Karnataka, with a PAN and a GSTIN made up for it. */
++    private static Sellers.Form form() {
++        var random = ThreadLocalRandom.current();
++        var pan = new StringBuilder();
++        for (int i = 0; i < 3; i++) {
++            pan.append((char) ('A' + random.nextInt(26)));
++        }
++        pan.append('F').append((char) ('A' + random.nextInt(26))).append("%04d".formatted(random.nextInt(10_000)))
++                .append((char) ('A' + random.nextInt(26)));
++        var first14 = "29" + pan + "1Z";
++        return new Sellers.Form("Zqs Metals " + random.nextInt(1000), "Zqs Metal Traders", "Ravi Kumar", pan.toString(),
++                first14 + Checks.checkCharacter(first14), "Shop 9, 4th Cross, Jayanagar", "Bengaluru", "Karnataka",
++                "560011", "Zqs Metal Traders", "123456789", "123456789", "ABCD0123456");
++    }
++
++    /** A guest's cart in a browser of its own. */
++    private final class Cart {
++
++        private @Nullable Cookie guest;
++
++        void set(long variant, int quantity) {
++            assertThat(answer(variant, quantity)).hasStatusOk();
++        }
++
++        org.springframework.test.web.servlet.assertj.MvcTestResult answer(long variant, int quantity) {
++            var request = mvc.put().uri("/api/shop/cart/" + variant).contentType(MediaType.APPLICATION_JSON)
++                    .content("{\"quantity\":" + quantity + ",\"key\":\"" + UUID.randomUUID() + "\"}");
++            if (guest != null) {
++                request = request.cookie(guest);
++            }
++            var answer = request.exchange();
++            var given = answer.getResponse().getCookie("guest");
++            if (given != null) {
++                guest = given;
++            }
++            return answer;
++        }
++
++        JsonNode line(String slug) {
++            var request = mvc.get().uri("/api/shop/cart");
++            var answer = (guest == null ? request : request.cookie(guest)).exchange();
++            assertThat(answer).hasStatusOk();
++            return each(json.readTree(answer.getResponse().getContentAsByteArray()).get("lines"))
++                    .filter(l -> l.get("slug").asString().equals(slug)).findFirst().orElseThrow();
++        }
++    }
++}
+diff --git a/backend/src/test/java/app/shop/backoffice/ShopDetailsTests.java b/backend/src/test/java/app/shop/backoffice/ShopDetailsTests.java
+index 8da1aac..2c7625c 100644
+--- a/backend/src/test/java/app/shop/backoffice/ShopDetailsTests.java
++++ b/backend/src/test/java/app/shop/backoffice/ShopDetailsTests.java
+@@ -1,21 +1,29 @@
+ package app.shop.backoffice;
+ 
+ import static org.assertj.core.api.Assertions.assertThat;
++import static org.springframework.http.HttpMethod.GET;
+ import static org.springframework.http.HttpMethod.PUT;
+ 
++import java.math.BigDecimal;
++import java.util.List;
++
+ import app.shop.ShopTest;
+ import app.shop.backoffice.Forms.CareDetails;
++import app.shop.backoffice.Forms.CommissionText;
+ import app.shop.backoffice.Forms.ShopDetailsText;
+ import app.shop.settings.Settings;
+ import app.shop.staff.ActivityLog;
+ import app.shop.staff.ActivityLog.Change;
++import app.shop.staff.Role;
+ 
+ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
+ import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.http.HttpStatus;
+ import org.springframework.jdbc.core.simple.JdbcClient;
+ import org.springframework.test.web.servlet.assertj.MockMvcTester;
+ import org.springframework.transaction.annotation.Transactional;
++import tools.jackson.databind.JsonNode;
+ import tools.jackson.databind.json.JsonMapper;
+ 
+ /**
+@@ -120,6 +128,51 @@ class ShopDetailsTests {
+         assertThat(plain.get("gstin").asString()).isEmpty();
+     }
+ 
++    @Test
++    void theCommissionIsNotSetUntilTheOwnerSetsItAndOnlyTheOwnerMay() {
++        // the shop starts without one: no figure comes with it, so nothing of other sellers is on sale
++        assertThat(none(owner.get("/shop-details/commission"))).isTrue();
++        assertThat(settings.commission()).isEmpty();
++
++        // a made-up percent, for this test only
++        var saved = owner.put("/shop-details/commission", new CommissionText(new BigDecimal("7.50")));
++        assertThat(saved.get("percent").decimalValue()).isEqualByComparingTo("7.5");
++        assertThat(settings.commission()).get().isEqualTo(new BigDecimal("7.5"));
++        assertThat(log.read(null, "shop", 0L, null)).first().satisfies(e -> {
++            assertThat(e.sentence()).isEqualTo("Set the commission of other sellers.");
++            assertThat(e.changes()).containsExactly(new Change("Commission", "", "7.5%"));
++        });
++
++        // the same again writes nothing
++        int entries = log.read(null, "shop", 0L, null).size();
++        owner.put("/shop-details/commission", new CommissionText(new BigDecimal("7.5")));
++        assertThat(log.read(null, "shop", 0L, null)).hasSize(entries);
++
++        // taken away, it is not set again
++        assertThat(none(owner.put("/shop-details/commission", new CommissionText(null)))).isTrue();
++        assertThat(settings.commission()).isEmpty();
++        assertThat(log.read(null, "shop", 0L, null)).first().satisfies(e -> {
++            assertThat(e.sentence()).isEqualTo("Took the commission away: nothing of other sellers is on sale.");
++            assertThat(e.changes()).containsExactly(new Change("Commission", "7.5%", ""));
++        });
++
++        for (var wrong : List.of("0", "-1", "100", "7.555", "250")) {
++            assertThat(owner.refused(PUT, "/shop-details/commission", new CommissionText(new BigDecimal(wrong)), "percent"))
++                    .as(wrong).isEqualTo(ShopDetailsDesk.PERCENT);
++        }
++
++        // only the owner sees it and sets it
++        var prices = owner.with(Role.PRICES, Role.PRODUCTS, Role.MONEY);
++        assertThat(prices.send(GET, "/shop-details/commission", null)).hasStatus(HttpStatus.FORBIDDEN);
++        assertThat(prices.send(PUT, "/shop-details/commission", new CommissionText(BigDecimal.ONE)))
++                .hasStatus(HttpStatus.FORBIDDEN);
++        assertThat(settings.commission()).isEmpty();
++    }
++
++    private static boolean none(JsonNode commission) {
++        return commission.path("percent").isNull() || commission.path("percent").isMissingNode();
++    }
++
+     static CareDetails care(String officerName, String officerDesignation, String officerPhone, String officerEmail) {
+         return new CareDetails("", "", "", officerName, officerDesignation, officerPhone, officerEmail);
+     }
+diff --git a/docs/sellers.md b/docs/sellers.md
+index 0f7ad2e..2a944e3 100644
+--- a/docs/sellers.md
++++ b/docs/sellers.md
+@@ -1,8 +1,8 @@
+ # Sellers
+ 
+ Other businesses may sell on the shop. They apply on the shop's page **Sell on Amazoo** (`/sell`). The owner reads each
+-application on the admin website, on the page **Sellers**, and approves or refuses it. This is the first step of
+-selling: what a seller can do once approved comes in the next steps of phase 9.
++application on the admin website, on the page **Sellers**, and approves or refuses it. An approved seller then adds
++their own products on the admin website, under **Your products**, and sets their prices and stock.
+ 
+ ## Who does what
+ 
+@@ -11,7 +11,8 @@ selling: what a seller can do once approved comes in the next steps of phase 9.
+ - **The owner** reads the applications, and approves, refuses or stops. Only owners see the Sellers page. The other
+   staff do not.
+ - **An approved seller** signs in on the admin website, with a password and the phone app for codes, as the staff do.
+-  They see only **Your seller account** and their account page, nothing of the shop's work.
++  They see only **Your seller account**, **Your products**, **Stock and prices** and their account page, nothing of the
++  shop's work.
+ - Every step goes into the log, with who did it.
+ 
+ ## The form
+@@ -55,6 +56,23 @@ of the business and the state are the same.
+   seller sells before it is set**: the Sellers page then says "Not selling yet". The shop itself always sells.
+ - Seller accounts are not on the Staff page, and the Staff page cannot give anybody the work "Seller".
+ 
++## A seller's products
++
++- **Your products** is the same page the shop's staff use for products, with the same checks: the label the law asks
++  for, the GST rate, the photos, the films, the sizes and colours, a price no higher than the MRP. A seller sees and
++  changes **only their own products**. Another product's number gives "not found", so it tells nothing.
++- **Stock and prices** is the shop's stock page, again with the seller's own products only.
++- A seller picks a department of the shop and never adds one. What goes well with a product, the search words, coupons
++  and the shop's settings stay the shop's work.
++- A seller's product **is on sale only when all of these hold**: it is put on sale, the seller is not stopped, and the
++  owner has set the commission. Until the commission is set, the product page tells the seller "Amazoo has not set its
++  commission yet" and that the product goes on sale by itself once it is set.
++- **Stopping a seller** takes all their products off sale at once: shoppers no longer find them, their pages say "not
++  found", and a cart that has one says it can no longer be bought, so nobody orders it.
++- The owner and the staff see every product, with **Sold by** and the seller's name, and can show one seller's products
++  only with the Seller box on the Products page. The shop's own products sell as before.
++- Every change a seller makes goes into the log, under their name, as the staff's changes do.
++
+ ## In the database
+ 
+ - `seller_application` keeps every application, with how it stands: waiting, approved, refused or stopped.
+@@ -74,8 +92,8 @@ key changes, the locked numbers can no longer be read.
+ ## Open questions
+ 
+ - **For the lawyer**: the seller agreement. What sellers agree to before they sell (who answers to the shopper for a
+-  product, returns, the shop's commission, stopping a seller), and where they agree to it. Until it is written, an
+-  approved seller only sees their own page: they cannot sell yet.
++  product, returns, the shop's commission, stopping a seller), and where they agree to it. Until it is written, the
++  owner leaves the commission unset: approved sellers may get their products ready, but nothing of theirs is on sale.
+ - **For the lawyer**: how long to keep an application that was approved or stopped, once the seller deletes their shop
+   account. Today it stays.
+ - **For the accountant**: GST and TCS. A marketplace collects TCS on what sellers sell through it and files GSTR-8 every
+diff --git a/frontend/e2e/sellers.spec.ts b/frontend/e2e/sellers.spec.ts
+index 7d2aa89..409da21 100644
+--- a/frontend/e2e/sellers.spec.ts
++++ b/frontend/e2e/sellers.spec.ts
+@@ -91,7 +91,7 @@ async function openAsOwner(browser: Browser, shownName: string) {
+   return owner;
+ }
+ 
+-test('a business applies, the owner approves, and the seller sees only their own page', async ({
++test('a business applies, the owner approves, and the seller sees only their own pages and products', async ({
+   page,
+   browser,
+ }, info) => {
+@@ -161,7 +161,19 @@ test('a business applies, the owner approves, and the seller sees only their own
+     await expect(p.getByText(`You sell as ${b.shownName}`, { exact: false })).toBeVisible();
+     await expect(p.getByText('ending in 6789', { exact: false })).toBeVisible();
+     const menu = p.getByRole('navigation', { name: 'Main' });
+-    await expect(menu.getByRole('link')).toHaveText(['Your seller account']);
++    await expect(menu.getByRole('link')).toHaveText(['Your seller account', 'Your products', 'Stock and prices']);
++    await fine(p);
++
++    // their own products, none yet, and the shop's products stay closed to them
++    await menu.getByRole('link', { name: 'Your products' }).click();
++    await expect(heading(p)).toHaveText('Your products');
++    await expect(p).toHaveURL(`${ADMIN}/seller/products`);
++    await expect(p.getByRole('link', { name: 'Add a product' })).toBeVisible();
++    await fine(p);
++    expect((await p.request.get(`${ADMIN}/api/seller/products`)).status()).toBe(200);
++    expect((await p.request.get(`${ADMIN}/api/admin/products`)).status()).toBe(403);
++    await menu.getByRole('link', { name: 'Stock and prices' }).click();
++    await expect(heading(p)).toHaveText('Stock and prices');
+     await fine(p);
+ 
+     // every other page of the admin website leads back to theirs, and its server says no
+diff --git a/frontend/projects/admin/src/app/app.html b/frontend/projects/admin/src/app/app.html
+index 5a59687..9187ecd 100644
+--- a/frontend/projects/admin/src/app/app.html
++++ b/frontend/projects/admin/src/app/app.html
+@@ -22,7 +22,7 @@
+           [routerLink]="p.path"
+           routerLinkActive
+           #here="routerLinkActive"
+-          [routerLinkActiveOptions]="{ exact: p.path === '/' }"
++          [routerLinkActiveOptions]="{ exact: p.path === '/' || p.path === '/seller' }"
+           [attr.aria-current]="here.isActive ? 'page' : null"
+         >
+           {{ p.label }}
+diff --git a/frontend/projects/admin/src/app/app.routes.ts b/frontend/projects/admin/src/app/app.routes.ts
+index 8845d69..82ae7f7 100644
+--- a/frontend/projects/admin/src/app/app.routes.ts
++++ b/frontend/projects/admin/src/app/app.routes.ts
+@@ -2,6 +2,7 @@ import type { Routes } from '@angular/router';
+ 
+ import { owners, sellers, signedIn, signedOut, working } from './core/guards';
+ import { MENU } from './core/menu';
++import { PANEL, SELLER_PANEL } from './core/panel';
+ 
+ /** Signing in is open to everybody; everything else needs both steps, and the places of the menu come from MENU. */
+ export const routes: Routes = [
+@@ -32,10 +33,27 @@ export const routes: Routes = [
+         loadComponent: () => import('./account/account-page').then((m) => m.AccountPage),
+       },
+       {
++        // a seller's own page, and their own products, prices and stock on the same pages as the shop's staff use
+         path: 'seller',
+-        title: 'Your seller account · Admin',
+         canActivate: [sellers],
+-        loadComponent: () => import('./seller/seller-page').then((m) => m.SellerPage),
++        providers: [{ provide: PANEL, useValue: SELLER_PANEL }],
++        children: [
++          {
++            path: '',
++            title: 'Your seller account · Admin',
++            loadComponent: () => import('./seller/seller-page').then((m) => m.SellerPage),
++          },
++          {
++            path: 'products',
++            title: 'Your products · Admin',
++            loadChildren: () => import('./products/routes').then((m) => m.PRODUCTS),
++          },
++          {
++            path: 'stock',
++            title: 'Your stock and prices · Admin',
++            loadComponent: () => import('./stock/stock-page').then((m) => m.StockPage),
++          },
++        ],
+       },
+       ...MENU.map((place) => ({
+         path: place.path,
+diff --git a/frontend/projects/admin/src/app/app.ts b/frontend/projects/admin/src/app/app.ts
+index f486ee9..3d9405c 100644
+--- a/frontend/projects/admin/src/app/app.ts
++++ b/frontend/projects/admin/src/app/app.ts
+@@ -22,10 +22,14 @@ export class App {
+   private readonly messages = inject(Messages);
+   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
+ 
+-  /** A seller sees only their own page; the staff see the shop's work that is theirs. */
++  /** A seller sees only their own page and their own products; the staff see the shop's work that is theirs. */
+   protected readonly places = computed(() =>
+     this.staff.seller()
+-      ? [{ path: '/seller', label: 'Your seller account' }]
++      ? [
++          { path: '/seller', label: 'Your seller account' },
++          { path: '/seller/products', label: 'Your products' },
++          { path: '/seller/stock', label: 'Stock and prices' },
++        ]
+       : [
+           { path: '/', label: 'Overview' },
+           ...MENU.filter((p) => (!p.owners || this.staff.owner()) && (!p.work || this.staff.may(p.work))).map((p) => ({
+diff --git a/frontend/projects/admin/src/app/core/forms.ts b/frontend/projects/admin/src/app/core/forms.ts
+index 765822f..7e02b68 100644
+--- a/frontend/projects/admin/src/app/core/forms.ts
++++ b/frontend/projects/admin/src/app/core/forms.ts
+@@ -101,7 +101,7 @@ export class Field {
+   readonly type = input<'text' | 'email' | 'tel' | 'password'>('text');
+   readonly value = input('');
+   readonly autocomplete = input('off');
+-  readonly inputmode = input<'text' | 'numeric' | 'email' | 'tel' | null>(null);
++  readonly inputmode = input<'text' | 'numeric' | 'decimal' | 'email' | 'tel' | null>(null);
+   readonly maxlength = input<number | null>(null);
+   /** Codes, e-mail addresses and passwords: no spelling help and no capital letter at the start. */
+   readonly plain = input(false);
+diff --git a/frontend/projects/admin/src/app/core/guards.spec.ts b/frontend/projects/admin/src/app/core/guards.spec.ts
+index d15c57a..b89a419 100644
+--- a/frontend/projects/admin/src/app/core/guards.spec.ts
++++ b/frontend/projects/admin/src/app/core/guards.spec.ts
+@@ -20,6 +20,9 @@ describe('where to go after signing in', () => {
+ describe('where a seller may go', () => {
+   it.each([
+     ['/seller', true],
++    ['/seller/products', true],
++    ['/seller/products/12', true],
++    ['/seller/stock?q=pot', true],
+     ['/account', true],
+     ['/account?step=phone', true],
+     ['/', false],
+diff --git a/frontend/projects/admin/src/app/core/panel.ts b/frontend/projects/admin/src/app/core/panel.ts
+new file mode 100644
+index 0000000..9a7d517
+--- /dev/null
++++ b/frontend/projects/admin/src/app/core/panel.ts
+@@ -0,0 +1,36 @@
++import { computed, inject, InjectionToken, type Signal } from '@angular/core';
++
++import { type Role, Staff } from './staff';
++
++/**
++ * Whose products the product and stock pages show: the shop's staff see every product, a seller only their own. The same
++ * pages serve both, on other addresses of the server and of this website.
++ */
++export interface Panel {
++  /** The server's addresses: /api/admin for the shop's staff, /api/seller for a seller. */
++  readonly api: string;
++  /** Where this website shows the products and the stock. */
++  readonly products: string;
++  readonly stock: string;
++  /** A seller's own products: what goes well with a product and the departments stay the shop's work. */
++  readonly seller: boolean;
++}
++
++export const SHOP_PANEL: Panel = { api: '/api/admin', products: '/products', stock: '/stock', seller: false };
++
++export const SELLER_PANEL: Panel = {
++  api: '/api/seller',
++  products: '/seller/products',
++  stock: '/seller/stock',
++  seller: true,
++};
++
++/** The shop's staff, unless the seller's pages give SELLER_PANEL. */
++export const PANEL = new InjectionToken<Panel>('Panel', { providedIn: 'root', factory: () => SHOP_PANEL });
++
++/** Whether this person may do this work here: a seller does all the work on their own products. */
++export function mayHere(work: Role): Signal<boolean> {
++  const panel = inject(PANEL);
++  const staff = inject(Staff);
++  return computed(() => panel.seller || staff.may(work));
++}
+diff --git a/frontend/projects/admin/src/app/products/product-details.ts b/frontend/projects/admin/src/app/products/product-details.ts
+index 77a6a8c..f40d737 100644
+--- a/frontend/projects/admin/src/app/products/product-details.ts
++++ b/frontend/projects/admin/src/app/products/product-details.ts
+@@ -4,6 +4,7 @@ import type { DepartmentRow, LabelText, ProductForm, ProductText, TagText, TaxTe
+ import { Area, Choice } from '../catalogue/fields';
+ import { mistake, moved } from '../catalogue/words';
+ import { Field, FormState, type Values } from '../core/forms';
++import { PANEL } from '../core/panel';
+ import { Server } from '../core/server';
+ 
+ /** The tags of a product, by what they say. The search finds the product by them. */
+@@ -267,6 +268,7 @@ export class ProductDetails {
+   readonly saved = output<ProductForm>();
+ 
+   private readonly server = inject(Server);
++  private readonly panel = inject(PANEL);
+ 
+   protected readonly form = new FormState();
+   protected readonly tagKinds = TAG_KINDS;
+@@ -303,8 +305,8 @@ export class ProductDetails {
+       const id = this.product();
+       try {
+         answer = id
+-          ? await this.server.send<ProductForm>('PUT', `/api/admin/products/${id}`, text)
+-          : await this.server.send<ProductForm>('POST', '/api/admin/products', text);
++          ? await this.server.send<ProductForm>('PUT', `${this.panel.api}/products/${id}`, text)
++          : await this.server.send<ProductForm>('POST', `${this.panel.api}/products`, text);
+       } catch (e) {
+         throw moved(e, (field) => this.place(field, text));
+       }
+diff --git a/frontend/projects/admin/src/app/products/product-goes-with.spec.ts b/frontend/projects/admin/src/app/products/product-goes-with.spec.ts
+index 5fb202f..ac1863f 100644
+--- a/frontend/projects/admin/src/app/products/product-goes-with.spec.ts
++++ b/frontend/projects/admin/src/app/products/product-goes-with.spec.ts
+@@ -29,6 +29,7 @@ describe('what goes well with a product, on the admin website', () => {
+           page: 1,
+           pages: 1,
+           total: 3,
++          sellers: [],
+         };
+         return Response.json(list);
+       }
+diff --git a/frontend/projects/admin/src/app/products/product-page.spec.ts b/frontend/projects/admin/src/app/products/product-page.spec.ts
+new file mode 100644
+index 0000000..34d5265
+--- /dev/null
++++ b/frontend/projects/admin/src/app/products/product-page.spec.ts
+@@ -0,0 +1,98 @@
++import { TestBed } from '@angular/core/testing';
++import { provideRouter } from '@angular/router';
++import type { DepartmentRow, ProductForm } from 'ui';
++
++import { PANEL, SELLER_PANEL } from '../core/panel';
++import { ProductPage } from './product-page';
++
++const KADHAI: ProductForm = {
++  id: 12,
++  slug: 'copper-kadhai',
++  state: 'live',
++  text: {
++    version: 3,
++    department: 1,
++    name: 'Copper kadhai',
++    summary: 'Hand-beaten.',
++    facts: [],
++    dispatchDays: 2,
++    returnDays: 7,
++    label: {
++      countryOfOrigin: 'India',
++      commonName: 'Cooking pot',
++      netQuantity: '1 piece',
++      makerRole: 'maker',
++      makerName: 'Metal Works',
++      makerAddress: '2 Lane, Moradabad 244001',
++      importerName: '',
++      careName: 'Care',
++      careAddress: '2 Lane, Moradabad 244001',
++      carePhone: '1800 123 4567',
++      careEmail: 'care@test.invalid',
++    },
++    tax: { hsn: '', gstRate: 18 },
++    tags: [],
++  },
++  variants: [],
++  photos: [],
++  videos: [],
++  missing: [],
++  canFilm: false,
++  seller: 'Metal Traders',
++  notOnSale: 'Amazoo has not set its commission yet, so nothing of other sellers is on sale.',
++} as unknown as ProductForm;
++
++const DEPARTMENTS: DepartmentRow[] = [{ id: 1, slug: 'kitchen', name: 'Kitchen', products: 1, live: 1 }];
++
++describe('a product page, for the shop and for a seller', () => {
++  let asked: string[];
++
++  beforeEach(() => {
++    asked = [];
++    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
++      const url = String(input);
++      asked.push(url);
++      if (url.endsWith('/departments')) return Response.json(DEPARTMENTS);
++      if (url.endsWith('/products/12')) return Response.json(KADHAI);
++      return Response.json({}, { status: 404 });
++    });
++  });
++
++  afterEach(() => vi.restoreAllMocks());
++
++  async function shown(seller: boolean) {
++    TestBed.configureTestingModule({
++      providers: [provideRouter([]), ...(seller ? [{ provide: PANEL, useValue: SELLER_PANEL }] : [])],
++    });
++    const page = TestBed.createComponent(ProductPage);
++    page.componentRef.setInput('id', '12');
++    await page.whenStable();
++    return page.nativeElement as HTMLElement;
++  }
++
++  it('shows the shop who sells it, why it is not on sale, and what goes well with it', async () => {
++    const el = await shown(false);
++    expect(asked).toContain('/api/admin/products/12');
++    expect(el.textContent).toContain('Sold by Metal Traders');
++    expect(el.textContent).toContain('shoppers cannot buy it now');
++    expect(el.textContent).toContain('Amazoo has not set its commission yet');
++    expect(el.querySelector('#goes-with')).not.toBeNull();
++    expect(el.querySelector('a.back')?.getAttribute('href')).toBe('/products');
++  });
++
++  it('gives a seller their own addresses, and leaves out what is the shop’s work', async () => {
++    const el = await shown(true);
++    expect(asked).toEqual(expect.arrayContaining(['/api/seller/products/12', '/api/seller/departments']));
++    expect(asked.some((url) => url.startsWith('/api/admin'))).toBe(false);
++    expect(el.textContent).not.toContain('Sold by');
++    expect(el.textContent).toContain('Amazoo has not set its commission yet');
++    expect(el.querySelector('#goes-with')).toBeNull();
++    expect([...el.querySelectorAll('nav .parts a')].map((a) => a.textContent?.trim())).not.toContain(
++      'Goes well with this',
++    );
++    expect(el.querySelector('a.back')?.getAttribute('href')).toBe('/seller/products');
++    expect(el.querySelector('a.back')?.textContent?.trim()).toBe('Your products');
++    // a seller changes their own product, as who works on products and prices does
++    expect([...el.querySelectorAll('button')].map((b) => b.textContent?.trim())).toContain('Take it off sale');
++  });
++});
+diff --git a/frontend/projects/admin/src/app/products/product-page.ts b/frontend/projects/admin/src/app/products/product-page.ts
+index a79b7a7..755ff15 100644
+--- a/frontend/projects/admin/src/app/products/product-page.ts
++++ b/frontend/projects/admin/src/app/products/product-page.ts
+@@ -6,7 +6,7 @@ import { Messages } from 'ui';
+ 
+ import { listed, stateName } from '../catalogue/words';
+ import { about, Refused, Server, why } from '../core/server';
+-import { Staff } from '../core/staff';
++import { mayHere, PANEL } from '../core/panel';
+ import { ProductDetails } from './product-details';
+ import { ProductGoesWith } from './product-goes-with';
+ import { ProductPhotos } from './product-photos';
+@@ -32,7 +32,7 @@ const PARTS = [
+   imports: [RouterLink, ProductDetails, ProductVariants, ProductPhotos, ProductVideos, ProductGoesWith],
+   template: `
+     <div class="in page">
+-      <a class="lk back" routerLink="/products">All products</a>
++      <a class="lk back" [routerLink]="panel.products">{{ panel.seller ? 'Your products' : 'All products' }}</a>
+ 
+       @if (isNew()) {
+         <h1 class="d">New product</h1>
+@@ -40,7 +40,7 @@ const PARTS = [
+           <p>Only people who work on products add them.</p>
+         } @else if (fresh.error()) {
+           <p class="err" role="alert">{{ freshTrouble() }}</p>
+-          @if (noDepartment()) {
++          @if (noDepartment() && !panel.seller) {
+             <div><a class="btn p" routerLink="/departments">Go to the departments</a></div>
+           } @else {
+             <div><button class="btn p" type="button" (click)="fresh.reload()">Try again</button></div>
+@@ -56,6 +56,9 @@ const PARTS = [
+         }
+       } @else if (loaded(); as p) {
+         <h1 class="d">{{ p.text.name }}</h1>
++        @if (!panel.seller) {
++          <p class="m">Sold by {{ p.seller }}</p>
++        }
+         @if (!mayChange()) {
+           <p class="m">You can look at this product. Only people who work on products change it.</p>
+         }
+@@ -63,6 +66,9 @@ const PARTS = [
+         <section class="panel state" aria-labelledby="state-h">
+           <h2 class="h" id="state-h" tabindex="-1">{{ stateName(p.state) }}</h2>
+           <p>{{ readiness(p) }}</p>
++          @if (p.notOnSale) {
++            <p class="m">{{ p.notOnSale }}</p>
++          }
+           @if (mayPrice()) {
+             @if (p.state === 'live') {
+               <div>
+@@ -87,7 +93,7 @@ const PARTS = [
+ 
+         <nav aria-label="Parts of the product">
+           <ul class="parts">
+-            @for (part of parts; track part.id) {
++            @for (part of parts(); track part.id) {
+               <li>
+                 <a class="lk" [href]="here() + '#' + part.id" (click)="jump($event, part.id)">{{ part.name }}</a>
+               </li>
+@@ -128,10 +134,12 @@ const PARTS = [
+           <admin-product-videos [product]="p" [mayChange]="mayChange()" (saved)="product.set($event)" />
+         </section>
+ 
+-        <section class="part" id="goes-with" aria-labelledby="goes-with-h">
+-          <h2 class="h" id="goes-with-h" tabindex="-1">Goes well with this</h2>
+-          <admin-product-goes-with [product]="p" [mayChange]="mayChange()" />
+-        </section>
++        @if (!panel.seller) {
++          <section class="part" id="goes-with" aria-labelledby="goes-with-h">
++            <h2 class="h" id="goes-with-h" tabindex="-1">Goes well with this</h2>
++            <admin-product-goes-with [product]="p" [mayChange]="mayChange()" />
++          </section>
++        }
+       } @else if (wrongAddress()) {
+         <h1 class="d">Product</h1>
+         <p class="err" role="alert">There is no such product.</p>
+@@ -179,16 +187,17 @@ export class ProductPage {
+   readonly id = input<string>();
+ 
+   private readonly server = inject(Server);
+-  private readonly staff = inject(Staff);
++  protected readonly panel = inject(PANEL);
+   private readonly messages = inject(Messages);
+   private readonly router = inject(Router);
+   private readonly title = inject(Title);
+   private readonly injector = inject(Injector);
+ 
+-  protected readonly parts = PARTS;
++  /** A seller's product has no "Goes well with this": that is the shop's work. */
++  protected readonly parts = computed(() => PARTS.filter((p) => !this.panel.seller || p.id !== 'goes-with'));
+   protected readonly stateName = stateName;
+-  protected readonly mayChange = computed(() => this.staff.may('PRODUCTS'));
+-  protected readonly mayPrice = computed(() => this.staff.may('PRICES'));
++  protected readonly mayChange = mayHere('PRODUCTS');
++  protected readonly mayPrice = mayHere('PRICES');
+   protected readonly isNew = computed(() => this.id() === undefined);
+   /** 0 when the address holds no number. */
+   private readonly number = computed(() => {
+@@ -196,19 +205,19 @@ export class ProductPage {
+     return /^\d{1,15}$/.test(id) ? Number(id) : 0;
+   });
+   protected readonly wrongAddress = computed(() => !this.isNew() && !this.number());
+-  protected readonly here = computed(() => `/products/${this.number()}`);
++  protected readonly here = computed(() => `${this.panel.products}/${this.number()}`);
+ 
+   protected readonly product = resource({
+     params: () => (this.number() ? { id: this.number() } : undefined),
+-    loader: ({ params }) => this.server.get<ProductForm>(`/api/admin/products/${params.id}`),
++    loader: ({ params }) => this.server.get<ProductForm>(`${this.panel.api}/products/${params.id}`),
+   });
+   /** What the form of a new product starts with. */
+   protected readonly fresh = resource({
+     params: () => (this.isNew() && this.mayChange() ? {} : undefined),
+-    loader: () => this.server.get<ProductText>('/api/admin/products/new'),
++    loader: () => this.server.get<ProductText>(`${this.panel.api}/products/new`),
+   });
+   protected readonly departments = resource({
+-    loader: () => this.server.get<DepartmentRow[]>('/api/admin/departments'),
++    loader: () => this.server.get<DepartmentRow[]>(`${this.panel.api}/departments`),
+   });
+ 
+   protected readonly loaded = computed(() => (this.product.hasValue() ? this.product.value() : undefined));
+@@ -240,11 +249,12 @@ export class ProductPage {
+ 
+   protected readiness(p: ProductForm): string {
+     if (p.missing.length) return `Before it can be on sale, it needs ${listed(p.missing)}.`;
+-    return p.state === 'live' ? 'Shoppers can find it and buy it.' : 'It has everything it needs to go on sale.';
++    if (p.state !== 'live') return 'It has everything it needs to go on sale.';
++    return p.notOnSale ? 'It is put on sale, but shoppers cannot buy it now.' : 'Shoppers can find it and buy it.';
+   }
+ 
+   protected async added(answer: ProductForm): Promise<void> {
+-    await this.router.navigate(['/products', answer.id], { replaceUrl: true });
++    await this.router.navigate([this.panel.products, answer.id], { replaceUrl: true });
+     this.messages.say('The product is added. Now give it sizes and colours, photos and prices.');
+   }
+ 
+@@ -259,7 +269,7 @@ export class ProductPage {
+     this.stateTrouble.set('');
+     try {
+       const body: StateText = { state };
+-      const answer = await this.server.send<ProductForm>('PUT', `/api/admin/products/${p.id}/state`, body);
++      const answer = await this.server.send<ProductForm>('PUT', `${this.panel.api}/products/${p.id}/state`, body);
+       this.product.set(answer);
+       const name = `“${answer.text.name}”`;
+       this.messages.say(answer.state === 'live' ? `${name} is on sale now.` : `${name} is off sale now.`);
+diff --git a/frontend/projects/admin/src/app/products/product-photos.ts b/frontend/projects/admin/src/app/products/product-photos.ts
+index 35f79ab..83b06a9 100644
+--- a/frontend/projects/admin/src/app/products/product-photos.ts
++++ b/frontend/projects/admin/src/app/products/product-photos.ts
+@@ -6,6 +6,7 @@ import { Choice, type Option } from '../catalogue/fields';
+ import { Uploads } from '../catalogue/uploads';
+ import { mistake } from '../catalogue/words';
+ import { Field, FormState } from '../core/forms';
++import { PANEL } from '../core/panel';
+ import { Server } from '../core/server';
+ import { chosen, reordered, Shelf } from './shelf';
+ 
+@@ -204,6 +205,7 @@ export class ProductPhotos {
+   readonly saved = output<ProductForm>();
+ 
+   private readonly server = inject(Server);
++  private readonly panel = inject(PANEL);
+   private readonly uploads = inject(Uploads);
+   private readonly messages = inject(Messages);
+ 
+@@ -214,7 +216,7 @@ export class ProductPhotos {
+   protected readonly sent = signal(0);
+ 
+   protected readonly photos = computed(() => this.product().photos);
+-  private readonly path = computed(() => `/api/admin/products/${this.product().id}/photos`);
++  private readonly path = computed(() => `${this.panel.api}/products/${this.product().id}/photos`);
+   /** The colours of the sizes as saved: a photo may show one of them, or all. */
+   protected readonly colours = computed<Option[]>(() => {
+     const seen = new Map<string, string>();
+diff --git a/frontend/projects/admin/src/app/products/product-variants.ts b/frontend/projects/admin/src/app/products/product-variants.ts
+index b3cc146..694279a 100644
+--- a/frontend/projects/admin/src/app/products/product-variants.ts
++++ b/frontend/projects/admin/src/app/products/product-variants.ts
+@@ -6,6 +6,7 @@ import { Messages } from 'ui';
+ import { Cell } from '../catalogue/fields';
+ import { mistake, money, readRupees } from '../catalogue/words';
+ import { FormState } from '../core/forms';
++import { PANEL } from '../core/panel';
+ import { Server } from '../core/server';
+ import { priceText, sizeName } from '../stock/stock-line';
+ 
+@@ -77,7 +78,7 @@ function colourFor(name: string): string {
+         <p class="hint">
+           Each size or colour gets its own line, with its own SKU, the code on its label. A product that comes in one
+           size has one line. The price and the stock are changed on the page
+-          <a class="lk" routerLink="/stock" [queryParams]="{ q: name() }">Stock and prices</a>.
++          <a class="lk" [routerLink]="panel.stock" [queryParams]="{ q: name() }">Stock and prices</a>.
+         </p>
+         @if (lines().length) {
+           <ol class="lines" aria-label="Sizes and colours">
+@@ -249,6 +250,7 @@ export class ProductVariants {
+   readonly saved = output<ProductForm>();
+ 
+   private readonly server = inject(Server);
++  protected readonly panel = inject(PANEL);
+   private readonly messages = inject(Messages);
+   private readonly injector = inject(Injector);
+ 
+@@ -361,7 +363,7 @@ export class ProductVariants {
+           mrp: mrp ?? undefined,
+         };
+       });
+-      answer = await this.server.send<ProductForm>('PUT', `/api/admin/products/${this.product().id}/variants`, {
++      answer = await this.server.send<ProductForm>('PUT', `${this.panel.api}/products/${this.product().id}/variants`, {
+         variants,
+       });
+     });
+diff --git a/frontend/projects/admin/src/app/products/product-videos.ts b/frontend/projects/admin/src/app/products/product-videos.ts
+index c0dd165..56434c4 100644
+--- a/frontend/projects/admin/src/app/products/product-videos.ts
++++ b/frontend/projects/admin/src/app/products/product-videos.ts
+@@ -5,6 +5,7 @@ import { Messages, Photo } from 'ui';
+ import { Uploads } from '../catalogue/uploads';
+ import { mistake } from '../catalogue/words';
+ import { Field, FormState } from '../core/forms';
++import { PANEL } from '../core/panel';
+ import { Server } from '../core/server';
+ import { chosen, reordered, seconds, Shelf } from './shelf';
+ 
+@@ -214,6 +215,7 @@ export class ProductVideos {
+   readonly saved = output<ProductForm>();
+ 
+   private readonly server = inject(Server);
++  private readonly panel = inject(PANEL);
+   private readonly uploads = inject(Uploads);
+   private readonly messages = inject(Messages);
+ 
+@@ -224,7 +226,7 @@ export class ProductVideos {
+   protected readonly sent = signal(0);
+ 
+   protected readonly videos = computed(() => this.product().videos);
+-  private readonly path = computed(() => `/api/admin/products/${this.product().id}/videos`);
++  private readonly path = computed(() => `${this.panel.api}/products/${this.product().id}/videos`);
+ 
+   protected length(v: VideoRow): string {
+     return seconds(v.seconds);
+diff --git a/frontend/projects/admin/src/app/products/products-page.ts b/frontend/projects/admin/src/app/products/products-page.ts
+index ad0076f..e9e1649 100644
+--- a/frontend/projects/admin/src/app/products/products-page.ts
++++ b/frontend/projects/admin/src/app/products/products-page.ts
+@@ -6,7 +6,7 @@ import { Photo } from 'ui';
+ import { pageNumber, Query } from '../catalogue/query';
+ import { count, listed, money, STATE_NAMES, stateName } from '../catalogue/words';
+ import { Server, why } from '../core/server';
+-import { Staff } from '../core/staff';
++import { mayHere, PANEL } from '../core/panel';
+ 
+ const STATES = [{ code: '', name: 'All' }, ...Object.entries(STATE_NAMES).map(([code, name]) => ({ code, name }))];
+ 
+@@ -17,9 +17,9 @@ const STATES = [{ code: '', name: 'All' }, ...Object.entries(STATE_NAMES).map(([
+   template: `
+     <div class="in page">
+       <div class="top">
+-        <h1 class="d">Products</h1>
++        <h1 class="d">{{ panel.seller ? 'Your products' : 'Products' }}</h1>
+         @if (mayAdd()) {
+-          <a class="btn p" routerLink="/products/new">Add a product</a>
++          <a class="btn p" [routerLink]="[panel.products, 'new']">Add a product</a>
+         }
+       </div>
+ 
+@@ -54,6 +54,17 @@ const STATES = [{ code: '', name: 'All' }, ...Object.entries(STATE_NAMES).map(([
+             }
+           </select>
+         </div>
++        @if (sellers().length) {
++          <div class="field">
++            <label class="l" for="products-seller">Seller</label>
++            <select #who id="products-seller" class="field-in" name="seller" (change)="pickSeller(who)">
++              <option value="" [selected]="!seller()">All sellers</option>
++              @for (s of sellers(); track s.id) {
++                <option [value]="s.id" [selected]="seller() === '' + s.id">{{ s.name }}</option>
++              }
++            </select>
++          </div>
++        }
+         <fieldset class="states">
+           <legend class="l">State</legend>
+           <div class="chips">
+@@ -91,8 +102,8 @@ const STATES = [{ code: '', name: 'All' }, ...Object.entries(STATE_NAMES).map(([
+                 <span class="pic none" aria-hidden="true"></span>
+               }
+               <div class="what">
+-                <a class="lk name" [routerLink]="['/products', p.id]">{{ p.name }}</a>
+-                <span class="m">{{ p.department }}</span>
++                <a class="lk name" [routerLink]="[panel.products, p.id]">{{ p.name }}</a>
++                <span class="m">{{ p.department }}{{ sellers().length ? ', sold by ' + p.seller : '' }}</span>
+                 <span class="facts-line">
+                   <span [class.live]="p.state === 'live'">{{ stateName(p.state) }}</span>
+                   <span>{{ sizes(p) }}</span>
+@@ -104,6 +115,9 @@ const STATES = [{ code: '', name: 'All' }, ...Object.entries(STATE_NAMES).map(([
+                 @if (p.missing.length) {
+                   <span class="m">Still needs {{ listed(p.missing) }}.</span>
+                 }
++                @if (p.notOnSale) {
++                  <span class="m">{{ p.notOnSale }}</span>
++                }
+               </div>
+             </li>
+           }
+@@ -207,31 +221,33 @@ const STATES = [{ code: '', name: 'All' }, ...Object.entries(STATE_NAMES).map(([
+   `,
+ })
+ export class ProductsPage {
+-  /** From the address: /products?q=shirt&state=live&department=3&few=true&page=2 */
++  /** From the address: /products?q=shirt&state=live&department=3&seller=2&few=true&page=2 */
+   readonly q = input<string>();
+   readonly state = input<string>();
+   readonly department = input<string>();
++  readonly seller = input<string>();
+   readonly few = input<string>();
+   readonly page = input<string>();
+ 
+   private readonly server = inject(Server);
+-  private readonly staff = inject(Staff);
++  protected readonly panel = inject(PANEL);
+   private readonly query = new Query();
+ 
+   protected readonly states = STATES;
+   protected readonly money = money;
+   protected readonly listed = listed;
+   protected readonly stateName = stateName;
+-  protected readonly mayAdd = computed(() => this.staff.may('PRODUCTS'));
++  protected readonly mayAdd = mayHere('PRODUCTS');
+ 
+   protected readonly departments = resource({
+-    loader: () => this.server.get<DepartmentRow[]>('/api/admin/departments'),
++    loader: () => this.server.get<DepartmentRow[]>(`${this.panel.api}/departments`),
+   });
+   protected readonly list = resource({
+     params: () => ({
+       q: (this.q() ?? '').trim(),
+       state: this.state() ?? '',
+       department: this.department() ?? '',
++      seller: this.seller() ?? '',
+       few: this.few() === 'true',
+       page: pageNumber(this.page()),
+     }),
+@@ -239,7 +255,8 @@ export class ProductsPage {
+       const ask = new URLSearchParams({ q: params.q, few: String(params.few), page: String(params.page) });
+       if (params.state) ask.set('state', params.state);
+       if (/^\d+$/.test(params.department)) ask.set('department', params.department);
+-      return this.server.get<ProductList>(`/api/admin/products?${ask}`);
++      if (/^\d+$/.test(params.seller)) ask.set('seller', params.seller);
++      return this.server.get<ProductList>(`${this.panel.api}/products?${ask}`);
+     },
+   });
+   /** The last answer stays on the page while the next one comes. */
+@@ -247,12 +264,14 @@ export class ProductsPage {
+     source: () => (this.list.hasValue() ? this.list.value() : undefined),
+     computation: (now, before) => now ?? before?.value,
+   });
++  /** The sellers to choose from, once there is another seller than the shop: none for a seller. */
++  protected readonly sellers = computed(() => this.shown()?.sellers ?? []);
+   protected readonly trouble = computed(() => why(this.list.error()));
+   protected readonly said = computed(() => {
+     const l = this.shown();
+     if (!l) return '';
+     if (l.total) return `${count(l.total, 'product')}.`;
+-    const filtered = this.q() || this.state() || this.department() || this.few();
++    const filtered = this.q() || this.state() || this.department() || this.seller() || this.few();
+     return filtered ? 'No product fits. Please try other words or fewer choices.' : 'There are no products yet.';
+   });
+ 
+@@ -276,6 +295,10 @@ export class ProductsPage {
+     void this.query.set({ department: where.value || null, page: null }, where);
+   }
+ 
++  protected pickSeller(who: HTMLSelectElement): void {
++    void this.query.set({ seller: who.value || null, page: null }, who);
++  }
++
+   protected pickState(code: string, chip: HTMLElement): void {
+     void this.query.set({ state: code || null, page: null }, chip);
+   }
+diff --git a/frontend/projects/admin/src/app/seller/seller-page.ts b/frontend/projects/admin/src/app/seller/seller-page.ts
+index f29529d..ce735cd 100644
+--- a/frontend/projects/admin/src/app/seller/seller-page.ts
++++ b/frontend/projects/admin/src/app/seller/seller-page.ts
+@@ -26,6 +26,13 @@ import { when } from '../core/time';
+             Your seller account is stopped.
+           }
+         </p>
++        @if (s.status === 'APPROVED') {
++          <p>
++            Add your products, with their sizes, photos and videos, and set their prices and stock:
++            <a class="lk" routerLink="/seller/products">Your products</a>,
++            <a class="lk" routerLink="/seller/stock">Stock and prices</a>.
++          </p>
++        }
+         <section class="panel" aria-labelledby="details-title">
+           <h2 class="h" id="details-title">What the shop has of you</h2>
+           <dl class="facts">
+diff --git a/frontend/projects/admin/src/app/shop/shop-page.spec.ts b/frontend/projects/admin/src/app/shop/shop-page.spec.ts
+new file mode 100644
+index 0000000..9123b70
+--- /dev/null
++++ b/frontend/projects/admin/src/app/shop/shop-page.spec.ts
+@@ -0,0 +1,30 @@
++import { Refused } from '../core/server';
++import { PERCENT, readCommission } from './shop-page';
++
++/** The message a check gives at its field. */
++function said(check: () => unknown, field: string): string {
++  try {
++    check();
++  } catch (e) {
++    expect(e).toBeInstanceOf(Refused);
++    return (e as Refused).fields[field] ?? '';
++  }
++  throw new Error('nothing was wrong');
++}
++
++describe('the commission as the owner types it', () => {
++  it('reads a percent with or without "%", and nothing when empty', () => {
++    expect(readCommission('7.5')).toBe(7.5);
++    expect(readCommission(' 12 % ')).toBe(12);
++    expect(readCommission('0.25')).toBe(0.25);
++    expect(readCommission('99.99')).toBe(99.99);
++    expect(readCommission('')).toBeUndefined();
++    expect(readCommission('  ')).toBeUndefined();
++  });
++
++  it('refuses what is not a percent above 0 and below 100, at the field, as the server says it', () => {
++    for (const wrong of ['0', '0.00', '100', '7.555', '-1', 'ten', '1,5', '.5']) {
++      expect(said(() => readCommission(wrong), 'percent')).toBe(PERCENT);
++    }
++  });
++});
+diff --git a/frontend/projects/admin/src/app/shop/shop-page.ts b/frontend/projects/admin/src/app/shop/shop-page.ts
+index 7f35632..1e36dc3 100644
+--- a/frontend/projects/admin/src/app/shop/shop-page.ts
++++ b/frontend/projects/admin/src/app/shop/shop-page.ts
+@@ -1,19 +1,33 @@
+ import { Component, inject, signal } from '@angular/core';
+ import { RouterLink } from '@angular/router';
+-import type { CareDetails, ShopDetails, ShopDetailsText } from 'ui';
++import type { CareDetails, Commission, CommissionText, ShopDetails, ShopDetailsText } from 'ui';
+ import { Messages } from 'ui';
+ 
+ import { Area } from '../catalogue/fields';
++import { mistake } from '../catalogue/words';
+ import { count } from '../catalogue/words';
+ import { Field, FormState } from '../core/forms';
+ import { Server, why } from '../core/server';
+ 
+ const API = '/api/admin/shop-details';
+ 
++/** What the server says too, so that a mistake reads the same wherever it is found. */
++export const PERCENT = 'Please write a percent above 0 and below 100, with at most 2 digits after the point.';
++
++/** A percent as people type it, with or without "%": nothing when the field is empty. Throws the mistake at the field. */
++export function readCommission(typed: string): number | undefined {
++  const plain = typed.replace(/[%\s]/g, '');
++  if (!plain) return undefined;
++  const percent = Number(plain);
++  if (!/^\d{1,2}(\.\d{1,2})?$/.test(plain) || percent <= 0) throw mistake('percent', PERCENT);
++  return percent;
++}
++
+ /**
+  * Who sells, as every invoice names them: the legal name, the address and the GSTIN as the GST certificate says them,
+  * where parcels that cannot be delivered come back to, and how the invoice numbers start. Below, how shoppers reach a
+- * person, as the help page of the shop shows it. Only the owner comes here.
++ * person, as the help page of the shop shows it. Last, what Amazoo keeps of what other sellers sell: until the owner
++ * writes it, nothing of theirs is on sale. Only the owner comes here.
+  */
+ @Component({
+   selector: 'admin-shop-page',
+@@ -174,6 +188,29 @@ const API = '/api/admin/shop-details';
+           <div><button class="btn p" [disabled]="careForm.busy()">Save how shoppers reach a person</button></div>
+         </form>
+       }
++      @if (commission(); as k) {
++        <h2 class="h" id="commission-title">Commission</h2>
++        <p class="m intro">
++          What Amazoo keeps of the price of each thing another seller sells. Until it is written, nothing of other
++          sellers is on sale, and their products stay as drafts. Amazoo's own products are not touched by it.
++        </p>
++        <form class="form" novalidate aria-labelledby="commission-title" (submit)="saveCommission($event)">
++          <admin-field
++            label="Commission, in percent"
++            name="percent"
++            inputmode="decimal"
++            hint="A percent, with at most 2 digits after the point. Empty: nothing of other sellers is on sale."
++            [value]="k.percent === undefined || k.percent === null ? '' : '' + k.percent"
++            [maxlength]="6"
++            [plain]="true"
++            [error]="commissionForm.at('percent')"
++          />
++          @if (commissionForm.general(); as said) {
++            <p class="err" role="alert">{{ said }}</p>
++          }
++          <div><button class="btn p" [disabled]="commissionForm.busy()">Save the commission</button></div>
++        </form>
++      }
+     </div>
+   `,
+   styles: `
+@@ -193,6 +230,8 @@ export class ShopPage {
+   protected readonly trouble = signal('');
+   protected readonly form = new FormState();
+   protected readonly careForm = new FormState();
++  protected readonly commission = signal<Commission | null>(null);
++  protected readonly commissionForm = new FormState();
+ 
+   constructor() {
+     void this.load();
+@@ -234,14 +273,29 @@ export class ShopPage {
+     if (done) this.messages.say('How shoppers reach a person is saved.');
+   }
+ 
++  protected async saveCommission(event: Event): Promise<void> {
++    let said = '';
++    const done = await this.commissionForm.send(event, async (v) => {
++      const text: CommissionText = { percent: readCommission(v.text('percent')) };
++      const saved = await this.server.send<Commission>('PUT', `${API}/commission`, text);
++      this.commission.set(saved);
++      said = saved.percent
++        ? `The commission is ${saved.percent}%: other sellers' products may go on sale.`
++        : 'The commission is taken away: nothing of other sellers is on sale.';
++    });
++    if (done) this.messages.say(said);
++  }
++
+   private async load(): Promise<void> {
+     try {
+-      const [details, care] = await Promise.all([
++      const [details, care, commission] = await Promise.all([
+         this.server.get<ShopDetails>(API),
+         this.server.get<CareDetails>(`${API}/help`),
++        this.server.get<Commission>(`${API}/commission`),
+       ]);
+       this.details.set(details);
+       this.care.set(care);
++      this.commission.set(commission);
+     } catch (e) {
+       this.trouble.set(why(e));
+     }
+diff --git a/frontend/projects/admin/src/app/stock/stock-line.ts b/frontend/projects/admin/src/app/stock/stock-line.ts
+index 8a81835..f08aa25 100644
+--- a/frontend/projects/admin/src/app/stock/stock-line.ts
++++ b/frontend/projects/admin/src/app/stock/stock-line.ts
+@@ -5,8 +5,8 @@ import { Messages } from 'ui';
+ 
+ import { mistake, money, readRupees, stateName } from '../catalogue/words';
+ import { FormState } from '../core/forms';
++import { mayHere, PANEL } from '../core/panel';
+ import { Server } from '../core/server';
+-import { Staff } from '../core/staff';
+ 
+ let made = 0;
+ 
+@@ -29,7 +29,7 @@ export const priceText = (price: number | undefined): string =>
+   template: `
+     <form class="line" novalidate (submit)="save($event)">
+       <div class="what">
+-        <a class="lk name" [routerLink]="['/products', now().product]">{{ now().name }}</a>
++        <a class="lk name" [routerLink]="[panel.products, now().product]">{{ now().name }}</a>
+         <span>{{ which() }}</span>
+         <span class="m">SKU <span class="code">{{ now().sku }}</span></span>
+         @if (now().state !== 'live') {
+@@ -161,7 +161,7 @@ export class StockLine {
+   readonly row = input.required<StockRow>({ alias: 'adminStockLine' });
+ 
+   private readonly server = inject(Server);
+-  private readonly staff = inject(Staff);
++  protected readonly panel = inject(PANEL);
+   private readonly messages = inject(Messages);
+ 
+   protected readonly id = `stock-${++made}`;
+@@ -169,8 +169,8 @@ export class StockLine {
+   protected readonly form = new FormState();
+   /** The line as the server last told it: after a change, the answer to it. */
+   protected readonly now = linkedSignal(() => this.row());
+-  protected readonly mayPrice = computed(() => this.staff.may('PRICES'));
+-  protected readonly mayStock = computed(() => this.staff.may('PRODUCTS'));
++  protected readonly mayPrice = mayHere('PRICES');
++  protected readonly mayStock = mayHere('PRODUCTS');
+   protected readonly which = computed(() => sizeName(this.now().colour, this.now().size));
+   protected readonly named = computed(() => `${this.now().name}, ${this.which()}`);
+   protected readonly state = computed(() => stateName(this.now().state));
+@@ -205,11 +205,11 @@ export class StockLine {
+         if (Number(typed) !== row.left) left = Number(typed);
+       }
+       if (price !== undefined) {
+-        this.now.set(await this.server.send<StockRow>('PUT', `/api/admin/prices/${row.variant}`, { price }));
++        this.now.set(await this.server.send<StockRow>('PUT', `${this.panel.api}/prices/${row.variant}`, { price }));
+         changed = true;
+       }
+       if (left !== undefined) {
+-        this.now.set(await this.server.send<StockRow>('PUT', `/api/admin/stock/${row.variant}`, { left }));
++        this.now.set(await this.server.send<StockRow>('PUT', `${this.panel.api}/stock/${row.variant}`, { left }));
+         changed = true;
+       }
+     });
+diff --git a/frontend/projects/admin/src/app/stock/stock-page.ts b/frontend/projects/admin/src/app/stock/stock-page.ts
+index dd9294f..df3724b 100644
+--- a/frontend/projects/admin/src/app/stock/stock-page.ts
++++ b/frontend/projects/admin/src/app/stock/stock-page.ts
+@@ -4,6 +4,7 @@ import type { StockList } from 'ui';
+ 
+ import { pageNumber, Query } from '../catalogue/query';
+ import { count } from '../catalogue/words';
++import { PANEL } from '../core/panel';
+ import { Server, why } from '../core/server';
+ import { StockLine } from './stock-line';
+ 
+@@ -105,6 +106,7 @@ export class StockPage {
+   readonly page = input<string>();
+ 
+   private readonly server = inject(Server);
++  private readonly panel = inject(PANEL);
+   private readonly query = new Query();
+ 
+   protected readonly onlyFew = computed(() => this.few() === 'true');
+@@ -112,7 +114,7 @@ export class StockPage {
+     params: () => ({ q: (this.q() ?? '').trim(), few: this.onlyFew(), page: pageNumber(this.page()) }),
+     loader: ({ params }) =>
+       this.server.get<StockList>(
+-        `/api/admin/stock?${new URLSearchParams({ q: params.q, few: String(params.few), page: String(params.page) })}`,
++        `${this.panel.api}/stock?${new URLSearchParams({ q: params.q, few: String(params.few), page: String(params.page) })}`,
+       ),
+   });
+   /** The last answer stays on the page while the next one comes. */
+diff --git a/frontend/projects/ui/src/lib/api.types.ts b/frontend/projects/ui/src/lib/api.types.ts
+index 3422492..0dbc9b8 100644
+--- a/frontend/projects/ui/src/lib/api.types.ts
++++ b/frontend/projects/ui/src/lib/api.types.ts
+@@ -1108,6 +1108,22 @@ export interface paths {
+         patch?: never;
+         trace?: never;
+     };
++    "/api/admin/shop-details/commission": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get: operations["commission"];
++        put: operations["changeCommission"];
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
+     "/api/admin/shop-details/help": {
+         parameters: {
+             query?: never;
+@@ -1300,6 +1316,22 @@ export interface paths {
+         patch?: never;
+         trace?: never;
+     };
++    "/api/seller/departments": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get: operations["sellerDepartments"];
++        put?: never;
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
+     "/api/seller/me": {
+         parameters: {
+             query?: never;
+@@ -1316,6 +1348,198 @@ export interface paths {
+         patch?: never;
+         trace?: never;
+     };
++    "/api/seller/prices/{variant}": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put: operations["sellerChangePrice"];
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/api/seller/products": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get: operations["sellerProducts"];
++        put?: never;
++        post: operations["sellerCreateProduct"];
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/api/seller/products/{id}": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get: operations["sellerProduct"];
++        put: operations["sellerChangeProduct"];
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/api/seller/products/{id}/photos": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put: operations["sellerOrderPhotos"];
++        post: operations["sellerAddPhoto"];
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/api/seller/products/{id}/photos/{photo}": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put: operations["sellerChangePhoto"];
++        post?: never;
++        delete: operations["sellerRemovePhoto"];
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/api/seller/products/{id}/state": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put: operations["sellerProductState"];
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/api/seller/products/{id}/variants": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put: operations["sellerProductVariants"];
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/api/seller/products/{id}/videos": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put: operations["sellerOrderVideos"];
++        post: operations["sellerAddVideo"];
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/api/seller/products/{id}/videos/{video}": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put: operations["sellerChangeVideo"];
++        post?: never;
++        delete: operations["sellerRemoveVideo"];
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/api/seller/products/new": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get: operations["sellerNewProduct"];
++        put?: never;
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/api/seller/stock": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get: operations["sellerStock"];
++        put?: never;
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/api/seller/stock/{variant}": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put: operations["sellerChangeStock"];
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
+     "/api/shop": {
+         parameters: {
+             query?: never;
+@@ -2668,6 +2892,12 @@ export interface components {
+             pictures: components["schemas"]["Picture"][];
+             soldOut: boolean;
+         };
++        Commission: {
++            percent?: number;
++        };
++        CommissionText: {
++            percent?: number;
++        };
+         ComplaintAsk: {
+             about?: string;
+             order?: string;
+@@ -3545,7 +3775,9 @@ export interface components {
+             /** Format: int64 */
+             id: number;
+             missing: string[];
++            notOnSale?: string;
+             photos: components["schemas"]["PhotoRow"][];
++            seller: string;
+             slug: string;
+             state: string;
+             text: components["schemas"]["ProductText"];
+@@ -3558,6 +3790,7 @@ export interface components {
+             /** Format: int32 */
+             pages: number;
+             rows: components["schemas"]["ProductRow"][];
++            sellers: components["schemas"]["SellerChoice"][];
+             /** Format: int32 */
+             total: number;
+         };
+@@ -3586,8 +3819,10 @@ export interface components {
+             left: number;
+             missing: string[];
+             name: string;
++            notOnSale?: string;
+             photo?: components["schemas"]["Image"];
+             priceFrom?: number;
++            seller: string;
+             /** Format: int32 */
+             sizes: number;
+             state: string;
+@@ -3905,6 +4140,11 @@ export interface components {
+             state?: string;
+             town?: string;
+         };
++        SellerChoice: {
++            /** Format: int64 */
++            id: number;
++            name: string;
++        };
+         SellerFile: {
+             address: string;
+             /** Format: date-time */
+@@ -4391,6 +4631,8 @@ export type CodeAsk = components['schemas']['CodeAsk'];
+ export type CodeSent = components['schemas']['CodeSent'];
+ export type CodeTry = components['schemas']['CodeTry'];
+ export type Colour = components['schemas']['Colour'];
++export type Commission = components['schemas']['Commission'];
++export type CommissionText = components['schemas']['CommissionText'];
+ export type ComplaintAsk = components['schemas']['ComplaintAsk'];
+ export type ComplaintFile = components['schemas']['ComplaintFile'];
+ export type ComplaintLine = components['schemas']['ComplaintLine'];
+@@ -4533,6 +4775,7 @@ export type SellerAccount = components['schemas']['SellerAccount'];
+ export type SellerApplication = components['schemas']['SellerApplication'];
+ export type SellerApproved = components['schemas']['SellerApproved'];
+ export type SellerAsk = components['schemas']['SellerAsk'];
++export type SellerChoice = components['schemas']['SellerChoice'];
+ export type SellerFile = components['schemas']['SellerFile'];
+ export type SellerList = components['schemas']['SellerList'];
+ export type SellerLogin = components['schemas']['SellerLogin'];
+@@ -5620,6 +5863,7 @@ export interface operations {
+                 few?: boolean;
+                 page?: number;
+                 q?: string;
++                seller?: number | null;
+                 state?: string | null;
+             };
+             header?: never;
+@@ -6593,6 +6837,50 @@ export interface operations {
+             };
+         };
+     };
++    commission: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["Commission"];
++                };
++            };
++        };
++    };
++    changeCommission: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["CommissionText"];
++            };
++        };
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["Commission"];
++                };
++            };
++        };
++    };
+     care: {
+         parameters: {
+             query?: never;
+@@ -6979,7 +7267,7 @@ export interface operations {
+             };
+         };
+     };
+-    me_2: {
++    sellerDepartments: {
+         parameters: {
+             query?: never;
+             header?: never;
+@@ -6994,7 +7282,488 @@ export interface operations {
+                     [name: string]: unknown;
+                 };
+                 content: {
+-                    "*/*": components["schemas"]["SellerAccount"];
++                    "*/*": components["schemas"]["DepartmentRow"][];
++                };
++            };
++        };
++    };
++    me_2: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["SellerAccount"];
++                };
++            };
++        };
++    };
++    sellerChangePrice: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                variant: number;
++            };
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["PriceText"];
++            };
++        };
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["StockRow"];
++                };
++            };
++        };
++    };
++    sellerProducts: {
++        parameters: {
++            query?: {
++                department?: number | null;
++                few?: boolean;
++                page?: number;
++                q?: string;
++                state?: string | null;
++            };
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["ProductList"];
++                };
++            };
++        };
++    };
++    sellerCreateProduct: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["ProductText"];
++            };
++        };
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["ProductForm"];
++                };
++            };
++        };
++    };
++    sellerProduct: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                id: number;
++            };
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["ProductForm"];
++                };
++            };
++        };
++    };
++    sellerChangeProduct: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                id: number;
++            };
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["ProductText"];
++            };
++        };
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["ProductForm"];
++                };
++            };
++        };
++    };
++    sellerOrderPhotos: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                id: number;
++            };
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["Sequence"];
++            };
++        };
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["ProductForm"];
++                };
++            };
++        };
++    };
++    sellerAddPhoto: {
++        parameters: {
++            query?: {
++                alt?: string;
++                colour?: string;
++            };
++            header?: never;
++            path: {
++                id: number;
++            };
++            cookie?: never;
++        };
++        requestBody?: {
++            content: {
++                "multipart/form-data": {
++                    /** Format: binary */
++                    file: string;
++                };
++            };
++        };
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["ProductForm"];
++                };
++            };
++        };
++    };
++    sellerChangePhoto: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                id: number;
++                photo: number;
++            };
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["PhotoText"];
++            };
++        };
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["ProductForm"];
++                };
++            };
++        };
++    };
++    sellerRemovePhoto: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                id: number;
++                photo: number;
++            };
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["ProductForm"];
++                };
++            };
++        };
++    };
++    sellerProductState: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                id: number;
++            };
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["StateText"];
++            };
++        };
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["ProductForm"];
++                };
++            };
++        };
++    };
++    sellerProductVariants: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                id: number;
++            };
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["Variants"];
++            };
++        };
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["ProductForm"];
++                };
++            };
++        };
++    };
++    sellerOrderVideos: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                id: number;
++            };
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["Sequence"];
++            };
++        };
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["ProductForm"];
++                };
++            };
++        };
++    };
++    sellerAddVideo: {
++        parameters: {
++            query?: {
++                caption?: string;
++            };
++            header?: never;
++            path: {
++                id: number;
++            };
++            cookie?: never;
++        };
++        requestBody?: {
++            content: {
++                "multipart/form-data": {
++                    /** Format: binary */
++                    file: string;
++                };
++            };
++        };
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["ProductForm"];
++                };
++            };
++        };
++    };
++    sellerChangeVideo: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                id: number;
++                video: number;
++            };
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["VideoText"];
++            };
++        };
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["ProductForm"];
++                };
++            };
++        };
++    };
++    sellerRemoveVideo: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                id: number;
++                video: number;
++            };
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["ProductForm"];
++                };
++            };
++        };
++    };
++    sellerNewProduct: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["ProductText"];
++                };
++            };
++        };
++    };
++    sellerStock: {
++        parameters: {
++            query?: {
++                few?: boolean;
++                page?: number;
++                q?: string;
++            };
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["StockList"];
++                };
++            };
++        };
++    };
++    sellerChangeStock: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                variant: number;
++            };
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["StockText"];
++            };
++        };
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["StockRow"];
+                 };
+             };
+         };
+-- 
+2.51.0.windows.1
+

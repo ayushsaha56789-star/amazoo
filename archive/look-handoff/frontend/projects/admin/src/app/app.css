@@ -1,0 +1,110 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+main {
+  flex: 1;
+}
+.skip {
+  position: fixed;
+  z-index: 50;
+  left: 8px;
+  top: 8px;
+}
+.skip:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+header {
+  position: relative;
+  z-index: 20;
+  border-bottom: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
+  padding-top: env(safe-area-inset-top, 0px);
+  view-transition-name: frame;
+}
+/* glass (see --glass), on a layer of its own, so nothing fixed inside the header gets caught in it */
+header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--head);
+}
+.logo {
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: -0.04em;
+  text-decoration: none;
+  margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap);
+}
+.mark {
+  transition: transform var(--t-move) var(--ease);
+}
+.who,
+nav a {
+  border-radius: var(--round);
+  text-decoration: none;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.who {
+  display: block;
+  max-width: 60%;
+  padding: 0 12px;
+  line-height: var(--tap);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* more places than fit on a phone: the row slides sideways */
+nav {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-block: 4px 8px;
+}
+nav a {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 14px;
+}
+/* the open page: washed in the main colour */
+.who[aria-current],
+nav a[aria-current] {
+  background: var(--tint);
+  color: var(--acc);
+  font-weight: 650;
+}
+
+@media (hover: hover) {
+  .who:not([aria-current]):hover,
+  nav a:not([aria-current]):hover {
+    background: var(--s3);
+  }
+  .logo:hover .mark {
+    transform: rotate(-8deg) scale(1.06);
+  }
+}
+/* on a big screen the menu stays in view; on a phone it would take too much of the screen */
+@media (min-width: 641px) {
+  header {
+    position: sticky;
+    top: 0;
+  }
+}

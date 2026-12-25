@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Phase 7 Summary</title>
+<style>
+@page { size: A4; margin: 14mm 15mm 15mm;
+  @bottom-center { content: "Phase 7 Summary · page " counter(page) " of " counter(pages); font: 9pt "Segoe UI", Arial, sans-serif; color: #8a94a6; } }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 12pt; line-height: 1.45; color: #1d2430; margin: 0; }
+.cover { background: #123c69; color: #fff; border-radius: 14px; padding: 22px 26px 20px; margin: 0 0 16px; }
+.cover h1 { margin: 0 0 2px; font-size: 27pt; line-height: 1.15; }
+.cover p { margin: 0; font-size: 14pt; color: #dbe6f3; }
+.cover .tag { display: inline-block; margin-top: 12px; background: #f2c14e; color: #1d2430; border-radius: 20px; padding: 3px 12px; font-size: 10.5pt; font-weight: 600; }
+.short { background: #fff6e0; border: 2px solid #f2c14e; border-radius: 12px; padding: 12px 18px; font-size: 13.5pt; margin: 0 0 6px; page-break-inside: avoid; }
+.short p { margin: 0 0 6px; } .short p:last-child { margin: 0; }
+h2 { font-size: 17pt; color: #123c69; margin: 16px 0 6px; page-break-after: avoid; }
+.flow { display: grid; grid-template-columns: 1fr 22px 1fr 22px 1fr 22px 1fr; margin: 6px 0 8px; page-break-inside: avoid; }
+.b { border: 2px solid #123c69; background: #f4f7fb; border-radius: 12px; padding: 8px 6px; text-align: center; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; line-height: 1.3; }
+.b .e { font-size: 22pt; line-height: 1.25; }
+.b b { display: block; font-size: 11.5pt; color: #123c69; }
+.b small { display: block; font-size: 10pt; color: #5a6577; }
+.b.warm { border-color: #e0a400; background: #fff6e0; }
+.arr { display: flex; align-items: center; justify-content: center; font-size: 17pt; color: #123c69; font-weight: 700; }
+.note { font-size: 11.5pt; color: #3c4656; margin: 4px 0 0; }
+/* nine pictures in three rows: two rows fit on one page */
+.phones { display: grid; grid-template-columns: repeat(3, 48mm); column-gap: 11mm; justify-content: center; margin: 6px 0 0; page-break-inside: avoid; }
+figure { margin: 0; }
+.phones img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 12px; }
+figcaption { font-size: 10.5pt; line-height: 1.4; color: #3c4656; margin-top: 6px; }
+figcaption b { color: #123c69; }
+.item { display: flex; gap: 14px; border: 1px solid #d5dbe5; border-radius: 12px; padding: 9px 14px; margin: 7px 0; page-break-inside: avoid; }
+.icon { flex: 0 0 48px; height: 48px; border-radius: 50%; background: #eef3f9; display: flex; align-items: center; justify-content: center; font-size: 21pt; }
+.item h3 { margin: 0 0 3px; font-size: 13.5pt; color: #123c69; }
+.item h3 .n { color: #8a94a6; margin-right: 6px; }
+.flag { display: inline-block; vertical-align: 2px; margin-left: 8px; background: #fff6e0; border: 1px solid #e0a400; color: #6b4c00; border-radius: 20px; padding: 0 9px; font-size: 9.5pt; font-weight: 600; }
+.item p { margin: 0 0 3px; }
+.item p.why { margin: 0; color: #3c4656; }
+.item p.why b { color: #0f7a3d; }
+.box { border-radius: 12px; padding: 12px 18px; margin: 10px 0; page-break-inside: avoid; background: #f4f7fb; border-left: 5px solid #123c69; }
+.box.you { background: #fff6e0; border-left-color: #e0a400; }
+.box ul, .box ol { margin: 6px 0 0; padding-left: 22px; } .box li { margin: 4px 0; }
+.small { font-size: 10.5pt; color: #5a6577; }
+table { width: 100%; border-collapse: collapse; font-size: 11.5pt; }
+td { border-bottom: 1px solid #e3e7ee; padding: 5px 8px; vertical-align: top; }
+td:first-child { font-weight: 700; color: #123c69; width: 24%; }
+tr { page-break-inside: avoid; }
+.phones + .phones { margin-top: 12px; }
+/* twelve pictures in rows of four */
+.phones.four { grid-template-columns: repeat(4, 40mm); column-gap: 6.6mm; }
+.phones.four figcaption { font-size: 10pt; }
+/* the team's pages on a laptop, and the papers of a parcel */
+.laptop { margin: 10px 0 0; page-break-inside: avoid; }
+.laptop img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 10px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8mm; align-items: start; margin: 10px 0 0; page-break-inside: avoid; }
+.pair img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 8px; }
+.papers { display: grid; grid-template-columns: 102mm 1fr; column-gap: 9mm; align-items: start; margin: 10px 0 0; page-break-inside: avoid; }
+.papers img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 6px; }
+/* real texts of a test order, as a phone shows them */
+.sms { background: #eef1f5; border-radius: 14px; padding: 8px 14px 10px; margin: 8px 0 4px; page-break-inside: avoid; }
+.sms p { background: #fff; border: 1px solid #d5dbe5; border-radius: 12px 12px 12px 4px; padding: 6px 11px; margin: 6px 0 0; font-size: 10.5pt; line-height: 1.4; max-width: 92%; }
+.sms p.l { background: none; border: 0; padding: 0; margin: 0; font-size: 9.5pt; color: #5a6577; max-width: none; }
+/* a long box may go on over a page, but not in the middle of a point */
+.box.flows { page-break-inside: auto; } .box.flows li { page-break-inside: avoid; }
+.emo { width: 1.28em; height: 1.28em; vertical-align: -0.3em; }
+</style></head><body>
+<div class="cover">
+  <h1>Phase 7 Summary</h1>
+  <p>Paying online: UPI, cards, net banking and wallets next to cash on delivery, and money that goes back by
+  itself</p>
+  <span class="tag">Built and checked · 6 December 2026</span>
+</div>
+
+<div class="short">
+<p>Until now, every customer paid in cash when the parcel came. <b>Phase 7 lets them pay online too</b>: with UPI, a
+card, net banking or a wallet, on the page of <b>Razorpay</b>, the payment company you picked. Cash on delivery stays,
+up to ₹5,000 as before, and a bigger order is paid online.</p>
+<p>When money has to go back, for a cancelled order, a parcel that could not be delivered or things sent back, it goes
+back by itself, to the card, UPI or bank account it came from. Every morning the shop matches its orders with the
+money Razorpay took and paid into your bank. And a phone that dies in the middle of paying never loses an order or its
+money.</p>
+<p>All of it works on this laptop with a pretend payment page, where no money moves. It takes real money once you have
+your Razorpay account.</p>
+</div>
+
+<h2>Pictures from your shop</h2>
+<div class="phones four">
+<figure><img src="phase-7-pictures/pay-choice.jpg" alt="The checkout on a phone: under How you pay, Pay online now, with UPI, cards, net banking or wallets on the page of our payment company, is chosen, next to Cash on delivery: Pay ₹298 in cash when the parcel comes.">
+<figcaption><b>Two ways to pay.</b> Online now, or in cash when the parcel comes.</figcaption></figure>
+<figure><img src="phase-7-pictures/over-limit.jpg" alt="The cart on a phone with nine umbrellas: To pay online ₹5,391, and the words Cash on delivery goes up to ₹5,000: you pay this order online.">
+<figcaption><b>Over ₹5,000.</b> The cart says at once: this order is paid online.</figcaption></figure>
+<figure><img src="phase-7-pictures/pay-page.jpg" alt="The pretend payment page on a phone: the order and ₹298, with the buttons Pay ₹298 and The bank says no.">
+<figcaption><b>The payment page.</b> A pretend one on this laptop, Razorpay's in the open shop.</figcaption></figure>
+<figure><img src="phase-7-pictures/paid.jpg" alt="An order page on a phone: the order is placed, and Paid ₹298 online: there is nothing to pay when the parcel comes.">
+<figcaption><b>Placed and paid.</b> Nothing to pay when the parcel comes.</figcaption></figure>
+</div>
+<div class="phones four">
+<figure><img src="phase-7-pictures/not-paid.jpg" alt="An order page on a phone after coming back without paying: Not paid yet, with the button Go on paying.">
+<figcaption><b>Not paid yet.</b> Back without paying, one button goes on.</figcaption></figure>
+<figure><img src="phase-7-pictures/cancelled.jpg" alt="A cancelled order on a phone: the ₹298 goes back to how it was paid.">
+<figcaption><b>Cancelled.</b> The money goes back to how it was paid.</figcaption></figure>
+<figure><img src="phase-7-pictures/return-asked.jpg" alt="An order page on a phone after asking to send the mug back: Your return is asked for. When the things are back with us and checked, we send ₹249 back to how you paid.">
+<figcaption><b>A return asked for.</b> No UPI ID and no bank account asked.</figcaption></figure>
+<figure><img src="phase-7-pictures/money-back.jpg" alt="An order page on a phone: Your money is sent back. We sent ₹298 back to how you paid.">
+<figcaption><b>Money sent back.</b> The bank shows it within 5 to 7 working days.</figcaption></figure>
+</div>
+<p class="note" style="margin-top:10px">Your shop on a phone. The products and the address are samples, the orders
+are tests, and the mobile numbers were made up: the pictures show at most their last two digits. On this laptop the
+payment page is a pretend one, where no money moves. In the open shop, customers pay on Razorpay's own page.</p>
+
+<h2>How a customer pays online</h2>
+<div class="flow">
+  <div class="b"><span class="e"><img class="emo" src="emoji/1f6d2.png" alt=""></span><b>1. The cart</b><small>as before</small></div>
+  <div class="arr">→</div>
+  <div class="b warm"><span class="e"><img class="emo" src="emoji/1f4f2.png" alt=""></span><b>2. Pay online now</b><small>chosen at the checkout, with the texted
+  code</small></div>
+  <div class="arr">→</div>
+  <div class="b warm"><span class="e"><img class="emo" src="emoji/1f510.png" alt=""></span><b>3. Razorpay's page</b><small>UPI, card, net banking or
+  wallet</small></div>
+  <div class="arr">→</div>
+  <div class="b"><span class="e"><img class="emo" src="emoji/2705.png" alt=""></span><b>4. Placed and paid</b><small>back on the page of the order</small></div>
+</div>
+<p class="note">The shop never sees a card number, a UPI ID or a bank account: they stay at Razorpay.</p>
+
+<h2>What we made for customers</h2>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4f2.png" alt=""></div><div>
+<h3><span class="n">1</span>Pay online, or in cash at the door</h3>
+<p>At the checkout, customers choose <b>"Pay online now"</b> or <b>"Cash on delivery"</b>. Online, they pay on
+Razorpay's own page, with UPI, a card, net banking or a wallet. Cash on delivery goes up to <b>₹5,000</b>, as you
+chose: a bigger order is paid online, and the cart says so before the checkout.</p>
+<p>A customer who is not signed in types the code we text them, as for cash. They pay, and come back to the page of
+their order, which shows it <b>placed and paid</b>. Their text says there is nothing to pay at the door, the invoice
+says "Online payment", and the parcel's label says <b>"PREPAID"</b>.</p>
+<p class="why"><b>Why it helps:</b> like a shop that puts a card machine next to its till. Customers without cash at
+home still buy, and a big order needs no pile of notes at the door.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f501.png" alt=""></div><div>
+<h3><span class="n">2</span>Never paid twice, never placed twice</h3>
+<p>The payment page works for 20 minutes, and the shop keeps the order's things aside 5 minutes longer. A customer
+who comes back without paying, with the Back button or after the bank said no, sees <b>"Not paid yet"</b> and the
+button <b>"Go on paying"</b>. An order is paid on one link only, and money that still comes a second time goes back
+by itself. The order is never placed twice. A payment that fails moves no money. An order that is not paid in time is
+not placed, and its things go back on the shelf.</p>
+<p class="why"><b>Why it helps:</b> like a cashier who keeps your basket aside while you fetch money from the cash
+machine, and never rings up the same basket twice.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4b8.png" alt=""></div><div>
+<h3><span class="n">3</span>Money back, the same way it came</h3>
+<p>When a paid order is cancelled, or its parcel could not be delivered, the money goes back <b>by itself</b>, to the
+card, UPI or bank account it came from. So does money that came too late, a second time, or of another amount than
+the order.</p>
+<p>Things sent back from an order paid online get their money back the same way: the return form asks for <b>no UPI
+ID and no bank account</b>. Once your team has checked them and pressed "Back and fine", the money is sent within a
+minute, the return gets its credit note, and the customer gets a text. Their bank shows it within 5 to 7 working days.
+When the mistake was the shop's, such as a thing that came broken, the delivery charge goes back too. Only the account of the order can send its things back, so a guest signs in first, with the order's mobile
+number.</p>
+<p class="why"><b>Why it helps:</b> like a big shop that puts a refund back on the card you paid with, instead of
+asking for your bank details. Nobody of your team sends it by hand, and nobody sees where it goes.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4f1.png" alt=""></div><div>
+<h3><span class="n">4</span>A phone that dies loses nothing</h3>
+<p>A phone may die, lose its signal, or have its page closed in the middle of paying. The shop does not wait for the
+customer to come back: <b>every minute</b> it asks Razorpay about every payment that is not settled yet. Money that
+came in time places the order, and money that came too late goes back. So an order or its money is never lost.</p>
+<p class="why"><b>Why it helps:</b> like a shopkeeper who phones the bank to ask whether your cheque went through,
+instead of waiting for you to come back with the slip.</p>
+</div></div>
+
+<h2>What we made for your team</h2>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4e6.png" alt=""></div><div>
+<h3><span class="n">A</span>Nothing to collect at the door</h3>
+<p>The pages of the orders and of the packing say for each order whether the courier collects cash, or that it is
+<b>paid online, so there is nothing to collect</b>. The parcel's label says "PREPAID", and the packing list says it is
+paid. Customers whose parcels were refused at the door twice are called before packing, as before, but not for an
+order that is paid already.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f9ee.png" alt=""></div><div>
+<h3><span class="n">B</span>The daily match</h3>
+<p>A new page, <b>Online payments</b>, for whoever looks after the money. Every morning at 6:30 (Indian time) the shop
+matches the day before with Razorpay's own lists: every payment, every refund, and the money paid into your bank that
+day, less Razorpay's fees. What differs waits on this page for a person, the oldest first, and each is closed with its
+reason, which is written in the log of its order, for the accountant. The page shows the last 30 days, and a day of
+the last year can be matched again with <b>"Match this day"</b>.</p>
+<p class="why"><b>Why it helps:</b> like a shopkeeper who counts the till every evening against the day's bills, so
+that a missing note is found the same day, not at the end of the year.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f6a8.png" alt=""></div><div>
+<h3><span class="n">C</span>Refunds that need a person</h3>
+<p>When Razorpay says no to a refund for now, the shop tries again every hour for 3 days, under the same number, so
+that it can never go twice. After that it is marked <b>failed</b>, with Razorpay's reason, and the page Online
+payments shows it with the button <b>"Send again"</b>. A return stays "To refund" until its money went.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f510.png" alt=""></div><div>
+<h3><span class="n">D</span>Off until you are ready</h3>
+<p>Paying online stays off until Razorpay's keys are set on the server: never in the admin website, never on GitHub.
+Until then, customers pay in cash at the door, as before. On this laptop a <b>pretend payment page</b> stands in for
+Razorpay, with the buttons "Pay" and "The bank says no", and no money moves. The open shop can never use it, so it can
+never take an order as paid without money.</p>
+<p>The new texts of a paid order and of its return are in <b>Texts and emails</b> with all the others, to register on
+the DLT platform before the shop opens.</p>
+</div></div>
+
+<h2>Pictures from your team's website</h2>
+<div class="pair">
+<figure><img src="phase-7-pictures/admin-payments.jpg" alt="The Online payments page of the team website on a laptop: paying online is on, the gateway is the pretend one, where no money moves, and there is nothing to look into: the shop and the gateway agree on every day matched.">
+<figcaption><b>Online payments.</b> Whether paying online is on, and what the daily match found.</figcaption></figure>
+<figure><img src="phase-7-pictures/admin-order.jpg" alt="A paid order on the team website: ₹298 paid online, so there is nothing to collect.">
+<figcaption><b>A paid order.</b> Nothing to collect at the door.</figcaption></figure>
+</div>
+<div class="pair">
+<figure><img src="phase-7-pictures/admin-return.jpg" alt="A return of a paid order on the team website, to refund: ₹298 goes back online, to how it was paid, for a mug that came broken: the things ₹249 and the delivery charge ₹49.">
+<figcaption><b>A return of a paid order.</b> The money goes back online, to how it was paid.</figcaption></figure>
+<figure><img src="phase-7-pictures/admin-refunded.jpg" alt="The same return further down, once refunded: the things ₹249 and the delivery charge ₹49, ₹298 back to the shopper online, nothing more to do, and its credit note to download.">
+<figcaption><b>The return, done.</b> The money sent back, and its credit note.</figcaption></figure>
+</div>
+<div class="papers">
+<figure><img src="phase-7-pictures/label.png" alt="The parcel label of the test order: PREPAID at the top, and a box that says Nothing to collect and PAID where a cash amount would be.">
+<figcaption><b>The parcel's label.</b> PREPAID: the courier collects nothing.</figcaption></figure>
+<div class="sms">
+<p class="l">The texts of a test order paid online, as its phone gets them</p>
+<p>Amazoo: order 170-529-615 is placed and paid: Rs.&nbsp;298. It arrives by Tuesday 8 December, and there is nothing to pay when it comes.</p>
+<p>Amazoo: we have your return of order 170-529-615: 1 thing. We text you when a courier comes to collect it. When it is back with us and checked, Rs.&nbsp;249 goes back to how you paid.</p>
+<p>Amazoo: we sent Rs.&nbsp;298 back to how you paid, for your return of order 170-529-615. Your bank shows it within 5 to 7 working days.</p>
+</div>
+</div>
+<p class="note" style="margin-top:8px">The orders are tests, with made-up mobile numbers, hidden as in every
+picture.</p>
+
+<h2>How we checked it</h2>
+<div class="box flows"><ul style="margin-top:0">
+<li><b>A pretend Razorpay</b>, like a driving test on a closed track before the open road. The server's tests talk to
+a stand-in that answers like Razorpay, and goes wrong on purpose: links that end while a customer pays, money that
+comes late, a second time or of another amount, messages without Razorpay's signature, refunds that Razorpay refuses,
+two refunds asked at the same moment, and Razorpay not answering at all. Each time the shop did the right thing by
+itself, and never lost a rupee or sent one back too many.</li>
+<li><b>Real customers' ways</b>, in a real browser on a phone and on a laptop: a guest pays and comes back to the
+order, placed and paid; goes away with the Back button and goes on paying; the bank says no, and they pay at the
+second go; they cancel, and the money goes back; they send something back, and after "Back and fine" its money goes
+back to how they paid, with its credit note.</li>
+<li><b>The daily match</b>, with days where everything adds up and days where a payment, a refund or a sum is missing
+on one side or the other: each difference was found, and waited for a person.</li>
+<li><b>Pages for everybody</b>, like a ramp next to the steps of a shop: the new pages were checked against the web's
+rules that make pages work for everybody (WCAG 2.2), as every page is: strong enough colours, a name for every
+button, things big enough to press.</li>
+</ul>
+<p style="margin:6px 0 0">In all, 403 tests in a real browser passed, and so did 517 tests of the server.
+GitHub ran all the tests on 6 December 2026, and all of them passed.</p></div>
+
+<h2>Numbers the shop uses now</h2>
+<div class="box"><ul style="margin-top:0">
+<li>Paying online: <b>Razorpay</b>, your pick. Until you sign up, a pretend payment page on this laptop.</li>
+<li>Ways to pay online: <b>UPI, cards, net banking and wallets</b>.</li>
+<li>Largest cash order: <b>₹5,000</b>. A bigger one is paid online.</li>
+<li>Time to pay: <b>20 minutes</b>, and the order's things are kept <b>5 minutes</b> longer. At most <b>50</b> tries
+for one order.</li>
+<li>Money back: sent within <b>a minute</b>. When Razorpay says no for now, it is tried every hour for <b>3
+days</b>. The customer's bank shows it within <b>5 to 7 working days</b>.</li>
+<li>Daily match: every morning at <b>6:30</b>, Indian time. The page shows the last <b>30 days</b>.</li>
+<li>Delivery, returns and the call before packing stay as they were: <b>₹49</b> (free from <b>₹499</b>), <b>7
+days</b> to send things back, and a call after <b>2</b> refused parcels.</li>
+</ul>
+<p style="margin:6px 0 0">To change any of them, just tell me.</p></div>
+
+<h2>What is left</h2>
+<div class="box you flows"><b>From you, when you are ready <img class="emo" src="emoji/1f4dd.png" alt=""></b>
+<ol>
+<li><b>A Razorpay account</b> (your pick) <b>and the bank account it pays into.</b> Sign up at Razorpay as a business.
+It asks for the business's PAN, a bank account in the business's name and the address, and it checks the shop's
+website: its prices, and its pages on returns, privacy, terms and contact. The shop has all of these pages since phase
+5, but the website has to be on the internet first, on the server and the domain name still to come.</li>
+<li>Then, in Razorpay's dashboard: the <b>test keys</b> and the <b>webhook</b>. The guide "Paying online" in the
+project says which boxes to tick. Give the keys to whoever looks after the server, in person or through a password
+manager: <b>never in an email or a chat</b>, not even to me.</li>
+<li><b>Try it</b> on the test website, with Razorpay's test cards and test UPI IDs. No money moves in test mode.</li>
+<li>Once Razorpay has checked the business: the <b>live keys</b> and the live webhook, for the open shop.</li>
+</ol>
+<p style="margin:8px 0 0">Still open from phase 5: the server, the text-message and email services, the domain name,
+Backblaze B2 for the backups, the Shiprocket contract, the answers of your lawyer and your accountant, and a grievance
+officer.</p></div>
+
+<h2>What comes next</h2>
+<p><b>Phase 8: grow.</b> Reviews from real buyers and price alerts are built already. A wishlist that can be shared
+is almost ready, then come coupons with clear rules, recommendations that say why, Hindi, search that understands what
+people mean, and an app to put on the phone's home screen.</p>
+<div class="box"><b>Why phase 6 has not started</b>
+<p style="margin:6px 0 0">Phase 6 opens the shop to real buyers in a few PIN codes, with cash on delivery. That needs
+things only you can get: the server and the domain name, so that the shop is on the internet; a text-message service,
+so that buyers get their codes; Shiprocket for the parcels; stock and packing material; and one person who answers
+buyers every day. You asked us to keep what needs you for the end, so phases 7, 8 and 9 are built meanwhile. It is
+like a shop that is fitted out and stocked inside, and waits for its address on the high street before it opens its
+doors. Tell me when you have these things, and phase 6 starts.</p></div>
+
+<h2>See it yourself</h2>
+<div class="box"><ol style="margin-top:0">
+<li>Double-click <b>start.cmd</b> and keep its window open.</li>
+<li>Open <b>http://localhost:4200</b>, the shop. Put something in the cart, go to the checkout and choose <b>"Pay
+online now"</b>. Fill in a made-up mobile number that starts with 9, press "Place order", and use the code that the
+<b>Test inbox</b> on the page shows.</li>
+<li>On the pretend payment page, press <b>"Pay"</b>, then <b>"Back to the shop"</b>: the page of your order says it is
+paid. Try <b>"The bank says no"</b> too, and then <b>"Go on paying"</b>. No money moves.</li>
+<li>On the paid order, <b>"Cancel order"</b> sends its money back to how it was paid.</li>
+<li>Open <b>http://localhost:4201</b>, the website of your team, press <b>"Sign in as the sample owner"</b> and open
+<b>Online payments</b>. <b>Orders</b> says for each order whether there is cash to collect.</li>
+<li>To send something back from an order paid online, move the order on to "Delivered" in your team's website, as in
+phase 4. Then the shop's <b>"Send things back"</b> asks for no UPI ID.</li>
+</ol>
+<p class="small" style="margin:6px 0 0">These addresses work only on this laptop. Nothing is paid, no real text or
+email is sent, and nothing is delivered: the test inbox and the test mailbox keep them instead.</p></div>
+
+<h2>Words you may hear</h2>
+<table>
+<tr><td>UPI</td><td>India's way to pay straight from a bank account with a phone, in an app such as Google Pay,
+PhonePe or Paytm.</td></tr>
+<tr><td>Payment gateway</td><td>A company that takes money online for a shop and pays it into the shop's bank, such
+as Razorpay.</td></tr>
+<tr><td>Payment link</td><td>The page at the payment company where one order is paid. It works for a while, then
+ends.</td></tr>
+<tr><td>Refund</td><td>Money sent back to whoever paid it.</td></tr>
+<tr><td>Webhook</td><td>A message the payment company sends the shop's server the moment something happens, such as a
+payment.</td></tr>
+<tr><td>Settlement</td><td>The money the payment company pays into the shop's bank account, less its fees.</td></tr>
+<tr><td>Keys</td><td>The secret codes that let the shop's server talk to Razorpay. Test keys move no money, live keys
+move real money.</td></tr>
+<tr><td>Daily match</td><td>Checking every day that the shop's orders and the payment company's money add up.
+Accountants call it reconciliation.</td></tr>
+<tr><td>Prepaid</td><td>Paid already. Printed on a parcel's label, it tells the courier to collect nothing.</td></tr>
+<tr><td>Credit note</td><td>The paper that lowers an invoice when things come back.</td></tr>
+</table>
+
+</body></html>

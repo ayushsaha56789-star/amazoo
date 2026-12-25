@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Phase 5 Summary</title>
+<style>
+@page { size: A4; margin: 14mm 15mm 15mm;
+  @bottom-center { content: "Phase 5 Summary · page " counter(page) " of " counter(pages); font: 9pt "Segoe UI", Arial, sans-serif; color: #8a94a6; } }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 12pt; line-height: 1.45; color: #1d2430; margin: 0; }
+.cover { background: #123c69; color: #fff; border-radius: 14px; padding: 22px 26px 20px; margin: 0 0 16px; }
+.cover h1 { margin: 0 0 2px; font-size: 27pt; line-height: 1.15; }
+.cover p { margin: 0; font-size: 14pt; color: #dbe6f3; }
+.cover .tag { display: inline-block; margin-top: 12px; background: #f2c14e; color: #1d2430; border-radius: 20px; padding: 3px 12px; font-size: 10.5pt; font-weight: 600; }
+.short { background: #fff6e0; border: 2px solid #f2c14e; border-radius: 12px; padding: 12px 18px; font-size: 13.5pt; margin: 0 0 6px; page-break-inside: avoid; }
+.short p { margin: 0 0 6px; } .short p:last-child { margin: 0; }
+h2 { font-size: 17pt; color: #123c69; margin: 16px 0 6px; page-break-after: avoid; }
+.flow { display: grid; grid-template-columns: 1fr 22px 1fr 22px 1fr 22px 1fr; margin: 6px 0 8px; page-break-inside: avoid; }
+.b { border: 2px solid #123c69; background: #f4f7fb; border-radius: 12px; padding: 8px 6px; text-align: center; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; line-height: 1.3; }
+.b .e { font-size: 22pt; line-height: 1.25; }
+.b b { display: block; font-size: 11.5pt; color: #123c69; }
+.b small { display: block; font-size: 10pt; color: #5a6577; }
+.b.warm { border-color: #e0a400; background: #fff6e0; }
+.arr { display: flex; align-items: center; justify-content: center; font-size: 17pt; color: #123c69; font-weight: 700; }
+.note { font-size: 11.5pt; color: #3c4656; margin: 4px 0 0; }
+/* nine pictures in three rows: two rows fit on one page */
+.phones { display: grid; grid-template-columns: repeat(3, 48mm); column-gap: 11mm; justify-content: center; margin: 6px 0 0; page-break-inside: avoid; }
+figure { margin: 0; }
+.phones img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 12px; }
+figcaption { font-size: 10.5pt; line-height: 1.4; color: #3c4656; margin-top: 6px; }
+figcaption b { color: #123c69; }
+.item { display: flex; gap: 14px; border: 1px solid #d5dbe5; border-radius: 12px; padding: 9px 14px; margin: 7px 0; page-break-inside: avoid; }
+.icon { flex: 0 0 48px; height: 48px; border-radius: 50%; background: #eef3f9; display: flex; align-items: center; justify-content: center; font-size: 21pt; }
+.item h3 { margin: 0 0 3px; font-size: 13.5pt; color: #123c69; }
+.item h3 .n { color: #8a94a6; margin-right: 6px; }
+.flag { display: inline-block; vertical-align: 2px; margin-left: 8px; background: #fff6e0; border: 1px solid #e0a400; color: #6b4c00; border-radius: 20px; padding: 0 9px; font-size: 9.5pt; font-weight: 600; }
+.item p { margin: 0 0 3px; }
+.item p.why { margin: 0; color: #3c4656; }
+.item p.why b { color: #0f7a3d; }
+.box { border-radius: 12px; padding: 12px 18px; margin: 10px 0; page-break-inside: avoid; background: #f4f7fb; border-left: 5px solid #123c69; }
+.box.you { background: #fff6e0; border-left-color: #e0a400; }
+.box ul, .box ol { margin: 6px 0 0; padding-left: 22px; } .box li { margin: 4px 0; }
+.small { font-size: 10.5pt; color: #5a6577; }
+table { width: 100%; border-collapse: collapse; font-size: 11.5pt; }
+td { border-bottom: 1px solid #e3e7ee; padding: 5px 8px; vertical-align: top; }
+td:first-child { font-weight: 700; color: #123c69; width: 24%; }
+tr { page-break-inside: avoid; }
+.phones + .phones { margin-top: 12px; }
+/* twelve pictures in rows of four */
+.phones.four { grid-template-columns: repeat(4, 40mm); column-gap: 6.6mm; }
+.phones.four figcaption { font-size: 10pt; }
+/* the team's pages on a laptop, and the papers of a parcel */
+.laptop { margin: 10px 0 0; page-break-inside: avoid; }
+.laptop img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 10px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8mm; align-items: start; margin: 10px 0 0; page-break-inside: avoid; }
+.pair img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 8px; }
+.papers { display: grid; grid-template-columns: 102mm 1fr; column-gap: 9mm; align-items: start; margin: 10px 0 0; page-break-inside: avoid; }
+.papers img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 6px; }
+/* real texts of a test order, as a phone shows them */
+.sms { background: #eef1f5; border-radius: 14px; padding: 8px 14px 10px; margin: 8px 0 4px; page-break-inside: avoid; }
+.sms p { background: #fff; border: 1px solid #d5dbe5; border-radius: 12px 12px 12px 4px; padding: 6px 11px; margin: 6px 0 0; font-size: 10.5pt; line-height: 1.4; max-width: 92%; }
+.sms p.l { background: none; border: 0; padding: 0; margin: 0; font-size: 9.5pt; color: #5a6577; max-width: none; }
+/* a long box may go on over a page, but not in the middle of a point */
+.box.flows { page-break-inside: auto; } .box.flows li { page-break-inside: avoid; }
+.emo { width: 1.28em; height: 1.28em; vertical-align: -0.3em; }
+</style></head><body>
+
+<div class="cover">
+  <h1>Phase 5 Summary</h1>
+  <p>Getting ready to open: real texts and emails, the shop's rules, backups, alerts and a real server</p>
+  <span class="tag">Built and checked · 5 December 2026</span>
+</div>
+
+<div class="short">
+<p>Phases 1 to 4 built the whole shop on this laptop: customers find things, order, pay in cash at the door, follow
+the parcel, send things back and complain. <b>Phase 5 gets the shop ready for real customers.</b> Texts and emails can
+now really be sent. The shop shows its rules, and customers can take a copy of what it keeps about them, or delete it.
+Your team gets a call before packing, credit notes and GST details. The server watches itself and is copied every
+night, and a real server can be set up in one go. Then we checked it all: for safety, for many shoppers at once, and
+for people who use a keyboard.</p>
+</div>
+
+<h2>Pictures from your shop</h2>
+<div class="phones four">
+<figure><img src="phase-5-pictures/terms.jpg" alt="A phone showing Terms of use: the rules for shopping here, last changed on 4 December 2026, with Who sells: Amazoo sells everything in this shop and sends it to you, and Your account: you sign in with your mobile number and a code we text to it">
+<figcaption><b>Terms of use.</b> Who sells, the account and the orders, in plain words.</figcaption></figure>
+<figure><img src="phase-5-pictures/privacy.jpg" alt="A phone showing Privacy: what we keep about you, why, for how long, and how to see it, put it right or have it deleted, with Who keeps it: Amazoo keeps only what an order needs, and never sells it">
+<figcaption><b>Privacy.</b> Who keeps what, and that it is never sold.</figcaption></figure>
+<figure><img src="phase-5-pictures/privacy-why.jpg" alt="A phone showing What we keep, and why: the mobile number, the name and address, the email address only if one was added, the orders, invoices, returns and complaints, and the UPI ID or bank account only when things are sent back, each with its reason">
+<figcaption><b>What we keep, and why.</b> Each thing with its reason.</figcaption></figure>
+<figure><img src="phase-5-pictures/delivery-returns.jpg" alt="A phone showing Delivery and returns: we deliver across India to every PIN code our courier reaches, delivery costs 49 rupees and nothing from 499 rupees, we text you when your order leaves us and on the day it comes, and a parcel that cannot be delivered costs nothing">
+<figcaption><b>Delivery and returns.</b> Where, what it costs, and how things go back.</figcaption></figure>
+</div>
+<div class="phones four">
+<figure><img src="phase-5-pictures/data-keep.jpg" alt="A phone showing the account page: What we keep about you, your account, orders, complaints, alerts, wishlist and cart, and the texts we sent you this week, in one file, with the button Download a copy and the link Delete your account">
+<figcaption><b>What we keep about you.</b> A copy in one press, and the way to delete.</figcaption></figure>
+<figure><img src="phase-5-pictures/data-delete.jpg" alt="A phone showing Delete your account: What goes, the mobile number, the email address, the cart, wishlist and alerts, closed complaints and the texts and emails, and What we keep all the same: the orders with their invoices, for about 8 years, as the tax law asks">
+<figcaption><b>Delete your account.</b> What goes, and what the tax law keeps.</figcaption></figure>
+<figure><img src="phase-5-pictures/return-days.jpg" alt="A phone showing a delivered order with Send things back: you can send things back until Saturday 12 December, unused, with their tags, in their box, and the button Send things back">
+<figcaption><b>Until when.</b> The last day to send things back, on the order.</figcaption></figure>
+<figure><img src="phase-5-pictures/money-sent.jpg" alt="A phone showing Your money is sent back: 249 rupees sent to a UPI ID whose name is hidden, with the bank's reference, and the steps asked, pickup booked, back with us and money sent">
+<figcaption><b>Money sent.</b> Then the credit note waits on the same page.</figcaption></figure>
+</div>
+<p class="note" style="margin-top:10px">Your shop on a phone. The products and the address are samples, the orders
+are tests, and the mobile numbers were made up: the pictures show at most their last two digits. The UPI ID is made up
+and hidden too. The <b>Videos</b> button shows in the bar at the bottom because the sample products have films.</p>
+
+<h2>From this laptop to the open shop</h2>
+<div class="flow">
+  <div class="b"><span class="e"><img class="emo" src="emoji/1f4bb.png" alt=""></span><b>1. This laptop</b><small>tests only: messages wait in test inboxes</small></div>
+  <div class="arr">→</div>
+  <div class="b warm"><span class="e"><img class="emo" src="emoji/1f512.png" alt=""></span><b>2. A real server</b><small>on the internet, closed with a password</small></div>
+  <div class="arr">→</div>
+  <div class="b warm"><span class="e"><img class="emo" src="emoji/2705.png" alt=""></span><b>3. Checked</b><small>safety, many shoppers at once, keyboard</small></div>
+  <div class="arr">→</div>
+  <div class="b"><span class="e"><img class="emo" src="emoji/1f389.png" alt=""></span><b>4. Open</b><small>phase 6: a few PIN codes first</small></div>
+</div>
+<p class="note">Phase 5 is steps 2 and 3. The shop opens to real customers in phase 6.</p>
+
+<h2>What we made for customers</h2>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4f2.png" alt=""></div><div>
+<h3><span class="n">1</span>Real texts and emails</h3>
+<p>Until now, every text and email waited in a test inbox on this laptop. Now the shop can <b>really send them</b>,
+through a text-message service and an email service, as soon as you sign up with them. Each message waits in the
+shop's outbox first. If the service does not take it, the shop tries again by itself, a few times over some hours. A
+sign-in code is tried again within minutes, because it works for only 10 minutes, and it is never sent late. Until the
+shop opens, real messages go only to a short list of your own people's phone numbers.</p>
+<p class="why"><b>Why it helps:</b> like a postman who comes back later when nobody opened the door, instead of
+throwing the letter away. Customers get their news even when a service has a bad hour.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4dc.png" alt=""></div><div>
+<h3><span class="n">2</span>The shop's rules, in plain words</h3>
+<p>Three new pages: <b>Terms of use</b>, <b>Privacy</b>, and <b>Delivery and returns</b>. The help page, the menu at
+the bottom of every page, the checkout and the account page all lead to them. Privacy says what the shop keeps about a
+customer, why, and for how long, and who else sees it: the courier, the text and email services, and the company whose
+computers run the shop. It also says that the shop never sells any of it and shows no adverts, and what customers may
+ask for: a copy, a correction, or to have it deleted.</p>
+<p>Each product now has its <b>own days to send it back</b>, from 0 to 60, that you set in the admin (most have 7).
+The days a customer saw when they ordered are the days they get, even if you change them later. With 0 days, a thing
+comes back only when it arrived damaged, wrong, or different from its photos, and every thing can come back for that
+within 7 days. The page of each order says until which day each thing can go back.</p>
+<p class="why"><b>Why it helps:</b> like the notice next to a shop's till, "exchange within 7 days with the bill".
+Customers know the rules before they pay, and the law asks every online shop to show them.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f5c2-fe0f.png" alt=""></div><div>
+<!-- checked against docs/personal-data.md of 47be270 (5B-2) -->
+<h3><span class="n">3</span>Download or delete my data</h3>
+<p>On their account page, under <b>"What we keep about you"</b>, a customer downloads a file with everything the shop
+keeps about them: their account, orders, complaints, alerts, wishlist and cart, and the texts and emails of the last 7
+days.</p>
+<p>They can also <b>delete their account themselves</b>, with a code texted to their phone, so only the person with the
+phone can do it. Not while an order is on its way, a return is not over or a complaint is open: the page says which.
+The account goes at once, with the number, the email address, complaints, alerts, cart and wishlist. The orders and
+their invoices stay, because the tax law asks for them for about 8 years, but set apart: tied to nobody, and shown only
+to your team, for the law. The same number can start a new, empty account at any time.</p>
+<p class="why"><b>Why it helps:</b> like a bank that prints your statement when you ask, and closes your account when
+you ask, but keeps the records the tax office needs. The data law (the DPDP Act) gives customers these rights.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f3ac.png" alt=""></div><div>
+<h3><span class="n">4</span>The Videos button, only when there are films</h3>
+<p>As you chose: the <b>Videos</b> button in the menu shows only while at least one product on sale has a film. Until
+then, nobody opens an empty page. It comes back by itself with the first film you add.</p>
+</div></div>
+
+<h2>What we made for your team</h2>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4ee.png" alt=""></div><div>
+<h3><span class="n">A</span>Texts and emails, at a glance</h3>
+<p>A new page that only owners see. It says whether texts and emails are leaving, how many wait, how many were sent or
+given up in the last day, and the last troubles, each in plain words with what to do.</p>
+<p>In India, a business may only send texts it registered first, word for word, with the phone companies (on a
+<b>"DLT"</b> platform). This page lists every text of the shop with a <b>"Copy the words"</b> button and the kind of
+registration it needs, and you write back the numbers you get. A text without its number is held, never sent
+unregistered. The keys and passwords of the services stay on the server only: never in the admin website, never on
+GitHub.</p>
+<p>On the <b>Complaints</b> page, every message to a phone number now says "Sent", "Waiting to be sent" or "Not sent",
+and why.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/260e-fe0f.png" alt=""></div><div>
+<!-- checked against V31__call_first.sql and the dispatch page of the code chat's (c) + V31 work -->
+<h3><span class="n">B</span>A call before packing</h3>
+<p>As you chose: once <b>2 parcels</b> to a mobile number were refused at the door, the shop does not simply pack that
+customer's next order. The order says <b>"Call before packing"</b>, with the number to call. A yes on the phone lets
+it be packed, and the order keeps who called and when. A no cancels it, and the customer gets a text. Nobody answers?
+The order waits until they do.</p>
+<p class="why"><b>Why it helps:</b> like a pizza shop that calls back a customer who twice did not open the door,
+before it bakes the next pizza. A refused parcel costs the delivery there and back, and earns nothing.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f9fe.png" alt=""></div><div>
+<!-- checked against V30__credit_notes.sql, CreditNotes.java and the pages of the code chat's (c) work -->
+<h3><span class="n">C</span>A credit note for every return</h3>
+<p>As you chose: when the money of a return is sent, the shop makes a <b>credit note</b> by itself. It is the paper
+that lowers the order's invoice by what came back, as the GST law asks. Credit notes have numbers of their own, one
+after the other with no gaps, such as <b>CN/26-27/000001</b> (26-27 is the financial year). Each lists what came back
+as the invoice listed it, with its price, HSN code and GST rate, and the delivery charge when that was given back too.
+Your team downloads it on the page of the return, and the customer on the page of their order.</p>
+<p class="why"><b>Why it helps:</b> like the slip a shop writes when it takes something back. Your books then show
+that the sale got smaller, so the GST on the money you gave back is not owed.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f3f7-fe0f.png" alt=""></div><div>
+<!-- checked against docs/tax-codes.md (b2b0cf0) and the invoice start of efe78f2 -->
+<h3><span class="n">D</span>GST details, suggested for your accountant</h3>
+<p>As you chose: every sample product now has a suggested <b>HSN code</b> and <b>GST rate</b>, on its page in the
+admin, and the invoices print them. They are only suggestions: a guide lists each one with its reason and what your
+accountant should check, and your own products get theirs from your accountant before they go on sale. The Shop
+details page says how many products on sale still have no GST rate.</p>
+<p>The start of the invoice numbers can now be <b>1 to 3 letters or digits</b>, such as AZ for AZ/26-27/000001. Only
+CN is kept for the credit notes.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f6a8.png" alt=""></div><div>
+<!-- checked against the committed help page (381d7b9 + 14fdb3a + 46b43c0: 400 or more codes in an hour) -->
+<h3><span class="n">E</span>Alerts when something breaks</h3>
+<p>The server now <b>watches itself</b>. Every 15 seconds it looks at what went wrong: something that failed (such as an
+order it could not save), a page that took more than 3 seconds, texts or emails that wait more than 10 minutes, a
+disk that is almost full, or 400 or more sign-in codes asked for in one hour. The same trouble stays one line, however often it happens.</p>
+<ul style="margin:2px 0 3px;padding-left:20px">
+<li>A new <b>Problems</b> page, for owners only: each open problem in plain words, with where, how often and when.
+"Copy the details" gives whoever looks after the server what they need, and "Mark as dealt with" closes it.</li>
+<li>The <b>Overview</b> shows how many problems are open.</li>
+<li>Every owner gets <b>an email</b>: at most one every 15 minutes, with all that is new. A slow page counts only after
+5 times, and a problem that goes on is sent again after 6 hours. "Send a test email" shows that the emails arrive.</li>
+<li><b>Pages tell too.</b> When a page breaks on a shopper's phone or computer, such as a button that does nothing, the
+page tells the server. You hear of it after 3 times. Only the kind of page is kept, such as "a product page", never
+which product, which order or who.</li>
+<li>A problem keeps <b>nothing about a shopper</b>: numbers, email addresses and web addresses are blanked out
+first.</li>
+</ul>
+<p>When the whole server is down, it cannot say so itself. So a service outside it, an <b>uptime monitor</b>, will
+visit the shop every minute and tell you. It comes with the real server.</p>
+<p class="why"><b>Why it helps:</b> like a smoke alarm in a shop. It rings when nobody is looking, so you hear of a
+trouble before your customers tell you.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4be.png" alt=""></div><div>
+<!-- checked against docs/backups.md of 5D (efc09aa) -->
+<h3><span class="n">F</span>Backups, and one brought back</h3>
+<p>Every night at 02:30 the server makes a <b>copy of the whole shop</b>: every product, order and account, the photos
+and films, and the shop's settings. Each copy is <b>locked with your key</b> before it is written, and kept at
+<b>another company</b> (Backblaze B2, your pick), away from the server. A broken, lost or hacked server then does not take the copies with it.
+The copy of every night is kept for 30 days, and one copy a month for a year. If a night's copy does not come, you get
+an email.</p>
+<p>Only your secret key opens a copy: the server has the lock, never the key. You make the key once on your own
+computer and keep it in two safe places. If it is lost, nobody can open the copies, not even us.</p>
+<p>Once a month you <b>practise bringing one back</b>, in about ten minutes. It brings the newest copy back next to the
+shop, checks that everything is in it, shows how many products, orders and accounts it holds, and throws it away
+again. The shop goes on as it is. We tried all of it on a small pretend shop: making copies, bringing one back, a
+damaged copy, the wrong key. All 84 checks passed. And when a copy is brought back, accounts that customers had
+deleted stay deleted.</p>
+<p class="why"><b>Why it helps:</b> like a spare key to the shop kept at a friend's house, and tried in the lock once a
+month. If the shop's computer breaks, its records are not lost with it.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f512.png" alt=""></div><div>
+<!-- checked against docs/new-server.md and setup-vps.sh of 5E (efc09aa, 2b65a86) -->
+<h3><span class="n">G</span>The real server, ready to rent</h3>
+<p>The shop will run on a <b>rented computer on the internet</b>, a server in India, day and night. Everything is ready
+for the day you rent it: <b>one script sets it up</b>. It makes a sign-in that works only with a key (no password a
+stranger could guess), closes the server to everything but the shop, turns on the daily security updates, and puts the
+shop on it. We ran it twice on a pretend new server, as one comes from the company: all 49 checks passed, and the
+second run kept everything that was already right.</p>
+<p>A guide says what to rent (4 GB of memory, 2 processors, 80 GB of disk, in India) and every step after it. Until
+opening day the shop on the server asks for a <b>test password</b>, so only your own people see it, and search
+engines stay away.</p>
+<p class="why"><b>Why it helps:</b> like a new shop with its locks, its alarm and its shelves fitted the same way every
+time, by a checklist, instead of from memory.</p>
+</div></div>
+
+<h2>Pictures from your team's website</h2>
+<div class="pair">
+<figure><img src="phase-5-pictures/admin-texts.jpg" alt="The admin website on a laptop: the page Texts and emails, with How sending goes: no texts and no emails leave, each only shows in the test inbox, none waiting, none sent and none not sent in the last 24 hours, and the start of Registering the texts">
+<figcaption><b>Texts and emails.</b> Whether they leave, how many wait, and the texts to register.</figcaption></figure>
+<figure><img src="phase-5-pictures/admin-problems.jpg" alt="The admin website on a laptop: the Problems page with one open problem, The disk is almost full, when it happened and that the owners were emailed, Details for whoever looks after the server, the button Mark as dealt with, and Who hears of problems">
+<figcaption><b>Problems.</b> Each in plain words, with when it happened and who was emailed.</figcaption></figure>
+</div>
+<div class="pair">
+<figure><img src="phase-5-pictures/admin-orders-flag.jpg" alt="The admin website on a laptop: the Orders page, To pack, with order 189-329-983 marked 2 parcels refused before and Call before packing">
+<figcaption><b>Two refused parcels.</b> The list says it at once: call before packing.</figcaption></figure>
+<figure><img src="phase-5-pictures/admin-call.jpg" alt="The admin website on a laptop: order 189-329-983 with the box Call before packing, the number to call with all but its last two digits hidden, the choices Yes, they want it and No, they do not want it, the button Save what they said, and Cancel the order">
+<figcaption><b>The call.</b> The number, what the customer said, and a button for each answer.</figcaption></figure>
+</div>
+<div class="pair">
+<figure><img src="phase-5-pictures/admin-gst.jpg" alt="The admin website on a laptop: the details of a product, with the customer care phone and email, and Tax on the invoice: GST rate 5 per cent and HSN code 6912">
+<figcaption><b>GST details.</b> The rate and the HSN code of each product, for its invoice.</figcaption></figure>
+<figure><img src="phase-5-pictures/admin-credit.jpg" alt="The admin website on a laptop: a finished return, Money back of 249 rupees to a hidden UPI ID, Nothing more to do, and Credit note CN/26-27/000001 with the button Download the credit note (PDF)">
+<figcaption><b>A return, done.</b> The money sent, and its credit note to download.</figcaption></figure>
+</div>
+<div class="papers">
+<figure><img src="phase-5-pictures/credit-note.png" alt="The top of credit note CN/26-27/000001 of 5 December 2026, for invoice AZ/26-27/000004 and order 365-584-129: issued to Asha Rao in Bengaluru with the phone number hidden, reason Goods returned, the chai mug at 249 rupees, the amount in words, and a line saying it lowers the invoice by the things that came back">
+<figcaption><b>The credit note.</b> Its own number, the invoice it lowers, and what came back.</figcaption></figure>
+<figure><img src="phase-5-pictures/credit-link.jpg" alt="A phone showing the Payment part of the order: paid in cash, and the links Download the invoice (PDF), Download the credit note of your return (PDF) and Something wrong? Make a complaint">
+<figcaption><b>For the customer</b>, under Payment on the page of their order.</figcaption></figure>
+</div>
+<p class="note" style="margin-top:8px">The orders are tests, with made-up mobile numbers, hidden as in every picture.
+The credit note shows its top part. The problem in the picture is real: this laptop's disk has less than a tenth of its
+room free, and the server's own check noticed it.</p>
+
+<h2>How we checked it</h2>
+<div class="box flows"><ul style="margin-top:0">
+<li><b>Texts and emails</b>, like a postman's first week with a supervisor walking along. Tests play a text service
+and an email service that fail on purpose. The shop tried again, and gave up after 6 tries. It never sent a sign-in
+code late, never sent a text twice, held a text without its registration number, and before opening sent only to the
+short list of your own people.</li>
+<li><b>A security check</b>, like a locksmith who walks round a new shop before it opens and tries every door and
+window. We went through the shop the way a thief or a prankster would: who may see which order, the passwords and the
+codes, the files people send in, and what one person with many computers could do. It found 17 things to make
+stronger. The most serious: fake orders that are never confirmed could set every product aside, so that real customers
+see "Sold out", and a few computers could ask for so many codes that no shopper could get one. 15 of the 17 are fixed
+already, and 1 in part. The rest of that one, and the last one, can only be done on the rented server, so they are on
+its list for the day it starts. Nobody could use any of them: the shop is not open to the public yet.</li>
+<li><b>Many shoppers at once</b>, like a fire drill before a big sale day. 50 pretend shoppers walked round the shop
+at the same time for 3 minutes: they opened pages, searched and filled carts, nearly 8,000 times in all. Not one answer
+went wrong. 95 of every 100 answers came in less than a fifth of a second, where a whole second is allowed. The
+laptop was busy with other work while this ran. We run the drill again on the real server before the shop opens.</li>
+<li><b>Keyboard and screen readers</b>, like a ramp next to the steps of a shop. A test finds a thing, orders it and
+confirms the order with the keyboard alone, and at every stop checks that one can see where one is. On top of that, 23
+groups of tests check their pages against the web's rules that make pages work for everybody (WCAG 2.2): strong
+enough colours, a name for every button, things big enough to press.</li>
+</ul>
+<p style="margin:6px 0 0">In all, 393 tests in a real browser passed, and so did 482 tests of the server. GitHub
+ran all the tests on 5 December 2026, and all of them passed.</p></div>
+
+<h2>Numbers the shop uses now</h2>
+<div class="box"><ul style="margin-top:0">
+<li>Courier: <b>Shiprocket</b>, your choice. Until you sign up, a pretend courier moves the parcels on this
+laptop.</li>
+<li>Delivery: <b>all of India</b>, every PIN code the courier reaches.</li>
+<li>Returns: <b>7 days</b> after delivery, unused things in their box, money back to UPI or a bank account.</li>
+<li>Largest cash order: <b>₹5,000</b>. Delivery <b>₹49</b>, free from <b>₹499</b>.</li>
+<li>Refused parcels: after <b>2</b> to the same mobile number, a call before packing the next order.</li>
+<li>Credit notes: numbers of their own, from <b>CN/26-27/000001</b>, a new series each financial year.</li>
+</ul>
+<p style="margin:6px 0 0">To change any of them, just tell me.</p></div>
+
+<h2>What is left</h2>
+<div class="box you flows"><b>From you, when you are ready <img class="emo" src="emoji/1f4dd.png" alt=""></b>
+<ol>
+<li><b>Text messages:</b> pick a text-message service and sign up. Then register the shop, its sender name (such as
+AMAZOO) and each text on its DLT platform, the text for a data leak too, and write the numbers you get in the
+admin.</li>
+<li><b>Emails:</b> pick an email-sending service and sign up, and add the records it gives you to your domain, so that
+the shop's emails do not land in spam.</li>
+<li>The <b>domain name</b> you picked (the shop's address on the internet): it is still to buy, best soon. And a
+<b>server</b> to rent: the guide "A new server" says which kind, and the script does the rest.</li>
+<li>An account at <b>Backblaze B2</b> for the backups (your pick), and a <b>backup key</b> for each owner: you make
+it on your own computer with a free program, and keep it in two safe places. A free check that emails you when a
+night's copy does not come. And a reminder in your calendar for the practice on the first of each month.</li>
+<li>An <b>uptime monitor</b>: a service that visits the shop every minute and tells you when it does not answer. It is
+set up together with the real server.</li>
+<li>Your <b>Shiprocket</b> sign-up and the courier contract.</li>
+<li>Your <b>lawyer</b> reads the rules pages and the points marked "To check with the lawyer". Your
+<b>accountant</b> checks the GST details of each product, and whether you need a GST number from the first sale to
+another state (usually yes).</li>
+<li>A <b>grievance officer</b>: the person who answers complaints. The law asks for their name and contacts on the
+website.</li>
+<li>One person who uses a <b>screen reader</b> tries the shop.</li>
+</ol>
+<p style="margin:8px 0 0">Still open from phase 4: who packs the parcels and where, and the address for returns; the
+details for the invoice; a phone number and email for customers, with their hours. For phase 7: an account at
+<b>Razorpay</b> (your pick for paying online) and the bank account it pays into.</p></div>
+
+<h2>What comes next</h2>
+<p><b>Phase 6: open small, cash on delivery only.</b> The shop opens to real customers in a few PIN codes first. What
+they run into is fixed, and every day the orders, the parcels and the cash are matched until they add up.</p>
+<p>For phase 6, the shop needs from you: the stock and the packing material, and one person who answers customers every
+day.</p>
+
+<h2>See it yourself</h2>
+<div class="box"><ol style="margin-top:0">
+<li>Double-click <b>start.cmd</b> and keep its window open.</li>
+<li>Open <b>http://localhost:4201</b>, the website of your team, and press <b>"Sign in as the sample owner"</b>. Open
+<b>Texts and emails</b>: each text of the shop, with "Copy the words", and whether texts and emails would leave.</li>
+<li>Open <b>http://localhost:4200</b>, the shop. At the bottom of any page are <b>Delivery and returns</b>,
+<b>Terms of use</b> and <b>Privacy</b>. Each product's page says how many days it can be sent back.</li>
+<li>In the shop, open <b>Account</b> and sign in with a made-up mobile number that starts with 9. Under <b>"What we
+keep about you"</b>, press <b>"Download a copy"</b>. "Delete your account" is just under it.</li>
+<li>Send something back as in Phase 4. Once your team has sent its money, the page of the return and your order in the
+shop both let you <b>download the credit note</b>.</li>
+<li>In your team's website, <b>Problems</b> lists what went wrong, if anything did, and its "Send a test email" shows
+that the owners' emails would leave. <b>Shop details</b> has the start of the invoice numbers.</li>
+</ol>
+<p class="small" style="margin:6px 0 0">These addresses work only on this laptop. Nothing is paid, no real text or
+email is sent, and nothing is delivered: the test inbox and the test mailbox keep them instead.</p></div>
+
+<h2>Words you may hear</h2>
+<table>
+<tr><td>SMS</td><td>A text message to a mobile phone.</td></tr>
+<tr><td>DLT</td><td>The phone companies' list where a business registers itself, its sender name and each of its texts,
+word for word. Texts that are not on it are stopped.</td></tr>
+<tr><td>Sender ID</td><td>The name a phone shows as who the text is from, such as AMAZOO.</td></tr>
+<tr><td>Domain</td><td>The shop's address on the internet: the name people type to find it. It is paid for every
+year, and the shop's emails come from it too.</td></tr>
+<tr><td>Server</td><td>A computer on the internet, rented, that runs the shop day and night.</td></tr>
+<tr><td>Backup</td><td>A copy of everything the shop knows, kept somewhere else, to bring it back after an
+accident.</td></tr>
+<tr><td>Uptime monitor</td><td>A service that visits the shop every minute or so and tells you when it does not
+answer.</td></tr>
+<tr><td>Credit note</td><td>The paper that takes back an invoice, or part of it, when things are returned.</td></tr>
+<tr><td>Security check</td><td>Going through the shop the way a thief would, to find its weak spots before anyone
+else does.</td></tr>
+<tr><td>Screen reader</td><td>A program that reads aloud what is on the screen, for people who cannot see it
+well.</td></tr>
+<tr><td>Load test</td><td>Many pretend shoppers going round the shop at the same time, to see that it stays quick and
+right.</td></tr>
+<tr><td>HSN code</td><td>The tax number of a kind of thing, such as 6912 for mugs and plates of stoneware. It decides
+the GST rate.</td></tr>
+<tr><td>DPDP Act</td><td>India's law on personal data, of 2023. It says what a shop may keep about people, and what
+they may ask for.</td></tr>
+</table>
+
+</body></html>

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Amazoo – What is done, phase by phase</title>
+<style>
+@page { size: A4; margin: 18mm 16mm; }
+body { font: 11.5pt/1.55 "Segoe UI", Arial, sans-serif; color: #1d2430; }
+h1 { font-size: 24pt; margin: 0 0 4px; color: #123c69; }
+h2 { font-size: 16pt; color: #123c69; border-bottom: 2px solid #f2c14e; padding-bottom: 4px; margin-top: 26px; page-break-after: avoid; }
+h3 { font-size: 12.5pt; margin: 16px 0 4px; page-break-after: avoid; }
+.sub { color: #5a6577; margin: 0 0 14px; }
+.box { background: #f4f7fb; border-left: 4px solid #123c69; padding: 10px 14px; margin: 12px 0; page-break-inside: avoid; }
+.you { background: #fff6e0; border-left-color: #e0a400; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 10.5pt; page-break-inside: avoid; }
+th, td { border: 1px solid #d5dbe5; padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: #123c69; color: #fff; }
+.bar { background: #e3e8ef; height: 10px; border-radius: 5px; width: 140px; display: inline-block; vertical-align: middle; }
+.bar i { display: block; height: 100%; background: #2e8b57; border-radius: 5px; }
+.ok { color: #2e7d32; font-weight: 600; } .no { color: #b26a00; font-weight: 600; }
+ul { margin: 4px 0 8px; padding-left: 20px; } li { margin: 2px 0; }
+.page { page-break-before: always; }
+</style></head><body>
+
+<h1>Amazoo: what is done, phase by phase</h1>
+<p class="sub">An easy report for the owner · written 2 December 2026 · a new version comes after every finished phase</p>
+
+<div class="box">
+<b>In one line:</b> the shop website works on your laptop: people can browse, search and watch product videos.
+The admin website, where you and your staff run the shop, is almost done. About <b>30 %</b> of the whole project is built.
+</div>
+
+<table>
+<tr><th>Phase</th><th>What it is</th><th>Built</th><th>State</th></tr>
+<tr><td>0</td><td>Design and foundation</td><td><span class="bar"><i style="width:92%"></i></span> 92 %</td><td class="ok">Built, except 1 line that needs your server</td></tr>
+<tr><td>1</td><td>Browse and search</td><td><span class="bar"><i style="width:87%"></i></span> 87 %</td><td class="no">Almost done</td></tr>
+<tr><td>2</td><td>Cart, wishlist, account</td><td><span class="bar"><i style="width:0%"></i></span> 0 %</td><td>Next</td></tr>
+<tr><td>3</td><td>Checkout with cash on delivery</td><td><span class="bar"><i style="width:0%"></i></span> 0 %</td><td>Not started</td></tr>
+<tr><td>4–9</td><td>After the order, get ready, launch, online payment, grow, other sellers</td><td><span class="bar"><i style="width:0%"></i></span> 0 %</td><td>Not started</td></tr>
+</table>
+
+<h2>How to look at it yourself</h2>
+<ul>
+<li><b>Shop (what customers see):</b> open <b>http://localhost:4200</b> in the browser while the shop runs.</li>
+<li><b>Admin (for you and staff):</b> open <b>http://localhost:4201</b> and click the sample owner sign-in. It works without a password, but only on your laptop.</li>
+<li><b>Start everything:</b> double-click <b>start.cmd</b> in the project folder.</li>
+<li><b>How far it is:</b> double-click <b>progress.cmd</b>.</li>
+<li><b>Code:</b> github.com/ayushsaha56789-star/amazoo. GitHub runs all the tests again after every change.</li>
+</ul>
+
+<h2>Phase 0: Design and foundation <span class="ok">13 of 14 built</span></h2>
+<p><b>Why this phase:</b> before building rooms you need the plan and the foundation. This phase made the plan, the look
+and the basic machinery that every later phase stands on.</p>
+<h3>What was done</h3>
+<ul>
+<li><b>The whole plan as a PDF</b>: 33 pages covering what the shop needs, why, and in which order.</li>
+<li><b>A clickable design</b> of all the main pages, so you could see the shop before it was built.</li>
+<li><b>Two websites</b>: the shop for customers and the admin for you. Both are built with Angular.</li>
+<li><b>The server and the database</b>, built with Java and PostgreSQL, with sample products so there is something to see.</li>
+<li><b>One shared look</b>: the same colours, icons and gentle animations on both websites.</li>
+<li><b>One double-click start</b> with <b>start.cmd</b>: database, server and both websites start together.</li>
+<li><b>Automatic tests</b> that check the server, and that check the whole shop in a real browser on a phone-sized and a laptop-sized screen.</li>
+<li><b>The code is on GitHub</b>, and GitHub runs every test on each change. A red mark there means something broke.</li>
+<li><b>Docker images</b>, the packed form the shop will run in on a real server later.</li>
+</ul>
+<h3>Still open in phase 0</h3><ul><li><b>Every change reaches a private test website by itself.</b> This needs a small server first (see below).</li></ul>
+<div class="box you"><b>Waiting for you:</b> a small server for the private test website, a check that the name "Amazoo" may be used (trademark), and the first list of products.</div>
+
+<h2 class="page">Phase 1: Browse and search <span class="no">87 % – almost done</span></h2>
+<p><b>Why this phase:</b> people must find and like a product before they buy it. This phase is everything up to the
+"Add to cart" button. It also gives you the admin pages to put your own products in.</p>
+
+<h3>For customers (shop website) <span class="ok">✔ done</span></h3>
+<ul>
+<li><b>Home, department and product pages</b> that work well on cheap phones.</li>
+<li><b>Photos in several sizes</b>, so a phone downloads small photos and the pages open fast on mobile data.</li>
+<li><b>Text shows up before the page has fully loaded</b>, which helps slow connections and Google.</li>
+<li><b>Search in normal words</b>, with help for spelling mistakes. For example, "cotton kurta for women" is understood as a kurta made of cotton for women.</li>
+<li><b>Search chips</b>: the search shows what it understood as small labels, and the customer removes one with a tap.</li>
+<li><b>Filters</b>, including the country where a product is made.</li>
+<li><b>Short product videos</b> that play without sound and have captions, plus a feed of videos to scroll through.</li>
+<li><b>An animation</b>: the photo grows smoothly into the product page.</li>
+<li><b>The label details Indian law requires</b> on every product page: MRP, country of origin, net quantity, maker and customer care.</li>
+</ul>
+
+<h3>For you (admin website)</h3>
+<table>
+<tr><th>Part</th><th>What it lets you do</th><th>State</th></tr>
+<tr><td>Sign-in and staff</td><td>Safe sign-in with a password and a 6-digit code from a phone app. Invite staff with a link, give them roles, switch them off. A log shows every change and who made it.</td><td class="ok">Done, on GitHub</td></tr>
+<tr><td>Products</td><td>Add a product with its description, facts and label details. Add sizes and colours. The page says plainly what is still missing before the product can go on sale. Put products on sale and take them off.</td><td class="no">Built, final test run pending</td></tr>
+<tr><td>Stock and prices</td><td>Change price and stock for each size on one page. A product cannot go on sale while a price is higher than its MRP.</td><td class="no">Built, final test run pending</td></tr>
+<tr><td>Photos and videos</td><td>Upload photos and videos, describe them, reorder them, remove them. Videos are checked and prepared for phones automatically.</td><td class="no">Built, final test run pending</td></tr>
+<tr><td>Departments</td><td>Add, rename, reorder and remove departments.</td><td class="no">Built, final test run pending</td></tr>
+<tr><td>Search words</td><td>Teach the search new words (for example "jhola" means "bag"), see what customers searched for and did not find, and try a search yourself.</td><td class="no">Built, final test run pending</td></tr>
+</table>
+
+<h3>How it was checked</h3>
+<ul>
+<li>Every page is tested in a real browser on a phone-sized and a laptop-sized screen.</li>
+<li>The tests also check that everything is usable with a screen reader, that buttons are big enough to tap, and that nothing sticks out of a small screen.</li>
+<li>For the new admin pages, 40 small tests pass. The full browser test run comes next. After it passes, the pages go to GitHub.</li>
+</ul>
+
+<h3>Still open in phase 1</h3>
+<ul>
+<li>Spoken search (talk instead of typing). This needs a decision from you about real voice testing.</li>
+<li>The final full test run of the new admin pages, then putting them on GitHub.</li>
+</ul>
+<div class="box you"><b>Waiting for you:</b> about 20 real products with photos, videos, prices and label details, and a few
+people who have never seen the shop to try the search.</div>
+
+<h2>What comes next: Phase 2: Cart, wishlist, account</h2>
+<ul>
+<li>Add to cart from every product card, the product page and the wishlist, and a cart that slides over the page.</li>
+<li>Choosing sizes and colours, and a meter that shows how much more is needed for free delivery.</li>
+<li>A wishlist with a heart that fills, "save for later", Undo after removing something, and "tell me when it is back".</li>
+<li>Sign-in with a code sent to the phone. A guest's cart and wishlist move into the account after signing in.</li>
+</ul>
+<div class="box you"><b>Will need you:</b> the delivery charge and the amount above which delivery is free, the most of one thing a person may buy, and trying it on an Android phone, an iPhone and a computer.</div>
+<ul style="display:none">
+</ul>
+<p>After phase 2 you get a new version of this report covering phases 0, 1 and 2.</p>
+</body></html>

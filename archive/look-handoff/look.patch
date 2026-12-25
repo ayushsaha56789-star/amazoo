@@ -1,0 +1,2329 @@
+diff --git a/frontend/e2e/test.ts b/frontend/e2e/test.ts
+index 0876fda..973d185 100644
+--- a/frontend/e2e/test.ts
++++ b/frontend/e2e/test.ts
+@@ -46,14 +46,20 @@ export async function watchMovement(page: Page): Promise<void> {
+ export const seenMoving = (page: Page) => page.evaluate(() => [...new Set((window as unknown as Watched).moving)]);
+ 
+ /**
+- * Waits until nothing moves any more, except the bar of a video that plays. The message bar is a ".bar" too, but it
+- * is waited for: while it fades in, its words would be measured too pale.
++ * Waits until nothing moves any more, except what never stops: the bar of a video that plays, and what repeats forever
++ * on purpose (the soft lights behind the shop, the light behind the staff door, the dot that says the server runs).
++ * The message bar is a ".bar" too, but it is waited for: while it fades in, its words would be measured too pale.
+  */
+ export const stillness = (page: Page) =>
+   page.waitForFunction(() =>
+-    document
+-      .getAnimations()
+-      .every((a) => a.playState !== 'running' || (a.effect as KeyframeEffect).target?.closest('shop-reel .bar')),
++    document.getAnimations().every((a) => {
++      const effect = a.effect as KeyframeEffect;
++      return (
++        a.playState !== 'running' ||
++        effect.getComputedTiming().iterations === Infinity ||
++        effect.target?.closest('shop-reel .bar')
++      );
++    }),
+   );
+ 
+ /** The rules of WCAG 2.2, levels A and AA, as far as a program can check them. */
+diff --git a/frontend/projects/admin/public/icon.svg b/frontend/projects/admin/public/icon.svg
+index f1e8f96..d733dbf 100644
+--- a/frontend/projects/admin/public/icon.svg
++++ b/frontend/projects/admin/public/icon.svg
+@@ -1,4 +1,5 @@
+ <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+-  <rect width="32" height="32" rx="8" fill="#171717"/>
+-  <path d="M8 11h16M8 16h16M8 21h10" fill="none" stroke="#fafafa" stroke-width="2.4" stroke-linecap="round"/>
++  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b6e66"/><stop offset="1" stop-color="#1d6f9a"/></linearGradient></defs>
++  <rect width="32" height="32" rx="9" fill="url(#g)"/>
++  <path d="M8 11h16M8 16h16M8 21h10" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+ </svg>
+diff --git a/frontend/projects/admin/src/app/app.css b/frontend/projects/admin/src/app/app.css
+index b9534c6..8e05aa4 100644
+--- a/frontend/projects/admin/src/app/app.css
++++ b/frontend/projects/admin/src/app/app.css
+@@ -20,11 +20,20 @@ main {
+ header {
+   position: relative;
+   z-index: 20;
+-  background: var(--s1);
+-  border-bottom: 1px solid var(--line);
++  border-bottom: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
+   padding-top: env(safe-area-inset-top, 0px);
+   view-transition-name: frame;
+ }
++/* glass (see --glass), on a layer of its own, so nothing fixed inside the header gets caught in it */
++header::before {
++  content: '';
++  position: absolute;
++  inset: 0;
++  z-index: -1;
++  background: var(--glass);
++  -webkit-backdrop-filter: blur(18px) saturate(1.6);
++  backdrop-filter: blur(18px) saturate(1.6);
++}
+ .top {
+   display: flex;
+   align-items: center;
+@@ -39,11 +48,15 @@ header {
+   margin-right: auto;
+   display: inline-flex;
+   align-items: center;
++  gap: 10px;
+   min-height: var(--tap);
+ }
++.mark {
++  transition: transform var(--t-move) var(--ease);
++}
+ .who,
+ nav a {
+-  border-radius: var(--radius);
++  border-radius: var(--round);
+   text-decoration: none;
+   font-weight: 500;
+   white-space: nowrap;
+@@ -71,17 +84,22 @@ nav a {
+   min-height: var(--tap);
+   padding: 0 14px;
+ }
++/* the open page: washed in the main colour */
+ .who[aria-current],
+ nav a[aria-current] {
+-  background: var(--s3);
+-  font-weight: 600;
++  background: var(--tint);
++  color: var(--acc);
++  font-weight: 650;
+ }
+ 
+ @media (hover: hover) {
+-  .who:hover,
+-  nav a:hover {
++  .who:not([aria-current]):hover,
++  nav a:not([aria-current]):hover {
+     background: var(--s3);
+   }
++  .logo:hover .mark {
++    transform: rotate(-8deg) scale(1.06);
++  }
+ }
+ /* on a big screen the menu stays in view; on a phone it would take too much of the screen */
+ @media (min-width: 641px) {
+diff --git a/frontend/projects/admin/src/app/app.html b/frontend/projects/admin/src/app/app.html
+index 2a468e3..5a59687 100644
+--- a/frontend/projects/admin/src/app/app.html
++++ b/frontend/projects/admin/src/app/app.html
+@@ -1,7 +1,7 @@
+ <button class="skip btn p" type="button" (click)="main.focus()">Skip to the page</button>
+ <header>
+   <div class="in top">
+-    <a class="logo" routerLink="/">Admin</a>
++    <a class="logo" routerLink="/"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 8h12M6 12h12M6 16h7" /></svg></span>Admin</a>
+     @if (staff.signedIn()) {
+       <a
+         class="who"
+@@ -13,6 +13,7 @@
+         <span class="unseen">Your account: </span>{{ staff.me()?.name }}
+       </a>
+     }
++    <ui-theme />
+   </div>
+   @if (staff.signedIn()) {
+     <nav class="in" aria-label="Main">
+diff --git a/frontend/projects/admin/src/app/app.ts b/frontend/projects/admin/src/app/app.ts
+index 90c1e3b..c49cdca 100644
+--- a/frontend/projects/admin/src/app/app.ts
++++ b/frontend/projects/admin/src/app/app.ts
+@@ -1,7 +1,7 @@
+ import { Component, computed, effect, type ElementRef, inject, untracked, viewChild } from '@angular/core';
+ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+-import { MessageBar, Messages } from 'ui';
++import { MessageBar, Messages, Theme } from 'ui';
+ import { filter, skip } from 'rxjs';
+ 
+ import { MENU } from './core/menu';
+@@ -11,7 +11,7 @@ import { Staff } from './core/staff';
+ /** The frame around every page of the admin website: who is signed in, and the places this person may open. */
+ @Component({
+   selector: 'admin-root',
+-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MessageBar],
++  imports: [RouterOutlet, RouterLink, RouterLinkActive, MessageBar, Theme],
+   templateUrl: './app.html',
+   styleUrl: './app.css',
+ })
+diff --git a/frontend/projects/admin/src/app/overview/overview.ts b/frontend/projects/admin/src/app/overview/overview.ts
+index 9e5ae08..d52f1df 100644
+--- a/frontend/projects/admin/src/app/overview/overview.ts
++++ b/frontend/projects/admin/src/app/overview/overview.ts
+@@ -15,25 +15,25 @@ import { Staff } from '../core/staff';
+         <p class="err" role="alert">{{ trouble() }}</p>
+         <div><button class="btn p" type="button" (click)="state.reload()">Try again</button></div>
+       } @else if (state.value(); as s) {
+-        <p>The server and the database are running.</p>
+-        <dl class="panel facts">
+-          <div>
+-            <dt>Shop</dt>
+-            <dd>{{ s.name }}</dd>
++        <p class="live"><span class="dot" aria-hidden="true"></span>The server and the database are running.</p>
++        <dl class="tiles">
++          <div class="panel">
++            <dt>Products shown</dt>
++            <dd class="big">{{ s.products }}</dd>
+           </div>
+-          <div>
++          <div class="panel">
+             <dt>Departments</dt>
+-            <dd>{{ s.departments }}</dd>
++            <dd class="big">{{ s.departments }}</dd>
+           </div>
+-          <div>
+-            <dt>Products shown</dt>
+-            <dd>{{ s.products }}</dd>
+-          </div>
+-          <div>
++          <div class="panel">
+             <dt>Sold out</dt>
+-            <dd>{{ s.soldOut }}</dd>
++            <dd class="big">{{ s.soldOut }}</dd>
+           </div>
+-          <div>
++          <div class="panel">
++            <dt>Shop</dt>
++            <dd>{{ s.name }}</dd>
++          </div>
++          <div class="panel">
+             <dt>Home area</dt>
+             <dd>{{ s.place }}</dd>
+           </div>
+@@ -43,6 +43,72 @@ import { Staff } from '../core/staff';
+       }
+     </div>
+   `,
++  styles: `
++    /* a light that breathes while the server answers */
++    .live {
++      display: flex;
++      align-items: center;
++      gap: 10px;
++    }
++    .dot {
++      flex: none;
++      width: 10px;
++      height: 10px;
++      border-radius: 50%;
++      background: var(--acc);
++      animation: breathe 2.4s ease-out infinite;
++    }
++    @keyframes breathe {
++      from {
++        box-shadow: 0 0 0 0 color-mix(in oklab, var(--acc) 50%, transparent);
++      }
++      to {
++        box-shadow: 0 0 0 10px transparent;
++      }
++    }
++    /* the shop in a few numbers: one tile each, as many in a row as fit */
++    .tiles {
++      display: grid;
++      grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
++      gap: 12px;
++    }
++    .tiles > div {
++      display: grid;
++      gap: 6px;
++      align-content: start;
++      animation: rise var(--t-page) var(--ease) both;
++    }
++    .tiles > div:nth-child(2) {
++      animation-delay: 40ms;
++    }
++    .tiles > div:nth-child(3) {
++      animation-delay: 80ms;
++    }
++    .tiles > div:nth-child(4) {
++      animation-delay: 120ms;
++    }
++    .tiles > div:nth-child(5) {
++      animation-delay: 160ms;
++    }
++    dt {
++      color: var(--mut);
++      font-size: 14px;
++      font-weight: 500;
++    }
++    dd {
++      font-size: 20px;
++      line-height: 1.25;
++      font-weight: 650;
++      overflow-wrap: anywhere;
++    }
++    .big {
++      font-size: 36px;
++      line-height: 1.1;
++      font-weight: 750;
++      letter-spacing: -0.03em;
++      font-variant-numeric: tabular-nums;
++    }
++  `,
+ })
+ export class Overview {
+   private readonly server = inject(Server);
+diff --git a/frontend/projects/admin/src/app/sign-in/invitation-page.ts b/frontend/projects/admin/src/app/sign-in/invitation-page.ts
+index 537a016..950d0a0 100644
+--- a/frontend/projects/admin/src/app/sign-in/invitation-page.ts
++++ b/frontend/projects/admin/src/app/sign-in/invitation-page.ts
+@@ -14,7 +14,9 @@ import { Staff } from '../core/staff';
+   selector: 'admin-invitation-page',
+   imports: [Field, RouterLink],
+   template: `
+-    <div class="in page">
++    <div class="door">
++      <div class="card">
++      <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 8h12M6 12h12M6 16h7" /></svg></span>
+       @if (invitation(); as i) {
+         <h1 class="d">{{ i.joining ? 'Welcome, ' + i.name : 'A new password for ' + i.name }}</h1>
+         <p>{{ intro() }}</p>
+@@ -47,6 +49,7 @@ import { Staff } from '../core/staff';
+         <h1 class="d">Your link</h1>
+         <p class="m" role="status">Asking the server.</p>
+       }
++      </div>
+     </div>
+   `,
+ })
+diff --git a/frontend/projects/admin/src/app/sign-in/sign-in-page.ts b/frontend/projects/admin/src/app/sign-in/sign-in-page.ts
+index 85f09fc..1d8c167 100644
+--- a/frontend/projects/admin/src/app/sign-in/sign-in-page.ts
++++ b/frontend/projects/admin/src/app/sign-in/sign-in-page.ts
+@@ -19,10 +19,13 @@ const NEW_PASSWORD = 'At least 12 letters. Three or four words are strong and ea
+   selector: 'admin-sign-in-page',
+   imports: [Field, PhoneSetup, SpareCodes],
+   template: `
+-    <div class="in page">
++    <div class="door">
++      <div class="card">
++      <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 8h12M6 12h12M6 16h7" /></svg></span>
+       @switch (step()) {
+         @case ('password') {
+           <h1 class="d">Sign in</h1>
++          <p class="m">Welcome back. Sign in to look after the shop.</p>
+           <form class="form" novalidate (submit)="signIn($event)">
+             <admin-field
+               label="E-mail address"
+@@ -152,11 +155,12 @@ const NEW_PASSWORD = 'At least 12 letters. Three or four words are strong and ea
+         }
+       }
+       @if ((step() === 'password' || step() === 'first') && staff.me()?.sample) {
+-        <div class="panel stack">
++        <div class="or stack">
+           <p>On this computer you can look around without a password and a phone.</p>
+-          <div><button class="btn" type="button" [disabled]="form.busy()" (click)="sample()">Sign in as the sample owner</button></div>
++          <button class="btn" type="button" [disabled]="form.busy()" (click)="sample()">Sign in as the sample owner</button>
+         </div>
+       }
++      </div>
+     </div>
+   `,
+ })
+diff --git a/frontend/projects/admin/src/index.html b/frontend/projects/admin/src/index.html
+index 7155df3..923af10 100644
+--- a/frontend/projects/admin/src/index.html
++++ b/frontend/projects/admin/src/index.html
+@@ -6,9 +6,11 @@
+     <base href="/" />
+     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+     <meta name="robots" content="noindex" />
+-    <meta name="theme-color" content="#f5f5f5" media="(prefers-color-scheme: light)" />
+-    <meta name="theme-color" content="#0f0f0f" media="(prefers-color-scheme: dark)" />
++    <meta name="theme-color" content="#f7f3ec" media="(prefers-color-scheme: light)" />
++    <meta name="theme-color" content="#0e1116" media="(prefers-color-scheme: dark)" />
+     <link rel="icon" type="image/svg+xml" href="icon.svg" />
++    <!-- light or dark, as chosen on this device, before the first paint -->
++    <script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.style.colorScheme=t}catch(e){}</script>
+   </head>
+   <body>
+     <admin-root></admin-root>
+diff --git a/frontend/projects/admin/src/styles.css b/frontend/projects/admin/src/styles.css
+index f9961a2..e4331de 100644
+--- a/frontend/projects/admin/src/styles.css
++++ b/frontend/projects/admin/src/styles.css
+@@ -110,3 +110,99 @@ legend {
+ .field-in[aria-invalid='true'] {
+   border-color: var(--sig);
+ }
++
++/* the sign of the admin website, at the top and on the way in: the lines of a list, in the brand's colours */
++.mark {
++  flex: none;
++  display: inline-grid;
++  place-items: center;
++  width: 34px;
++  height: 34px;
++  border-radius: 11px;
++  background: var(--acc) var(--brand);
++  color: var(--on);
++  box-shadow: 0 6px 16px -6px color-mix(in oklab, var(--acc) 80%, transparent);
++}
++.mark svg {
++  width: 20px;
++  height: 20px;
++  fill: none;
++  stroke: currentColor;
++  stroke-width: 2.4;
++  stroke-linecap: round;
++}
++
++/* the way in (signing in, a link from an owner): one card on slow-moving light in the brand's colours */
++.door {
++  position: relative;
++  isolation: isolate;
++  overflow: hidden;
++  display: grid;
++  place-items: center;
++  min-height: calc(100svh - var(--head) - 1px - env(safe-area-inset-top, 0px));
++  padding: clamp(20px, 5vw, 56px) var(--pr) 64px var(--pl);
++}
++.door::before,
++.door::after {
++  content: '';
++  position: absolute;
++  z-index: -1;
++  width: min(110vw, 760px);
++  aspect-ratio: 1;
++  border-radius: 50%;
++  pointer-events: none;
++  animation: drift 16s ease-in-out infinite alternate;
++}
++.door::before {
++  top: -30%;
++  left: -18%;
++  background: radial-gradient(closest-side, light-dark(#2ec4b047, #3fd6c238), transparent);
++}
++.door::after {
++  right: -22%;
++  bottom: -38%;
++  background: radial-gradient(closest-side, light-dark(#4aa3e047, #7cc4ff33), transparent);
++  animation-delay: -8s;
++}
++@keyframes drift {
++  to {
++    transform: translate(10%, 8%) scale(1.15);
++  }
++}
++.card {
++  display: grid;
++  gap: 20px;
++  width: min(100%, 460px);
++  padding: clamp(24px, 6vw, 40px);
++  border-radius: 28px;
++  background: color-mix(in oklab, var(--s2) 86%, transparent);
++  border: 1px solid color-mix(in oklab, var(--line) 80%, transparent);
++  box-shadow: var(--lift-l);
++  -webkit-backdrop-filter: blur(16px);
++  backdrop-filter: blur(16px);
++  animation: rise var(--t-page) var(--ease) both;
++}
++.card > .mark {
++  width: 52px;
++  height: 52px;
++  border-radius: 16px;
++}
++.card > .mark svg {
++  width: 28px;
++  height: 28px;
++}
++.card .form {
++  width: 100%;
++}
++.card .field-in {
++  background: var(--s1);
++}
++/* the button that goes on: the whole width, as thumbs expect */
++.card .form > div:last-child > .btn,
++.card .or .btn {
++  width: 100%;
++}
++.or {
++  border-top: 1px solid var(--line);
++  padding-top: 20px;
++}
+diff --git a/frontend/projects/shop/public/icon.svg b/frontend/projects/shop/public/icon.svg
+index 5cdbd28..39d1c24 100644
+--- a/frontend/projects/shop/public/icon.svg
++++ b/frontend/projects/shop/public/icon.svg
+@@ -1,4 +1,6 @@
+ <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+-  <rect width="32" height="32" rx="8" fill="#171717"/>
+-  <path d="M9 12h14l1.2 12H7.8zM12.5 12v-1a3.5 3.5 0 0 1 7 0v1" fill="none" stroke="#fafafa" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
++  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b6e66"/><stop offset="1" stop-color="#1d6f9a"/></linearGradient></defs>
++  <rect width="32" height="32" rx="9" fill="url(#g)"/>
++  <path d="M9 12h14l1.2 12H7.8zM12.5 12v-1a3.5 3.5 0 0 1 7 0v1" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
++  <circle cx="24.5" cy="8" r="3" fill="#ff7a59"/>
+ </svg>
+diff --git a/frontend/projects/shop/src/app/ambient.ts b/frontend/projects/shop/src/app/ambient.ts
+new file mode 100644
+index 0000000..26e4b95
+--- /dev/null
++++ b/frontend/projects/shop/src/app/ambient.ts
+@@ -0,0 +1,67 @@
++import { Component } from '@angular/core';
++
++/**
++ * Three soft lights, coral, lilac and mint, that drift slowly behind every page. Only decoration: hidden from screen
++ * readers, never in the way of a finger, and still for everybody whose device asks for less movement.
++ * It comes after the first page (see app.html), so the shop is not a byte slower to open.
++ * The tests wait for a still page; they leave out what repeats forever, as this does (see stillness in e2e/test.ts).
++ */
++@Component({
++  selector: 'shop-ambient',
++  host: { class: 'ambient', 'aria-hidden': 'true' },
++  template: `<i></i><i></i><i></i>`,
++  styles: `
++    :host {
++      position: fixed;
++      inset: 0;
++      z-index: -1;
++      overflow: hidden;
++      pointer-events: none;
++      animation: appear 1.2s ease-out both;
++      /* pale enough that every word stays as easy to read as on the plain page (4.5 : 1 and more) */
++      --b1: light-dark(rgb(255 122 89 / 0.2), rgb(255 112 84 / 0.2));
++      --b2: light-dark(rgb(150 100 255 / 0.15), rgb(139 92 246 / 0.28));
++      --b3: light-dark(rgb(45 212 191 / 0.2), rgb(45 212 191 / 0.16));
++    }
++    i {
++      position: absolute;
++      width: 64vmax;
++      height: 64vmax;
++      border-radius: 50%;
++      background: radial-gradient(closest-side, var(--c), transparent);
++      animation: drift 28s ease-in-out infinite alternate;
++    }
++    /* its brightest part stays up behind the bar at the top, where the page's own peach light already is */
++    i:nth-child(1) {
++      --c: var(--b1);
++      left: -30vmax;
++      top: -34vmax;
++    }
++    i:nth-child(2) {
++      --c: var(--b2);
++      right: -28vmax;
++      top: 4vmax;
++      animation-duration: 34s;
++      animation-delay: -9s;
++    }
++    i:nth-child(3) {
++      --c: var(--b3);
++      left: 10vmax;
++      bottom: -38vmax;
++      animation-duration: 40s;
++      animation-delay: -17s;
++    }
++    @keyframes drift {
++      to {
++        transform: translate(9vmax, 7vmax) scale(1.18);
++      }
++    }
++    @media (prefers-reduced-motion: reduce) {
++      :host,
++      i {
++        animation: none;
++      }
++    }
++  `,
++})
++export class Ambient {}
+diff --git a/frontend/projects/shop/src/app/app.css b/frontend/projects/shop/src/app/app.css
+index 6fb5cb1..98b809d 100644
+--- a/frontend/projects/shop/src/app/app.css
++++ b/frontend/projects/shop/src/app/app.css
+@@ -22,11 +22,21 @@ header {
+   position: sticky;
+   top: 0;
+   z-index: 20;
+-  background: var(--s1);
+-  border-bottom: 1px solid var(--line);
++  border-bottom: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
+   padding-top: env(safe-area-inset-top, 0px);
+   view-transition-name: frame;
+ }
++/* glass (see --glass): the blur sits on a layer behind the bar. On the bar itself it would hold the phone's tabs,
++   which are fixed to the bottom of the screen, inside the bar. */
++header::before {
++  content: '';
++  position: absolute;
++  inset: 0;
++  z-index: -1;
++  background: var(--glass);
++  -webkit-backdrop-filter: blur(18px) saturate(1.6);
++  backdrop-filter: blur(18px) saturate(1.6);
++}
+ header .in {
+   display: flex;
+   align-items: center;
+@@ -41,8 +51,30 @@ header .in {
+   margin-right: auto;
+   display: inline-flex;
+   align-items: center;
++  gap: 10px;
+   min-height: var(--tap);
+ }
++.mark {
++  display: grid;
++  place-items: center;
++  width: 34px;
++  height: 34px;
++  border-radius: 11px;
++  background: var(--acc) var(--brand);
++  color: var(--on);
++  box-shadow: 0 6px 16px -6px color-mix(in oklab, var(--acc) 80%, transparent);
++  transition: transform var(--t-move) var(--ease);
++}
++.mark ui-icon {
++  width: 18px;
++  height: 18px;
++}
++/* keeps the place of the light and dark switch until it comes (see app.html), so nothing moves when it does */
++.theme {
++  flex: none;
++  width: var(--tap);
++  height: var(--tap);
++}
+ .find {
+   transition:
+     opacity var(--t-fade) ease-out,
+@@ -62,7 +94,7 @@ header .in {
+   position: absolute;
+   inset: auto 0 -2px;
+   height: 2px;
+-  background: var(--acc);
++  background: var(--acc) var(--brand);
+   transform-origin: left;
+   animation: run var(--t-run) var(--ease) 0.3s both;
+ }
+@@ -76,15 +108,17 @@ nav a,
+   align-items: center;
+   gap: 8px;
+   min-height: var(--tap);
+-  padding: 0 12px;
+-  border-radius: var(--radius);
++  padding: 0 14px;
++  border-radius: var(--round);
+   text-decoration: none;
+   font-weight: 500;
++  transition: background var(--t-press) ease-out;
+ }
+ nav a[aria-current],
+ .me[aria-current] {
+-  background: var(--s3);
+-  font-weight: 600;
++  background: var(--tint);
++  color: var(--acc);
++  font-weight: 650;
+ }
+ /* signing in stays at the top, on the phone too */
+ .me {
+@@ -102,10 +136,13 @@ footer {
+ }
+ 
+ @media (hover: hover) {
+-  nav a:hover,
+-  .me:hover {
++  nav a:not([aria-current]):hover,
++  .me:not([aria-current]):hover {
+     background: var(--s3);
+   }
++  .logo:hover .mark {
++    transform: rotate(-8deg) scale(1.06);
++  }
+ }
+ @media (prefers-reduced-motion: reduce) {
+   .run {
+@@ -127,8 +164,10 @@ footer {
+     position: fixed;
+     z-index: 22;
+     inset: auto 0 0;
+-    background: var(--s2);
+-    border-top: 1px solid var(--line);
++    background: color-mix(in oklab, var(--s2) 94%, transparent);
++    -webkit-backdrop-filter: blur(18px) saturate(1.6);
++    backdrop-filter: blur(18px) saturate(1.6);
++    border-top: 1px solid color-mix(in oklab, var(--line) 70%, transparent);
+     padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+     display: grid;
+     grid-template-columns: repeat(5, minmax(0, 1fr));
+@@ -145,6 +184,7 @@ footer {
+     padding: 4px 0;
+     min-height: 56px;
+     justify-content: center;
++    border-radius: 16px;
+     font-size: 13px;
+     line-height: 18px;
+   }
+diff --git a/frontend/projects/shop/src/app/app.html b/frontend/projects/shop/src/app/app.html
+index f2cfaf4..a6ecfc7 100644
+--- a/frontend/projects/shop/src/app/app.html
++++ b/frontend/projects/shop/src/app/app.html
+@@ -1,7 +1,7 @@
+ <button class="skip btn p" type="button" (click)="main.focus()">Skip to the page</button>
+ <header>
+   <div class="in">
+-    <a class="logo" routerLink="/">{{ name() }}</a>
++    <a class="logo" routerLink="/"><span class="mark" aria-hidden="true"><ui-icon name="cart" /></span>{{ name() }}</a>
+     <a class="ib find" href="/" aria-label="Search" [class.off]="!pages.boxGone()" (click)="toBox($event)">
+       <ui-icon name="search" />
+     </a>
+@@ -39,6 +39,12 @@
+     <a class="me" routerLink="/account" [attr.aria-current]="onAccount() ? 'page' : null">
+       <ui-icon name="person" />{{ account.signedIn() ? 'Account' : 'Sign in' }}
+     </a>
++    <!-- the light and dark switch comes once the first page is there; index.html already put back the kept colours -->
++    @defer (on idle) {
++      <ui-theme />
++    } @placeholder {
++      <span class="theme" aria-hidden="true"></span>
++    }
+   </div>
+   @if (busy()) {
+     <i class="run" aria-hidden="true"></i>
+@@ -50,10 +56,14 @@
+ @if (!full()) {
+   <footer>
+     <div class="in">
+-      Test shop. Products, prices and stock are samples, drawings stand in for photos, and nothing is sold yet.
++      Test shop. Products, prices and stock are samples, and nothing is sold yet.
+     </div>
+   </footer>
+ }
++<!-- the soft colours behind every page come once the first page is there -->
++@defer (on idle) {
++  <shop-ambient />
++}
+ <!-- the cart comes after the first page: while the shop is idle, or at once when it is opened -->
+ @defer (when cart.open(); prefetch on idle) {
+   <shop-cart-drawer />
+diff --git a/frontend/projects/shop/src/app/app.ts b/frontend/projects/shop/src/app/app.ts
+index d5b8566..decc59c 100644
+--- a/frontend/projects/shop/src/app/app.ts
++++ b/frontend/projects/shop/src/app/app.ts
+@@ -2,9 +2,12 @@ import { Component, computed, inject } from '@angular/core';
+ import { toSignal } from '@angular/core/rxjs-interop';
+ import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+ import { Icon, type IconName, MessageBar } from 'ui';
++// straight from its file, not from 'ui', so it can come later in a piece of its own (see app.html)
++import { Theme } from '../../../ui/src/lib/theme';
+ import { filter, map } from 'rxjs';
+ 
+ import { AlertSheet } from './alerts/sheet';
++import { Ambient } from './ambient';
+ import { Drawer } from './cart/drawer';
+ import { Sizes } from './cart/sizes';
+ import { Account } from './core/account';
+@@ -31,7 +34,7 @@ function within(url: string, place: string): boolean {
+ /** The frame around every page: five places at the top, on the phone at the bottom, and signing in at the top. */
+ @Component({
+   selector: 'shop-root',
+-  imports: [RouterOutlet, RouterLink, Icon, MessageBar, Drawer, Sizes, AlertSheet],
++  imports: [RouterOutlet, RouterLink, Icon, MessageBar, Theme, Ambient, Drawer, Sizes, AlertSheet],
+   templateUrl: './app.html',
+   styleUrl: './app.css',
+ })
+diff --git a/frontend/projects/shop/src/app/cart/counter.ts b/frontend/projects/shop/src/app/cart/counter.ts
+index 9507298..d991c24 100644
+--- a/frontend/projects/shop/src/app/cart/counter.ts
++++ b/frontend/projects/shop/src/app/cart/counter.ts
+@@ -99,18 +99,18 @@ const SETTLE = 300;
+     }
+     .add {
+       background: var(--s2);
+-      box-shadow: 0 1px 4px #0003;
++      box-shadow: var(--lift);
+     }
+     :host(.wide) .add {
+       width: 100%;
+       height: 48px;
+-      border-radius: var(--radius);
++      border-radius: var(--round);
+       display: inline-flex;
+       gap: 8px;
+-      background: var(--acc);
++      background: var(--acc) var(--brand);
+       color: var(--on);
+       font-weight: 600;
+-      box-shadow: none;
++      box-shadow: 0 6px 18px -6px color-mix(in oklab, var(--acc) 70%, transparent);
+     }
+     .pill {
+       display: flex;
+@@ -118,7 +118,7 @@ const SETTLE = 300;
+       height: var(--tap);
+       border-radius: calc(var(--tap) / 2);
+       background: var(--s2);
+-      box-shadow: 0 1px 4px #0003;
++      box-shadow: var(--lift);
+     }
+     :host(.line) .pill {
+       box-shadow: none;
+@@ -127,7 +127,7 @@ const SETTLE = 300;
+     :host(.wide) .pill {
+       width: 100%;
+       height: 48px;
+-      border-radius: var(--radius);
++      border-radius: var(--round);
+       box-shadow: none;
+       border: 1px solid var(--bold);
+       justify-content: space-between;
+@@ -175,7 +175,8 @@ const SETTLE = 300;
+         background: var(--s3);
+       }
+       :host(.wide) .add:hover {
+-        background: color-mix(in oklab, var(--acc), var(--s1) 16%);
++        background: var(--acc) var(--brand);
++        box-shadow: 0 10px 24px -8px color-mix(in oklab, var(--acc) 80%, transparent);
+       }
+     }
+   `,
+diff --git a/frontend/projects/shop/src/app/home/deals.ts b/frontend/projects/shop/src/app/home/deals.ts
+new file mode 100644
+index 0000000..be9631f
+--- /dev/null
++++ b/frontend/projects/shop/src/app/home/deals.ts
+@@ -0,0 +1,262 @@
++import { Component, computed, input } from '@angular/core';
++import { RouterLink } from '@angular/router';
++import { type Card, Icon, Photo } from 'ui';
++
++import { address, NOTHING } from '../search/asked';
++
++/** A bold tile at the top of the front page: a short promise, a few of the things it holds, and a tap to see them all. */
++interface Deal {
++  look: 'a' | 'b' | 'c' | 'd';
++  title: string;
++  line: string;
++  query: ReturnType<typeof address>;
++  cards: Card[];
++}
++
++const door = (c: Card) => Number(c.price.door);
++const shown = (c: Card) => !!c.picture && !c.soldOut;
++
++/**
++ * Four ways in for who has no words yet: small prices, gifts, treats and the fastest things. Each tile is a search the
++ * shop already understands ("under 499"), so what it opens is exactly what it says. The things on a tile are the
++ * ones on the wall below; a tile with nothing to show is left out.
++ */
++@Component({
++  selector: 'shop-deals',
++  imports: [RouterLink, Icon, Photo],
++  template: `
++    @for (d of deals(); track d.look) {
++      <a class="deal {{ d.look }}" routerLink="/" [queryParams]="d.query" info="stay">
++        <span class="t">{{ d.title }}</span>
++        <span class="l">{{ d.line }}</span>
++        <span class="go" aria-hidden="true"><ui-icon name="back" /></span>
++        <span class="st" aria-hidden="true">
++          @for (c of d.cards; track c.slug) {
++            <ui-photo [picture]="c.picture!" [quiet]="true" sizes="80px" />
++          }
++        </span>
++      </a>
++    }
++  `,
++  styles: `
++    /* on a wide screen four in a row; narrower, a row that slides */
++    :host {
++      display: flex;
++      gap: 12px;
++      overflow-x: auto;
++      scroll-snap-type: x mandatory;
++      scrollbar-width: none;
++      /* room below for the coloured shadows, which a sliding row would cut off; the margin gives the room back */
++      margin: 0 calc(-1 * var(--pr)) -12px calc(-1 * var(--pl));
++      padding: 8px var(--pr) 26px var(--pl);
++      animation: appear var(--t-page) ease-out both;
++    }
++    /* the words on top across the whole tile, the things in a row below them; everything fits 184px high */
++    .deal {
++      flex: 0 0 min(80vw, 300px);
++      scroll-snap-align: start;
++      scroll-margin-inline: var(--pl);
++      position: relative;
++      isolation: isolate;
++      overflow: hidden;
++      display: grid;
++      grid-template-columns: auto minmax(0, 1fr);
++      grid-template-rows: auto auto 1fr;
++      column-gap: 8px;
++      min-height: 184px;
++      padding: 18px 16px 14px 20px;
++      border-radius: var(--radius-l);
++      color: var(--tx);
++      text-decoration: none;
++      background: linear-gradient(135deg, var(--x), var(--y));
++      box-shadow: 0 10px 20px -12px var(--y);
++      transition:
++        transform var(--t-move) var(--ease),
++        box-shadow var(--t-move) var(--ease);
++    }
++    /* white words on every point of these sweeps read at 4.7 : 1 or more; the lemon one has dark words */
++    .a {
++      --x: #d43c22;
++      --y: #d6246e;
++      --tx: #fff;
++    }
++    .b {
++      --x: #7c3aed;
++      --y: #2563eb;
++      --tx: #fff;
++    }
++    .c {
++      --x: #0f766e;
++      --y: #15803d;
++      --tx: #fff;
++    }
++    .d {
++      --x: #fde047;
++      --y: #fbbf24;
++      --tx: #1d1a16;
++    }
++    /* a soft shine in the top corner */
++    .deal::before {
++      content: '';
++      position: absolute;
++      z-index: -1;
++      top: -45%;
++      right: -25%;
++      width: 75%;
++      aspect-ratio: 1;
++      border-radius: 50%;
++      background: radial-gradient(closest-side, rgb(255 255 255 / 0.3), transparent);
++    }
++    .deal:focus-visible {
++      outline: 3px solid var(--ink);
++      outline-offset: 3px;
++    }
++    /* "Here by Wednesday", the longest, stays on one line on the narrowest tile at this size */
++    .t {
++      grid-column: 1 / -1;
++      font-size: clamp(22px, 1.9vw, 24px);
++      line-height: 1.12;
++      font-weight: 800;
++      letter-spacing: -0.02em;
++    }
++    .l {
++      grid-column: 1 / -1;
++      margin-top: 4px;
++      font-size: 14px;
++      line-height: 20px;
++      font-weight: 600;
++    }
++    .go {
++      grid-row: 3;
++      align-self: end;
++      display: grid;
++      place-items: center;
++      width: 36px;
++      height: 36px;
++      margin-bottom: 4px;
++      border-radius: 50%;
++      background: color-mix(in srgb, var(--tx) 18%, transparent);
++      transition: translate var(--t-move) var(--ease);
++    }
++    .go ui-icon {
++      width: 20px;
++      height: 20px;
++      rotate: 180deg;
++    }
++    /* the things themselves, like stickers on the tile, a little over each other */
++    .st {
++      grid-row: 3;
++      justify-self: end;
++      align-self: end;
++      display: flex;
++      align-items: flex-end;
++      margin-top: 10px;
++    }
++    .st ui-photo {
++      flex: none;
++      width: 72px;
++      margin-left: -22px;
++      border-radius: 50%;
++      border: 3px solid #fff;
++      background: #fff;
++      box-shadow: 0 8px 16px -8px rgb(0 0 0 / 0.5);
++      --stage: linear-gradient(#fff, #fff);
++      --fit: contain;
++      rotate: -8deg;
++      transition:
++        rotate var(--t-move) var(--ease),
++        translate var(--t-move) var(--ease);
++    }
++    .st ui-photo:first-child {
++      margin-left: 0;
++    }
++    .st ui-photo:nth-child(2) {
++      margin-bottom: 10px;
++      rotate: 6deg;
++    }
++    .st ui-photo:nth-child(3) {
++      rotate: -3deg;
++    }
++    .st ui-photo:only-child {
++      width: 88px;
++    }
++    @media (hover: hover) {
++      .deal:hover {
++        transform: translateY(-3px);
++        box-shadow: 0 14px 24px -12px var(--y);
++      }
++      .deal:hover .go {
++        translate: 4px 0;
++      }
++      .deal:hover .st ui-photo:nth-child(1) {
++        rotate: -16deg;
++        translate: -4px 0;
++      }
++      .deal:hover .st ui-photo:nth-child(2) {
++        rotate: 0deg;
++        translate: 0 -4px;
++      }
++      .deal:hover .st ui-photo:nth-child(3) {
++        rotate: 9deg;
++        translate: 3px 0;
++      }
++    }
++    @media (min-width: 1180px) {
++      :host {
++        display: grid;
++        grid-template-columns: repeat(4, minmax(0, 1fr));
++        overflow: visible;
++        margin: 0;
++        padding: 0;
++      }
++    }
++  `,
++})
++export class Deals {
++  readonly cards = input.required<readonly Card[]>();
++
++  protected readonly deals = computed<Deal[]>(() => {
++    const all = this.cards().filter(shown);
++    const first = all.map((c) => c.arrival.date).sort()[0];
++    const day = all.find((c) => c.arrival.date === first)?.arrival.day;
++    const tiles: Deal[] = [
++      {
++        look: 'a',
++        title: 'Under ₹499',
++        line: 'Small price, big mood',
++        query: address({ ...NOTHING, q: 'under 499' }),
++        cards: all.filter((c) => door(c) <= 499),
++      },
++      {
++        look: 'b',
++        title: 'Gifts under ₹999',
++        line: 'Birthday? Sorted.',
++        query: address({ ...NOTHING, q: 'gifts under 999' }),
++        cards: all.filter((c) => door(c) > 499 && door(c) <= 999),
++      },
++      {
++        look: 'c',
++        title: '₹1,000 and up',
++        line: 'Treat yourself, pay at the door',
++        query: address({ ...NOTHING, q: 'above 1000' }),
++        cards: all.filter((c) => door(c) >= 1000),
++      },
++      {
++        look: 'd',
++        title: day ? `Here by ${day}` : 'Here soonest',
++        line: 'The fastest to your door',
++        query: address({ ...NOTHING, sort: 'fast' }),
++        cards: all.filter((c) => c.arrival.date === first),
++      },
++    ];
++    // three things a tile, and where it can, things that no tile before it shows
++    const used = new Set<string>();
++    return tiles
++      .map((t) => {
++        const cards = [...t.cards.filter((c) => !used.has(c.slug)), ...t.cards.filter((c) => used.has(c.slug))].slice(0, 3);
++        cards.forEach((c) => used.add(c.slug));
++        return { ...t, cards };
++      })
++      .filter((t) => t.cards.length);
++  });
++}
+diff --git a/frontend/projects/shop/src/app/home/home.css b/frontend/projects/shop/src/app/home/home.css
+index 2088cab..cb08a8e 100644
+--- a/frontend/projects/shop/src/app/home/home.css
++++ b/frontend/projects/shop/src/app/home/home.css
+@@ -1,9 +1,17 @@
+ .ask {
+-  padding-block: clamp(20px, 3vw, 36px) 20px;
++  padding-block: clamp(24px, 4vw, 52px) 20px;
+   display: grid;
+-  gap: 16px;
++  gap: 18px;
+   grid-template-columns: minmax(0, 1fr);
+ }
++/* the last word in the bright sweep of colour */
++.glow {
++  color: var(--g2);
++  background: var(--hot);
++  -webkit-background-clip: text;
++  background-clip: text;
++  -webkit-text-fill-color: transparent;
++}
+ 
+ /* examples: one line that slides */
+ .ex {
+@@ -34,34 +42,53 @@
+   grid-template-columns: minmax(0, 1fr);
+   gap: 12px;
+ }
++/* departments: pills, the open one in the bright sweep */
+ .cats {
+   display: flex;
++  gap: 6px;
+   overflow-x: auto;
+   scrollbar-width: none;
+-  margin-inline: calc(-1 * var(--pl)) calc(-1 * var(--pr));
+-  padding-inline: calc(var(--pl) - 12px) var(--pr);
+-  box-shadow: inset 0 -1px var(--line);
++  /* room below for the glow under the chosen one, which a sliding row would cut off; the margin gives it back */
++  margin: 0 calc(-1 * var(--pr)) -12px calc(-1 * var(--pl));
++  padding: 4px var(--pr) 16px var(--pl);
+ }
+ .cats a {
+   flex: none;
+   display: inline-flex;
+   align-items: center;
+   justify-content: center;
+-  min-height: 48px;
++  min-height: 44px;
+   min-width: 48px;
+-  padding: 0 12px;
++  padding: 0 18px;
+   white-space: nowrap;
+   font-weight: 500;
+   color: var(--mut);
+   text-decoration: none;
+-  outline-offset: -3px;
+-  border-radius: var(--radius);
+-  transition: color var(--t-press) ease-out;
++  border: 1px solid var(--line);
++  border-radius: var(--round);
++  background: var(--s2);
++  transition:
++    color var(--t-press) ease-out,
++    background var(--t-press) ease-out,
++    border-color var(--t-press) ease-out;
+ }
+ .cats a[aria-current] {
+-  color: var(--ink);
+-  box-shadow: inset 0 -3px var(--acc);
+-  border-radius: 0;
++  color: var(--on-hot);
++  background: var(--g2) var(--hot) border-box;
++  border-color: transparent;
++  font-weight: 650;
++  /* a glow only below it, 14px deep and 4px to the sides, so it stays inside the row's room */
++  box-shadow: 0 10px 14px -10px color-mix(in oklab, var(--g2) 80%, transparent);
++}
++/* kept for the bold tiles while they come (deals.ts): as high as they will be. Without JavaScript they never come, so
++   no empty gap either */
++.room {
++  min-height: 206px;
++}
++@media (scripting: none) {
++  .room {
++    display: none;
++  }
+ }
+ .say {
+   display: flex;
+@@ -98,8 +125,14 @@
+ }
+ 
+ @media (hover: hover) {
+-  .cats a:hover {
++  .cats a:not([aria-current]):hover {
+     color: var(--ink);
++    background: var(--s3);
++  }
++}
++@media (min-width: 1180px) {
++  .room {
++    min-height: 184px;
+   }
+ }
+ @media (min-width: 1101px) {
+@@ -111,17 +144,12 @@
+     gap: 24px;
+     align-items: center;
+     margin-inline: calc(-1 * var(--pl)) calc(-1 * var(--pr));
+-    padding-inline: calc(var(--pl) - 12px) var(--pr);
+-    box-shadow: inset 0 -1px var(--line);
++    padding: 8px var(--pr) 12px var(--pl);
+   }
+   .cats {
+     flex: 1;
+-    margin: 0;
+-    padding: 0;
+-    box-shadow: none;
+-  }
+-  .cats a {
+-    min-height: 60px;
++    margin: 0 0 -12px;
++    padding: 4px 4px 16px;
+   }
+   .say {
+     flex: none;
+diff --git a/frontend/projects/shop/src/app/home/home.html b/frontend/projects/shop/src/app/home/home.html
+index ec53eb7..c37f199 100644
+--- a/frontend/projects/shop/src/app/home/home.html
++++ b/frontend/projects/shop/src/app/home/home.html
+@@ -1,6 +1,6 @@
+ @if (goods(); as g) {
+   <div class="in ask">
+-    <h1 class="xl" tabindex="-1">What do you need today?</h1>
++    <h1 class="xl" tabindex="-1">What do you need <span class="glow">today?</span></h1>
+     <shop-box
+       [q]="asked().q"
+       [action]="place()"
+@@ -36,6 +36,14 @@
+       </p>
+     }
+     <p class="unseen" role="status">{{ searched() ? notes() + ' ' + count() : '' }}</p>
++    @if (idle() && g.cards.length) {
++      <!-- the bold tiles come just after the first page, from a file of their own; their room is kept for them -->
++      @defer (on immediate) {
++        <shop-deals [cards]="g.cards" />
++      } @placeholder {
++        <div class="room"></div>
++      }
++    }
+     <div class="row">
+       <nav class="cats" aria-label="Departments">
+         <a routerLink="/" [queryParams]="carried()" info="stay" [attr.aria-current]="department() ? null : 'page'">All</a>
+diff --git a/frontend/projects/shop/src/app/home/home.ts b/frontend/projects/shop/src/app/home/home.ts
+index 59de4ec..fa36485 100644
+--- a/frontend/projects/shop/src/app/home/home.ts
++++ b/frontend/projects/shop/src/app/home/home.ts
+@@ -22,6 +22,7 @@ import { address, asked, type Asked, isOn, less, narrowed, NOTHING, pick, say, s
+ import { Box } from '../search/box';
+ import { Filters } from '../search/filters';
+ import { Wall } from '../wall/wall';
++import { Deals } from './deals';
+ import { Strip } from './strip';
+ 
+ /** Who looks at an answer this long has finished the sentence. */
+@@ -40,7 +41,7 @@ const quoted = (words: string) => `“${words}”`;
+ /** The front page, the departments and the search. */
+ @Component({
+   selector: 'shop-home',
+-  imports: [RouterLink, Icon, Box, Filters, Wall, Strip, Missing],
++  imports: [RouterLink, Icon, Box, Filters, Wall, Strip, Missing, Deals],
+   templateUrl: './home.html',
+   styleUrl: './home.css',
+ })
+diff --git a/frontend/projects/shop/src/app/product/chart.ts b/frontend/projects/shop/src/app/product/chart.ts
+index ff88cc1..c62c8d9 100644
+--- a/frontend/projects/shop/src/app/product/chart.ts
++++ b/frontend/projects/shop/src/app/product/chart.ts
+@@ -41,7 +41,7 @@ const DAY = 86_400_000;
+     }
+     path {
+       fill: none;
+-      stroke: var(--ink);
++      stroke: var(--acc);
+       stroke-width: 2.5;
+       vector-effect: non-scaling-stroke;
+     }
+@@ -52,7 +52,8 @@ const DAY = 86_400_000;
+       height: 10px;
+       margin-top: -5px;
+       border-radius: 50%;
+-      background: var(--ink);
++      background: var(--acc);
++      box-shadow: 0 0 0 4px color-mix(in oklab, var(--acc) 22%, transparent);
+     }
+     b {
+       position: absolute;
+diff --git a/frontend/projects/shop/src/app/product/product.css b/frontend/projects/shop/src/app/product/product.css
+index 99e2433..1b1ccb0 100644
+--- a/frontend/projects/shop/src/app/product/product.css
++++ b/frontend/projects/shop/src/app/product/product.css
+@@ -26,12 +26,13 @@
+   align-items: center;
+   gap: 8px;
+   min-height: 48px;
+-  padding: 0 16px 0 12px;
+-  border-radius: var(--radius);
++  padding: 0 18px 0 14px;
++  border-radius: var(--round);
+   background: #fff;
+   color: #0a0a0a;
+   font-weight: 600;
+   text-decoration: none;
++  box-shadow: 0 6px 20px -6px rgb(0 0 0 / 0.3);
+ }
+ .watch:focus-visible {
+   outline-color: #0a0a0a;
+@@ -88,7 +89,7 @@
+ .sz button {
+   min-height: var(--tap);
+   border: 1px solid var(--line);
+-  border-radius: var(--radius);
++  border-radius: var(--round);
+   background: var(--s2);
+ }
+ .sw button {
+@@ -106,7 +107,7 @@
+ .sw i {
+   width: 26px;
+   height: 26px;
+-  border-radius: 4px;
++  border-radius: 50%;
+   background: var(--c);
+   box-shadow: inset 0 0 0 1px #0003;
+ }
+diff --git a/frontend/projects/shop/src/app/search/box.css b/frontend/projects/shop/src/app/search/box.css
+index 2ff10e1..e2897af 100644
+--- a/frontend/projects/shop/src/app/search/box.css
++++ b/frontend/projects/shop/src/app/search/box.css
+@@ -3,19 +3,35 @@
+   grid-template-columns: minmax(0, 1fr);
+   position: relative;
+ }
++/* a pill with a ring of the bright colours, glowing softly */
+ .box {
+   display: flex;
+   align-items: center;
+   gap: 4px;
+-  background: var(--s2);
+-  border: 2px solid var(--acc);
+-  border-radius: var(--radius-l);
++  background:
++    linear-gradient(var(--s2), var(--s2)) padding-box,
++    var(--aurora) border-box;
++  border: 2px solid transparent;
++  border-radius: var(--round);
+   padding: 6px 6px 6px 18px;
+   min-height: 64px;
++  box-shadow:
++    var(--lift-l),
++    0 12px 36px -14px color-mix(in oklab, var(--g3) 55%, transparent);
++  transition: box-shadow var(--t-move) var(--ease);
+ }
+ .box:has(input:focus) {
+   outline: 2px solid var(--acc);
+-  outline-offset: 2px;
++  outline-offset: 3px;
++  box-shadow:
++    var(--lift-l),
++    0 0 0 7px color-mix(in oklab, var(--acc) 16%, transparent);
++}
++.lead {
++  width: 22px;
++  height: 22px;
++  margin-right: 8px;
++  color: var(--acc);
+ }
+ input {
+   flex: 1;
+@@ -30,13 +46,29 @@ input::placeholder {
+   color: var(--mut);
+   opacity: 1;
+ }
++.ib {
++  border-radius: var(--round);
++}
+ .ib ui-icon {
+   width: 22px;
+   height: 22px;
+ }
+-.on {
+-  background: var(--acc);
++/* the microphone: a round button in the brand's colours, that rings while it listens */
++.mic {
++  background: var(--acc) var(--brand);
+   color: var(--on);
++  box-shadow: 0 6px 16px -6px color-mix(in oklab, var(--acc) 80%, transparent);
++}
++.on {
++  animation: ring 1.4s ease-out infinite;
++}
++@keyframes ring {
++  from {
++    box-shadow: 0 0 0 0 color-mix(in oklab, var(--acc) 45%, transparent);
++  }
++  to {
++    box-shadow: 0 0 0 14px transparent;
++  }
+ }
+ .wave {
+   display: flex;
+@@ -67,7 +99,8 @@ input::placeholder {
+   animation: rise var(--t-message) var(--ease);
+ }
+ @media (hover: hover) {
+-  .on:hover {
+-    background: color-mix(in oklab, var(--acc), var(--s1) 16%);
++  .mic:hover {
++    background: var(--acc) var(--brand);
++    filter: brightness(1.08);
+   }
+ }
+diff --git a/frontend/projects/shop/src/app/search/box.html b/frontend/projects/shop/src/app/search/box.html
+index aadcb7d..b306193 100644
+--- a/frontend/projects/shop/src/app/search/box.html
++++ b/frontend/projects/shop/src/app/search/box.html
+@@ -1,4 +1,5 @@
+ <form class="box" role="search" [attr.action]="action()" (submit)="submit($event)">
++  <ui-icon class="lead" name="search" />
+   <input
+     #field
+     name="q"
+@@ -17,7 +18,7 @@
+   @if (speech.possible()) {
+     <button
+       #mic
+-      class="ib"
++      class="ib mic"
+       type="button"
+       [class.on]="speech.listening()"
+       [attr.aria-label]="speech.listening() ? 'Stop listening' : 'Speak instead of typing'"
+diff --git a/frontend/projects/shop/src/app/search/filters.ts b/frontend/projects/shop/src/app/search/filters.ts
+index 959a814..801c45b 100644
+--- a/frontend/projects/shop/src/app/search/filters.ts
++++ b/frontend/projects/shop/src/app/search/filters.ts
+@@ -1,100 +1,39 @@
+-import { Component, computed, input, output } from '@angular/core';
+-import { type Filter, Icon, type Option, Sheet } from 'ui';
++import { Component, computed, input, output, signal } from '@angular/core';
++import { type Filter, Icon, type Option } from 'ui';
+ 
+-import { type Sort, SORTS } from './asked';
++import type { Sort } from './asked';
++import { Panel } from './panel';
+ 
+-/** The button and the panel with everything that can be picked. Each tap answers at once, on the page behind it too. */
++/** The button that opens the panel with everything that can be picked (panel.ts). */
+ @Component({
+   selector: 'shop-filters',
+-  imports: [Icon, Sheet],
++  imports: [Icon, Panel],
+   template: `
+-    <button class="btn s" type="button" aria-haspopup="dialog" [disabled]="!filters().length" (click)="sheet.open()">
++    <button class="btn s" type="button" aria-haspopup="dialog" [disabled]="!filters().length" (click)="shown.set(true)">
+       <ui-icon name="filter" />Filter and sort
+       @if (on(); as n) {
+         <span class="n">{{ n }}<span class="unseen"> picked</span></span>
+       }
+     </button>
+-    <ui-sheet #sheet name="Filter and sort">
+-      @if (sheet.used()) {
+-        <fieldset>
+-          <legend class="l">Sort by</legend>
+-          <div class="chips">
+-            @for (s of sorts; track s.key) {
+-              <button class="chip" type="button" [attr.aria-pressed]="s.key === sort()" (click)="order.emit(s.key)">
+-                {{ s.label }}
+-              </button>
+-            }
+-          </div>
+-        </fieldset>
+-        @for (f of filters(); track f.kind) {
+-          <fieldset>
+-            <legend class="l">{{ f.label }}</legend>
+-            <div class="chips">
+-              @for (o of f.options; track o.key) {
+-                <button class="chip" type="button" [attr.aria-pressed]="o.on" (click)="pick.emit(o)">
+-                  @if (o.hex) {
+-                    <i [style.background]="o.hex"></i>
+-                  }
+-                  {{ o.label }}<span class="c" aria-hidden="true">{{ o.count }}</span>
+-                  <span class="unseen">, {{ o.count === 1 ? '1 product' : o.count + ' products' }}</span>
+-                </button>
+-              }
+-            </div>
+-          </fieldset>
+-        }
+-      }
+-      <div class="foot" foot>
+-        <button class="btn" type="button" [disabled]="!on() && sort() === 'match'" (click)="clear.emit()">
+-          Clear
+-        </button>
+-        <button class="btn p" type="button" (click)="sheet.close()">
+-          {{ total() ? (total() === 1 ? 'Show 1 product' : 'Show ' + total() + ' products') : 'Close' }}
+-        </button>
+-      </div>
+-    </ui-sheet>
++    <!-- the panel comes after the first page: while the shop is idle, or at once when the button is pressed -->
++    @defer (when shown(); prefetch on idle) {
++      <shop-filter-panel
++        [shown]="shown()"
++        (closed)="shown.set(false)"
++        [filters]="filters()"
++        [sort]="sort()"
++        [total]="total()"
++        [on]="on()"
++        (pick)="pick.emit($event)"
++        (order)="order.emit($event)"
++        (clear)="clear.emit()"
++      />
++    }
+   `,
+   styles: `
+     .btn .n {
+       margin-right: -4px;
+     }
+-    fieldset {
+-      padding-block: 20px;
+-      display: grid;
+-      gap: 12px;
+-    }
+-    fieldset + fieldset {
+-      border-top: 1px solid var(--line);
+-    }
+-    /* only a floating legend takes part in the grid */
+-    legend {
+-      float: left;
+-      padding: 0;
+-    }
+-    .chip i {
+-      width: 18px;
+-      height: 18px;
+-      border-radius: 50%;
+-      box-shadow: inset 0 0 0 1px #0003;
+-    }
+-    .chip[aria-pressed='true'] i {
+-      box-shadow: 0 0 0 2px var(--on);
+-    }
+-    .c {
+-      color: var(--mut);
+-      font-weight: 400;
+-      font-variant-numeric: tabular-nums;
+-    }
+-    .chip[aria-pressed='true'] .c {
+-      color: inherit;
+-    }
+-    .foot {
+-      display: flex;
+-      gap: 12px;
+-    }
+-    .foot .p {
+-      flex: 1;
+-      font-variant-numeric: tabular-nums;
+-    }
+   `,
+ })
+ export class Filters {
+@@ -105,6 +44,7 @@ export class Filters {
+   readonly order = output<Sort>();
+   readonly clear = output<void>();
+ 
+-  protected readonly sorts = Object.entries(SORTS).map(([key, label]) => ({ key: key as Sort, label }));
++  /** Whether the panel is open. */
++  protected readonly shown = signal(false);
+   protected readonly on = computed(() => this.filters().flatMap((f) => f.options).filter((o) => o.on).length);
+ }
+diff --git a/frontend/projects/shop/src/app/search/panel.ts b/frontend/projects/shop/src/app/search/panel.ts
+new file mode 100644
+index 0000000..ed9a96f
+--- /dev/null
++++ b/frontend/projects/shop/src/app/search/panel.ts
+@@ -0,0 +1,113 @@
++import { afterRenderEffect, Component, input, output, viewChild } from '@angular/core';
++import { type Filter, type Option, Sheet } from 'ui';
++
++import { type Sort, SORTS } from './asked';
++
++/**
++ * The panel with everything that can be picked; its button is in filters.ts. Each tap answers at once, on the page
++ * behind it too. It has a file of its own, fetched while the shop is idle: nobody needs it before the button is
++ * pressed, and the first page is lighter without it. It opens and closes the way the cart does (cart/drawer.ts).
++ */
++@Component({
++  selector: 'shop-filter-panel',
++  imports: [Sheet],
++  template: `
++    <ui-sheet #sheet name="Filter and sort" (closed)="closed.emit()">
++      <fieldset>
++        <legend class="l">Sort by</legend>
++        <div class="chips">
++          @for (s of sorts; track s.key) {
++            <button class="chip" type="button" [attr.aria-pressed]="s.key === sort()" (click)="order.emit(s.key)">
++              {{ s.label }}
++            </button>
++          }
++        </div>
++      </fieldset>
++      @for (f of filters(); track f.kind) {
++        <fieldset>
++          <legend class="l">{{ f.label }}</legend>
++          <div class="chips">
++            @for (o of f.options; track o.key) {
++              <button class="chip" type="button" [attr.aria-pressed]="o.on" (click)="pick.emit(o)">
++                @if (o.hex) {
++                  <i [style.background]="o.hex"></i>
++                }
++                {{ o.label }}<span class="c" aria-hidden="true">{{ o.count }}</span>
++                <span class="unseen">, {{ o.count === 1 ? '1 product' : o.count + ' products' }}</span>
++              </button>
++            }
++          </div>
++        </fieldset>
++      }
++      <div class="foot" foot>
++        <button class="btn" type="button" [disabled]="!on() && sort() === 'match'" (click)="clear.emit()">
++          Clear
++        </button>
++        <button class="btn p" type="button" (click)="sheet.close()">
++          {{ total() ? (total() === 1 ? 'Show 1 product' : 'Show ' + total() + ' products') : 'Close' }}
++        </button>
++      </div>
++    </ui-sheet>
++  `,
++  styles: `
++    fieldset {
++      padding-block: 20px;
++      display: grid;
++      gap: 12px;
++    }
++    fieldset + fieldset {
++      border-top: 1px solid var(--line);
++    }
++    /* only a floating legend takes part in the grid */
++    legend {
++      float: left;
++      padding: 0;
++    }
++    .chip i {
++      width: 18px;
++      height: 18px;
++      border-radius: 50%;
++      box-shadow: inset 0 0 0 1px #0003;
++    }
++    .chip[aria-pressed='true'] i {
++      box-shadow: 0 0 0 2px var(--on);
++    }
++    .c {
++      color: var(--mut);
++      font-weight: 400;
++      font-variant-numeric: tabular-nums;
++    }
++    .chip[aria-pressed='true'] .c {
++      color: inherit;
++    }
++    .foot {
++      display: flex;
++      gap: 12px;
++    }
++    .foot .p {
++      flex: 1;
++      font-variant-numeric: tabular-nums;
++    }
++  `,
++})
++export class Panel {
++  /** Open or not: the button opens it. */
++  readonly shown = input.required<boolean>();
++  /** It closed, whichever way: "Show … products", Escape, "Back", the close button or a tap beside it. */
++  readonly closed = output<void>();
++  readonly filters = input.required<Filter[]>();
++  readonly sort = input.required<Sort>();
++  readonly total = input.required<number>();
++  /** How many are picked. */
++  readonly on = input.required<number>();
++  readonly pick = output<Option>();
++  readonly order = output<Sort>();
++  readonly clear = output<void>();
++
++  protected readonly sorts = Object.entries(SORTS).map(([key, label]) => ({ key: key as Sort, label }));
++  private readonly sheet = viewChild.required(Sheet);
++
++  constructor() {
++    afterRenderEffect(() => (this.shown() ? this.sheet().open() : this.sheet().close()));
++  }
++}
+diff --git a/frontend/projects/shop/src/app/videos/film.ts b/frontend/projects/shop/src/app/videos/film.ts
+index 081b2cf..acbb927 100644
+--- a/frontend/projects/shop/src/app/videos/film.ts
++++ b/frontend/projects/shop/src/app/videos/film.ts
+@@ -61,10 +61,15 @@ export const mayStart = () => !calm() && !line()?.saveData;
+       aspect-ratio: auto;
+       object-fit: cover;
+     }
+-    @media (prefers-color-scheme: dark) {
+-      video {
+-        filter: brightness(0.92);
+-      }
++    :host::after {
++      content: '';
++      position: absolute;
++      inset: 0;
++      background: var(--dim);
++      pointer-events: none;
++    }
++    ui-photo::after {
++      content: none;
+     }
+   `,
+ })
+diff --git a/frontend/projects/shop/src/app/wall/card.ts b/frontend/projects/shop/src/app/wall/card.ts
+index 8d6e919..561c18b 100644
+--- a/frontend/projects/shop/src/app/wall/card.ts
++++ b/frontend/projects/shop/src/app/wall/card.ts
+@@ -1,4 +1,4 @@
+-import { Component, inject, input } from '@angular/core';
++import { Component, computed, inject, input } from '@angular/core';
+ import { RouterLink } from '@angular/router';
+ import { type Card as CardView, Icon, isZero, Photo, Rupees } from 'ui';
+ 
+@@ -8,9 +8,30 @@ import { Pages } from '../core/pages';
+ import { Shop } from '../core/shop';
+ import { Heart } from '../wishlist/heart';
+ 
++/** Where each colour sits on the colour wheel (the hue of OKLCH), so that a thing stands on a soft tile of its own colour. */
++const HUES: Record<string, number> = {
++  red: 25, rose: 10, maroon: 15, wine: 15, coral: 35, rust: 45, clay: 50, orange: 55, brown: 60, tan: 70,
++  mustard: 85, gold: 85, yellow: 95, olive: 115, lime: 125, green: 150, mint: 170, teal: 190, turquoise: 200,
++  cyan: 205, sky: 235, blue: 260, navy: 265, indigo: 280, violet: 300, lavender: 300, purple: 305, lilac: 310,
++  magenta: 335, pink: 355,
++};
++/** Black, white, grey, steel, iron: one of the shop's own colours, always the same one for the same thing. */
++const SPARE = [350, 300, 190, 90, 40, 250];
++
++/** "Sky blue" is blue, "Olive green" is green: the last word that is a colour counts. */
++export function hueOf(colour: string, slug: string): number {
++  const words = colour.toLowerCase().match(/[a-z]+/g) ?? [];
++  const known = words.reverse().find((w) => Object.hasOwn(HUES, w));
++  if (known) return HUES[known];
++  let n = 0;
++  for (const letter of slug) n = (n * 31 + letter.charCodeAt(0)) >>> 0;
++  return SPARE[n % SPARE.length];
++}
++
+ /** One product on the wall: the photo, the name, the price at the door, a heart that saves it, and a "+" that puts it in the cart. */
+ @Component({
+   selector: 'shop-card',
++  host: { '[style.--h]': 'hue()' },
+   imports: [RouterLink, Photo, Rupees, Icon, Counter, Heart],
+   template: `
+     @let c = card();
+@@ -63,11 +84,36 @@ import { Heart } from '../wishlist/heart';
+     </div>
+   `,
+   styles: `
++    /* a card that lifts towards the hand */
+     :host {
+       display: flex;
+       flex-direction: column;
+       position: relative;
+-      border-radius: var(--radius);
++      border-radius: var(--radius-l);
++      background: var(--s2);
++      padding: 8px 8px 14px;
++      box-shadow: var(--lift);
++      transition:
++        transform var(--t-move) var(--ease),
++        box-shadow var(--t-move) var(--ease);
++      /* the photo's white melts into a soft tile of the thing's own colour (--h), deeper at the edges and at night */
++      --stage: radial-gradient(
++        circle at 50% 42%,
++        light-dark(oklch(0.985 0.025 var(--h)), oklch(0.93 0.04 var(--h))),
++        light-dark(oklch(0.9 0.08 var(--h)), oklch(0.8 0.09 var(--h)))
++      );
++      --blend: multiply;
++      --fit: contain;
++    }
++    /* pointed at: it rises, glows in its own colour and comes a little closer */
++    @media (hover: hover) {
++      :host(:hover) {
++        transform: translateY(-4px);
++        box-shadow:
++          var(--lift-l),
++          0 16px 40px -12px oklch(0.72 0.16 var(--h) / 0.6);
++        --zoom: 1.05;
++      }
+     }
+     .pic {
+       position: relative;
+@@ -76,14 +122,14 @@ import { Heart } from '../wishlist/heart';
+     .nm {
+       display: block;
+       text-decoration: none;
+-      padding-top: 10px;
++      padding: 12px 6px 0;
+     }
+     .nm::after {
+       content: '';
+       position: absolute;
+       inset: 0;
+       z-index: 1;
+-      border-radius: var(--radius);
++      border-radius: var(--radius-l);
+     }
+     .nm:focus-visible {
+       outline: 0;
+@@ -98,9 +144,10 @@ import { Heart } from '../wishlist/heart';
+       line-height: 20px;
+     }
+     .pr {
+-      font-weight: 700;
+-      font-size: 17px;
+-      line-height: 24px;
++      font-weight: 800;
++      font-size: 19px;
++      line-height: 26px;
++      letter-spacing: -0.01em;
+       display: block;
+     }
+     .pr span {
+@@ -127,7 +174,7 @@ import { Heart } from '../wishlist/heart';
+       height: var(--tap);
+       border-radius: 50%;
+       background: var(--s2);
+-      box-shadow: 0 1px 4px #0003;
++      box-shadow: var(--lift);
+       transition:
+         transform var(--t-press) ease-out,
+         background var(--t-press) ease-out;
+@@ -165,4 +212,5 @@ export class Card {
+   protected readonly shop = inject(Shop);
+   protected readonly cart = inject(Cart);
+   protected readonly isZero = isZero;
++  protected readonly hue = computed(() => hueOf(this.card().colour, this.card().slug));
+ }
+diff --git a/frontend/projects/shop/src/app/wishlist/heart.ts b/frontend/projects/shop/src/app/wishlist/heart.ts
+index c5024aa..a3f5b18 100644
+--- a/frontend/projects/shop/src/app/wishlist/heart.ts
++++ b/frontend/projects/shop/src/app/wishlist/heart.ts
+@@ -45,7 +45,7 @@ import { Wishlist } from '../core/wishlist';
+       height: var(--tap);
+       border-radius: 50%;
+       background: var(--s2);
+-      box-shadow: 0 1px 4px #0003;
++      box-shadow: var(--lift);
+       transition:
+         transform var(--t-press) ease-out,
+         background var(--t-press) ease-out,
+@@ -58,7 +58,7 @@ import { Wishlist } from '../core/wishlist';
+       width: 100%;
+       height: 48px;
+       padding: 0 16px;
+-      border-radius: var(--radius);
++      border-radius: var(--round);
+       border: 1px solid var(--bold);
+       box-shadow: none;
+       font-weight: 600;
+diff --git a/frontend/projects/shop/src/index.html b/frontend/projects/shop/src/index.html
+index 0bc0e79..7a74d14 100644
+--- a/frontend/projects/shop/src/index.html
++++ b/frontend/projects/shop/src/index.html
+@@ -6,9 +6,11 @@
+     <base href="/" />
+     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+     <meta name="description" content="Prices include tax and delivery. No adverts. Pay when it arrives." />
+-    <meta name="theme-color" content="#f5f5f5" media="(prefers-color-scheme: light)" />
+-    <meta name="theme-color" content="#0f0f0f" media="(prefers-color-scheme: dark)" />
++    <meta name="theme-color" content="#f7f3ec" media="(prefers-color-scheme: light)" />
++    <meta name="theme-color" content="#0e1116" media="(prefers-color-scheme: dark)" />
+     <link rel="icon" type="image/svg+xml" href="icon.svg" />
++    <!-- light or dark, as chosen on this device, before the first paint -->
++    <script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.style.colorScheme=t}catch(e){}</script>
+   </head>
+   <body>
+     <shop-root></shop-root>
+diff --git a/frontend/projects/ui/src/lib/photo.ts b/frontend/projects/ui/src/lib/photo.ts
+index b676e97..29693b0 100644
+--- a/frontend/projects/ui/src/lib/photo.ts
++++ b/frontend/projects/ui/src/lib/photo.ts
+@@ -1,4 +1,4 @@
+-import { Component, computed, input } from '@angular/core';
++import { afterNextRender, Component, computed, type ElementRef, input, linkedSignal, viewChild } from '@angular/core';
+ 
+ import type { Picture } from './api.types';
+ 
+@@ -8,6 +8,7 @@ import type { Picture } from './api.types';
+   template: `
+     @let p = picture();
+     <img
++      #img
+       [attr.sizes]="sizes()"
+       [attr.srcset]="set()"
+       [attr.loading]="first() ? 'eager' : 'lazy'"
+@@ -17,25 +18,49 @@ import type { Picture } from './api.types';
+       [height]="p.height"
+       [alt]="quiet() ? '' : p.alt"
+       decoding="async"
++      (load)="look(img)"
+     />
+   `,
+-  host: { '[style.background-color]': 'picture().tone' },
++  host: { '[style.background-color]': 'own() ?? picture().tone', '[class.own]': 'own() !== null' },
+   styles: `
++    /* Who places a photo can give it a stage (--stage): a soft tile of colour that the photo's white background melts
++       into (--blend: multiply), so the thing itself stands on its own colour. --fit and --zoom shape the photo. */
+     :host {
+       display: block;
++      position: relative;
+       overflow: hidden;
+       border-radius: var(--radius);
+       aspect-ratio: 1;
++      background-image: var(--stage, none);
++      isolation: isolate;
+     }
+     img {
+       width: 100%;
+       height: 100%;
+-      object-fit: cover;
++      object-fit: var(--fit, cover);
++      mix-blend-mode: var(--blend, normal);
++      transform: scale(var(--zoom, 1));
++      transition: transform var(--t-move) var(--ease);
+     }
+-    @media (prefers-color-scheme: dark) {
+-      img {
+-        filter: brightness(0.92);
+-      }
++    /* light-dark(), not the device's setting, so the colours chosen on the page count too */
++    :host::after {
++      content: '';
++      position: absolute;
++      inset: 0;
++      background: var(--dim);
++      pointer-events: none;
++    }
++    /* A photo that brings its own coloured backdrop (a white or light thing is photographed on colour, so it does not
++       melt into white) is shown as it is: no stage under it, no melting, no dimming; the space around it, where the
++       place is not square, takes the backdrop's colour. */
++    :host(.own) {
++      background-image: none;
++    }
++    :host(.own) img {
++      mix-blend-mode: normal;
++    }
++    :host(.own)::after {
++      background: none;
+     }
+   `,
+ })
+@@ -47,6 +72,10 @@ export class Photo {
+   /** Without a description, where the words next to the photo already say it. */
+   readonly quiet = input(false);
+ 
++  /** The colour of the photo's own backdrop, once it has loaded; null for a white or light background. */
++  protected readonly own = linkedSignal<Picture, string | null>({ source: this.picture, computation: () => null });
++  private readonly img = viewChild.required<ElementRef<HTMLImageElement>>('img');
++
+   protected readonly middle = computed(
+     () => this.picture().widths.find((w) => w >= 640) ?? Math.max(...this.picture().widths),
+   );
+@@ -56,7 +85,38 @@ export class Photo {
+       .join(', '),
+   );
+ 
++  constructor() {
++    // A photo the server already put in the page may have loaded before the page woke up and heard it.
++    afterNextRender(() => {
++      const img = this.img().nativeElement;
++      if (img.complete && img.naturalWidth > 0) this.look(img);
++    });
++  }
++
+   protected path(width: number): string {
+     return `/media/${this.picture().id}/${width}.webp`;
+   }
++
++  protected look(img: HTMLImageElement): void {
++    this.own.set(backdrop(img));
++  }
++}
++
++/** The colour in the photo's four corners when they share one clear colour, not white: the photo's own backdrop. */
++function backdrop(img: HTMLImageElement): string | null {
++  const n = 16;
++  try {
++    const canvas = document.createElement('canvas');
++    canvas.width = canvas.height = n;
++    const g = canvas.getContext('2d');
++    if (!g || img.naturalWidth === 0) return null;
++    g.drawImage(img, 0, 0, n, n);
++    const data = g.getImageData(0, 0, n, n).data;
++    const corners = [0, n - 1, n * (n - 1), n * n - 1].map((i) => [data[4 * i], data[4 * i + 1], data[4 * i + 2]]);
++    const mean = [0, 1, 2].map((c) => Math.round(corners.reduce((sum, px) => sum + px[c], 0) / 4));
++    const even = corners.every((px) => px.every((v, c) => Math.abs(v - mean[c]) <= 24));
++    return even && Math.min(...mean) < 235 ? `rgb(${mean.join(' ')})` : null;
++  } catch {
++    return null; // a photo from another place that does not allow reading it: shown as before
++  }
+ }
+diff --git a/frontend/projects/ui/src/lib/theme.ts b/frontend/projects/ui/src/lib/theme.ts
+new file mode 100644
+index 0000000..a04eb61
+--- /dev/null
++++ b/frontend/projects/ui/src/lib/theme.ts
+@@ -0,0 +1,119 @@
++import { isPlatformBrowser } from '@angular/common';
++import { afterNextRender, Component, computed, DOCUMENT, inject, PLATFORM_ID, signal } from '@angular/core';
++
++type Look = 'device' | 'light' | 'dark';
++
++const NEXT: Record<Look, Look> = { device: 'light', light: 'dark', dark: 'device' };
++const SAY: Record<Look, string> = {
++  device: 'Colours: same as your device',
++  light: 'Colours: light',
++  dark: 'Colours: dark',
++};
++/* the moon, the sun, and a circle half dark for "whatever the device says" */
++const DRAW: Record<Look, string> = {
++  device: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18',
++  light:
++    'M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4',
++  dark: 'M20 14.6A8.4 8.4 0 0 1 9.4 4a8.4 8.4 0 1 0 10.6 10.6z',
++};
++
++/**
++ * Light, dark, or whatever the device says: one round button that goes round the three.
++ * The choice is kept on this device. A line in index.html puts it back before the first paint, so nothing flashes.
++ */
++@Component({
++  selector: 'ui-theme',
++  template: `
++    <button type="button" class="ib" [attr.aria-label]="say()" [title]="say()" (click)="next()">
++      @for (l of [look()]; track l) {
++        <svg viewBox="0 0 24 24" aria-hidden="true">
++          <path [attr.d]="draw()" />
++          @if (l === 'device') {
++            <path class="half" d="M12 3a9 9 0 0 1 0 18z" />
++          }
++        </svg>
++      }
++    </button>
++  `,
++  styles: `
++    :host {
++      display: inline-grid;
++      flex: none;
++    }
++    button {
++      width: var(--tap);
++      height: var(--tap);
++      border-radius: var(--round);
++    }
++    svg {
++      width: 20px;
++      height: 20px;
++      fill: none;
++      stroke: currentColor;
++      stroke-width: 2;
++      stroke-linecap: round;
++      stroke-linejoin: round;
++      animation: turn var(--t-move) var(--ease);
++    }
++    .half {
++      fill: currentColor;
++      stroke: none;
++    }
++    @keyframes turn {
++      from {
++        opacity: 0;
++        transform: rotate(-90deg) scale(0.6);
++      }
++    }
++  `,
++})
++export class Theme {
++  private readonly document = inject(DOCUMENT);
++  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
++  protected readonly look = signal<Look>('device');
++  protected readonly say = computed(() => SAY[this.look()]);
++  protected readonly draw = computed(() => DRAW[this.look()]);
++
++  constructor() {
++    afterNextRender(() => {
++      const kept = this.read();
++      if (kept !== 'device') {
++        this.look.set(kept);
++        this.paint(kept);
++      }
++    });
++  }
++
++  protected next(): void {
++    const look = NEXT[this.look()];
++    this.look.set(look);
++    this.paint(look);
++    try {
++      if (look === 'device') localStorage.removeItem('theme');
++      else localStorage.setItem('theme', look);
++    } catch {
++      /* private windows may say no; the choice then lasts until the page closes */
++    }
++  }
++
++  private read(): Look {
++    try {
++      const kept = localStorage.getItem('theme');
++      return kept === 'light' || kept === 'dark' ? kept : 'device';
++    } catch {
++      return 'device';
++    }
++  }
++
++  /** The page's colours, and the colour of the browser's own bar on phones. */
++  private paint(look: Look): void {
++    if (!this.browser) return;
++    const root = this.document.documentElement;
++    root.style.colorScheme = look === 'device' ? '' : look;
++    const bar = look === 'device' ? null : getComputedStyle(this.document.body).backgroundColor;
++    for (const meta of this.document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
++      meta.dataset['was'] ??= meta.content;
++      meta.content = bar ?? meta.dataset['was'];
++    }
++  }
++}
+diff --git a/frontend/projects/ui/src/public-api.ts b/frontend/projects/ui/src/public-api.ts
+index 2698946..ac25e6f 100644
+--- a/frontend/projects/ui/src/public-api.ts
++++ b/frontend/projects/ui/src/public-api.ts
+@@ -5,3 +5,4 @@ export * from './lib/motion';
+ export * from './lib/photo';
+ export * from './lib/rupees';
+ export * from './lib/sheet';
++export * from './lib/theme';
+diff --git a/frontend/projects/ui/src/styles/base.css b/frontend/projects/ui/src/styles/base.css
+index 9dcc224..5ff2958 100644
+--- a/frontend/projects/ui/src/styles/base.css
++++ b/frontend/projects/ui/src/styles/base.css
+@@ -27,7 +27,12 @@ html:has(dialog:modal) {
+ }
+ body {
+   margin: 0;
+-  background: var(--s1);
++  /* two soft lights at the top of the page, mint on the right and peach on the left */
++  background:
++    radial-gradient(56rem 26rem at 92% -6rem, color-mix(in oklab, var(--acc2) 13%, transparent), transparent 70%),
++    radial-gradient(44rem 22rem at -4% -4rem, color-mix(in oklab, var(--pop) 11%, transparent), transparent 70%),
++    var(--s1);
++  background-repeat: no-repeat;
+   color: var(--ink);
+   font:
+     400 15px/24px ui-sans-serif,
+@@ -95,15 +100,15 @@ a {
+   outline: 0;
+ }
+ ::selection {
+-  background: var(--ink);
+-  color: var(--s1);
++  background: var(--acc);
++  color: var(--on);
+ }
+ 
+ .xl {
+-  font-size: clamp(34px, 4.6vw, 48px);
+-  line-height: 1.08;
++  font-size: clamp(34px, 4.6vw, 52px);
++  line-height: 1.06;
+   font-weight: 800;
+-  letter-spacing: -0.03em;
++  letter-spacing: -0.035em;
+   text-wrap: balance;
+ }
+ .d {
+diff --git a/frontend/projects/ui/src/styles/controls.css b/frontend/projects/ui/src/styles/controls.css
+index 5f6644f..0903cb8 100644
+--- a/frontend/projects/ui/src/styles/controls.css
++++ b/frontend/projects/ui/src/styles/controls.css
+@@ -1,12 +1,12 @@
+-/* Things to press. One black main button on a screen. */
++/* Things to press: soft pills. One main button on a screen, in the brand's sweep of teal. */
+ .btn {
+   display: inline-flex;
+   align-items: center;
+   justify-content: center;
+   gap: 8px;
+   min-height: 48px;
+-  padding: 0 20px;
+-  border-radius: var(--radius);
++  padding: 0 22px;
++  border-radius: var(--round);
+   border: 1px solid var(--bold);
+   background: var(--s2);
+   font-weight: 600;
+@@ -14,15 +14,17 @@
+   text-decoration: none;
+   transition:
+     background var(--t-press) ease-out,
++    box-shadow var(--t-press) ease-out,
+     transform var(--t-press) ease-out;
+ }
+ .btn:active {
+   transform: scale(0.97);
+ }
+ .btn.p {
+-  background: var(--acc);
+-  border-color: var(--acc);
++  background: var(--acc) var(--brand);
++  border-color: transparent;
+   color: var(--on);
++  box-shadow: 0 6px 18px -6px color-mix(in oklab, var(--acc) 70%, transparent);
+ }
+ .btn.s {
+   min-height: var(--tap);
+@@ -55,8 +57,8 @@
+   height: 22px;
+   padding: 0 6px;
+   border-radius: 11px;
+-  background: var(--acc);
+-  color: var(--on);
++  background: var(--pop);
++  color: #1d1a16;
+   font-size: 13px;
+   font-weight: 600;
+   line-height: 1;
+@@ -73,20 +75,22 @@
+   align-items: center;
+   gap: 8px;
+   min-height: var(--tap);
+-  padding: 0 14px;
+-  border-radius: var(--radius);
++  padding: 0 16px;
++  border-radius: var(--round);
+   border: 1px solid var(--line);
+   background: var(--s2);
+   font-size: 14px;
+   line-height: 18px;
+   text-decoration: none;
+-  transition: background var(--t-press) ease-out;
++  transition:
++    background var(--t-press) ease-out,
++    border-color var(--t-press) ease-out;
+ }
+ .chip[aria-pressed='true'],
+ .chip.got {
+-  background: var(--acc);
++  background: var(--tint);
+   border-color: var(--acc);
+-  color: var(--on);
++  box-shadow: inset 0 0 0 1px var(--acc);
+   font-weight: 600;
+ }
+ .chip.got {
+@@ -95,17 +99,26 @@
+ .panel {
+   background: var(--s2);
+   border: 1px solid var(--line);
+-  border-radius: var(--radius);
+-  padding: 16px;
++  border-radius: var(--radius-l);
++  box-shadow: var(--lift);
++  padding: 20px;
+ }
+ .field-in {
+   height: 48px;
+   width: 100%;
+   border: 1px solid var(--bold);
+   border-radius: var(--radius);
+-  padding: 0 12px;
++  padding: 0 14px;
+   background: var(--s2);
+   font-size: 16px;
++  transition:
++    border-color var(--t-press) ease-out,
++    box-shadow var(--t-press) ease-out;
++}
++.field-in:focus-visible {
++  outline: 0;
++  border-color: var(--acc);
++  box-shadow: 0 0 0 4px color-mix(in oklab, var(--acc) 24%, transparent);
+ }
+ @media (hover: hover) {
+   .btn:hover:not(:disabled),
+@@ -114,11 +127,13 @@
+     background: var(--s3);
+   }
+   .btn.p:hover:not(:disabled) {
+-    background: color-mix(in oklab, var(--acc), var(--s1) 16%);
++    background: var(--acc) var(--brand);
++    box-shadow: 0 10px 24px -8px color-mix(in oklab, var(--acc) 80%, transparent);
++    transform: translateY(-1px);
+   }
+   .chip[aria-pressed='true']:hover,
+   .chip.got:hover {
+-    background: color-mix(in oklab, var(--acc), var(--s1) 16%);
++    background: color-mix(in oklab, var(--tint), var(--acc) 10%);
+   }
+   .lk:hover {
+     text-decoration-thickness: 2px;
+diff --git a/frontend/projects/ui/src/styles/tokens.css b/frontend/projects/ui/src/styles/tokens.css
+index 454fa70..0098377 100644
+--- a/frontend/projects/ui/src/styles/tokens.css
++++ b/frontend/projects/ui/src/styles/tokens.css
+@@ -1,21 +1,50 @@
+-/* Every colour, size and distance of both websites. Plain neutrals: the goods bring the colour. */
++/*
++ * Every colour, size and distance of both websites.
++ * By day warm paper, white cards and one deep teal for what matters most; at night a deep blue-black with a bright
++ * mint. The goods bring the other colours. Light, dark or the device's choice: see theme.ts, which sets color-scheme.
++ */
+ :root {
+   color-scheme: light dark;
+ 
+-  --s1: light-dark(#f5f5f5, #0f0f0f); /* page */
+-  --s2: light-dark(#fff, #1a1a1a); /* panel, field */
+-  --s3: light-dark(#e5e5e5, #262626); /* pointed at */
+-  --line: light-dark(#d4d4d4, #333);
+-  --bold: light-dark(#8a8a8a, #6a6a6a); /* border of something you can press */
+-  --ink: light-dark(#0a0a0a, #fafafa);
+-  --mut: light-dark(#5f5f5f, #a3a3a3);
+-  --acc: light-dark(#171717, #ededed); /* the one main button */
+-  --on: light-dark(#fafafa, #0f0f0f);
++  --s1: light-dark(#f7f3ec, #0e1116); /* page */
++  --s2: light-dark(#fff, #161a21); /* panel, field */
++  --s3: light-dark(#efe8dc, #212732); /* pointed at */
++  --line: light-dark(#e6ddcf, #2a313d);
++  --bold: light-dark(#8f8576, #677285); /* border of something you can press */
++  --ink: light-dark(#1d1a16, #f2efe9);
++  --mut: light-dark(#5b5248, #a8a299); /* dark enough to read on the soft colours behind the page too */
++  --acc: light-dark(#0b6e66, #3fd6c2); /* the one main button */
++  --acc2: light-dark(#1d6f9a, #7cc4ff); /* its other end, ocean blue: the brand sweeps from teal to sea */
++  --on: light-dark(#fff, #04201c); /* words on the main button */
++  --tint: light-dark(#e3f2ee, #12302d); /* a quiet wash of the main colour: what is chosen */
++  --pop: light-dark(#ff7a59, #ff8f73); /* a warm spark behind dark words: new, saved money */
+   --sig: light-dark(#c81e1e, #f87171); /* only for mistakes */
+   --love: light-dark(#d81b4f, #ff6f8f); /* only for the heart of a saved thing */
++  --dim: light-dark(transparent, rgb(0 0 0 / 0.08)); /* over photos and films at night, so white does not glare */
+ 
+-  --radius: 8px;
+-  --radius-l: 16px;
++  --brand: linear-gradient(135deg, var(--acc), var(--acc2));
++  /* the bright sweep, coral to pink to violet: the word that matters, the department you are in. White words on it by
++     day and near-black at night both read at 4.5 : 1 or more along the whole sweep. */
++  --g1: light-dark(#d43c22, #ff8a65);
++  --g2: light-dark(#d6246e, #ff5fa2);
++  --g3: light-dark(#7c3aed, #b69cff);
++  --hot: linear-gradient(100deg, var(--g1), var(--g2) 50%, var(--g3));
++  --on-hot: light-dark(#fff, #1a0f1f);
++  /* the same sweep running on into sea blue, for rings */
++  --aurora: linear-gradient(100deg, var(--g1), var(--g2) 35%, var(--g3) 65%, var(--acc2));
++  /* a bar that is nearly solid: the page shows through a little, blurred where the browser can. Chrome keeps the
++     blur inside a bar with a view-transition-name, so without this much colour the page would show through sharp. */
++  --glass: color-mix(in oklab, var(--s1) 94%, transparent);
++  --lift:
++    0 1px 2px light-dark(rgb(70 50 20 / 0.06), rgb(0 0 0 / 0.5)),
++    0 6px 20px light-dark(rgb(70 50 20 / 0.07), rgb(0 0 0 / 0.35));
++  --lift-l:
++    0 2px 6px light-dark(rgb(70 50 20 / 0.06), rgb(0 0 0 / 0.5)),
++    0 18px 48px light-dark(rgb(70 50 20 / 0.12), rgb(0 0 0 / 0.5));
++
++  --radius: 12px;
++  --radius-l: 20px;
++  --round: 999px; /* pill */
+   --tap: 44px; /* nothing to press is smaller */
+ 
+   --pad: max(3vw, 16px);

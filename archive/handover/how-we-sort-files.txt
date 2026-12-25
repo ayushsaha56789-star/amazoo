@@ -1,0 +1,9 @@
+M 75e88fc63a68491ae0700e14fe1e7448d769b5c4e19d4ee8c8126fb43c9087e5 backend/src/main/java/app/shop/watch/Noticed.java
+A d07e55874cba9fabf471c051794e678efa49e7d358f0ceae8bb526db58f27a16 docs/marketplace.md
+M 6cb9fde05ebbca2c650dae31241c5df4b89cab5a5ef09268868805911d2b6bfe frontend/e2e/hindi.spec.ts
+M 359ed5c0f33e53966d374e442ebd2be5972ac6cace705f39abf5fc84b126bc4e frontend/e2e/rules.spec.ts
+M d647719d75c5acc422557c581484cdf56500dbb9313ec52b6a21d7807f3b48ca frontend/projects/shop/src/app/app.html
+M ef3e48985ba6e029d0cd37d5a2bf8c65d6a37a0826bc8412b3e266663c017b74 frontend/projects/shop/src/app/app.routes.ts
+M 550305801f91a5953c51228e5d945b21452dcd567774d0a61ae02da2842a9a6d frontend/projects/shop/src/app/home/home.html
+A 581e86a7dd1f561ebb443678d2b348dffe85429e6aa9f13901155baced0fb03d frontend/projects/shop/src/app/pages/sorting.ts
+M 644e2a6ac706b3cce52cf144c2e44a111572aefd34212002f70bfc297223c79e frontend/projects/shop/src/app/words/hi.ts

@@ -1,0 +1,100 @@
+From 31dd4e7f331cb8e7f56875815c550cfc7812dfc7 Mon Sep 17 00:00:00 2001
+From: ayushsaha56789-star <ayushsaha56789-star@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 19:17:53 +0530
+Subject: [PATCH] =?UTF-8?q?Hindi=20menu:=20in=20Hindi,=20the=20menu=20(at?=
+ =?UTF-8?q?=20the=20top=20on=20a=20laptop,=20at=20the=20bottom=20on=20a=20?=
+ =?UTF-8?q?phone)=20says=20=E0=A4=B6=E0=A5=89=E0=A4=AA=20and=20=E0=A4=91?=
+ =?UTF-8?q?=E0=A4=B0=E0=A5=8D=E0=A4=A1=E0=A4=B0,=20and=20no=20longer=20"Sh?=
+ =?UTF-8?q?op"=20and=20"Orders"=20in=20English,=20as=20its=20names=20now?=
+ =?UTF-8?q?=20go=20through=20the=20shop's=20words=20like=20every=20other?=
+ =?UTF-8?q?=20sentence;=20a=20menu=20name=20is=20a=20sentence=20of=20the?=
+ =?UTF-8?q?=20shop,=20so=20a=20name=20without=20Hindi=20does=20not=20build?=
+ =?UTF-8?q?;=20the=20Hindi=20browser=20test=20checks=20that=20the=20menu?=
+ =?UTF-8?q?=20reads=20=E0=A4=B6=E0=A5=89=E0=A4=AA,=20=E0=A4=B5=E0=A5=80?=
+ =?UTF-8?q?=E0=A4=A1=E0=A4=BF=E0=A4=AF=E0=A5=8B,=20=E0=A4=B5=E0=A4=BF?=
+ =?UTF-8?q?=E0=A4=B6=E0=A4=B2=E0=A4=BF=E0=A4=B8=E0=A5=8D=E0=A4=9F,=20?=
+ =?UTF-8?q?=E0=A4=91=E0=A4=B0=E0=A5=8D=E0=A4=A1=E0=A4=B0=20and=20=E0=A4=95?=
+ =?UTF-8?q?=E0=A4=BE=E0=A4=B0=E0=A5=8D=E0=A4=9F?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ frontend/e2e/hindi.spec.ts                 | 8 ++++++++
+ frontend/projects/shop/src/app/app.html    | 2 +-
+ frontend/projects/shop/src/app/menu.ts     | 5 ++++-
+ frontend/projects/shop/src/app/words/hi.ts | 4 +++-
+ 4 files changed, 16 insertions(+), 3 deletions(-)
+
+diff --git a/frontend/e2e/hindi.spec.ts b/frontend/e2e/hindi.spec.ts
+index f4c39ea..758fc56 100644
+--- a/frontend/e2e/hindi.spec.ts
++++ b/frontend/e2e/hindi.spec.ts
+@@ -81,6 +81,14 @@ test('the shop speaks Hindi once it is chosen, from the first paint on, and afte
+   await expect(page.locator('html')).toHaveAttribute('lang', 'hi-IN');
+   await expect(footer.getByRole('link', { name: HI['Delivery and returns'] })).toBeVisible();
+   expect(await englishSeen(page)).toEqual([]);
++  // the menu, at the top on a laptop and at the bottom on a phone, names every place in Hindi
++  await expect(page.getByRole('navigation', { name: HI['Main'] }).getByRole('link')).toContainText([
++    HI['Shop'],
++    HI['Videos'],
++    HI['Wishlist'],
++    HI['Orders'],
++    HI['Cart'],
++  ]);
+   await usableByEverybody(page);
+ });
+ 
+diff --git a/frontend/projects/shop/src/app/app.html b/frontend/projects/shop/src/app/app.html
+index 06a9d35..e5be9ff 100644
+--- a/frontend/projects/shop/src/app/app.html
++++ b/frontend/projects/shop/src/app/app.html
+@@ -31,7 +31,7 @@
+           </a>
+         } @else {
+           <a [routerLink]="p.to" [attr.aria-current]="place() === p.to ? 'page' : null">
+-            <ui-icon [name]="p.icon" />{{ p.name }}
++            <ui-icon [name]="p.icon" />{{ p.name | t }}
+           </a>
+         }
+       }
+diff --git a/frontend/projects/shop/src/app/menu.ts b/frontend/projects/shop/src/app/menu.ts
+index faba032..7f37a91 100644
+--- a/frontend/projects/shop/src/app/menu.ts
++++ b/frontend/projects/shop/src/app/menu.ts
+@@ -1,9 +1,12 @@
+ import type { IconName } from 'ui';
+ 
++import type { Key } from './words/t';
++
+ /** A place in the menu at the top, on the phone at the bottom. */
+ export interface MenuPlace {
+   to: string;
+-  name: string;
++  /** Its name in English, which also finds its Hindi: a name without Hindi does not build. */
++  name: Key;
+   icon: IconName;
+ }
+ 
+diff --git a/frontend/projects/shop/src/app/words/hi.ts b/frontend/projects/shop/src/app/words/hi.ts
+index 25cf082..8772216 100644
+--- a/frontend/projects/shop/src/app/words/hi.ts
++++ b/frontend/projects/shop/src/app/words/hi.ts
+@@ -173,10 +173,12 @@ export const HI = {
+   'We will text you once when it is back.': 'इसके वापस आने पर हम आपको एक बार मैसेज (SMS) भेजेंगे।',
+   // alerts/tell-me
+   'We will tell you once': 'हम आपको एक बार बताएँगे',
+-  // app
++  // app, and its menu
+   'Skip to the page': 'सीधे पेज पर जाएँ',
+   Search: 'खोजें',
+   Main: 'मुख्य',
++  Shop: 'शॉप',
++  Orders: 'ऑर्डर',
+   Cart: 'कार्ट',
+   Wishlist: 'विशलिस्ट',
+   Account: 'अकाउंट',
+-- 
+2.51.0.windows.1
+

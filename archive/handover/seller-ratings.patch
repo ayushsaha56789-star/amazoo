@@ -1,0 +1,1851 @@
+From 904b64fa1d243cd7a1bdca96a70f3ecfd7cc93f5 Mon Sep 17 00:00:00 2001
+From: ayushsaha56789-star <ayushsaha56789-star@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 04:28:13 +0530
+Subject: [PATCH] Seller ratings: a shopper who is signed in rates another
+ seller once something they ordered from that seller was delivered to them,
+ with 1 to 5 stars, one rating for each seller, on "Your reviews" under "Rate
+ the sellers", in English and in Hindi, and may change it or take it back at
+ any time; shoppers see how many buyers rated a seller and the average, to one
+ decimal, on the seller's page and next to "Sold by" on the product page, as
+ the e-commerce rules ask the shop to show any rating of a seller before a
+ shopper buys, never who rated and never one rating on its own; there are no
+ words, so nothing waits for a person of the shop; the shop's own row is not
+ rated, as its products have their reviews; the seller sees their rating at
+ the top of their own page on the admin website; the stars go with the buyer's
+ account, into the copy a shopper downloads and away when they delete it; V45
+ adds the table seller_rating; server tests, the sellers browser test, the
+ privacy page, docs/sellers.md, docs/personal-data.md and docs/marketplace.md
+ cover it (phase 9, line 5, third part)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ backend/openapi.json                          | 157 +++++++-
+ .../main/java/app/shop/platform/Security.java |   7 +-
+ .../app/shop/sellers/SellerController.java    |  10 +-
+ .../java/app/shop/sellers/SellerRatings.java  | 157 ++++++++
+ .../shop/storefront/AccountController.java    |  16 +-
+ .../storefront/SellerRatingController.java    |  82 ++++
+ .../java/app/shop/storefront/Storefront.java  |  20 +-
+ .../main/java/app/shop/storefront/Views.java  |  13 +-
+ .../db/migration/V45__seller_rating.sql       |  15 +
+ .../shop/backoffice/SellerRatingTests.java    | 349 ++++++++++++++++++
+ docs/marketplace.md                           |   7 +-
+ docs/personal-data.md                         |   5 +-
+ docs/sellers.md                               |  16 +
+ frontend/e2e/sellers.spec.ts                  |  43 +++
+ .../admin/src/app/seller/seller-page.ts       |  11 +-
+ .../projects/shop/src/app/core/reviews.ts     |  17 +-
+ .../projects/shop/src/app/pages/privacy.ts    |   3 +
+ .../shop/src/app/reviews/list-page.ts         | 124 ++++++-
+ frontend/projects/shop/src/app/sell/seller.ts |  15 +-
+ .../projects/shop/src/app/sell/sold-by.ts     |  15 +-
+ frontend/projects/shop/src/app/words/hi.ts    |  15 +
+ frontend/projects/ui/src/lib/api.types.ts     | 132 +++++++
+ 22 files changed, 1192 insertions(+), 37 deletions(-)
+ create mode 100644 backend/src/main/java/app/shop/sellers/SellerRatings.java
+ create mode 100644 backend/src/main/java/app/shop/storefront/SellerRatingController.java
+ create mode 100644 backend/src/main/resources/db/migration/V45__seller_rating.sql
+ create mode 100644 backend/src/test/java/app/shop/backoffice/SellerRatingTests.java
+
+diff --git a/backend/openapi.json b/backend/openapi.json
+index fdcad78..4ab399f 100644
+--- a/backend/openapi.json
++++ b/backend/openapi.json
+@@ -3591,6 +3591,29 @@
+         "required" : [ "facts", "label", "name", "summary", "tags", "tax" ],
+         "type" : "object"
+       },
++      "Rating" : {
++        "properties" : {
++          "average" : {
++            "format" : "double",
++            "type" : "number"
++          },
++          "ratings" : {
++            "format" : "int32",
++            "type" : "integer"
++          }
++        },
++        "required" : [ "average", "ratings" ],
++        "type" : "object"
++      },
++      "RatingForm" : {
++        "properties" : {
++          "stars" : {
++            "format" : "int32",
++            "type" : "integer"
++          }
++        },
++        "type" : "object"
++      },
+       "ReceivedForm" : {
+         "properties" : {
+           "deliveryBack" : {
+@@ -4284,6 +4307,9 @@
+           "pin" : {
+             "type" : "string"
+           },
++          "rating" : {
++            "$ref" : "#/components/schemas/Rating"
++          },
+           "shownName" : {
+             "type" : "string"
+           },
+@@ -4298,7 +4324,7 @@
+             "type" : "string"
+           }
+         },
+-        "required" : [ "address", "appliedAt", "bankLast4", "businessName", "contactName", "email", "gstin", "holder", "ifsc", "mobile", "pan", "pin", "shownName", "state", "status", "town" ],
++        "required" : [ "address", "appliedAt", "bankLast4", "businessName", "contactName", "email", "gstin", "holder", "ifsc", "mobile", "pan", "pin", "rating", "shownName", "state", "status", "town" ],
+         "type" : "object"
+       },
+       "SellerApplication" : {
+@@ -4669,6 +4695,9 @@
+           "officerPhone" : {
+             "type" : "string"
+           },
++          "rating" : {
++            "$ref" : "#/components/schemas/SellerRating"
++          },
+           "selling" : {
+             "type" : "boolean"
+           },
+@@ -4683,7 +4712,21 @@
+             "type" : "string"
+           }
+         },
+-        "required" : [ "address", "business", "careEmail", "carePhone", "gstin", "id", "name", "officerDesignation", "officerEmail", "officerName", "officerPhone", "selling", "udyam", "website" ],
++        "required" : [ "address", "business", "careEmail", "carePhone", "gstin", "id", "name", "officerDesignation", "officerEmail", "officerName", "officerPhone", "rating", "selling", "udyam", "website" ],
++        "type" : "object"
++      },
++      "SellerRating" : {
++        "properties" : {
++          "average" : {
++            "format" : "double",
++            "type" : "number"
++          },
++          "ratings" : {
++            "format" : "int32",
++            "type" : "integer"
++          }
++        },
++        "required" : [ "average", "ratings" ],
+         "type" : "object"
+       },
+       "SellerReason" : {
+@@ -4755,6 +4798,27 @@
+         "required" : [ "applications", "signedIn", "states" ],
+         "type" : "object"
+       },
++      "SellerToRate" : {
++        "properties" : {
++          "name" : {
++            "type" : "string"
++          },
++          "ordered" : {
++            "format" : "date-time",
++            "type" : "string"
++          },
++          "seller" : {
++            "format" : "int64",
++            "type" : "integer"
++          },
++          "stars" : {
++            "format" : "int32",
++            "type" : "integer"
++          }
++        },
++        "required" : [ "name", "ordered", "seller" ],
++        "type" : "object"
++      },
+       "SendingState" : {
+         "properties" : {
+           "email" : {
+@@ -5112,6 +5176,9 @@
+           },
+           "place" : {
+             "type" : "string"
++          },
++          "rating" : {
++            "$ref" : "#/components/schemas/SellerRating"
+           }
+         },
+         "required" : [ "name", "place" ],
+@@ -11240,6 +11307,92 @@
+         "tags" : [ "review-controller" ]
+       }
+     },
++    "/api/shop/ratings" : {
++      "get" : {
++        "operationId" : "sellersToRate",
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "items" : {
++                    "$ref" : "#/components/schemas/SellerToRate"
++                  },
++                  "type" : "array"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-rating-controller" ]
++      }
++    },
++    "/api/shop/ratings/{seller}" : {
++      "delete" : {
++        "operationId" : "unrateSeller",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "seller",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        } ],
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "items" : {
++                    "$ref" : "#/components/schemas/SellerToRate"
++                  },
++                  "type" : "array"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-rating-controller" ]
++      },
++      "put" : {
++        "operationId" : "rateSeller",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "seller",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        } ],
++        "requestBody" : {
++          "content" : {
++            "application/json" : {
++              "schema" : {
++                "$ref" : "#/components/schemas/RatingForm"
++              }
++            }
++          },
++          "required" : true
++        },
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/SellerToRate"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-rating-controller" ]
++      }
++    },
+     "/api/shop/reviews" : {
+       "get" : {
+         "operationId" : "myReviews",
+diff --git a/backend/src/main/java/app/shop/platform/Security.java b/backend/src/main/java/app/shop/platform/Security.java
+index 09e6844..23ebc19 100644
+--- a/backend/src/main/java/app/shop/platform/Security.java
++++ b/backend/src/main/java/app/shop/platform/Security.java
+@@ -50,11 +50,14 @@ class Security {
+                         .requestMatchers(HttpMethod.PUT, "/api/shop/price-alerts/*").permitAll()
+                         .requestMatchers(HttpMethod.PUT, "/api/shop/wishlist-share").permitAll()
+                         .requestMatchers(HttpMethod.POST, "/api/shop/sellers").permitAll()
++                        .requestMatchers(HttpMethod.PUT, "/api/shop/ratings/*").permitAll()
++                        .requestMatchers(HttpMethod.DELETE, "/api/shop/ratings/*").permitAll()
+                         .anyRequest().denyAll())
+                 // A missed search, and a failure a page tells of, belong to no account. A change of the cart, the
+                 // wishlist or the alerts, signing in or out, placing, confirming, paying for or cancelling an order,
+                 // sending things back, making a complaint or writing to it, adding or removing an email address,
+-                // deleting an account, writing, changing or deleting a review, and applying to sell on the shop, is
++                // deleting an account, writing, changing or deleting a review, applying to sell on the shop, and
++                // rating a seller, is
+                 // JSON, or the photo of a review as it is, which a browser only sends to another website after asking
+                 // that website first, and we never say yes; a form or plain text is turned away unread (415). The
+                 // cookies of shoppers are SameSite=Lax besides. So no other website can do any of it in somebody's
+@@ -68,7 +71,7 @@ class Security {
+                         "/api/shop/email", "/api/shop/email/remove", "/api/shop/account/delete/code",
+                         "/api/shop/account/delete", "/api/shop/page-error", "/api/shop/reviews/*",
+                         "/api/shop/reviews/*/photos", "/api/shop/reviews/*/photos/*", "/api/shop/price-alerts/*",
+-                        "/api/shop/wishlist-share", "/api/shop/sellers"))
++                        "/api/shop/wishlist-share", "/api/shop/sellers", "/api/shop/ratings/*"))
+                 .headers(h -> h.contentSecurityPolicy(c -> c.policyDirectives("default-src 'none'; frame-ancestors 'none'")))
+                 .requestCache(c -> c.disable())
+                 .build();
+diff --git a/backend/src/main/java/app/shop/sellers/SellerController.java b/backend/src/main/java/app/shop/sellers/SellerController.java
+index 92109fe..dfed00d 100644
+--- a/backend/src/main/java/app/shop/sellers/SellerController.java
++++ b/backend/src/main/java/app/shop/sellers/SellerController.java
+@@ -23,16 +23,19 @@ class SellerController {
+     /**
+      * "mobile" as people read it: +91 98765 43210. "bankLast4" are the last 4 digits of the account number. "contact"
+      * is how shoppers reach the seller, empty until the seller writes it: until then nothing of theirs is on sale.
++     * "rating" is how buyers rate them, as shoppers see it: how many, and the average stars.
+      */
+     record SellerAccount(Sellers.SellerStatus status, String shownName, String businessName, String contactName,
+             String mobile, String email, String pan, String gstin, String address, String town, String state,
+             String pin, String holder, String bankLast4, String ifsc, Instant appliedAt, @Nullable Instant approvedAt,
+-            Sellers.@Nullable Contact contact) {}
++            Sellers.@Nullable Contact contact, SellerRatings.Rating rating) {}
+ 
+     private final Sellers sellers;
++    private final SellerRatings ratings;
+ 
+-    SellerController(Sellers sellers) {
++    SellerController(Sellers sellers, SellerRatings ratings) {
+         this.sellers = sellers;
++        this.ratings = ratings;
+     }
+ 
+     @GetMapping("/api/seller/me")
+@@ -41,7 +44,8 @@ class SellerController {
+         return new SellerAccount(s.status(), s.shownName(), s.businessName(), s.contactName(),
+                 new Phone(s.mobile()).shown(), s.email(), s.pan(), s.gstin(), s.address(), s.town(), s.state(), s.pin(),
+                 s.holder(), s.bankLast4(), s.ifsc(), s.createdAt(), s.decidedAt(),
+-                sellers.contact(person.id()).orElse(null));
++                sellers.contact(person.id()).orElse(null),
++                s.sellerId() == null ? new SellerRatings.Rating(0, 0) : ratings.of(s.sellerId()));
+     }
+ 
+     /** The seller writes how shoppers reach them; the server says what is wrong field by field. */
+diff --git a/backend/src/main/java/app/shop/sellers/SellerRatings.java b/backend/src/main/java/app/shop/sellers/SellerRatings.java
+new file mode 100644
+index 0000000..403ca76
+--- /dev/null
++++ b/backend/src/main/java/app/shop/sellers/SellerRatings.java
+@@ -0,0 +1,157 @@
++package app.shop.sellers;
++
++import java.time.Clock;
++import java.time.Instant;
++import java.time.OffsetDateTime;
++import java.time.ZoneOffset;
++import java.util.List;
++import java.util.Optional;
++
++import app.shop.platform.NotFound;
++import app.shop.platform.Refused;
++
++import org.jspecify.annotations.Nullable;
++import org.springframework.jdbc.core.simple.JdbcClient;
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++
++/**
++ * How buyers rate another seller, as the e-commerce rules ask the shop to show any rating of a seller. An account rates
++ * a seller once something it ordered from them was delivered: 1 to 5 stars, one rating for each seller, which it may
++ * change or take back at any time. Its orders are also those its phone confirmed as a guest since it signed in, as for
++ * the reviews. Shoppers see how many rated a seller and the average, never who. The shop's own row is not rated: its
++ * products have their reviews.
++ */
++@Service
++public class SellerRatings {
++
++    static final String NOT_YET = "You can rate a seller once something you ordered from them was delivered to you.";
++    static final String STARS = "Please choose from 1 to 5 stars.";
++
++    /** Delivered orders of the account, and of its phone as a guest since it signed in, as for the reviews. */
++    private static final String DELIVERED = """
++            from orders o
++            join order_item i on i.order_id = o.id
++            join product_variant v on v.id = i.variant_id
++            join product p on p.id = v.product_id
++            where (o.customer_id = :customer or o.customer_id is null and o.phone = :phone
++                   and o.confirmed_at is not null and o.hidden_at is null)
++              and o.status = 'delivered' and p.seller_id <> (select min(id) from seller)
++            """;
++
++    /** How many rated a seller, and their average stars, to one decimal; 0 and 0 when nobody did. */
++    public record Rating(int ratings, double average) {}
++
++    /**
++     * A seller the account bought from and received, with the name shoppers see, the day of the latest delivered order
++     * with something of theirs, and the account's stars, when it rated them.
++     */
++    public record ToRate(long seller, String name, Instant ordered, @Nullable Integer stars) {}
++
++    /** A rating, as the file of everything kept about the shopper shows it. */
++    public record KeptRating(String seller, int stars, Instant ratedAt, Instant changedAt) {}
++
++    private final JdbcClient jdbc;
++    private final Clock clock;
++
++    SellerRatings(JdbcClient jdbc, Clock clock) {
++        this.jdbc = jdbc;
++        this.clock = clock;
++    }
++
++    /** The sellers the account received something from, the latest order first: 20 at most. */
++    public List<ToRate> toRate(long customer, String phone) {
++        return jdbc.sql("""
++                select s.id, s.name, d.ordered, r.stars
++                from (select p.seller_id, max(o.placed_at) as ordered
++                """ + DELIVERED + """
++                      group by p.seller_id) d
++                join seller s on s.id = d.seller_id
++                left join seller_rating r on r.seller_id = s.id and r.customer_id = :customer
++                order by d.ordered desc, s.id
++                limit 20
++                """)
++                .param("customer", customer)
++                .param("phone", phone)
++                .query((rs, n) -> new ToRate(rs.getLong("id"), rs.getString("name"),
++                        rs.getObject("ordered", OffsetDateTime.class).toInstant(), (Integer) rs.getObject("stars")))
++                .list();
++    }
++
++    /**
++     * Rates the seller, or changes the rating. Only an account that received something it ordered from them rates
++     * them; the same stars again change nothing.
++     */
++    @Transactional
++    public ToRate rate(long customer, String phone, long seller, @Nullable Integer stars) {
++        if (stars == null || stars < 1 || stars > 5) {
++            throw new Refused("stars", STARS);
++        }
++        var bought = jdbc.sql("select exists (select 1 " + DELIVERED + " and p.seller_id = :seller)")
++                .param("customer", customer)
++                .param("phone", phone)
++                .param("seller", seller)
++                .query(Boolean.class).single();
++        if (!bought) {
++            throw new Refused("stars", NOT_YET);
++        }
++        var now = clock.instant();
++        jdbc.sql("""
++                insert into seller_rating (seller_id, customer_id, stars, rated_at, changed_at)
++                values (:seller, :customer, :stars, :now, :now)
++                on conflict (seller_id, customer_id) do update set stars = excluded.stars,
++                  changed_at = excluded.changed_at
++                where seller_rating.stars <> excluded.stars
++                """)
++                .param("seller", seller)
++                .param("customer", customer)
++                .param("stars", stars)
++                .param("now", OffsetDateTime.ofInstant(now, ZoneOffset.UTC))
++                .update();
++        return toRate(customer, phone).stream().filter(t -> t.seller() == seller).findFirst()
++                .orElseThrow(() -> new NotFound("There is no such seller on the shop."));
++    }
++
++    /** Takes the rating back. Pressed twice, it is taken back once. */
++    public void remove(long customer, long seller) {
++        jdbc.sql("delete from seller_rating where seller_id = :seller and customer_id = :customer")
++                .param("seller", seller)
++                .param("customer", customer)
++                .update();
++    }
++
++    /** How many rated the seller, and their average stars. */
++    public Rating of(long seller) {
++        return jdbc.sql("""
++                select count(*) as ratings, coalesce(round(avg(stars), 1), 0) as average
++                from seller_rating where seller_id = :seller
++                """)
++                .param("seller", seller)
++                .query((rs, n) -> new Rating(rs.getInt("ratings"), rs.getDouble("average")))
++                .single();
++    }
++
++    /** The ratings of the account, the latest change first, for the file of everything kept about them. */
++    public List<KeptRating> everyOf(long customer) {
++        return jdbc.sql("""
++                select s.name, r.stars, r.rated_at, r.changed_at
++                from seller_rating r join seller s on s.id = r.seller_id
++                where r.customer_id = :customer
++                order by r.changed_at desc, r.seller_id
++                """)
++                .param("customer", customer)
++                .query((rs, n) -> new KeptRating(rs.getString("name"), rs.getInt("stars"),
++                        rs.getObject("rated_at", OffsetDateTime.class).toInstant(),
++                        rs.getObject("changed_at", OffsetDateTime.class).toInstant()))
++                .list();
++    }
++
++    /** The stars of the account for the seller, when it rated them. */
++    public Optional<Integer> mine(long customer, long seller) {
++        return jdbc.sql("select stars from seller_rating where seller_id = :seller and customer_id = :customer")
++                .param("seller", seller)
++                .param("customer", customer)
++                .query(Integer.class)
++                .optional();
++    }
++}
+diff --git a/backend/src/main/java/app/shop/storefront/AccountController.java b/backend/src/main/java/app/shop/storefront/AccountController.java
+index 85900bf..aace142 100644
+--- a/backend/src/main/java/app/shop/storefront/AccountController.java
++++ b/backend/src/main/java/app/shop/storefront/AccountController.java
+@@ -20,6 +20,7 @@ import app.shop.delivery.Delivery;
+ import app.shop.messages.Outbox;
+ import app.shop.platform.Refused;
+ import app.shop.reviews.Reviews;
++import app.shop.sellers.SellerRatings;
+ import app.shop.sellers.Sellers;
+ import app.shop.settings.Settings;
+ import app.shop.storefront.Checkout.OrderPage;
+@@ -56,14 +57,14 @@ class AccountController {
+     /**
+      * Everything the shop keeps about a shopper, as a file for them: their account with what they agreed to, the
+      * browsers signed in to it, their orders, complaints, alerts, price alerts, reviews, wishlist with its link when
+-     * it is shared, cart, applications to sell on the shop, and the texts and emails of the last week, with the codes
+-     * in them hidden. "alsoKept" says what else the shop keeps, which is not in the file.
++     * it is shared, cart, applications to sell on the shop, ratings of sellers, and the texts and emails of the last
++     * week, with the codes in them hidden. "alsoKept" says what else the shop keeps, which is not in the file.
+      */
+     record YourData(String shop, Instant madeAt, Customers.About account, List<Sessions.Device> signedIn,
+             List<OrderPage> orders, List<ComplaintPage> complaints, List<Alerts.Kept> alerts,
+             List<PriceAlerts.KeptPriceAlert> priceAlerts, List<Reviews.KeptReview> reviews, WishlistPage wishlist,
+             ListSharing wishlistSharing, CartPage cart, List<SellerSignUpController.SellerApplication> sellerApplications,
+-            List<Message> messages, List<String> alsoKept) {}
++            List<SellerRatings.KeptRating> sellerRatings, List<Message> messages, List<String> alsoKept) {}
+ 
+     /** A text or an email to the shopper. "channel" is "text" or "email"; "email" is the address an email went to. */
+     record Message(String channel, @Nullable String email, String purpose, String body, Instant at,
+@@ -112,6 +113,7 @@ class AccountController {
+     private final Alerts alerts;
+     private final PriceAlerts priceAlerts;
+     private final Reviews reviews;
++    private final SellerRatings ratings;
+     private final Shares shares;
+     private final Sellers sellers;
+     private final Storefront storefront;
+@@ -122,8 +124,8 @@ class AccountController {
+ 
+     AccountController(Shoppers shoppers, Guests guests, Codes codes, Leaving leaving, Customers customers,
+             Sessions sessions, Checkout checkout, Complaints complaints, Alerts alerts, PriceAlerts priceAlerts,
+-            Reviews reviews, Shares shares, Sellers sellers, Storefront storefront, Outbox outbox, Settings settings,
+-            JsonMapper json, Clock clock) {
++            Reviews reviews, SellerRatings ratings, Shares shares, Sellers sellers, Storefront storefront,
++            Outbox outbox, Settings settings, JsonMapper json, Clock clock) {
+         this.shoppers = shoppers;
+         this.guests = guests;
+         this.codes = codes;
+@@ -135,6 +137,7 @@ class AccountController {
+         this.alerts = alerts;
+         this.priceAlerts = priceAlerts;
+         this.reviews = reviews;
++        this.ratings = ratings;
+         this.shares = shares;
+         this.sellers = sellers;
+         this.storefront = storefront;
+@@ -202,7 +205,8 @@ class AccountController {
+                 alerts.everyOf(customer), priceAlerts.everyOf(customer), reviews.everyOf(customer),
+                 storefront.wishlist(session.owner()), WishlistShareController.sharing(shares.of(session.owner())),
+                 storefront.cart(session.owner(), null),
+-                SellerSignUpController.applications(sellers.mine(session.phone().number())), messages, ALSO_KEPT);
++                SellerSignUpController.applications(sellers.mine(session.phone().number())),
++                ratings.everyOf(customer), messages, ALSO_KEPT);
+     }
+ 
+     static String fileName(String shop, LocalDate day) {
+diff --git a/backend/src/main/java/app/shop/storefront/SellerRatingController.java b/backend/src/main/java/app/shop/storefront/SellerRatingController.java
+new file mode 100644
+index 0000000..aeab909
+--- /dev/null
++++ b/backend/src/main/java/app/shop/storefront/SellerRatingController.java
+@@ -0,0 +1,82 @@
++package app.shop.storefront;
++
++import java.time.Instant;
++import java.util.List;
++
++import jakarta.servlet.http.HttpServletRequest;
++
++import app.shop.customer.Sessions.Session;
++import app.shop.platform.Refused;
++import app.shop.sellers.SellerRatings;
++
++import org.jspecify.annotations.Nullable;
++import org.springframework.http.MediaType;
++import org.springframework.web.bind.annotation.DeleteMapping;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.PathVariable;
++import org.springframework.web.bind.annotation.PutMapping;
++import org.springframework.web.bind.annotation.RequestBody;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RestController;
++
++/**
++ * Rating the other sellers of the shop. A signed-in shopper who received something they ordered from a seller rates
++ * them with 1 to 5 stars, changes it, or takes it back. Shoppers see only how many rated a seller and the average, on
++ * the seller's page and next to their products.
++ */
++@RestController
++@RequestMapping("/api/shop/ratings")
++class SellerRatingController {
++
++    /**
++     * A seller the shopper received something from: the name shoppers see, when the latest such order was placed, and
++     * the shopper's stars, when they rated them.
++     */
++    record SellerToRate(long seller, String name, Instant ordered, @Nullable Integer stars) {}
++
++    /** From 1 to 5 stars. */
++    record RatingForm(@Nullable Integer stars) {}
++
++    private final SellerRatings ratings;
++    private final Shoppers shoppers;
++
++    SellerRatingController(SellerRatings ratings, Shoppers shoppers) {
++        this.ratings = ratings;
++        this.shoppers = shoppers;
++    }
++
++    /** The sellers the shopper may rate, the latest order first, with their stars. A guest has none. */
++    @GetMapping
++    List<SellerToRate> sellersToRate(HttpServletRequest request) {
++        return shoppers.session(request).map(this::toRate).orElse(List.of());
++    }
++
++    /** Rates the seller, or changes the rating. */
++    @PutMapping(path = "/{seller:[0-9]{1,18}}", consumes = MediaType.APPLICATION_JSON_VALUE)
++    SellerToRate rateSeller(@PathVariable long seller, @RequestBody RatingForm form, HttpServletRequest request) {
++        var session = signedIn(request);
++        return view(ratings.rate(session.customer(), session.phone().number(), seller, form.stars()));
++    }
++
++    /** Takes the rating back. Pressed twice, it is taken back once. */
++    @DeleteMapping("/{seller:[0-9]{1,18}}")
++    List<SellerToRate> unrateSeller(@PathVariable long seller, HttpServletRequest request) {
++        var session = signedIn(request);
++        ratings.remove(session.customer(), seller);
++        return toRate(session);
++    }
++
++    private List<SellerToRate> toRate(Session session) {
++        return ratings.toRate(session.customer(), session.phone().number()).stream()
++                .map(SellerRatingController::view).toList();
++    }
++
++    private static SellerToRate view(SellerRatings.ToRate t) {
++        return new SellerToRate(t.seller(), t.name(), t.ordered(), t.stars());
++    }
++
++    private Session signedIn(HttpServletRequest request) {
++        return shoppers.session(request).orElseThrow(() -> new Refused("phone",
++                "Please sign in first, with the mobile number of your order."));
++    }
++}
+diff --git a/backend/src/main/java/app/shop/storefront/Storefront.java b/backend/src/main/java/app/shop/storefront/Storefront.java
+index 500a428..0ae0df8 100644
+--- a/backend/src/main/java/app/shop/storefront/Storefront.java
++++ b/backend/src/main/java/app/shop/storefront/Storefront.java
+@@ -35,6 +35,7 @@ import app.shop.price.Prices;
+ import app.shop.search.Ask;
+ import app.shop.search.Found.Hit;
+ import app.shop.search.Search;
++import app.shop.sellers.SellerRatings;
+ import app.shop.sellers.Sellers;
+ import app.shop.settings.Settings;
+ import app.shop.stock.Stock;
+@@ -58,6 +59,7 @@ import app.shop.storefront.Views.ProductPage;
+ import app.shop.storefront.Views.Reel;
+ import app.shop.storefront.Views.Reels;
+ import app.shop.storefront.Views.SellerPage;
++import app.shop.storefront.Views.SellerRating;
+ import app.shop.storefront.Views.ShopInfo;
+ import app.shop.storefront.Views.SoldBy;
+ import app.shop.storefront.Views.Stand;
+@@ -91,6 +93,7 @@ class Storefront {
+     private final Payments payments;
+     private final Coupons coupons;
+     private final Sellers sellers;
++    private final SellerRatings ratings;
+ 
+     /** No money, to the paisa, as prices are kept. */
+     private static final BigDecimal NOTHING = BigDecimal.ZERO.setScale(2);
+@@ -106,7 +109,7 @@ class Storefront {
+ 
+     Storefront(Catalogue catalogue, Prices prices, Stock stock, Delivery delivery, MediaStore media, Settings settings,
+             Search search, Carts carts, Wishes wishes, Orders orders, Payments payments, Coupons coupons,
+-            Sellers sellers) {
++            Sellers sellers, SellerRatings ratings) {
+         this.catalogue = catalogue;
+         this.prices = prices;
+         this.stock = stock;
+@@ -120,6 +123,7 @@ class Storefront {
+         this.payments = payments;
+         this.coupons = coupons;
+         this.sellers = sellers;
++        this.ratings = ratings;
+     }
+ 
+     ShopInfo shop(@Nullable String pin) {
+@@ -174,14 +178,14 @@ class Storefront {
+ 
+     /**
+      * Who sells a product, as its page says it: the shop itself, with no number, whose details are on the help page; or
+-     * another seller, with the town and state their parcels come from and the number of their own page.
++     * another seller, with the town and state their parcels come from, the number of their own page and their rating.
+      */
+     private SoldBy soldBy(long seller) {
+         if (seller == catalogue.shopSeller()) {
+-            return new SoldBy(null, settings.shopName(), "");
++            return new SoldBy(null, settings.shopName(), "", null);
+         }
+         return new SoldBy(seller, catalogue.sellers().getOrDefault(seller, ""),
+-                sellers.places().getOrDefault(seller, ""));
++                sellers.places().getOrDefault(seller, ""), rating(seller));
+     }
+ 
+     /**
+@@ -195,7 +199,13 @@ class Storefront {
+         return new SellerPage(s.seller(), s.shownName(), s.businessName(),
+                 s.address() + ", " + s.town() + ", " + s.state() + " " + s.pin(), s.gstin(), c.udyam(), c.carePhone(),
+                 c.careEmail(), c.website(), c.officerName(), c.officerDesignation(), c.officerPhone(), c.officerEmail(),
+-                s.since() == null ? null : LocalDate.ofInstant(s.since(), Delivery.INDIA), s.selling());
++                s.since() == null ? null : LocalDate.ofInstant(s.since(), Delivery.INDIA), s.selling(),
++                rating(id));
++    }
++
++    private SellerRating rating(long seller) {
++        var r = ratings.of(seller);
++        return new SellerRating(r.ratings(), r.average());
+     }
+ 
+     Reels videos(@Nullable String start, int from, @Nullable String pin) {
+diff --git a/backend/src/main/java/app/shop/storefront/Views.java b/backend/src/main/java/app/shop/storefront/Views.java
+index f09ae9d..4add4b9 100644
+--- a/backend/src/main/java/app/shop/storefront/Views.java
++++ b/backend/src/main/java/app/shop/storefront/Views.java
+@@ -84,19 +84,24 @@ final class Views {
+ 
+     /**
+      * Who sells a product. The shop itself has no "id": how to reach it is on the help page. Another seller has the
+-     * number of their own page, and "place" says the town and the state their parcels come from.
++     * number of their own page, "place" says the town and the state their parcels come from, and "rating" how buyers
++     * rate them; the shop itself has none, as its products have their reviews.
+      */
+-    record SoldBy(@Nullable Long id, String name, String place) {}
++    record SoldBy(@Nullable Long id, String name, String place, @Nullable SellerRating rating) {}
++
++    /** How many buyers rated a seller, and their average stars, to one decimal; 0 and 0 when nobody did yet. */
++    record SellerRating(int ratings, double average) {}
+ 
+     /**
+      * Another seller as shoppers see them, as the e-commerce rules ask: the name on their products and the business
+      * behind it, the address their parcels come from, the GSTIN, the Udyam number and the website ("" when they have
+      * none), customer care, and the grievance officer, with a phone, an email address or both. "since" is the day the
+-     * shop approved them; "selling" says whether they sell now.
++     * shop approved them; "selling" says whether they sell now, and "rating" how buyers rate them.
+      */
+     record SellerPage(long id, String name, String business, String address, String gstin, String udyam,
+             String carePhone, String careEmail, String website, String officerName, String officerDesignation,
+-            String officerPhone, String officerEmail, @Nullable LocalDate since, boolean selling) {}
++            String officerPhone, String officerEmail, @Nullable LocalDate since, boolean selling,
++            SellerRating rating) {}
+ 
+     /** A short video without sound. The caption says what it shows. */
+     record Clip(UUID id, String caption, int seconds, int width, int height, List<Integer> widths, Picture poster) {}
+diff --git a/backend/src/main/resources/db/migration/V45__seller_rating.sql b/backend/src/main/resources/db/migration/V45__seller_rating.sql
+new file mode 100644
+index 0000000..1315ee6
+--- /dev/null
++++ b/backend/src/main/resources/db/migration/V45__seller_rating.sql
+@@ -0,0 +1,15 @@
++-- How buyers rate another seller, as the e-commerce rules ask the shop to show any rating of a seller next to what
++-- they sell. Only an account with a delivered order of something the seller sells rates them: 1 to 5 stars, one rating
++-- for each seller, which it may change or take back at any time. Shoppers see only how many rated a seller and the
++-- average, never who rated. Deleting the account deletes its ratings. The shop's own row is not rated here: its
++-- products have their reviews.
++create table seller_rating (
++  seller_id   bigint not null references seller (id),
++  customer_id bigint not null references customer (id) on delete cascade,
++  stars       int    not null check (stars between 1 and 5),
++  rated_at    timestamptz not null,
++  changed_at  timestamptz not null,
++  primary key (seller_id, customer_id)
++);
++
++create index on seller_rating (customer_id);
+diff --git a/backend/src/test/java/app/shop/backoffice/SellerRatingTests.java b/backend/src/test/java/app/shop/backoffice/SellerRatingTests.java
+new file mode 100644
+index 0000000..6c59543
+--- /dev/null
++++ b/backend/src/test/java/app/shop/backoffice/SellerRatingTests.java
+@@ -0,0 +1,349 @@
++package app.shop.backoffice;
++
++import static org.assertj.core.api.Assertions.assertThat;
++
++import java.awt.Color;
++import java.math.BigDecimal;
++import java.nio.charset.StandardCharsets;
++import java.time.OffsetDateTime;
++import java.util.Collections;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.UUID;
++import java.util.concurrent.ThreadLocalRandom;
++import java.util.regex.Matcher;
++import java.util.regex.Pattern;
++
++import jakarta.servlet.http.Cookie;
++
++import app.shop.ShopTest;
++import app.shop.backoffice.Forms.CommissionText;
++import app.shop.backoffice.Forms.LabelText;
++import app.shop.backoffice.Forms.PriceText;
++import app.shop.backoffice.Forms.ProductText;
++import app.shop.backoffice.Forms.StateText;
++import app.shop.backoffice.Forms.StockText;
++import app.shop.backoffice.Forms.TaxText;
++import app.shop.backoffice.Forms.VariantText;
++import app.shop.backoffice.Forms.Variants;
++import app.shop.sellers.Sellers;
++import app.shop.staff.Role;
++import app.shop.staff.SignedIn;
++import app.shop.stock.Stock;
++
++import org.jspecify.annotations.Nullable;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.http.HttpStatus;
++import org.springframework.http.MediaType;
++import org.springframework.jdbc.core.simple.JdbcClient;
++import org.springframework.test.web.servlet.assertj.MockMvcTester;
++import org.springframework.test.web.servlet.assertj.MvcTestResult;
++import org.springframework.transaction.annotation.Transactional;
++import tools.jackson.databind.JsonNode;
++import tools.jackson.databind.json.JsonMapper;
++
++/**
++ * Buyers rate another seller: only an account that received something it ordered from them, 1 to 5 stars, which it
++ * changes or takes back, and shoppers see how many rated them and the average, never who. Every test is undone after
++ * it, the commission too.
++ */
++@ShopTest
++@Transactional
++class SellerRatingTests {
++
++    private static final Pattern ORDER_CODE = Pattern.compile("(\\d{6}) is your .+ code to confirm your order\\..*");
++    private static final Pattern SIGN_IN_CODE = Pattern.compile("(\\d{6}) is your .+ sign-in code\\..*");
++    private static final Map<String, String> ADDRESS = Map.of("name", "Test Buyer", "house", "Flat 12, Lake View",
++            "area", "", "city", "Bengaluru", "state", "Karnataka", "pin", "560001");
++    private static final String NOT_YET = "You can rate a seller once something you ordered from them was delivered"
++            + " to you.";
++
++    @Autowired
++    MockMvcTester mvc;
++
++    @Autowired
++    JsonMapper json;
++
++    @Autowired
++    JdbcClient jdbc;
++
++    @Autowired
++    Sellers sellers;
++
++    @Autowired
++    Stock stock;
++
++    Admin owner;
++    long sellerRow;
++    long variant;
++    String slug;
++
++    @BeforeEach
++    void aSellerWithAProductOnSale() {
++        owner = Admin.owner(mvc, json, jdbc);
++        long department = owner.get("/departments").get(0).get("id").asLong();
++        var phone = "9%09d".formatted(ThreadLocalRandom.current().nextInt(1_000_000_000));
++        long application = sellers.apply("+91" + phone, "rated" + phone + "@example.com", SellerPanelTests.form()).id();
++        owner.post("/sellers/" + application + "/approve", Map.of());
++        var approved = sellers.find(application).orElseThrow();
++        sellerRow = approved.sellerId();
++        var seller = Admin.seller(mvc, json, jdbc, SignedIn.of(jdbc, approved.account()));
++        owner.put("/shop-details/commission", new CommissionText(new BigDecimal("5")));
++        seller.put("/me/contact", SellerPanelTests.contact());
++
++        var text = new ProductText(0, department, "Zqs brass diya", "Hand-cast, for the evening lamp.",
++                List.of("Hand-cast"), 2, 7,
++                new LabelText("India", "Lamp", "1 piece", "maker", "Zqs Metal Works", "2 Test Lane, Moradabad 244001",
++                        null, "", "Zqs Care", "2 Test Lane, Moradabad 244001", "1800 123 4567", "care@test.invalid"),
++                new TaxText("", null), List.of());
++        long id = seller.post("/products", ProductAdminTests.taxed(text, "", "18")).get("id").asLong();
++        variant = seller.put("/products/" + id + "/variants", new Variants(List.of(new VariantText(0,
++                "ZQS-" + UUID.randomUUID().toString().substring(0, 8), "Orange", "#ff8800", "",
++                new BigDecimal("499"))))).get("variants").get(0).get("id").asLong();
++        seller.put("/prices/" + variant, new PriceText(new BigDecimal("399")));
++        seller.put("/stock/" + variant, new StockText(9));
++        seller.upload("/products/" + id + "/photos", Admin.photo(Color.ORANGE), Map.of("colour", "orange"));
++        slug = seller.put("/products/" + id + "/state", new StateText("live")).get("slug").asString();
++    }
++
++    @Test
++    void onlyABuyerWhoReceivedSomethingRatesTheSeller() {
++        var nobody = new Browser();
++        // a guest has nobody to rate, and rates nobody
++        assertThat(read(nobody.get("/api/shop/ratings"))).isEmpty();
++        assertThat(refused(nobody.put("/api/shop/ratings/" + sellerRow, Map.of("stars", 5)), "phone"))
++                .isEqualTo("Please sign in first, with the mobile number of your order.");
++        // nobody rated them yet
++        assertThat(rating(sellerPage())).isEqualTo("0 0.0");
++        assertThat(rating(product().get("seller"))).isEqualTo("0 0.0");
++
++        var buyer = new Browser();
++        buyer.add(variant, 1);
++        var number = buyer.buy(phone());
++        // on its way: not yet
++        assertThat(read(buyer.get("/api/shop/ratings"))).isEmpty();
++        assertThat(refused(buyer.put("/api/shop/ratings/" + sellerRow, Map.of("stars", 4)), "stars"))
++                .isEqualTo(NOT_YET);
++
++        deliver(number);
++        var toRate = read(buyer.get("/api/shop/ratings"));
++        assertThat(toRate).hasSize(1);
++        assertThat(toRate.get(0).get("seller").asLong()).isEqualTo(sellerRow);
++        assertThat(toRate.get(0).get("name").asString()).isEqualTo(product().get("seller").get("name").asString());
++        assertThat(toRate.get(0).hasNonNull("stars")).isFalse();
++
++        // 0 or 6 stars, or none, are not stars
++        for (var wrong : List.of(Map.of("stars", 0), Map.of("stars", 6), Map.<String, Object>of())) {
++            assertThat(refused(buyer.put("/api/shop/ratings/" + sellerRow, wrong), "stars"))
++                    .isEqualTo("Please choose from 1 to 5 stars.");
++        }
++
++        var rated = read(buyer.put("/api/shop/ratings/" + sellerRow, Map.of("stars", 4)));
++        assertThat(rated.get("stars").asInt()).isEqualTo(4);
++        assertThat(rating(sellerPage())).isEqualTo("1 4.0");
++        assertThat(rating(product().get("seller"))).isEqualTo("1 4.0");
++
++        // a second buyer: the average, to one decimal, and never who rated
++        var other = new Browser();
++        other.add(variant, 1);
++        deliver(other.buy(phone()));
++        read(other.put("/api/shop/ratings/" + sellerRow, Map.of("stars", 1)));
++        var page = sellerPage();
++        assertThat(rating(page)).isEqualTo("2 2.5");
++        assertThat(page.toString()).doesNotContain("Test Buyer");
++
++        // changed, the same again, then taken back twice
++        var changedAt = changedAt(buyer);
++        read(buyer.put("/api/shop/ratings/" + sellerRow, Map.of("stars", 5)));
++        assertThat(rating(sellerPage())).isEqualTo("2 3.0");
++        var once = changedAt(buyer);
++        assertThat(once).isNotNull();
++        read(buyer.put("/api/shop/ratings/" + sellerRow, Map.of("stars", 5)));
++        assertThat(changedAt(buyer)).isEqualTo(once);
++        assertThat(changedAt).isNotNull();
++
++        var left = read(buyer.delete("/api/shop/ratings/" + sellerRow));
++        assertThat(left.get(0).hasNonNull("stars")).isFalse();
++        read(buyer.delete("/api/shop/ratings/" + sellerRow));
++        assertThat(rating(sellerPage())).isEqualTo("1 1.0");
++
++        // the seller sees how they are rated on their own page
++        var approved = sellers.find(application()).orElseThrow();
++        var seller = Admin.seller(mvc, json, jdbc, SignedIn.of(jdbc, approved.account()));
++        assertThat(rating(seller.get("/me"))).isEqualTo("1 1.0");
++    }
++
++    @Test
++    void theShopsOwnProductsHaveReviewsAndTheShopIsNotRated() {
++        long shop = jdbc.sql("select min(id) from seller").query(Long.class).single();
++        long mug = read(mvc.get().uri("/api/shop/products/chai-mug-320-ml").exchange()).get("choices").get(0)
++                .get("id").asLong();
++        stock.set(mug, 50);
++        var buyer = new Browser();
++        buyer.add(mug, 1);
++        deliver(buyer.buy(phone()));
++        assertThat(read(buyer.get("/api/shop/ratings"))).isEmpty();
++        assertThat(refused(buyer.put("/api/shop/ratings/" + shop, Map.of("stars", 5)), "stars")).isEqualTo(NOT_YET);
++        assertThat(read(mvc.get().uri("/api/shop/products/chai-mug-320-ml").exchange()).get("seller")
++                .hasNonNull("rating")).isFalse();
++        // nor is a seller the buyer never bought from
++        assertThat(refused(buyer.put("/api/shop/ratings/" + sellerRow, Map.of("stars", 5)), "stars"))
++                .isEqualTo(NOT_YET);
++    }
++
++    @Test
++    void theRatingsAreInTheFileOfYourDataAndGoWithTheAccount() {
++        var phone = phone();
++        var buyer = new Browser();
++        buyer.add(variant, 1);
++        deliver(buyer.buy(phone));
++        read(buyer.put("/api/shop/ratings/" + sellerRow, Map.of("stars", 3)));
++
++        var kept = read(buyer.get("/api/shop/account/data")).get("sellerRatings");
++        assertThat(kept).hasSize(1);
++        assertThat(kept.get(0).get("seller").asString()).isEqualTo(product().get("seller").get("name").asString());
++        assertThat(kept.get(0).get("stars").asInt()).isEqualTo(3);
++
++        read(buyer.post("/api/shop/account/delete/code", Map.of()));
++        read(buyer.post("/api/shop/account/delete", Map.of("code", newest(SIGN_IN_CODE, phone))));
++        assertThat(jdbc.sql("select count(*) from seller_rating where seller_id = :id").param("id", sellerRow)
++                .query(Long.class).single()).isZero();
++        assertThat(rating(sellerPage())).isEqualTo("0 0.0");
++    }
++
++    // ----
++
++    private long application() {
++        return jdbc.sql("select id from seller_application where seller_id = :id").param("id", sellerRow)
++                .query(Long.class).single();
++    }
++
++    /** How many rated, and the average, as "2 2.5". */
++    private static String rating(JsonNode holder) {
++        var r = holder.get("rating");
++        return r.get("ratings").asInt() + " " + "%.1f".formatted(r.get("average").asDouble());
++    }
++
++    private JsonNode sellerPage() {
++        return read(mvc.get().uri("/api/shop/sellers/" + sellerRow).exchange());
++    }
++
++    private JsonNode product() {
++        return read(mvc.get().uri("/api/shop/products/" + slug).exchange());
++    }
++
++    private @Nullable OffsetDateTime changedAt(Browser buyer) {
++        return jdbc.sql("select changed_at from seller_rating r join customer c on c.id = r.customer_id"
++                + " where r.seller_id = :seller and c.phone = :phone").param("seller", sellerRow)
++                .param("phone", buyer.phone).query(OffsetDateTime.class).optional().orElse(null);
++    }
++
++    /** Packed, handed to the courier, out and delivered. */
++    private void deliver(String number) {
++        var packer = Admin.owner(mvc, json, jdbc).with(Role.PACKING);
++        var path = "/orders/" + number;
++        packer.post(path + "/packed", Map.of());
++        packer.post(path + "/shipped", Map.of("courier", "Delhivery", "tracking",
++                "DL" + ThreadLocalRandom.current().nextInt(10_000_000, 99_999_999)));
++        packer.post(path + "/out", Map.of());
++        packer.post(path + "/delivered", Map.of());
++    }
++
++    private String newest(Pattern code, String phone) {
++        var answer = mvc.get().uri("/api/shop/test-inbox").param("phone", phone).exchange();
++        return Admin.each(read(answer).get("texts")).map(t -> t.get("body").asString()).map(code::matcher)
++                .filter(Matcher::matches).findFirst().map(m -> m.group(1))
++                .orElseThrow(() -> new AssertionError("No code came to " + phone + "."));
++    }
++
++    private String refused(MvcTestResult answer, String field) {
++        assertThat(answer).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
++        var message = body(answer).path("fields").path(field);
++        assertThat(message.isMissingNode()).as("a message for %s in %s", field, body(answer)).isFalse();
++        return message.asString();
++    }
++
++    private JsonNode read(MvcTestResult answer) {
++        assertThat(answer.getResponse().getStatus()).as("%s", text(answer)).isEqualTo(HttpStatus.OK.value());
++        return body(answer);
++    }
++
++    private JsonNode body(MvcTestResult answer) {
++        return json.readTree(answer.getResponse().getContentAsByteArray());
++    }
++
++    private static String text(MvcTestResult answer) {
++        return new String(answer.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8);
++    }
++
++    private static String phone() {
++        return "9%09d".formatted(ThreadLocalRandom.current().nextInt(1_000_000_000));
++    }
++
++    /** A browser of its own, which buys, confirms with the code and signs in with the number. */
++    private final class Browser {
++
++        private final Map<String, Cookie> cookies = Collections.synchronizedMap(new LinkedHashMap<>());
++        private String phone = "";
++
++        MvcTestResult send(MockMvcTester.MockMvcRequestBuilder request) {
++            for (var cookie : List.copyOf(cookies.values())) {
++                request = request.cookie(cookie);
++            }
++            var answer = request.exchange();
++            for (var cookie : answer.getResponse().getCookies()) {
++                if (cookie.getMaxAge() == 0) {
++                    cookies.remove(cookie.getName());
++                } else {
++                    cookies.put(cookie.getName(), cookie);
++                }
++            }
++            return answer;
++        }
++
++        void add(long variant, int quantity) {
++            read(send(mvc.put().uri("/api/shop/cart/" + variant).contentType(MediaType.APPLICATION_JSON)
++                    .content(json.writeValueAsString(Map.of("quantity", quantity, "key", UUID.randomUUID())))));
++        }
++
++        String buy(String phone) {
++            this.phone = "+91" + phone;
++            var cart = read(get("/api/shop/cart"));
++            var form = new LinkedHashMap<String, Object>(ADDRESS);
++            form.put("key", UUID.randomUUID().toString());
++            form.put("version", cart.get("version").asInt());
++            form.put("total", cart.get("total").get("door").asString());
++            form.put("phone", phone);
++            var placed = read(post("/api/shop/orders", form));
++            var number = placed.get("number").asString();
++            if (!placed.get("status").asString().equals("CONFIRMED")) {
++                read(post("/api/shop/orders/" + number + "/confirm", Map.of("code", newest(ORDER_CODE, phone))));
++            }
++            assertThat(post("/api/shop/sign-in/code", Map.of("phone", phone))).hasStatusOk();
++            assertThat(post("/api/shop/sign-in", Map.of("phone", phone, "code", newest(SIGN_IN_CODE, phone))))
++                    .hasStatusOk();
++            return number;
++        }
++
++        MvcTestResult get(String path) {
++            return send(mvc.get().uri(path));
++        }
++
++        MvcTestResult post(String path, Map<String, ?> body) {
++            return send(mvc.post().uri(path).contentType(MediaType.APPLICATION_JSON)
++                    .content(json.writeValueAsString(body)));
++        }
++
++        MvcTestResult put(String path, Map<String, ?> body) {
++            return send(mvc.put().uri(path).contentType(MediaType.APPLICATION_JSON)
++                    .content(json.writeValueAsString(body)));
++        }
++
++        MvcTestResult delete(String path) {
++            return send(mvc.delete().uri(path));
++        }
++    }
++}
+diff --git a/docs/marketplace.md b/docs/marketplace.md
+index 7d85108..865cdc4 100644
+--- a/docs/marketplace.md
++++ b/docs/marketplace.md
+@@ -119,9 +119,10 @@ contract with the shop (rule 6).
+   seller writes, on their own page, a customer care phone and email, a website and a Udyam number if they have one,
+   and their grievance officer; until they do, nothing of theirs is on sale. The product page and the cart say "Sold
+   by" with the seller's name, and the product page links to a page for each seller (`/seller/` and its number) with
+-  all of it, the address, the GSTIN and since when they sell here. See [sellers.md](sellers.md).
+-- **Open (phase 9):** the seller's promise that descriptions and pictures are accurate, and ratings from buyers whose
+-  order arrived, shown on the seller's page.
++  all of it, the address, the GSTIN and since when they sell here. Buyers whose order from a seller was delivered
++  give them 1 to 5 stars; the seller's page and "Sold by" show how many rated and the average. See
++  [sellers.md](sellers.md).
++- **Open (phase 9):** the seller's promise that descriptions and pictures are accurate.
+ - **Open (the owner, with the lawyer):** the seller agreement.
+ 
+ ## Returns, delivery, payment and the label
+diff --git a/docs/personal-data.md b/docs/personal-data.md
+index 66a4895..edad6e1 100644
+--- a/docs/personal-data.md
++++ b/docs/personal-data.md
+@@ -19,6 +19,7 @@ Points marked **to check with the lawyer** are the shop's best reading of it, no
+ | UPI ID or bank account, for a return | `return_request.upi`, `account`, `ifsc`, `holder` | Sending the money back | Until the return is closed. Then only a hidden form stays, such as "bank account ending 1234", in `return_request.sent_to` and `refund.sent_to` |
+ | Complaints and their messages | `complaint`, `complaint_message` | Putting things right | While the account lives |
+ | Reviews, if they write one | `review`, `review_photo`: the name they chose, the stars, the words and the photos, without what the camera wrote into a photo | Showing them to everybody, once a person of the shop let them show | Until they delete it, or the account |
++| Stars for another seller, if they give some | `seller_rating`: the seller, the stars, when given and last changed | Showing how many buyers rated a seller and the average, never who | Until they take them back, or delete the account |
+ | "Tell me when it is back" | `alert_request`, with the number | The text when it is back | While the account lives |
+ | "Tell me when the price comes down" | `price_alert`, with the number, the price asked for and the price then | The text when the price comes down | While the account lives |
+ | Cart and wishlist | `cart`, `cart_line`, `wishlist`, `wish`: under the random number of the browser, not the person | Keeping them | Of a guest: 30 days after the last change. Of an account: while it lives |
+@@ -85,7 +86,7 @@ since then come back too, for a moment: the server deletes them again within the
+ 
+ On their account page, under "What we keep about you", a shopper downloads a file such as
+ `amazoo-your-data-2026-12-05.json`. It holds what the shop shows them: their account and what they agreed to, the
+-browsers signed in, their orders, their complaints with the answers, their reviews, their alerts (when a thing is back
++browsers signed in, their orders, their complaints with the answers, their reviews, their stars for sellers, their alerts (when a thing is back
+ and when its price comes down), wishlist with its link when it is shared, cart, their applications to sell on the shop
+ (without the whole bank account number), and the texts and emails of the last 7 days (with the codes in them hidden). Its "alsoKept" lines say what else the shop keeps, which is not in the
+ file: the activity log, the codes for a day, and the backups. Hashes and the browser's random number are never in it.
+@@ -101,7 +102,7 @@ account page and the privacy page. Staff cannot do it for them: if somebody asks
+    can delete the account, not somebody who only has a browser that is signed in.
+ 3. When the code is right, at once:
+    - **Goes**: the account with the number and the email address, what they agreed to, every browser signed in (they
+-     are all signed out), complaints, reviews, alerts, price alerts, cart, wishlist with the link that shares it, and
++     are all signed out), complaints, reviews, stars for sellers, alerts, price alerts, cart, wishlist with the link that shares it, and
+      the texts and emails to the number, and
+      their applications to sell on the shop that wait or were refused.
+    - **Stays, for the law only**: the orders, with their invoices, returns, refunds, credit notes and cash. They are set apart: no
+diff --git a/docs/sellers.md b/docs/sellers.md
+index ff94f74..784ec28 100644
+--- a/docs/sellers.md
++++ b/docs/sellers.md
+@@ -114,8 +114,24 @@ What shoppers see:
+ - The shop's own products say "Sold by Amazoo" and link to the help page, where the admin settings give the shop's own
+   details.
+ 
++## How buyers rate a seller
++
++The e-commerce rules ask the shop to show any rating of a seller before a shopper buys. So buyers rate the other
++sellers, with stars only:
++
++- A shopper who is signed in rates a seller once something they ordered from that seller was **delivered** to them:
++  1 to 5 stars, one rating for each seller. They do it on **Your reviews** (/reviews), under **Rate the sellers**, and
++  may change it or take it back at any time.
++- Shoppers see how many buyers rated a seller and the average, to one decimal, on the seller's page and next to "Sold
++  by" on the product page. Never who rated, and never one rating on its own.
++- There are no words to read, so nothing waits for a person of the shop, as reviews of products do.
++- The shop's own row is not rated: its products have their reviews.
++- The seller sees their rating at the top of their own page on the admin website.
++
+ ## In the database
+ 
++- `seller_rating` keeps the stars, one row for each buyer and seller, with when they were given and last changed. It
++  goes with the buyer's account.
+ - `seller_contact` keeps how shoppers reach a seller, one row a seller, written by the seller. The shop's own row has
+   none.
+ - `seller_application` keeps every application, with how it stands: waiting, approved, refused or stopped.
+diff --git a/frontend/e2e/sellers.spec.ts b/frontend/e2e/sellers.spec.ts
+index c825809..7237ec9 100644
+--- a/frontend/e2e/sellers.spec.ts
++++ b/frontend/e2e/sellers.spec.ts
+@@ -191,6 +191,8 @@ test('a business applies, the owner approves, and the seller sees only their own
+     await expect(heading(p)).toHaveText('Your seller account');
+     const waiting = p.getByText('Please write below how shoppers reach you.', { exact: false });
+     await expect(waiting).toBeVisible();
++    // a new seller has no stars yet: buyers give them once something came
++    await expect(p.getByText('No buyer has rated you yet.', { exact: false })).toBeVisible();
+     const contact = p.getByRole('region', { name: 'How shoppers reach you' });
+     const phone = contact.getByRole('textbox', { name: 'Customer care phone' });
+     await phone.fill('12345');
+@@ -290,3 +292,44 @@ test.describe('the page of a seller', () => {
+     await expect(heading(page)).toHaveText('Help and contact');
+   });
+ });
++
++test('a buyer gives a seller they received something from 1 to 5 stars on "Your reviews", and takes them back', async ({
++  page,
++}) => {
++  // the server's side, with a real delivered order, is in SellerRatingTests: here the page alone, with its answers
++  const seller = {
++    seller: 999999998,
++    name: 'Test seller of stars',
++    ordered: new Date().toISOString(),
++    stars: null as number | null,
++  };
++  const sent: string[] = [];
++  await page.route('**/api/shop/ratings**', async (route) => {
++    const method = route.request().method();
++    sent.push(method === 'PUT' ? `PUT ${route.request().postData()}` : method);
++    if (method === 'PUT') seller.stars = (route.request().postDataJSON() as { stars: number }).stars;
++    if (method === 'DELETE') seller.stars = null;
++    await route.fulfill({ json: method === 'PUT' ? seller : [seller] });
++  });
++  await open(page, '/account');
++  await page.getByRole('textbox', { name: 'Mobile number' }).fill(newNumber());
++  await page.getByRole('button', { name: 'Send code' }).click();
++  await useCode(page).click();
++  await expect(heading(page)).toHaveText('Your account');
++
++  await open(page, '/reviews');
++  const part = page.getByRole('region', { name: 'Rate the sellers' });
++  await expect(part.getByRole('link', { name: seller.name })).toHaveAttribute('href', `/seller/${seller.seller}`);
++  const stars = part.getByRole('group', { name: `Your stars for ${seller.name}` });
++  const four = stars.getByRole('button', { name: '4 stars' });
++  await expect(four).toHaveAttribute('aria-pressed', 'false');
++  await expect(part.getByRole('button', { name: `Take back your stars for ${seller.name}` })).toHaveCount(0);
++  await four.click();
++  await expect(four).toHaveAttribute('aria-pressed', 'true');
++  expect(sent).toContain('PUT {"stars":4}');
++  await fine(page);
++
++  await part.getByRole('button', { name: `Take back your stars for ${seller.name}` }).click();
++  await expect(four).toHaveAttribute('aria-pressed', 'false');
++  expect(sent).toContain('DELETE');
++});
+diff --git a/frontend/projects/admin/src/app/seller/seller-page.ts b/frontend/projects/admin/src/app/seller/seller-page.ts
+index 6f68fa7..f70e84c 100644
+--- a/frontend/projects/admin/src/app/seller/seller-page.ts
++++ b/frontend/projects/admin/src/app/seller/seller-page.ts
+@@ -11,7 +11,8 @@ import { when } from '../core/time';
+  * The one page of a seller: how their seller account stands, the details the shop has of them, and how shoppers reach
+  * them, which the seller writes here: the e-commerce rules ask the shop to show it next to everything they sell, so
+  * nothing of theirs is on sale until it is written. The bank account shows only its last 4 digits. To change a detail,
+- * the seller asks the shop; their password and their phone are on their account page.
++ * the seller asks the shop; their password and their phone are on their account page. The stars their buyers gave
++ * them show at the top, as shoppers see them.
+  */
+ @Component({
+   selector: 'admin-seller-page',
+@@ -29,6 +30,14 @@ import { when } from '../core/time';
+             Your seller account is stopped.
+           }
+         </p>
++        <p class="m">
++          @if (s.rating.ratings; as n) {
++            Your buyers rate you {{ s.rating.average.toFixed(1) }} of 5, from {{ n }} {{ n === 1 ? 'buyer' : 'buyers' }}.
++          } @else {
++            No buyer has rated you yet. A buyer may give you 1 to 5 stars once something they ordered from you was
++            delivered; shoppers see how many rated you and the average.
++          }
++        </p>
+         @if (s.status === 'APPROVED' && !s.contact) {
+           <p class="warn" role="status">
+             Please write below how shoppers reach you. Until you do, nothing of yours is on sale.
+diff --git a/frontend/projects/shop/src/app/core/reviews.ts b/frontend/projects/shop/src/app/core/reviews.ts
+index 7c04dbf..29c472b 100644
+--- a/frontend/projects/shop/src/app/core/reviews.ts
++++ b/frontend/projects/shop/src/app/core/reviews.ts
+@@ -1,5 +1,5 @@
+ import { inject, Service } from '@angular/core';
+-import type { MyReview, MyReviews, ReviewForm, ReviewsPage, ReviewStart } from 'ui';
++import type { MyReview, MyReviews, ReviewForm, ReviewsPage, ReviewStart, SellerToRate } from 'ui';
+ 
+ import { API_BASE, Refused } from './api';
+ import { Wrong } from './orders';
+@@ -61,6 +61,21 @@ export class Reviews {
+     return this.ask('DELETE', `${this.path(slug)}/photos/${encodeURIComponent(photo)}`);
+   }
+ 
++  /** The other sellers the account received something from, with its stars for them; nothing for a guest. */
++  sellersToRate(): Promise<SellerToRate[]> {
++    return this.ask('GET', '/api/shop/ratings');
++  }
++
++  /** Rates the seller with 1 to 5 stars, or changes the stars. */
++  rateSeller(seller: number, stars: number): Promise<SellerToRate> {
++    return this.ask('PUT', `/api/shop/ratings/${seller}`, { stars });
++  }
++
++  /** Takes the rating of the seller back. */
++  unrateSeller(seller: number): Promise<SellerToRate[]> {
++    return this.ask('DELETE', `/api/shop/ratings/${seller}`);
++  }
++
+   private path(slug: string): string {
+     return `/api/shop/reviews/${encodeURIComponent(slug)}`;
+   }
+diff --git a/frontend/projects/shop/src/app/pages/privacy.ts b/frontend/projects/shop/src/app/pages/privacy.ts
+index 40bb6f9..8258565 100644
+--- a/frontend/projects/shop/src/app/pages/privacy.ts
++++ b/frontend/projects/shop/src/app/pages/privacy.ts
+@@ -58,6 +58,9 @@ import { T } from '../words/t';
+           <li>
+             <ui-t [text]="'{0}, only if you write one: everybody can read a review once it shows, with the name you chose for it, never your number. We keep nothing the camera wrote into a photo, such as where it was taken. A review goes when you delete it, or your account.' | t"><ng-template><strong>{{ 'Your reviews and their photos' | t }}</strong></ng-template></ui-t>
+           </li>
++          <li>
++            <ui-t [text]="'{0}, only if you give some: 1 to 5 stars for another seller you received something from. Everybody sees how many buyers rated a seller and the average, never who. Your stars go when you take them back, or delete your account.' | t"><ng-template><strong>{{ 'Your stars for sellers' | t }}</strong></ng-template></ui-t>
++          </li>
+           <li>
+             <ui-t [text]="'{0}, only when you send things back: to send your money. We delete it once the return is closed, and keep only a hidden form such as &quot;ending 1234&quot;, to show where the money went.' | t"><ng-template><strong>{{ 'Your UPI ID or bank account' | t }}</strong></ng-template></ui-t>
+           </li>
+diff --git a/frontend/projects/shop/src/app/reviews/list-page.ts b/frontend/projects/shop/src/app/reviews/list-page.ts
+index 517b040..e38005e 100644
+--- a/frontend/projects/shop/src/app/reviews/list-page.ts
++++ b/frontend/projects/shop/src/app/reviews/list-page.ts
+@@ -1,10 +1,11 @@
+ import { isPlatformBrowser } from '@angular/common';
+ import { Component, effect, inject, PLATFORM_ID, signal, untracked } from '@angular/core';
+ import { RouterLink } from '@angular/router';
+-import { Icon, type MyReviews, Photo, type Shopper, Stars, Sentence } from 'ui';
++import { Icon, type MyReviews, Photo, type SellerToRate, type Shopper, STAR, Stars, Sentence } from 'ui';
+ 
+ import { Account } from '../core/account';
+ import { Refused } from '../core/api';
++import { Wrong } from '../core/orders';
+ import { Reviews } from '../core/reviews';
+ import { placedOn } from '../orders/when';
+ import { STATES } from './words';
+@@ -12,7 +13,8 @@ import { T, Tx, injectWords } from '../words/t';
+ 
+ /**
+  * "Your reviews": what the shopper received and has not reviewed yet, then what they wrote, the latest change first,
+- * with where each review is. They are kept with the account, so a guest signs in first. Only the browser asks.
++ * with where each review is, and the other sellers they received something from, to give them 1 to 5 stars. They
++ * are kept with the account, so a guest signs in first. Only the browser asks.
+  */
+ @Component({
+   selector: 'shop-my-reviews',
+@@ -94,6 +96,48 @@ import { T, Tx, injectWords } from '../words/t';
+               </ol>
+             }
+           </section>
++          @if (sellers().length) {
++            <section class="part" aria-labelledby="rate-sellers" animate.enter="rise">
++              <h2 class="h" id="rate-sellers">{{ 'Rate the sellers' | t }}</h2>
++              <p class="m">{{ 'Your stars help other shoppers choose a seller. They see only how many buyers rated a seller and the average, never who.' | t }}</p>
++              <ul class="rows">
++                @for (r of sellers(); track r.seller) {
++                  <li class="panel row seller">
++                    <a class="name" [routerLink]="['/seller', r.seller]">{{ r.name }}</a>
++                    <div class="pick" role="group" [attr.aria-label]="'Your stars for {seller}' | t: { seller: r.name }">
++                      @for (n of FIVE; track n) {
++                        <button
++                          class="star"
++                          type="button"
++                          [class.on]="n <= (r.stars ?? 0)"
++                          [attr.aria-pressed]="r.stars === n"
++                          [attr.aria-label]="n === 1 ? ('1 star' | t) : ('{n} stars' | t: { n })"
++                          [disabled]="busy() === r.seller"
++                          (click)="rate(r, n)"
++                        >
++                          <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="STAR" /></svg>
++                        </button>
++                      }
++                    </div>
++                    @if (r.stars) {
++                      <button
++                        class="btn s"
++                        type="button"
++                        [disabled]="busy() === r.seller"
++                        [attr.aria-label]="'Take back your stars for {seller}' | t: { seller: r.name }"
++                        (click)="unrate(r)"
++                      >
++                        {{ 'Take back' | t }}
++                      </button>
++                    }
++                  </li>
++                }
++              </ul>
++              @if (rateSaid(); as said) {
++                <p class="err" role="status">{{ said }}</p>
++              }
++            </section>
++          }
+           <p class="m small">
+             <ui-icon name="tick" />{{ 'A person of the shop reads every review before it shows. You can change or delete yours at any time; deleting your account deletes them too.' | t }}
+           </p>
+@@ -173,6 +217,44 @@ import { T, Tx, injectWords } from '../words/t';
+     .state[data-state='HIDDEN'] {
+       color: var(--sig);
+     }
++    .pick {
++      display: flex;
++      gap: 2px;
++    }
++    .star {
++      display: grid;
++      place-items: center;
++      width: var(--tap);
++      height: var(--tap);
++      padding: 0;
++      border: 0;
++      border-radius: var(--radius);
++      background: none;
++      cursor: pointer;
++    }
++    .star:focus-visible {
++      outline: 2px solid var(--acc);
++      outline-offset: 2px;
++    }
++    .star svg {
++      width: 28px;
++      height: 28px;
++      fill: none;
++      stroke: var(--bold);
++      stroke-width: 1.5;
++      stroke-linejoin: round;
++      transition:
++        fill var(--t-press) ease-out,
++        stroke var(--t-press) ease-out,
++        transform var(--t-press) ease-out;
++    }
++    .star.on svg {
++      fill: light-dark(#c2410c, #fb923c);
++      stroke: light-dark(#c2410c, #fb923c);
++    }
++    .star:active svg {
++      transform: scale(0.88);
++    }
+     .small {
+       font-size: 14px;
+       line-height: 20px;
+@@ -207,6 +289,14 @@ export class MyReviewsScreen {
+   /** Null until the server has said. */
+   protected readonly list = signal<MyReviews | null>(null);
+   protected readonly failed = signal('');
++  /** The other sellers the shopper received something from, with their stars. */
++  protected readonly sellers = signal<SellerToRate[]>([]);
++  /** The seller whose stars are on their way to the server. */
++  protected readonly busy = signal<number | null>(null);
++  protected readonly rateSaid = signal('');
++
++  protected readonly FIVE = [1, 2, 3, 4, 5];
++  protected readonly STAR = STAR;
+ 
+   protected readonly STATES = STATES;
+   protected readonly placedOn = placedOn;
+@@ -234,6 +324,11 @@ export class MyReviewsScreen {
+   protected async load(): Promise<void> {
+     const mine = ++this.asked;
+     this.failed.set('');
++    // the sellers come on their own: without them, the reviews still show
++    this.reviews.sellersToRate().then(
++      (sellers) => mine === this.asked && this.sellers.set(sellers),
++      () => undefined,
++    );
+     try {
+       const list = await this.reviews.mine();
+       if (mine === this.asked) this.list.set(list);
+@@ -242,4 +337,29 @@ export class MyReviewsScreen {
+       if (!this.list()) this.failed.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
+     }
+   }
++
++  protected async rate(seller: SellerToRate, stars: number): Promise<void> {
++    if (seller.stars === stars) return;
++    await this.change(seller, async () => {
++      const rated = await this.reviews.rateSeller(seller.seller, stars);
++      this.sellers.update((all) => all.map((s) => (s.seller === rated.seller ? rated : s)));
++    });
++  }
++
++  protected async unrate(seller: SellerToRate): Promise<void> {
++    await this.change(seller, async () => this.sellers.set(await this.reviews.unrateSeller(seller.seller)));
++  }
++
++  private async change(seller: SellerToRate, send: () => Promise<void>): Promise<void> {
++    this.busy.set(seller.seller);
++    this.rateSaid.set('');
++    try {
++      await send();
++    } catch (e) {
++      const said = e instanceof Wrong ? Object.values(e.fields)[0] : undefined;
++      this.rateSaid.set(said ?? (e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.')));
++    } finally {
++      this.busy.set(null);
++    }
++  }
+ }
+diff --git a/frontend/projects/shop/src/app/sell/seller.ts b/frontend/projects/shop/src/app/sell/seller.ts
+index ee75bf6..27297de 100644
+--- a/frontend/projects/shop/src/app/sell/seller.ts
++++ b/frontend/projects/shop/src/app/sell/seller.ts
+@@ -1,6 +1,6 @@
+ import { Component, computed, inject, input, RESPONSE_INIT } from '@angular/core';
+ import { RouterLink } from '@angular/router';
+-import type { SellerPage } from 'ui';
++import { type SellerPage, Stars } from 'ui';
+ 
+ import { Shop } from '../core/shop';
+ import { call } from '../pages/words';
+@@ -34,7 +34,7 @@ export class SellerGone {
+  */
+ @Component({
+   selector: 'shop-seller',
+-  imports: [RouterLink, SellerGone, T],
++  imports: [RouterLink, SellerGone, Stars, T],
+   template: `
+     @if (seller(); as s) {
+       <div class="in page">
+@@ -45,6 +45,14 @@ export class SellerGone {
+           } @else if (!s.selling) {
+             <p class="m">{{ 'This seller does not sell here any more. Orders you have from them are still looked after.' | t }}</p>
+           }
++          <p class="m rated">
++            @if (s.rating.ratings; as n) {
++              <ui-stars [stars]="s.rating.average" />
++              {{ (n === 1 ? '{average} of 5, from 1 buyer' : '{average} of 5, from {n} buyers') | t: { average: s.rating.average.toFixed(1), n } }}
++            } @else {
++              {{ 'No buyer has rated this seller yet.' | t }}
++            }
++          </p>
+         </div>
+ 
+         <section class="panel" aria-labelledby="who">
+@@ -142,6 +150,9 @@ export class SellerGone {
+       display: grid;
+       gap: 12px;
+     }
++    .rated ui-stars {
++      margin-right: 6px;
++    }
+     .ways {
+       display: grid;
+       gap: 8px;
+diff --git a/frontend/projects/shop/src/app/sell/sold-by.ts b/frontend/projects/shop/src/app/sell/sold-by.ts
+index 44ce7a6..cacd2ae 100644
+--- a/frontend/projects/shop/src/app/sell/sold-by.ts
++++ b/frontend/projects/shop/src/app/sell/sold-by.ts
+@@ -1,22 +1,25 @@
+ import { Component, input } from '@angular/core';
+ import { RouterLink } from '@angular/router';
+-import type { SoldBy as Seller } from 'ui';
++import { type SoldBy as Seller, Stars } from 'ui';
+ 
+ import { T } from '../words/t';
+ 
+ /**
+  * "Sold by: Test Crafts, Jaipur, Rajasthan" under a product, as the e-commerce rules ask: who sells it, with a link to
+- * the page that says where they are and how to reach them. The shop's own products link to the help page, which shows
+- * the shop's address and contacts as the owner wrote them.
++ * the page that says where they are and how to reach them, and the stars their buyers gave them, when some did. The
++ * shop's own products link to the help page, which shows the shop's address and contacts as the owner wrote them.
+  */
+ @Component({
+   selector: 'shop-sold-by',
+-  imports: [RouterLink, T],
++  imports: [RouterLink, Stars, T],
+   template: `
+     <p class="m sold">
+       {{ 'Sold by' | t }}:
+       @if (by().id; as id) {
+         <a class="lk" [routerLink]="['/seller', id]">{{ by().name }}</a>@if (by().place) {<!---->, {{ by().place }}}
++        @if (by().rating?.ratings; as n) {
++          <span class="rated"><ui-stars [stars]="by().rating!.average" /> ({{ n }})</span>
++        }
+       } @else {
+         <a class="lk" routerLink="/help">{{ by().name }}</a>
+       }
+@@ -26,6 +29,10 @@ import { T } from '../words/t';
+     .sold {
+       margin: 12px 0 0;
+     }
++    .rated {
++      white-space: nowrap;
++      margin-left: 6px;
++    }
+   `,
+ })
+ export class SoldBy {
+diff --git a/frontend/projects/shop/src/app/words/hi.ts b/frontend/projects/shop/src/app/words/hi.ts
+index 7bd7f51..2768faa 100644
+--- a/frontend/projects/shop/src/app/words/hi.ts
++++ b/frontend/projects/shop/src/app/words/hi.ts
+@@ -1750,4 +1750,19 @@ export const HI = {
+   "{0}, once we said yes to a seller: the customer care phone and email, the website, the Udyam number and the grievance officer the seller writes, to show them on the seller's page and next to their products, as the e-commerce rules ask. The seller changes them whenever they like.":
+     '{0}, जब हम किसी विक्रेता को हाँ कह चुके हों: विक्रेता का लिखा कस्टमर केयर फ़ोन और ईमेल, वेबसाइट, उद्यम नंबर और शिकायत अधिकारी, ताकि ई-कॉमर्स के नियमों के अनुसार उन्हें विक्रेता के पेज पर और उनके सामान के पास दिखाया जा सके। विक्रेता इन्हें जब चाहें बदल सकते हैं।',
+   'How shoppers reach a seller': 'खरीदार विक्रेता तक कैसे पहुँचें',
++  '{average} of 5, from 1 buyer': '5 में से {average}, 1 खरीदार से',
++  '{average} of 5, from {n} buyers': '5 में से {average}, {n} खरीदारों से',
++  'No buyer has rated this seller yet.': 'अभी तक किसी खरीदार ने इस विक्रेता को रेटिंग नहीं दी है।',
++  'Rate the sellers': 'विक्रेताओं को रेटिंग दें',
++  'Your stars help other shoppers choose a seller. They see only how many buyers rated a seller and the average, never who.':
++    'आपके स्टार दूसरे खरीदारों को विक्रेता चुनने में मदद करते हैं। उन्हें सिर्फ़ यह दिखता है कि कितने खरीदारों ने रेटिंग दी और औसत क्या है, कभी यह नहीं कि किसने।',
++  'Your stars for {seller}': '{seller} के लिए आपके स्टार',
++  'Take back your stars for {seller}': '{seller} के लिए अपने स्टार वापस लें',
++  'Take back': 'वापस लें',
++  'You can rate a seller once something you ordered from them was delivered to you.':
++    'किसी विक्रेता से ऑर्डर किया गया सामान आप तक पहुँच जाने के बाद ही आप उन्हें रेटिंग दे सकते हैं।',
++  'Please choose from 1 to 5 stars.': 'कृपया 1 से 5 स्टार में से चुनें।',
++  "{0}, only if you give some: 1 to 5 stars for another seller you received something from. Everybody sees how many buyers rated a seller and the average, never who. Your stars go when you take them back, or delete your account.":
++    '{0}, सिर्फ़ तब जब आप देते हैं: किसी दूसरे विक्रेता के लिए 1 से 5 स्टार, जिससे आपको कोई सामान मिला हो। सबको दिखता है कि कितने खरीदारों ने किसी विक्रेता को रेटिंग दी और औसत क्या है, कभी यह नहीं कि किसने। आपके स्टार तब हटते हैं जब आप उन्हें वापस लेते हैं, या अपना अकाउंट मिटाते हैं।',
++  'Your stars for sellers': 'विक्रेताओं के लिए आपके स्टार',
+ };
+diff --git a/frontend/projects/ui/src/lib/api.types.ts b/frontend/projects/ui/src/lib/api.types.ts
+index 11ff3c5..c96028a 100644
+--- a/frontend/projects/ui/src/lib/api.types.ts
++++ b/frontend/projects/ui/src/lib/api.types.ts
+@@ -2228,6 +2228,38 @@ export interface paths {
+         patch?: never;
+         trace?: never;
+     };
++    "/api/shop/ratings": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get: operations["sellersToRate"];
++        put?: never;
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/api/shop/ratings/{seller}": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put: operations["rateSeller"];
++        post?: never;
++        delete: operations["unrateSeller"];
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
+     "/api/shop/reviews": {
+         parameters: {
+             query?: never;
+@@ -3913,6 +3945,16 @@ export interface components {
+             /** Format: int32 */
+             version?: number;
+         };
++        Rating: {
++            /** Format: double */
++            average: number;
++            /** Format: int32 */
++            ratings: number;
++        };
++        RatingForm: {
++            /** Format: int32 */
++            stars?: number;
++        };
+         ReceivedForm: {
+             deliveryBack: boolean;
+         };
+@@ -4163,6 +4205,7 @@ export interface components {
+             mobile: string;
+             pan: string;
+             pin: string;
++            rating: components["schemas"]["Rating"];
+             shownName: string;
+             state: string;
+             /** @enum {string} */
+@@ -4301,12 +4344,19 @@ export interface components {
+             officerEmail: string;
+             officerName: string;
+             officerPhone: string;
++            rating: components["schemas"]["SellerRating"];
+             selling: boolean;
+             /** Format: date */
+             since?: string;
+             udyam: string;
+             website: string;
+         };
++        SellerRating: {
++            /** Format: double */
++            average: number;
++            /** Format: int32 */
++            ratings: number;
++        };
+         SellerReason: {
+             reason?: string;
+         };
+@@ -4331,6 +4381,15 @@ export interface components {
+             signedIn: boolean;
+             states: components["schemas"]["GstState"][];
+         };
++        SellerToRate: {
++            name: string;
++            /** Format: date-time */
++            ordered: string;
++            /** Format: int64 */
++            seller: number;
++            /** Format: int32 */
++            stars?: number;
++        };
+         SendingState: {
+             email: boolean;
+             emailProblem?: string;
+@@ -4449,6 +4508,7 @@ export interface components {
+             id?: number;
+             name: string;
+             place: string;
++            rating?: components["schemas"]["SellerRating"];
+         };
+         Spares: {
+             codes: string[];
+@@ -4873,6 +4933,8 @@ export type ProductList = components['schemas']['ProductList'];
+ export type ProductPage = components['schemas']['ProductPage'];
+ export type ProductRow = components['schemas']['ProductRow'];
+ export type ProductText = components['schemas']['ProductText'];
++export type Rating = components['schemas']['Rating'];
++export type RatingForm = components['schemas']['RatingForm'];
+ export type ReceivedForm = components['schemas']['ReceivedForm'];
+ export type Recorded = components['schemas']['Recorded'];
+ export type Reel = components['schemas']['Reel'];
+@@ -4911,9 +4973,11 @@ export type SellerOrderLine = components['schemas']['SellerOrderLine'];
+ export type SellerOrderList = components['schemas']['SellerOrderList'];
+ export type SellerOrderRow = components['schemas']['SellerOrderRow'];
+ export type SellerPage = components['schemas']['SellerPage'];
++export type SellerRating = components['schemas']['SellerRating'];
+ export type SellerReason = components['schemas']['SellerReason'];
+ export type SellerRow = components['schemas']['SellerRow'];
+ export type SellerSignUp = components['schemas']['SellerSignUp'];
++export type SellerToRate = components['schemas']['SellerToRate'];
+ export type SendingState = components['schemas']['SendingState'];
+ export type SendingTrouble = components['schemas']['SendingTrouble'];
+ export type SentText = components['schemas']['SentText'];
+@@ -9027,6 +9091,74 @@ export interface operations {
+             };
+         };
+     };
++    sellersToRate: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["SellerToRate"][];
++                };
++            };
++        };
++    };
++    rateSeller: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                seller: number;
++            };
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["RatingForm"];
++            };
++        };
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["SellerToRate"];
++                };
++            };
++        };
++    };
++    unrateSeller: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                seller: number;
++            };
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["SellerToRate"][];
++                };
++            };
++        };
++    };
+     myReviews: {
+         parameters: {
+             query?: never;
+-- 
+2.51.0.windows.1
+

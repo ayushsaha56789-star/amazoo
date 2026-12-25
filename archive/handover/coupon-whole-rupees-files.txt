@@ -1,0 +1,9 @@
+backend/src/main/java/app/shop/backoffice/CouponController.java
+backend/src/main/java/app/shop/backoffice/CouponDesk.java
+backend/src/main/java/app/shop/coupon/Coupons.java
+backend/src/test/java/app/shop/backoffice/CouponTests.java
+backend/src/test/java/app/shop/coupon/CouponsTests.java
+docs/coupons.md
+frontend/projects/admin/src/app/coupons/coupons-page.ts
+frontend/projects/admin/src/app/coupons/words.spec.ts
+frontend/projects/admin/src/app/coupons/words.ts

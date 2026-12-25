@@ -1,0 +1,951 @@
+From a92702398c5529f3c3f8def5060bef013d365dd8 Mon Sep 17 00:00:00 2001
+From: ayushsaha56789-star <ayushsaha56789-star@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 03:52:43 +0530
+Subject: [PATCH] Seller panel, orders: an approved seller finds "Your orders"
+ in their menu and on their own page, the orders that hold their things,
+ newest first, 50 to a page, once an order is confirmed (one still waiting for
+ its code, or one that lapsed, does not show); each shows its number, how far
+ it is, when it was confirmed, the day the shopper was promised, and only the
+ seller's own things in it, with colour, size, SKU, how many, the price each
+ and what they come to; things of the shop or of other sellers in the same
+ order stay hidden, and nothing of who placed the order is shown, no name,
+ phone number or address; the page only shows, and the shop packs and sends
+ the parcels as before, as one order is one parcel today and a seller sending
+ their own waits for the courier company the owner picks later; the staff's
+ orders stay closed to a seller and the seller's orders to the staff; no
+ migration; server tests, unit tests and the sellers browser test cover it,
+ and docs/sellers.md and docs/personal-data.md say it in easy words (phase 9,
+ line 2)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ backend/openapi.json                          | 110 +++++++++++
+ .../backoffice/SellerPanelController.java     |  48 ++++-
+ .../src/main/java/app/shop/orders/Orders.java |  60 ++++++
+ .../app/shop/backoffice/SellerPanelTests.java |  72 +++++++-
+ docs/personal-data.md                         |   3 +
+ docs/sellers.md                               |  18 +-
+ frontend/e2e/sellers.spec.ts                  |  14 +-
+ frontend/projects/admin/src/app/app.routes.ts |   8 +-
+ frontend/projects/admin/src/app/app.ts        |   3 +-
+ .../admin/src/app/core/guards.spec.ts         |   1 +
+ .../src/app/seller/seller-orders-page.spec.ts |  62 +++++++
+ .../src/app/seller/seller-orders-page.ts      | 172 ++++++++++++++++++
+ .../admin/src/app/seller/seller-page.ts       |   1 +
+ frontend/projects/ui/src/lib/api.types.ts     |  71 ++++++++
+ 14 files changed, 632 insertions(+), 11 deletions(-)
+ create mode 100644 frontend/projects/admin/src/app/seller/seller-orders-page.spec.ts
+ create mode 100644 frontend/projects/admin/src/app/seller/seller-orders-page.ts
+
+diff --git a/backend/openapi.json b/backend/openapi.json
+index 3fbc30f..21b0151 100644
+--- a/backend/openapi.json
++++ b/backend/openapi.json
+@@ -4483,6 +4483,88 @@
+         "required" : [ "active", "link", "waiting" ],
+         "type" : "object"
+       },
++      "SellerOrderLine" : {
++        "properties" : {
++          "colour" : {
++            "type" : "string"
++          },
++          "each" : {
++            "type" : "string"
++          },
++          "name" : {
++            "type" : "string"
++          },
++          "quantity" : {
++            "format" : "int32",
++            "type" : "integer"
++          },
++          "size" : {
++            "type" : "string"
++          },
++          "sku" : {
++            "type" : "string"
++          },
++          "sum" : {
++            "type" : "string"
++          }
++        },
++        "required" : [ "colour", "each", "name", "quantity", "size", "sku", "sum" ],
++        "type" : "object"
++      },
++      "SellerOrderList" : {
++        "properties" : {
++          "page" : {
++            "format" : "int32",
++            "type" : "integer"
++          },
++          "pages" : {
++            "format" : "int32",
++            "type" : "integer"
++          },
++          "rows" : {
++            "items" : {
++              "$ref" : "#/components/schemas/SellerOrderRow"
++            },
++            "type" : "array"
++          },
++          "total" : {
++            "format" : "int32",
++            "type" : "integer"
++          }
++        },
++        "required" : [ "page", "pages", "rows", "total" ],
++        "type" : "object"
++      },
++      "SellerOrderRow" : {
++        "properties" : {
++          "arrivesOn" : {
++            "format" : "date",
++            "type" : "string"
++          },
++          "confirmedAt" : {
++            "format" : "date-time",
++            "type" : "string"
++          },
++          "lines" : {
++            "items" : {
++              "$ref" : "#/components/schemas/SellerOrderLine"
++            },
++            "type" : "array"
++          },
++          "number" : {
++            "type" : "string"
++          },
++          "status" : {
++            "enum" : [ "WAITING", "CONFIRMED", "PACKED", "SHIPPED", "OUT", "DELIVERED", "RETURNING", "BACK", "CANCELLED", "LAPSED" ],
++            "type" : "string"
++          },
++          "sum" : {
++            "type" : "string"
++          }
++        },
++        "required" : [ "arrivesOn", "confirmedAt", "lines", "number", "status", "sum" ],
++        "type" : "object"
++      },
+       "SellerReason" : {
+         "properties" : {
+           "reason" : {
+@@ -8926,6 +9008,34 @@
+         "tags" : [ "seller-controller" ]
+       }
+     },
++    "/api/seller/orders" : {
++      "get" : {
++        "operationId" : "sellerOrders",
++        "parameters" : [ {
++          "in" : "query",
++          "name" : "page",
++          "required" : false,
++          "schema" : {
++            "default" : 1,
++            "format" : "int32",
++            "type" : "integer"
++          }
++        } ],
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/SellerOrderList"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-panel-controller" ]
++      }
++    },
+     "/api/seller/prices/{variant}" : {
+       "put" : {
+         "operationId" : "sellerChangePrice",
+diff --git a/backend/src/main/java/app/shop/backoffice/SellerPanelController.java b/backend/src/main/java/app/shop/backoffice/SellerPanelController.java
+index 65d2b3a..f17c813 100644
+--- a/backend/src/main/java/app/shop/backoffice/SellerPanelController.java
++++ b/backend/src/main/java/app/shop/backoffice/SellerPanelController.java
+@@ -1,7 +1,11 @@
+ package app.shop.backoffice;
+ 
+ import java.io.IOException;
++import java.math.BigDecimal;
++import java.time.Instant;
++import java.time.LocalDate;
+ import java.util.List;
++import java.util.Objects;
+ 
+ import app.shop.backoffice.Forms.DepartmentRow;
+ import app.shop.backoffice.Forms.PhotoText;
+@@ -17,6 +21,7 @@ import app.shop.backoffice.Forms.StockText;
+ import app.shop.backoffice.Forms.Variants;
+ import app.shop.backoffice.Forms.VideoText;
+ import app.shop.media.MediaStore;
++import app.shop.orders.Orders;
+ import app.shop.platform.NotFound;
+ import app.shop.sellers.Sellers;
+ import app.shop.sellers.Sellers.SellerStatus;
+@@ -43,27 +48,44 @@ import org.springframework.web.multipart.MultipartFile;
+  * A seller's own products, with their sizes, photos, videos, prices and stock, on the admin website. The same work as
+  * the shop's own staff do, with the same checks, but only on the seller's own products: any other product is "not
+  * found", so its number tells nothing. A seller picks from the shop's departments and never adds one; what goes well
+- * with a product, the search words, coupons and the shop's settings stay the shop's work.
++ * with a product, the search words, coupons and the shop's settings stay the shop's work. A seller sees the orders that
++ * hold their things, with those things only, and nothing of who placed them.
+  */
+ @RestController
+ @RequestMapping("/api/seller")
+ class SellerPanelController {
+ 
+     static final String NO_SELLER = "This account sells nothing on the shop now.";
++    static final int ORDERS_PAGE = 50;
++
++    /** One of the seller's things in an order: how many, and what they cost then. */
++    record SellerOrderLine(String sku, String name, String colour, String size, int quantity, String each,
++            String sum) {}
++
++    /**
++     * An order that holds things of the seller: its number, how far it is, when it was confirmed, the day the shopper
++     * was promised, and the seller's things in it with what they come to. Nothing of who placed it.
++     */
++    record SellerOrderRow(String number, Orders.Status status, Instant confirmedAt, LocalDate arrivesOn,
++            List<SellerOrderLine> lines, String sum) {}
++
++    record SellerOrderList(List<SellerOrderRow> rows, int total, int page, int pages) {}
+ 
+     private final ProductDesk products;
+     private final StockDesk stock;
+     private final DepartmentDesk departments;
+     private final MediaStore media;
+     private final Sellers sellers;
++    private final Orders orders;
+ 
+     SellerPanelController(ProductDesk products, StockDesk stock, DepartmentDesk departments, MediaStore media,
+-            Sellers sellers) {
++            Sellers sellers, Orders orders) {
+         this.products = products;
+         this.stock = stock;
+         this.departments = departments;
+         this.media = media;
+         this.sellers = sellers;
++        this.orders = orders;
+     }
+ 
+     /** The seller of the account, when it is approved and not stopped. */
+@@ -210,4 +232,26 @@ class SellerPanelController {
+             @Valid @RequestBody PriceText text) {
+         return stock.price(scope(person), variant, text.price());
+     }
++
++    /** The orders that hold the seller's things, newest first, with those things only. */
++    @Operation(operationId = "sellerOrders")
++    @GetMapping("/orders")
++    SellerOrderList orders(@AuthenticationPrincipal Person person, @RequestParam(defaultValue = "1") int page) {
++        var scope = scope(person);
++        int at = Math.max(1, page);
++        var found = orders.ofSeller(Objects.requireNonNull(scope.seller()), (at - 1) * ORDERS_PAGE, ORDERS_PAGE);
++        var rows = found.orders().stream().map(o -> {
++            var lines = o.lines().stream().map(l -> new SellerOrderLine(l.sku(), l.name(), l.colour(), l.size(),
++                    l.quantity(), Phrases.rupees(l.price()), Phrases.rupees(sum(l)))).toList();
++            var sum = o.lines().stream().map(SellerPanelController::sum).reduce(BigDecimal.ZERO, BigDecimal::add);
++            return new SellerOrderRow(o.shown(), o.status(), o.confirmedAt(), o.arrivesOn(), lines,
++                    Phrases.rupees(sum));
++        }).toList();
++        int pages = Math.max(1, (found.total() + ORDERS_PAGE - 1) / ORDERS_PAGE);
++        return new SellerOrderList(rows, found.total(), at, pages);
++    }
++
++    private static BigDecimal sum(Orders.SellerLine line) {
++        return line.price().multiply(BigDecimal.valueOf(line.quantity()));
++    }
+ }
+diff --git a/backend/src/main/java/app/shop/orders/Orders.java b/backend/src/main/java/app/shop/orders/Orders.java
+index 8654190..8dbe533 100644
+--- a/backend/src/main/java/app/shop/orders/Orders.java
++++ b/backend/src/main/java/app/shop/orders/Orders.java
+@@ -1093,6 +1093,66 @@ public class Orders {
+         return counts;
+     }
+ 
++    /** A seller's own things in one order, as they were when it was placed: what to have ready for it. */
++    public record SellerLine(String sku, String name, String colour, String size, int quantity, BigDecimal price) {}
++
++    /**
++     * A confirmed order that holds things of a seller, with those things only: nothing of who placed it, nor of the
++     * other things in it.
++     */
++    public record SellerOrder(long number, Status status, Instant confirmedAt, LocalDate arrivesOn,
++            List<SellerLine> lines) {
++
++        /** As a shopper reads it out: 123-456-789. */
++        public String shown() {
++            return Orders.shown(number);
++        }
++    }
++
++    /** One page of a seller's orders, and how many there are in all. */
++    public record SellerOrders(List<SellerOrder> orders, int total) {}
++
++    /** One page of the confirmed orders that hold things of this seller, newest first. */
++    public SellerOrders ofSeller(long seller, int offset, int limit) {
++        var where = """
++                from orders o
++                where o.confirmed_at is not null
++                  and exists (select 1 from order_item i
++                              join product_variant v on v.id = i.variant_id
++                              join product p on p.id = v.product_id
++                              where i.order_id = o.id and p.seller_id = :seller)
++                """;
++        int total = jdbc.sql("select count(*) " + where).param("seller", seller).query(Integer.class).single();
++        record Found(long id, long number, Status status, Instant confirmedAt, LocalDate arrivesOn) {}
++        var found = jdbc.sql("select o.id, o.number, o.status, o.confirmed_at, o.arrives_on " + where
++                        + " order by o.confirmed_at desc, o.id desc offset :offset limit :limit")
++                .param("seller", seller).param("offset", offset).param("limit", limit)
++                .query((rs, n) -> new Found(rs.getLong("id"), rs.getLong("number"), status(rs.getString("status")),
++                        rs.getTimestamp("confirmed_at").toInstant(), rs.getObject("arrives_on", LocalDate.class)))
++                .list();
++        if (found.isEmpty()) {
++            return new SellerOrders(List.of(), total);
++        }
++        var lines = new HashMap<Long, List<SellerLine>>();
++        jdbc.sql("""
++                select i.order_id, i.sku, i.name, i.colour, i.size, i.quantity, i.price
++                from order_item i
++                join product_variant v on v.id = i.variant_id
++                join product p on p.id = v.product_id
++                where i.order_id in (:ids) and p.seller_id = :seller
++                order by i.order_id, i.position
++                """)
++                .param("ids", found.stream().map(Found::id).toList()).param("seller", seller)
++                .query(rs -> {
++                    lines.computeIfAbsent(rs.getLong("order_id"), k -> new ArrayList<>())
++                            .add(new SellerLine(rs.getString("sku"), rs.getString("name"), rs.getString("colour"),
++                                    rs.getString("size"), rs.getInt("quantity"), rs.getBigDecimal("price")));
++                });
++        var orders = found.stream().map(f -> new SellerOrder(f.number(), f.status(), f.confirmedAt(), f.arrivesOn(),
++                List.copyOf(lines.getOrDefault(f.id(), List.of())))).toList();
++        return new SellerOrders(orders, total);
++    }
++
+     /** Orders that waited longer than 15 minutes lapse, and what they held can be bought again. Says how many. */
+     @Transactional
+     public int lapse() {
+diff --git a/backend/src/test/java/app/shop/backoffice/SellerPanelTests.java b/backend/src/test/java/app/shop/backoffice/SellerPanelTests.java
+index 80e9b2a..af1bcd7 100644
+--- a/backend/src/test/java/app/shop/backoffice/SellerPanelTests.java
++++ b/backend/src/test/java/app/shop/backoffice/SellerPanelTests.java
+@@ -25,6 +25,7 @@ import app.shop.backoffice.Forms.StockText;
+ import app.shop.backoffice.Forms.TaxText;
+ import app.shop.backoffice.Forms.VariantText;
+ import app.shop.backoffice.Forms.Variants;
++import app.shop.orders.Orders;
+ import app.shop.sellers.Checks;
+ import app.shop.sellers.Sellers;
+ import app.shop.staff.ActivityLog;
+@@ -43,8 +44,8 @@ import tools.jackson.databind.JsonNode;
+ import tools.jackson.databind.json.JsonMapper;
+ 
+ /**
+- * An approved seller's own products, prices and stock on the admin website: what they may see and change, and when
+- * their products are on sale. Every test is undone after it, the commission too.
++ * An approved seller's own products, prices, stock and orders on the admin website: what they may see and change, and
++ * when their products are on sale. Every test is undone after it, the commission too.
+  */
+ @ShopTest
+ @Transactional
+@@ -204,6 +205,73 @@ class SellerPanelTests {
+         assertThat(seller.send(GET, "/products", null).getResponse().getStatus()).isIn(401, 404);
+     }
+ 
++    @Test
++    void aSellerSeesTheOrdersThatHoldTheirThingsWithThoseThingsOnly() {
++        owner.put("/shop-details/commission", new CommissionText(new BigDecimal("3")));
++        long mine = variantOf(onSale("Zqs clay diya"));
++        long shops = variantOf("chai-mug-320-ml");
++        assertThat(seller.get("/orders").get("rows")).isEmpty();
++
++        // an order with the seller's diyas and the shop's mug; one still waiting for its code; one of the shop's only
++        long mixed = order("confirmed", Map.of(mine, 2, shops, 1));
++        order("waiting", Map.of(mine, 1));
++        order("confirmed", Map.of(shops, 3));
++
++        var list = seller.get("/orders");
++        assertThat(list.get("total").asInt()).isEqualTo(1);
++        var row = list.get("rows").get(0);
++        assertThat(row.get("number").asString()).isEqualTo(Orders.shown(mixed));
++        assertThat(row.get("status").asString()).isEqualTo("CONFIRMED");
++        assertThat(each(row.get("lines")).map(l -> l.get("name").asString())).containsExactly("Zqs clay diya");
++        assertThat(row.get("lines").get(0).get("quantity").asInt()).isEqualTo(2);
++        assertThat(row.get("lines").get(0).get("each").asString()).isEqualTo("₹1,099");
++        assertThat(row.get("sum").asString()).isEqualTo("₹2,198");
++        // nothing of who placed it, nor of the shop's mug next to the diyas
++        assertThat(list.toString()).doesNotContain("Asha", "9876543210", "Lake View", "560001", "Chai", "1,500");
++
++        // the shop's own addresses for orders stay closed to a seller
++        assertThat(seller.onAdmin().send(GET, "/orders", null)).hasStatus(HttpStatus.FORBIDDEN);
++    }
++
++    /** The first size of a product. */
++    private long variantOf(String slug) {
++        return jdbc.sql("select v.id from product_variant v join product p on p.id = v.product_id"
++                + " where p.slug = :slug order by v.id limit 1").param("slug", slug).query(Long.class).single();
++    }
++
++    /** An order of these sizes, how many of each, at ₹1,099 each, or ₹1,500 for the shop's mug; its number. */
++    private long order(String status, Map<Long, Integer> things) {
++        long number = 100_000_000 + ThreadLocalRandom.current().nextInt(899_999_999);
++        var prices = new java.util.HashMap<Long, BigDecimal>();
++        things.keySet().forEach(v -> prices.put(v, jdbc.sql("select p.slug from product_variant v"
++                + " join product p on p.id = v.product_id where v.id = :v").param("v", v).query(String.class).single()
++                .equals("chai-mug-320-ml") ? new BigDecimal("1500") : new BigDecimal("1099")));
++        var items = things.entrySet().stream()
++                .map(e -> prices.get(e.getKey()).multiply(BigDecimal.valueOf(e.getValue())))
++                .reduce(BigDecimal.ZERO, BigDecimal::add);
++        long id = jdbc.sql("""
++                insert into orders (number, key, owner, phone, name, house, city, state, pin, items, delivery, total,
++                                    arrives_on, status, until, confirmed_at)
++                values (:number, gen_random_uuid(), gen_random_uuid(), '+919876543210', 'Asha Rao', 'Flat 12, Lake View',
++                        'Bengaluru', 'Karnataka', '560001', :items, 0, :items, current_date + 5, :status,
++                        now() + interval '15 minutes', case when :status = 'waiting' then null else now() end)
++                returning id
++                """).param("number", number).param("items", items).param("status", status).query(Long.class).single();
++        int position = 0;
++        for (var e : things.entrySet()) {
++            jdbc.sql("""
++                    insert into order_item (order_id, position, variant_id, slug, name, colour, size, sku, quantity, price,
++                                            return_days)
++                    select :order, :position, v.id, p.slug,
++                           case when p.slug = 'chai-mug-320-ml' then 'Chai mug' else 'Zqs clay diya' end,
++                           v.colour, v.size, v.sku, :quantity, :price, 7
++                    from product_variant v join product p on p.id = v.product_id where v.id = :variant
++                    """).param("order", id).param("position", position++).param("variant", e.getKey())
++                    .param("quantity", e.getValue()).param("price", prices.get(e.getKey())).update();
++        }
++        return number;
++    }
++
+     /** A product of the seller's, made and put on sale by the seller. */
+     private String onSale(String name) {
+         long id = seller.post("/products", taxed(text(name, 0))).get("id").asLong();
+diff --git a/docs/personal-data.md b/docs/personal-data.md
+index 64ce7d7..b51a2c5 100644
+--- a/docs/personal-data.md
++++ b/docs/personal-data.md
+@@ -56,6 +56,9 @@ website. It uses nothing of shoppers: not personal data.
+ 
+ Businesses that apply on the shop's page "Sell on Amazoo": see [sellers.md](sellers.md).
+ 
++An approved seller sees the orders that hold their things, with only those things, and nothing of the shopper who
++placed them: no name, phone number or address.
++
+ | What | Where | Why | How long |
+ | --- | --- | --- | --- |
+ | The application: the name shoppers see, the business, who we talk to, the mobile number and email address of the shop account, PAN, GSTIN, the pickup address, the name on the bank account, IFSC | `seller_application` | Deciding, picking up the parcels, paying the seller | Waiting or refused: until the shop account is deleted. Approved or stopped: while the shop works with the seller, and after it for what the law asks (**to check with the lawyer**) |
+diff --git a/docs/sellers.md b/docs/sellers.md
+index 2a944e3..0aa318a 100644
+--- a/docs/sellers.md
++++ b/docs/sellers.md
+@@ -2,7 +2,8 @@
+ 
+ Other businesses may sell on the shop. They apply on the shop's page **Sell on Amazoo** (`/sell`). The owner reads each
+ application on the admin website, on the page **Sellers**, and approves or refuses it. An approved seller then adds
+-their own products on the admin website, under **Your products**, and sets their prices and stock.
++their own products on the admin website, under **Your products**, sets their prices and stock, and sees the orders
++that hold their things under **Your orders**.
+ 
+ ## Who does what
+ 
+@@ -11,8 +12,8 @@ their own products on the admin website, under **Your products**, and sets their
+ - **The owner** reads the applications, and approves, refuses or stops. Only owners see the Sellers page. The other
+   staff do not.
+ - **An approved seller** signs in on the admin website, with a password and the phone app for codes, as the staff do.
+-  They see only **Your seller account**, **Your products**, **Stock and prices** and their account page, nothing of the
+-  shop's work.
++  They see only **Your seller account**, **Your products**, **Stock and prices**, **Your orders** and their account
++  page, nothing of the shop's work.
+ - Every step goes into the log, with who did it.
+ 
+ ## The form
+@@ -73,6 +74,17 @@ of the business and the state are the same.
+   only with the Seller box on the Products page. The shop's own products sell as before.
+ - Every change a seller makes goes into the log, under their name, as the staff's changes do.
+ 
++## A seller's orders
++
++- **Your orders** lists the orders that hold the seller's things, newest first, 50 to a page. An order shows up once
++  it is confirmed: one still waiting for its code, or one that lapsed, does not.
++- Each order shows its number, how far it is (To pack, Packed, With the courier, and so on), when it was confirmed, the
++  day the shopper was promised, and **only the seller's own things** in it: name, colour, size, SKU, how many, the
++  price each and what they come to. Things of the shop or of other sellers in the same order stay hidden.
++- It shows **nothing of who placed the order**: no name, phone number or address. The shop keeps those to itself.
++- The page only shows. The shop packs and sends the parcels as before: one order is one parcel today, and a seller
++  sending their own parcels waits for the courier company the owner picks later.
++
+ ## In the database
+ 
+ - `seller_application` keeps every application, with how it stands: waiting, approved, refused or stopped.
+diff --git a/frontend/e2e/sellers.spec.ts b/frontend/e2e/sellers.spec.ts
+index 409da21..edd1979 100644
+--- a/frontend/e2e/sellers.spec.ts
++++ b/frontend/e2e/sellers.spec.ts
+@@ -91,7 +91,7 @@ async function openAsOwner(browser: Browser, shownName: string) {
+   return owner;
+ }
+ 
+-test('a business applies, the owner approves, and the seller sees only their own pages and products', async ({
++test('a business applies, the owner approves, and the seller sees only their own pages, products and orders', async ({
+   page,
+   browser,
+ }, info) => {
+@@ -161,7 +161,12 @@ test('a business applies, the owner approves, and the seller sees only their own
+     await expect(p.getByText(`You sell as ${b.shownName}`, { exact: false })).toBeVisible();
+     await expect(p.getByText('ending in 6789', { exact: false })).toBeVisible();
+     const menu = p.getByRole('navigation', { name: 'Main' });
+-    await expect(menu.getByRole('link')).toHaveText(['Your seller account', 'Your products', 'Stock and prices']);
++    await expect(menu.getByRole('link')).toHaveText([
++      'Your seller account',
++      'Your products',
++      'Stock and prices',
++      'Your orders',
++    ]);
+     await fine(p);
+ 
+     // their own products, none yet, and the shop's products stay closed to them
+@@ -175,6 +180,11 @@ test('a business applies, the owner approves, and the seller sees only their own
+     await menu.getByRole('link', { name: 'Stock and prices' }).click();
+     await expect(heading(p)).toHaveText('Stock and prices');
+     await fine(p);
++    // the orders that hold their things, none yet
++    await menu.getByRole('link', { name: 'Your orders' }).click();
++    await expect(heading(p)).toHaveText('Your orders');
++    await expect(p.getByText('No orders with your things yet.')).toBeVisible();
++    await fine(p);
+ 
+     // every other page of the admin website leads back to theirs, and its server says no
+     await open(p, `${ADMIN}/orders`);
+diff --git a/frontend/projects/admin/src/app/app.routes.ts b/frontend/projects/admin/src/app/app.routes.ts
+index 82ae7f7..9dae8fd 100644
+--- a/frontend/projects/admin/src/app/app.routes.ts
++++ b/frontend/projects/admin/src/app/app.routes.ts
+@@ -33,7 +33,8 @@ export const routes: Routes = [
+         loadComponent: () => import('./account/account-page').then((m) => m.AccountPage),
+       },
+       {
+-        // a seller's own page, and their own products, prices and stock on the same pages as the shop's staff use
++        // a seller's own page, their own products, prices and stock on the same pages as the shop's staff use, and the
++        // orders that hold their things
+         path: 'seller',
+         canActivate: [sellers],
+         providers: [{ provide: PANEL, useValue: SELLER_PANEL }],
+@@ -53,6 +54,11 @@ export const routes: Routes = [
+             title: 'Your stock and prices · Admin',
+             loadComponent: () => import('./stock/stock-page').then((m) => m.StockPage),
+           },
++          {
++            path: 'orders',
++            title: 'Your orders · Admin',
++            loadComponent: () => import('./seller/seller-orders-page').then((m) => m.SellerOrdersPage),
++          },
+         ],
+       },
+       ...MENU.map((place) => ({
+diff --git a/frontend/projects/admin/src/app/app.ts b/frontend/projects/admin/src/app/app.ts
+index 3d9405c..c55b257 100644
+--- a/frontend/projects/admin/src/app/app.ts
++++ b/frontend/projects/admin/src/app/app.ts
+@@ -22,13 +22,14 @@ export class App {
+   private readonly messages = inject(Messages);
+   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
+ 
+-  /** A seller sees only their own page and their own products; the staff see the shop's work that is theirs. */
++  /** A seller sees only their own page, products and orders; the staff see the shop's work that is theirs. */
+   protected readonly places = computed(() =>
+     this.staff.seller()
+       ? [
+           { path: '/seller', label: 'Your seller account' },
+           { path: '/seller/products', label: 'Your products' },
+           { path: '/seller/stock', label: 'Stock and prices' },
++          { path: '/seller/orders', label: 'Your orders' },
+         ]
+       : [
+           { path: '/', label: 'Overview' },
+diff --git a/frontend/projects/admin/src/app/core/guards.spec.ts b/frontend/projects/admin/src/app/core/guards.spec.ts
+index b89a419..70c3adf 100644
+--- a/frontend/projects/admin/src/app/core/guards.spec.ts
++++ b/frontend/projects/admin/src/app/core/guards.spec.ts
+@@ -23,6 +23,7 @@ describe('where a seller may go', () => {
+     ['/seller/products', true],
+     ['/seller/products/12', true],
+     ['/seller/stock?q=pot', true],
++    ['/seller/orders?page=2', true],
+     ['/account', true],
+     ['/account?step=phone', true],
+     ['/', false],
+diff --git a/frontend/projects/admin/src/app/seller/seller-orders-page.spec.ts b/frontend/projects/admin/src/app/seller/seller-orders-page.spec.ts
+new file mode 100644
+index 0000000..3ad721b
+--- /dev/null
++++ b/frontend/projects/admin/src/app/seller/seller-orders-page.spec.ts
+@@ -0,0 +1,62 @@
++import { TestBed } from '@angular/core/testing';
++import { provideRouter } from '@angular/router';
++import type { SellerOrderList } from 'ui';
++
++import { SellerOrdersPage } from './seller-orders-page';
++
++const ORDERS: SellerOrderList = {
++  rows: [
++    {
++      number: '123-456-789',
++      status: 'PACKED',
++      confirmedAt: '2026-12-02T10:15:00Z',
++      arrivesOn: '2026-12-07',
++      lines: [
++        { sku: 'DIYA-1', name: 'Clay diya', colour: 'Red', size: '', quantity: 2, each: '₹1,099', sum: '₹2,198' },
++      ],
++      sum: '₹2,198',
++    },
++  ],
++  total: 1,
++  page: 1,
++  pages: 1,
++};
++
++describe('a seller’s orders', () => {
++  let asked: string[];
++
++  afterEach(() => vi.restoreAllMocks());
++
++  async function shown(answer: SellerOrderList, page?: string) {
++    asked = [];
++    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
++      asked.push(String(input));
++      return Response.json(answer);
++    });
++    TestBed.configureTestingModule({ providers: [provideRouter([])] });
++    const view = TestBed.createComponent(SellerOrdersPage);
++    if (page) view.componentRef.setInput('page', page);
++    await view.whenStable();
++    return view.nativeElement as HTMLElement;
++  }
++
++  it('asks the seller’s own address, and shows each order with the seller’s things only', async () => {
++    const el = await shown(ORDERS, '2');
++    expect(asked).toEqual(['/api/seller/orders?page=2']);
++    const order = el.querySelector('.orders li.panel');
++    expect(order?.textContent).toContain('123-456-789');
++    expect(order?.textContent).toContain('Packed');
++    expect(order?.textContent).toContain('Promised to arrive by 7 Dec 2026');
++    expect(order?.textContent).toContain('Clay diya');
++    expect(order?.textContent).toContain('Red');
++    expect(order?.textContent).toContain('2 × ₹1,099 = ₹2,198');
++    expect(el.querySelector('[role=status]')?.textContent).toContain('1 order.');
++  });
++
++  it('says so when no order holds the seller’s things yet', async () => {
++    const el = await shown({ rows: [], total: 0, page: 1, pages: 1 });
++    expect(el.querySelector('[role=status]')?.textContent).toContain('No orders with your things yet.');
++    expect(el.querySelector('.orders')).toBeNull();
++    expect(el.querySelector('nav.pages')).toBeNull();
++  });
++});
+diff --git a/frontend/projects/admin/src/app/seller/seller-orders-page.ts b/frontend/projects/admin/src/app/seller/seller-orders-page.ts
+new file mode 100644
+index 0000000..56a22a3
+--- /dev/null
++++ b/frontend/projects/admin/src/app/seller/seller-orders-page.ts
+@@ -0,0 +1,172 @@
++import { Component, computed, inject, input, linkedSignal, resource } from '@angular/core';
++import { RouterLink } from '@angular/router';
++import type { SellerOrderList } from 'ui';
++
++import { pageNumber } from '../catalogue/query';
++import { count } from '../catalogue/words';
++import { Server, why } from '../core/server';
++import { when } from '../core/time';
++import { STEP_NAMES } from '../orders/steps';
++
++/** A day from the server, such as 2026-12-15, as "15 Dec 2026". */
++const DAY = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'UTC' });
++
++/**
++ * The orders that hold a seller's things, newest first: how far each one is and the seller's things in it, with
++ * nothing of who placed it. Sending the parcels stays the shop's work for now.
++ */
++@Component({
++  selector: 'admin-seller-orders-page',
++  imports: [RouterLink],
++  template: `
++    <div class="in page">
++      <h1 class="d">Your orders</h1>
++      <p class="m">
++        The orders that hold your things, newest first, with only your things in them. The shop packs and sends the
++        parcels for now, and keeps the shoppers' names and addresses to itself.
++      </p>
++
++      @if (list.error()) {
++        <p class="err" role="alert">{{ trouble() }}</p>
++        <div><button class="btn p" type="button" (click)="list.reload()">Try again</button></div>
++      }
++      @if (shown(); as l) {
++        <p class="m" role="status">{{ said() }}</p>
++        @if (l.rows.length) {
++          <ul class="orders" [class.old]="list.isLoading()" aria-label="Orders">
++            @for (o of l.rows; track o.number) {
++              <li class="panel">
++                <div class="top">
++                  <span class="number">{{ o.number }}</span>
++                  <span class="step">{{ step(o.status) }}</span>
++                  <span class="m">Confirmed {{ when(o.confirmedAt) }}</span>
++                  <span class="m">Promised to arrive by {{ day(o.arrivesOn) }}</span>
++                </div>
++                <ul class="things" [attr.aria-label]="'Your things in order ' + o.number">
++                  @for (t of o.lines; track t.sku) {
++                    <li>
++                      <span class="name">
++                        {{ t.name }}
++                        @if (kind(t.colour, t.size); as k) {
++                          <span class="m">{{ k }}</span>
++                        }
++                      </span>
++                      <span class="m">SKU {{ t.sku }}</span>
++                      <span>{{ t.quantity }} × {{ t.each }} = {{ t.sum }}</span>
++                    </li>
++                  }
++                </ul>
++                <p class="sum">Your things in this order come to {{ o.sum }}.</p>
++              </li>
++            }
++          </ul>
++        }
++        @if (l.pages > 1) {
++          <nav class="pages" aria-label="Pages">
++            @if (l.page > 1) {
++              <a class="btn s" [routerLink]="[]" [queryParams]="{ page: l.page - 1 }">Previous page</a>
++            }
++            <span>Page {{ l.page }} of {{ l.pages }}</span>
++            @if (l.page < l.pages) {
++              <a class="btn s" [routerLink]="[]" [queryParams]="{ page: l.page + 1 }">Next page</a>
++            }
++          </nav>
++        }
++      } @else if (!list.error()) {
++        <p class="m" role="status">Asking the server.</p>
++      }
++    </div>
++  `,
++  styles: `
++    .orders {
++      display: grid;
++      gap: 8px;
++      padding: 0;
++      list-style: none;
++      transition: opacity var(--t-fade) var(--ease);
++    }
++    .old {
++      opacity: 0.6;
++    }
++    .top {
++      display: flex;
++      flex-wrap: wrap;
++      align-items: baseline;
++      gap: 4px 16px;
++    }
++    .number {
++      font-variant-numeric: tabular-nums;
++      font-weight: 600;
++    }
++    .step {
++      font-weight: 600;
++    }
++    .things {
++      display: grid;
++      gap: 4px;
++      margin: 8px 0 0;
++      padding: 0;
++      list-style: none;
++    }
++    .things li {
++      display: flex;
++      flex-wrap: wrap;
++      gap: 4px 16px;
++    }
++    .name {
++      flex: 1 1 16rem;
++      min-width: 0;
++      overflow-wrap: anywhere;
++    }
++    .name .m {
++      margin-left: 8px;
++    }
++    .sum {
++      margin: 8px 0 0;
++      font-weight: 600;
++    }
++    .pages {
++      display: flex;
++      flex-wrap: wrap;
++      align-items: center;
++      gap: 8px 16px;
++    }
++  `,
++})
++export class SellerOrdersPage {
++  /** From the address: /seller/orders?page=2 */
++  readonly page = input<string>();
++
++  private readonly server = inject(Server);
++
++  protected readonly list = resource({
++    params: () => ({ page: pageNumber(this.page()) }),
++    loader: ({ params }) => this.server.get<SellerOrderList>(`/api/seller/orders?page=${params.page}`),
++  });
++  /** The last answer stays on the page while the next one comes. */
++  protected readonly shown = linkedSignal<SellerOrderList | undefined, SellerOrderList | undefined>({
++    source: () => (this.list.hasValue() ? this.list.value() : undefined),
++    computation: (now, before) => now ?? before?.value,
++  });
++  protected readonly trouble = computed(() => why(this.list.error()));
++  protected readonly said = computed(() => {
++    const l = this.shown();
++    if (!l) return '';
++    return l.total ? `${count(l.total, 'order')}.` : 'No orders with your things yet.';
++  });
++
++  protected readonly when = when;
++
++  protected step(status: string): string {
++    return STEP_NAMES[status] ?? status;
++  }
++
++  protected day(iso: string): string {
++    return DAY.format(new Date(`${iso}T00:00:00Z`));
++  }
++
++  /** "Red, size M", or nothing when the product comes in one kind only. */
++  protected kind(colour: string, size: string): string {
++    return [colour, size ? `size ${size}` : ''].filter(Boolean).join(', ');
++  }
++}
+diff --git a/frontend/projects/admin/src/app/seller/seller-page.ts b/frontend/projects/admin/src/app/seller/seller-page.ts
+index ce735cd..98b9068 100644
+--- a/frontend/projects/admin/src/app/seller/seller-page.ts
++++ b/frontend/projects/admin/src/app/seller/seller-page.ts
+@@ -32,6 +32,7 @@ import { when } from '../core/time';
+             <a class="lk" routerLink="/seller/products">Your products</a>,
+             <a class="lk" routerLink="/seller/stock">Stock and prices</a>.
+           </p>
++          <p>See the orders that hold your things: <a class="lk" routerLink="/seller/orders">Your orders</a>.</p>
+         }
+         <section class="panel" aria-labelledby="details-title">
+           <h2 class="h" id="details-title">What the shop has of you</h2>
+diff --git a/frontend/projects/ui/src/lib/api.types.ts b/frontend/projects/ui/src/lib/api.types.ts
+index 0dbc9b8..1323fee 100644
+--- a/frontend/projects/ui/src/lib/api.types.ts
++++ b/frontend/projects/ui/src/lib/api.types.ts
+@@ -1348,6 +1348,22 @@ export interface paths {
+         patch?: never;
+         trace?: never;
+     };
++    "/api/seller/orders": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get: operations["sellerOrders"];
++        put?: never;
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
+     "/api/seller/prices/{variant}": {
+         parameters: {
+             query?: never;
+@@ -4187,6 +4203,36 @@ export interface components {
+             link: boolean;
+             waiting: boolean;
+         };
++        SellerOrderLine: {
++            colour: string;
++            each: string;
++            name: string;
++            /** Format: int32 */
++            quantity: number;
++            size: string;
++            sku: string;
++            sum: string;
++        };
++        SellerOrderList: {
++            /** Format: int32 */
++            page: number;
++            /** Format: int32 */
++            pages: number;
++            rows: components["schemas"]["SellerOrderRow"][];
++            /** Format: int32 */
++            total: number;
++        };
++        SellerOrderRow: {
++            /** Format: date */
++            arrivesOn: string;
++            /** Format: date-time */
++            confirmedAt: string;
++            lines: components["schemas"]["SellerOrderLine"][];
++            number: string;
++            /** @enum {string} */
++            status: "WAITING" | "CONFIRMED" | "PACKED" | "SHIPPED" | "OUT" | "DELIVERED" | "RETURNING" | "BACK" | "CANCELLED" | "LAPSED";
++            sum: string;
++        };
+         SellerReason: {
+             reason?: string;
+         };
+@@ -4779,6 +4825,9 @@ export type SellerChoice = components['schemas']['SellerChoice'];
+ export type SellerFile = components['schemas']['SellerFile'];
+ export type SellerList = components['schemas']['SellerList'];
+ export type SellerLogin = components['schemas']['SellerLogin'];
++export type SellerOrderLine = components['schemas']['SellerOrderLine'];
++export type SellerOrderList = components['schemas']['SellerOrderList'];
++export type SellerOrderRow = components['schemas']['SellerOrderRow'];
+ export type SellerReason = components['schemas']['SellerReason'];
+ export type SellerRow = components['schemas']['SellerRow'];
+ export type SellerSignUp = components['schemas']['SellerSignUp'];
+@@ -7307,6 +7356,28 @@ export interface operations {
+             };
+         };
+     };
++    sellerOrders: {
++        parameters: {
++            query?: {
++                page?: number;
++            };
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["SellerOrderList"];
++                };
++            };
++        };
++    };
+     sellerChangePrice: {
+         parameters: {
+             query?: never;
+-- 
+2.51.0.windows.1
+

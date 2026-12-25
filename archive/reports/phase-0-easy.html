@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Phase 0 in easy words</title>
+<style>
+@page { size: A4; margin: 14mm 15mm 15mm;
+  @bottom-center { content: "Phase 0 in easy words · page " counter(page) " of " counter(pages); font: 9pt "Segoe UI", Arial, sans-serif; color: #8a94a6; } }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 12.5pt; line-height: 1.5; color: #1d2430; margin: 0; }
+.cover { background: #123c69; color: #fff; border-radius: 14px; padding: 22px 26px 20px; margin: 0 0 16px; }
+.cover h1 { margin: 0 0 2px; font-size: 27pt; line-height: 1.15; }
+.cover p { margin: 0; font-size: 14pt; color: #dbe6f3; }
+.cover .tag { display: inline-block; margin-top: 12px; background: #f2c14e; color: #1d2430; border-radius: 20px; padding: 3px 12px; font-size: 10.5pt; font-weight: 600; }
+.short { background: #fff6e0; border: 2px solid #f2c14e; border-radius: 12px; padding: 12px 18px; font-size: 13.5pt; margin: 0 0 6px; page-break-inside: avoid; }
+.short p { margin: 0 0 6px; } .short p:last-child { margin: 0; }
+h2 { font-size: 17pt; color: #123c69; margin: 20px 0 8px; page-break-after: avoid; }
+.map { display: grid; grid-template-columns: 1fr 24px 1fr 24px 1fr 24px 1fr; grid-template-rows: auto auto; gap: 10px 0; margin: 6px 0 8px; page-break-inside: avoid; }
+.b { border: 2px solid #123c69; background: #f4f7fb; border-radius: 12px; padding: 8px 6px; text-align: center; display: flex; flex-direction: column; justify-content: center; align-items: center; line-height: 1.3; }
+.b .e { font-size: 22pt; line-height: 1.25; }
+.b b { display: block; font-size: 11.5pt; color: #123c69; }
+.b small { display: block; font-size: 10pt; color: #5a6577; }
+.b.warm { border-color: #e0a400; background: #fff6e0; }
+.b.dark { background: #123c69; } .b.dark b { color: #fff; } .b.dark small { color: #dbe6f3; }
+.arr { display: flex; align-items: center; justify-content: center; font-size: 17pt; color: #123c69; font-weight: 700; }
+.note { font-size: 11.5pt; color: #3c4656; margin: 4px 0 0; }
+.item { display: flex; gap: 14px; border: 1px solid #d5dbe5; border-radius: 12px; padding: 11px 14px; margin: 9px 0; page-break-inside: avoid; }
+.icon { flex: 0 0 48px; height: 48px; border-radius: 50%; background: #eef3f9; display: flex; align-items: center; justify-content: center; font-size: 21pt; }
+.item h3 { margin: 0 0 3px; font-size: 13.5pt; color: #123c69; }
+.item h3 .n { color: #8a94a6; margin-right: 6px; }
+.item p { margin: 0 0 3px; }
+.item p.why { margin: 0; color: #3c4656; }
+.item p.why b { color: #0f7a3d; }
+.box { border-radius: 12px; padding: 12px 18px; margin: 10px 0; page-break-inside: avoid; background: #f4f7fb; border-left: 5px solid #123c69; }
+.box.you { background: #fff6e0; border-left-color: #e0a400; }
+.box ul, .box ol { margin: 6px 0 0; padding-left: 22px; } .box li { margin: 4px 0; }
+.small { font-size: 10.5pt; color: #5a6577; }
+table { width: 100%; border-collapse: collapse; font-size: 11.5pt; }
+td { border-bottom: 1px solid #e3e7ee; padding: 5px 8px; vertical-align: top; }
+td:first-child { font-weight: 700; color: #123c69; width: 24%; }
+tr { page-break-inside: avoid; }
+</style></head><body>
+
+<div class="cover">
+  <h1>Phase 0 in easy words</h1>
+  <p>Building the shop before it opens</p>
+  <span class="tag">Built and kept on GitHub · 2 December 2026</span>
+</div>
+
+<div class="short">
+<p>Think of opening a real shop. Before the first customer comes in, you need a <b>plan</b>, a <b>design</b>, a
+<b>building</b>, a <b>store room</b>, <b>keys</b>, and someone who <b>checks</b> that everything is safe.</p>
+<p>Phase 0 made all of this for your online shop.</p>
+<p>Customers could not buy anything yet. Looking around and searching came in phase 1. The cart and buying come in
+phases 2 and 3.</p>
+</div>
+
+<h2>Your shop, like a real shop</h2>
+<div class="map">
+  <div class="b warm" style="grid-area: 1 / 1"><span class="e">👥</span><b>Customers</b><small>on their phone</small></div>
+  <div class="arr" style="grid-area: 1 / 2">→</div>
+  <div class="b" style="grid-area: 1 / 3"><span class="e">🏪</span><b>Shop website</b><small>the shop window</small></div>
+  <div class="arr" style="grid-area: 1 / 4">→</div>
+  <div class="b warm" style="grid-area: 2 / 1"><span class="e">🙋</span><b>You and your staff</b><small>on the laptop</small></div>
+  <div class="arr" style="grid-area: 2 / 2">→</div>
+  <div class="b" style="grid-area: 2 / 3"><span class="e">🗝️</span><b>Admin website</b><small>your office</small></div>
+  <div class="arr" style="grid-area: 2 / 4">→</div>
+  <div class="b dark" style="grid-area: 1 / 5 / 3 / 6"><span class="e">🧑‍💼</span><b>Server</b><small>the manager: knows all prices, stock and rules</small></div>
+  <div class="arr" style="grid-area: 1 / 6 / 3 / 7">→</div>
+  <div class="b" style="grid-area: 1 / 7 / 3 / 8"><span class="e">📖</span><b>Database</b><small>the register book: everything is written down here</small></div>
+</div>
+<p class="note">The shop window and your office never open the register book themselves. They always ask the manager, and the
+manager follows your rules. This keeps prices, stock and customer details safe.</p>
+
+<h2>What we made in phase 0</h2>
+
+<div class="item"><div class="icon">📋</div><div>
+<h3><span class="n">1</span>The plan</h3>
+<p>A 33-page plan for the whole shop, in 10 steps called <b>phases</b> (0 to 9). The shop starts with cash on delivery.
+Online payment comes later, in phase 7.</p>
+<p class="why"><b>Why it helps:</b> we build the right things in the right order, and you always know what comes next.</p>
+</div></div>
+
+<div class="item"><div class="icon">✏️</div><div>
+<h3><span class="n">2</span>The design you clicked through</h3>
+<p>Before building anything, we drew the main pages as a page you could click through: the home page, search, a product
+page, the cart and checkout. You saw it and said "go" on 1 December 2026.</p>
+<p class="why"><b>Why it helps:</b> changing a drawing is cheap. Changing a finished shop is costly.</p>
+</div></div>
+
+<div class="item"><div class="icon">🏪</div><div>
+<h3><span class="n">3</span>The shop website</h3>
+<p>The pages your customers see: the home page, a page for each department, and a page for each product. At first with
+sample products.</p>
+<p class="why"><b>Why it helps:</b> it is your shop window. It is made for phones first, because most people in India shop
+on their phone, often with slow internet.</p>
+</div></div>
+
+<div class="item"><div class="icon">🗝️</div><div>
+<h3><span class="n">4</span>The admin website</h3>
+<p>A second website, only for you and your staff. This is your office, where you run the shop. Its working pages, such
+as products and prices, came in phase 1.</p>
+<p class="why"><b>Why it helps:</b> customers never see it, and it has its own lock.</p>
+</div></div>
+
+<div class="item"><div class="icon">🧑‍💼</div><div>
+<h3><span class="n">5</span>The server: the manager</h3>
+<p>A program that knows all the products, prices, stock and rules. The shop website and your office ask it every
+question, and it answers.</p>
+<p class="why"><b>Why it helps:</b> the rules live in one safe place. Nobody can change a price from their own phone.</p>
+</div></div>
+
+<div class="item"><div class="icon">📖</div><div>
+<h3><span class="n">6</span>The database: the register book</h3>
+<p>The place where everything is written down: products, prices and stock, and later the orders.</p>
+<p class="why"><b>Why it helps:</b> every number has one true place, so the shop and your office always show the same thing.</p>
+</div></div>
+
+<div class="item"><div class="icon">🎨</div><div>
+<h3><span class="n">7</span>One look everywhere</h3>
+<p>The same colours, letters, icons and buttons on every page, in light and dark mode. Every button is big enough for a
+thumb. Movements on the screen are short and smooth, and they switch off for people who asked their phone for less
+movement.</p>
+<p class="why"><b>Why it helps:</b> a shop that looks the same everywhere feels like one company you can trust.</p>
+</div></div>
+
+<div class="item"><div class="icon">▶️</div><div>
+<h3><span class="n">8</span>Start with one double-click</h3>
+<p>The file <b>start.cmd</b> starts the whole shop on your laptop: the manager, the register book and both websites.</p>
+<p class="why"><b>Why it helps:</b> you can look at your shop without typing any computer commands.</p>
+</div></div>
+
+<div class="item"><div class="icon">✅</div><div>
+<h3><span class="n">9</span>Automatic checks</h3>
+<p>Small robot programs use the shop the way a customer does: they open pages, type and tap. They do it on a phone-sized
+screen and on a laptop-sized screen. They also check that every page works for people who cannot see well, and that
+every button is big enough.</p>
+<p class="why"><b>Why it helps:</b> if a change breaks something, the robots find it in minutes, before a customer does.</p>
+</div></div>
+
+<div class="item"><div class="icon">☁️</div><div>
+<h3><span class="n">10</span>GitHub: the safe cupboard</h3>
+<p>All the work is kept on GitHub, a well-known website for keeping code. Every version is kept. Each time we save a
+change there, GitHub runs all the robot checks again on its own computers.</p>
+<p class="why"><b>Why it helps:</b> nothing gets lost, even if the laptop breaks. A green tick means all is good. A red
+cross means something broke, and we fix it before going on.</p>
+</div></div>
+
+<div class="item"><div class="icon">📦</div><div>
+<h3><span class="n">11</span>Packed to move</h3>
+<p>The shop is packed into sealed boxes, called Docker boxes. A box works the same way on any computer. There are three:
+the manager, the shop website, and a front door that puts the padlock 🔒 in the address bar.</p>
+<p class="why"><b>Why it helps:</b> later, moving the shop from your laptop to a real internet server will be easy and safe.</p>
+</div></div>
+
+<h2>Still waiting</h2>
+<div class="box you"><b>Waiting for you</b>
+<ul>
+<li>A <b>small rented server</b> on the internet, for a few hundred rupees a month. Then every finished change can go to a
+private test shop that you open on your own phone. We can choose the server together.</li>
+<li>A <b>check that the name "Amazoo" is free to use</b> (a trademark search), before you spend money on the name.</li>
+<li>Your <b>first list of products</b>.</li>
+</ul></div>
+
+<h2>See it yourself</h2>
+<div class="box"><ol style="margin-top:0">
+<li>Double-click <b>start.cmd</b> in the project folder and keep its window open. The first start takes a few minutes.</li>
+<li>Open Chrome and go to <b>http://localhost:4200</b>. This is your shop.</li>
+<li>Go to <b>http://localhost:4201</b>. This is your office, the admin website.</li>
+</ol>
+<p class="small" style="margin:6px 0 0">These two addresses work only on this laptop.</p></div>
+
+<h2>Words you may hear</h2>
+<table>
+<tr><td>Website</td><td>What people see and tap in their browser.</td></tr>
+<tr><td>Server</td><td>The manager: the program that keeps the rules and answers the websites.</td></tr>
+<tr><td>Database</td><td>The register book where everything is written down.</td></tr>
+<tr><td>Test</td><td>A small robot program that checks that one thing works.</td></tr>
+<tr><td>GitHub</td><td>The safe online cupboard for all the work.</td></tr>
+<tr><td>Push</td><td>Sending saved work to GitHub.</td></tr>
+</table>
+
+<h2>What comes next</h2>
+<p><b>Phase 1:</b> customers can look around and search, and you can add products from your office. Read
+"Phase 1 in easy words".</p>
+
+</body></html>

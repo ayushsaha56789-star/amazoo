@@ -1,0 +1,2774 @@
+From 0e86c9ecc03cc66940bb18624465ad256bfc3c2a Mon Sep 17 00:00:00 2001
+From: ayushsaha56789-star <ayushsaha56789-star@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 18:08:37 +0530
+Subject: [PATCH] Search by meaning: when the words of a search find nothing,
+ or leave some words out, a small model on the server's own processor reads
+ what the whole search means, in Hindi, English or Hinglish alike, and shows
+ the products that come closest, with "These come closest to what you mean."
+ above them, in Hindi too; the model, multilingual-e5-small under the MIT
+ licence, is fetched once and checked against its size and SHA-256 sum, by
+ start.mjs on a laptop and by a one-shot service in compose.yaml on the
+ server, and is never part of the code; it is worked out in plain Java, so
+ nothing new is installed and it runs the same on the server's ARM processor;
+ while the shop runs it asks nobody anything, and without the model, or while
+ it fails, the search reads only the words, as before; the backend tests use a
+ small made-up model, the browser tests start without one, and
+ docs/search-by-meaning.md says it all in easy words (phase 8, line 7)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ backend/openapi.json                          |  10 +-
+ .../main/java/app/shop/backoffice/Forms.java  |   5 +-
+ .../java/app/shop/backoffice/WordDesk.java    |   2 +-
+ .../main/java/app/shop/search/Encoder.java    | 398 ++++++++++++++++++
+ .../src/main/java/app/shop/search/Found.java  |   6 +-
+ .../main/java/app/shop/search/Likeness.java   | 216 ++++++++++
+ .../app/shop/search/MeaningProperties.java    |  16 +
+ .../main/java/app/shop/search/ModelSense.java | 174 ++++++++
+ .../src/main/java/app/shop/search/Pieces.java | 376 +++++++++++++++++
+ .../src/main/java/app/shop/search/Round.java  |  15 +-
+ .../src/main/java/app/shop/search/Search.java |  67 ++-
+ .../src/main/java/app/shop/search/Sense.java  |  31 ++
+ .../src/main/java/app/shop/search/Shelf.java  |  24 +-
+ .../java/app/shop/storefront/Storefront.java  |   3 +-
+ .../main/java/app/shop/storefront/Views.java  |   5 +-
+ .../app/shop/search/meaning-model.txt         |   8 +
+ backend/src/main/resources/application.yaml   |   7 +
+ backend/src/test/java/app/shop/ShopTest.java  |   6 +-
+ .../app/shop/backoffice/WordAdminTests.java   |  20 +
+ .../test/java/app/shop/search/FakeSense.java  |  77 ++++
+ .../java/app/shop/search/LikenessTests.java   | 106 +++++
+ .../java/app/shop/search/MeaningTests.java    | 160 +++++++
+ .../java/app/shop/search/ModelSenseTests.java | 139 ++++++
+ .../java/app/shop/search/PiecesTests.java     |  53 +++
+ docs/new-server.md                            |   4 +
+ docs/search-by-meaning.md                     |  98 +++++
+ frontend/playwright.config.ts                 |   3 +-
+ .../admin/src/app/search/search-page.ts       |   4 +
+ frontend/projects/shop/src/app/home/home.html |   2 +-
+ frontend/projects/shop/src/app/home/home.ts   |   7 +-
+ frontend/projects/shop/src/app/words/hi.ts    |   1 +
+ frontend/projects/ui/src/lib/api.types.ts     |   2 +
+ infra/local/start.mjs                         |  80 +++-
+ infra/server/compose.yaml                     |  19 +
+ infra/server/meaning.sh                       |  34 ++
+ 35 files changed, 2146 insertions(+), 32 deletions(-)
+ create mode 100644 backend/src/main/java/app/shop/search/Encoder.java
+ create mode 100644 backend/src/main/java/app/shop/search/Likeness.java
+ create mode 100644 backend/src/main/java/app/shop/search/MeaningProperties.java
+ create mode 100644 backend/src/main/java/app/shop/search/ModelSense.java
+ create mode 100644 backend/src/main/java/app/shop/search/Pieces.java
+ create mode 100644 backend/src/main/java/app/shop/search/Sense.java
+ create mode 100644 backend/src/main/resources/app/shop/search/meaning-model.txt
+ create mode 100644 backend/src/test/java/app/shop/search/FakeSense.java
+ create mode 100644 backend/src/test/java/app/shop/search/LikenessTests.java
+ create mode 100644 backend/src/test/java/app/shop/search/MeaningTests.java
+ create mode 100644 backend/src/test/java/app/shop/search/ModelSenseTests.java
+ create mode 100644 backend/src/test/java/app/shop/search/PiecesTests.java
+ create mode 100644 docs/search-by-meaning.md
+ create mode 100755 infra/server/meaning.sh
+
+diff --git a/backend/openapi.json b/backend/openapi.json
+index a22dc48..1b52a8d 100644
+--- a/backend/openapi.json
++++ b/backend/openapi.json
+@@ -4821,6 +4821,9 @@
+             },
+             "type" : "array"
+           },
++          "meaning" : {
++            "type" : "boolean"
++          },
+           "near" : {
+             "type" : "boolean"
+           },
+@@ -4844,7 +4847,7 @@
+             "type" : "string"
+           }
+         },
+-        "required" : [ "chips", "leftOut", "near", "products", "repairs", "total", "words" ],
++        "required" : [ "chips", "leftOut", "meaning", "near", "products", "repairs", "total", "words" ],
+         "type" : "object"
+       },
+       "VariantRow" : {
+@@ -5013,6 +5016,9 @@
+             },
+             "type" : "array"
+           },
++          "meaning" : {
++            "type" : "boolean"
++          },
+           "more" : {
+             "type" : "boolean"
+           },
+@@ -5030,7 +5036,7 @@
+             "type" : "integer"
+           }
+         },
+-        "required" : [ "cards", "chips", "filters", "leftOut", "more", "near", "repairs", "total" ],
++        "required" : [ "cards", "chips", "filters", "leftOut", "meaning", "more", "near", "repairs", "total" ],
+         "type" : "object"
+       },
+       "Welcome" : {
+diff --git a/backend/src/main/java/app/shop/backoffice/Forms.java b/backend/src/main/java/app/shop/backoffice/Forms.java
+index 9df592f..fbbd8fa 100644
+--- a/backend/src/main/java/app/shop/backoffice/Forms.java
++++ b/backend/src/main/java/app/shop/backoffice/Forms.java
+@@ -146,10 +146,11 @@ final class Forms {
+ 
+     /**
+      * How the search reads some words: what it understood, what it corrected, what it left out, and what it finds. "near"
+-     * means that nothing fits all the words, and the products are the closest ones.
++     * means that nothing fits all the words, and the products are the closest ones. "meaning" means that the words alone
++     * did not find it all, and the products come closest to what the whole sentence means.
+      */
+     record Understood(String words, List<String> chips, List<String> repairs, List<String> leftOut, int total,
+-            boolean near, List<String> products) {}
++            boolean near, List<String> products, boolean meaning) {}
+ 
+     record MissedSearch(String words, String leftOut, int times, Instant last) {}
+ 
+diff --git a/backend/src/main/java/app/shop/backoffice/WordDesk.java b/backend/src/main/java/app/shop/backoffice/WordDesk.java
+index 3354cfd..454be45 100644
+--- a/backend/src/main/java/app/shop/backoffice/WordDesk.java
++++ b/backend/src/main/java/app/shop/backoffice/WordDesk.java
+@@ -128,7 +128,7 @@ class WordDesk {
+                 .map(Product::name).toList();
+         return new Understood(sentence, found.chips().stream().map(Found.Chip::label).toList(),
+                 found.repairs().stream().map(r -> r.typed() + " → " + r.used()).toList(), found.leftOut(), found.total(),
+-                found.near(), names);
++                found.near(), names, found.meaning());
+     }
+ 
+     /** The searches that found nothing or not all of it, the most frequent first. */
+diff --git a/backend/src/main/java/app/shop/search/Encoder.java b/backend/src/main/java/app/shop/search/Encoder.java
+new file mode 100644
+index 0000000..e546f1f
+--- /dev/null
++++ b/backend/src/main/java/app/shop/search/Encoder.java
+@@ -0,0 +1,398 @@
++package app.shop.search;
++
++import static java.nio.charset.StandardCharsets.UTF_8;
++
++import java.io.IOException;
++import java.nio.ByteBuffer;
++import java.nio.ByteOrder;
++import java.nio.FloatBuffer;
++import java.nio.channels.FileChannel;
++import java.nio.file.Path;
++import java.nio.file.StandardOpenOption;
++import java.util.Arrays;
++
++import tools.jackson.core.JacksonException;
++import tools.jackson.databind.JsonNode;
++import tools.jackson.databind.json.JsonMapper;
++
++/**
++ * The model itself, worked out in plain Java, so that it runs the same on every computer that runs Java, with nothing
++ * else to install: a BERT of 12 layers, each 384 numbers wide with 12 heads, as multilingual-e5-small is made. Its
++ * numbers are read from the model's own model.safetensors: those of the layers are kept in memory, about 85 MB, while
++ * the table of the 250,037 pieces of words, about 384 MB, stays in the file, of which the computer reads only the rows
++ * of the pieces that come up. An Encoder never changes after it is read, so several searches may use it at once.
++ */
++final class Encoder {
++
++    static final int WIDTH = 384;
++    static final int HEADS = 12;
++    static final int LAYERS = 12;
++    static final int INNER = 1536;
++    /** The most pieces the model can read at once. */
++    static final int LONGEST = 512;
++    private static final int HEAD = WIDTH / HEADS;
++    private static final double EPSILON = 1e-12;
++    /** Pieces worked out together, so that the numbers of a layer are fetched from memory once for all of them. */
++    private static final int TOGETHER = 16;
++
++    private final FloatBuffer words;
++    private final int pieces;
++    private final float[][] places;
++    private final float[] kind;
++    private final Norm first;
++    private final Layer[] layers;
++
++    private Encoder(FloatBuffer words, int pieces, float[][] places, float[] kind, Norm first, Layer[] layers) {
++        this.words = words;
++        this.pieces = pieces;
++        this.places = places;
++        this.kind = kind;
++        this.first = first;
++        this.layers = layers;
++    }
++
++    /** Reads model.safetensors, and finds in it every number the model needs, each of the size it must have. */
++    static Encoder read(Path file) throws IOException {
++        try (var tensors = Tensors.open(file)) {
++            int pieces = tensors.shape("embeddings.word_embeddings.weight")[0];
++            var words = tensors.mapped("embeddings.word_embeddings.weight", pieces, WIDTH);
++            var places = tensors.rows("embeddings.position_embeddings.weight", LONGEST, WIDTH);
++            // every piece is of the first kind
++            var kind = tensors.rows("embeddings.token_type_embeddings.weight", 2, WIDTH)[0];
++            var first = tensors.norm("embeddings.LayerNorm");
++            var layers = new Layer[LAYERS];
++            for (int l = 0; l < LAYERS; l++) {
++                var at = "encoder.layer." + l + ".";
++                layers[l] = new Layer(tensors.linear(at + "attention.self.query", WIDTH, WIDTH),
++                        tensors.linear(at + "attention.self.key", WIDTH, WIDTH),
++                        tensors.linear(at + "attention.self.value", WIDTH, WIDTH),
++                        tensors.linear(at + "attention.output.dense", WIDTH, WIDTH), tensors.norm(at + "attention.output.LayerNorm"),
++                        tensors.linear(at + "intermediate.dense", WIDTH, INNER), tensors.linear(at + "output.dense", INNER, WIDTH),
++                        tensors.norm(at + "output.LayerNorm"));
++            }
++            if (tensors.has("encoder.layer." + LAYERS + ".attention.self.query.weight")) {
++                throw new IOException("the model has more than " + LAYERS + " layers");
++            }
++            return new Encoder(words, pieces, places, kind, first, layers);
++        }
++    }
++
++    /**
++     * The vector of the pieces of a text: what the last layer makes of each piece, added up and made of length 1, as
++     * the model was taught.
++     */
++    float[] vector(int[] ids) {
++        int n = ids.length;
++        if (n == 0 || n > LONGEST) {
++            throw new IllegalArgumentException("the model reads from 1 to " + LONGEST + " pieces, and not " + n);
++        }
++        var x = new float[n][WIDTH];
++        for (int t = 0; t < n; t++) {
++            int id = ids[t];
++            if (id < 0 || id >= pieces) {
++                throw new IllegalArgumentException("the model knows no piece " + id);
++            }
++            words.get(id * WIDTH, x[t]);
++            add(places[t], x[t]);
++            add(kind, x[t]);
++        }
++        first.apply(x);
++        for (var layer : layers) {
++            x = layer.apply(x);
++        }
++        var vector = new float[WIDTH];
++        for (var row : x) {
++            add(row, vector);
++        }
++        return unit(vector);
++    }
++
++    /** The vector made of length 1, so that the product of two vectors says how close they are, at most 1. */
++    static float[] unit(float[] vector) {
++        double sum = 0;
++        for (float x : vector) {
++            sum += x * x;
++        }
++        if (sum > 0) {
++            float length = (float) Math.sqrt(sum);
++            for (int k = 0; k < vector.length; k++) {
++                vector[k] /= length;
++            }
++        }
++        return vector;
++    }
++
++    /**
++     * y += a times x. Every loop over many numbers is one of these, as Java works such a loop out several numbers at a time
++     * only when both rows start at their beginning.
++     */
++    private static void axpy(float a, float[] x, float[] y) {
++        for (int k = 0; k < y.length; k++) {
++            y[k] += a * x[k];
++        }
++    }
++
++    private static void add(float[] x, float[] y) {
++        for (int k = 0; k < y.length; k++) {
++            y[k] += x[k];
++        }
++    }
++
++    /** One layer: each piece looks at all the others, then is worked out on its own, each step with what came in added. */
++    private record Layer(Linear query, Linear key, Linear value, Linear mixed, Norm afterMixing, Linear wide, Linear narrow,
++            Norm after) {
++
++        float[][] apply(float[][] x) {
++            int n = x.length;
++            var q = query.apply(x);
++            var k = key.apply(x);
++            var v = value.apply(x);
++            var looked = new float[n][WIDTH];
++            // for one head: its part of each key, turned so that a row holds one of its numbers for every piece, and its
++            // part of each value
++            var keys = new float[HEAD][n];
++            var values = new float[n][HEAD];
++            var scores = new float[n];
++            var mix = new float[HEAD];
++            float scale = (float) (1 / Math.sqrt(HEAD));
++            for (int h = 0; h < HEADS; h++) {
++                int head = h * HEAD;
++                for (int s = 0; s < n; s++) {
++                    for (int d = 0; d < HEAD; d++) {
++                        keys[d][s] = k[s][head + d];
++                    }
++                    System.arraycopy(v[s], head, values[s], 0, HEAD);
++                }
++                for (int t = 0; t < n; t++) {
++                    Arrays.fill(scores, 0);
++                    for (int d = 0; d < HEAD; d++) {
++                        axpy(q[t][head + d] * scale, keys[d], scores);
++                    }
++                    float most = Float.NEGATIVE_INFINITY;
++                    for (float score : scores) {
++                        most = Math.max(most, score);
++                    }
++                    double total = 0;
++                    for (int s = 0; s < n; s++) {
++                        scores[s] = (float) Math.exp(scores[s] - most);
++                        total += scores[s];
++                    }
++                    Arrays.fill(mix, 0);
++                    for (int s = 0; s < n; s++) {
++                        axpy((float) (scores[s] / total), values[s], mix);
++                    }
++                    System.arraycopy(mix, 0, looked[t], head, HEAD);
++                }
++            }
++            var y = mixed.apply(looked);
++            for (int t = 0; t < n; t++) {
++                add(x[t], y[t]);
++            }
++            afterMixing.apply(y);
++            var inner = wide.apply(y);
++            for (var row : inner) {
++                for (int i = 0; i < row.length; i++) {
++                    row[i] = gelu(row[i]);
++                }
++            }
++            var z = narrow.apply(inner);
++            for (int t = 0; t < n; t++) {
++                add(y[t], z[t]);
++            }
++            after.apply(z);
++            return z;
++        }
++    }
++
++    /**
++     * Numbers in, numbers out: each one out is its bias and the numbers in, each times its weight. "weights" holds, for
++     * each number in, the weights of all numbers out.
++     */
++    private record Linear(float[][] weights, float[] bias) {
++
++        float[][] apply(float[][] x) {
++            int n = x.length;
++            var y = new float[n][];
++            for (int t = 0; t < n; t++) {
++                y[t] = bias.clone();
++            }
++            for (int from = 0; from < n; from += TOGETHER) {
++                int to = Math.min(n, from + TOGETHER);
++                for (int i = 0; i < weights.length; i++) {
++                    var row = weights[i];
++                    for (int t = from; t < to; t++) {
++                        axpy(x[t][i], row, y[t]);
++                    }
++                }
++            }
++            return y;
++        }
++    }
++
++    /** Makes the numbers of each piece average 0 and spread 1, then gives each its own gain and bias. */
++    private record Norm(float[] gain, float[] bias) {
++
++        void apply(float[][] x) {
++            for (var row : x) {
++                double sum = 0;
++                for (float value : row) {
++                    sum += value;
++                }
++                double mean = sum / WIDTH;
++                double spread = 0;
++                for (float value : row) {
++                    double d = value - mean;
++                    spread += d * d;
++                }
++                double scale = 1 / Math.sqrt(spread / WIDTH + EPSILON);
++                for (int k = 0; k < WIDTH; k++) {
++                    row[k] = (float) ((row[k] - mean) * scale) * gain[k] + bias[k];
++                }
++            }
++        }
++    }
++
++    /** The GELU of the model, by the error function. */
++    static float gelu(float x) {
++        return (float) (0.5 * x * (1 + erf(x / Math.sqrt(2))));
++    }
++
++    /** The error function, to within 1.5e-7 (Abramowitz and Stegun, 7.1.26). */
++    static double erf(double x) {
++        double z = Math.abs(x);
++        double t = 1 / (1 + 0.3275911 * z);
++        double y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t
++                * Math.exp(-z * z);
++        return x < 0 ? -y : y;
++    }
++
++    /**
++     * A model.safetensors: 8 bytes that say how long its list of numbers is, the list, as JSON, with the shape of each
++     * set of numbers and where it lies, then the numbers themselves, each 4 bytes, the lowest byte first.
++     */
++    private static final class Tensors implements AutoCloseable {
++
++        private final FileChannel channel;
++        private final JsonNode list;
++        private final ByteBuffer data;
++
++        private Tensors(FileChannel channel, JsonNode list, ByteBuffer data) {
++            this.channel = channel;
++            this.list = list;
++            this.data = data;
++        }
++
++        static Tensors open(Path file) throws IOException {
++            var channel = FileChannel.open(file, StandardOpenOption.READ);
++            try {
++                long size = channel.size();
++                var head = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN);
++                fill(channel, head, 0);
++                long length = head.getLong(0);
++                if (length < 2 || length > 100_000_000 || 8 + length > size || size - 8 - length > Integer.MAX_VALUE) {
++                    throw new IOException("the model is not a safetensors file");
++                }
++                var json = ByteBuffer.allocate((int) length);
++                fill(channel, json, 8);
++                JsonNode list;
++                try {
++                    list = JsonMapper.builder().build().readTree(new String(json.array(), UTF_8));
++                } catch (JacksonException e) {
++                    throw new IOException("the list of the model's numbers cannot be read: " + e.getOriginalMessage(), e);
++                }
++                // the mapping stays when the file is closed, and goes when nothing uses it anymore
++                var data = channel.map(FileChannel.MapMode.READ_ONLY, 8 + length, size - 8 - length);
++                return new Tensors(channel, list, data);
++            } catch (IOException | RuntimeException e) {
++                channel.close();
++                throw e;
++            }
++        }
++
++        private static void fill(FileChannel channel, ByteBuffer buffer, long at) throws IOException {
++            while (buffer.hasRemaining()) {
++                if (channel.read(buffer, at + buffer.position()) < 0) {
++                    throw new IOException("the model is not a safetensors file");
++                }
++            }
++        }
++
++        boolean has(String name) {
++            return list.has(name);
++        }
++
++        int[] shape(String name) throws IOException {
++            var tensor = list.get(name);
++            if (tensor == null || !tensor.path("shape").isArray()) {
++                throw new IOException("the model has no " + name);
++            }
++            var shape = new int[tensor.get("shape").size()];
++            for (int i = 0; i < shape.length; i++) {
++                shape[i] = tensor.get("shape").get(i).asInt();
++            }
++            return shape;
++        }
++
++        /** Where the numbers lie, as they lie in the file, after checking their kind and their shape. */
++        FloatBuffer mapped(String name, int... shape) throws IOException {
++            var tensor = list.get(name);
++            if (tensor == null) {
++                throw new IOException("the model has no " + name);
++            }
++            if (!"F32".equals(tensor.path("dtype").asString())) {
++                throw new IOException(name + " holds " + tensor.path("dtype").asString() + " and not F32");
++            }
++            var real = shape(name);
++            if (shape.length > 0 && !Arrays.equals(real, shape)) {
++                throw new IOException(name + " has the shape " + Arrays.toString(real) + " and not " + Arrays.toString(shape));
++            }
++            long count = 1;
++            for (int d : real) {
++                count *= d;
++            }
++            long from = tensor.path("data_offsets").path(0).asLong(-1);
++            long to = tensor.path("data_offsets").path(1).asLong(-1);
++            if (from < 0 || to != from + 4 * count || to > data.capacity()) {
++                throw new IOException(name + " does not lie where the list says");
++            }
++            return data.slice((int) from, (int) (to - from)).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer();
++        }
++
++        float[] numbers(String name, int... shape) throws IOException {
++            var mapped = mapped(name, shape);
++            var numbers = new float[mapped.capacity()];
++            mapped.get(0, numbers);
++            return numbers;
++        }
++
++        float[][] rows(String name, int count, int width) throws IOException {
++            var mapped = mapped(name, count, width);
++            var rows = new float[count][width];
++            for (int r = 0; r < count; r++) {
++                mapped.get(r * width, rows[r]);
++            }
++            return rows;
++        }
++
++        /** The weights of a Linear are kept as [out][in] in the file, and turned to [in][out]. */
++        Linear linear(String name, int in, int out) throws IOException {
++            var weights = rows(name + ".weight", out, in);
++            var turned = new float[in][out];
++            for (int o = 0; o < out; o++) {
++                for (int i = 0; i < in; i++) {
++                    turned[i][o] = weights[o][i];
++                }
++            }
++            return new Linear(turned, numbers(name + ".bias", out));
++        }
++
++        Norm norm(String name) throws IOException {
++            return new Norm(numbers(name + ".weight", WIDTH), numbers(name + ".bias", WIDTH));
++        }
++
++        @Override
++        public void close() throws IOException {
++            channel.close();
++        }
++    }
++}
+diff --git a/backend/src/main/java/app/shop/search/Found.java b/backend/src/main/java/app/shop/search/Found.java
+index 35d691e..d010c20 100644
+--- a/backend/src/main/java/app/shop/search/Found.java
++++ b/backend/src/main/java/app/shop/search/Found.java
+@@ -4,10 +4,12 @@ import java.util.List;
+ 
+ /**
+  * What was found and how the sentence was understood. "near" means that nothing fits everything, and these are the
+- * closest products. "total" counts all of them, also those on later pages.
++ * closest products. "total" counts all of them, also those on later pages. "meaning" says that the words alone found
++ * nothing, or left some of the sentence out, and these are the products that come closest to what the whole sentence
++ * means.
+  */
+ public record Found(List<Hit> hits, int total, boolean near, List<Chip> chips, List<Repair> repairs, List<String> leftOut,
+-        List<Filter> filters) {
++        List<Filter> filters, boolean meaning) {
+ 
+     /** A product, and the one of its variants that fits best. */
+     public record Hit(long product, long variant) {}
+diff --git a/backend/src/main/java/app/shop/search/Likeness.java b/backend/src/main/java/app/shop/search/Likeness.java
+new file mode 100644
+index 0000000..d68cccd
+--- /dev/null
++++ b/backend/src/main/java/app/shop/search/Likeness.java
+@@ -0,0 +1,216 @@
++package app.shop.search;
++
++import java.util.Collection;
++import java.util.Collections;
++import java.util.HashMap;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.concurrent.ConcurrentHashMap;
++import java.util.concurrent.ExecutorService;
++import java.util.concurrent.Executors;
++import java.util.concurrent.Semaphore;
++import java.util.concurrent.TimeUnit;
++import java.util.concurrent.atomic.AtomicLong;
++import java.util.concurrent.atomic.AtomicReference;
++import java.util.stream.Collectors;
++import java.util.stream.Stream;
++
++import app.shop.search.Shelf.Item;
++
++import org.jspecify.annotations.Nullable;
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import org.springframework.beans.factory.DisposableBean;
++import org.springframework.stereotype.Component;
++
++/**
++ * Which products come close in meaning to a search, by the vectors of the Sense. The vector of a product is made once
++ * for its text, and kept while that text is on the shelf; when many products are new, as after a start, they are read
++ * in the background, one at a time. The vectors of the latest searches are kept as well. The model reads for two searches
++ * at most at the same time: a third one reads only the words, as does every search while the model fails.
++ */
++@Component
++class Likeness implements DisposableBean {
++
++    private static final Logger log = LoggerFactory.getLogger(Likeness.class);
++    /**
++     * Products without a vector are read during a search for this long at most, after its own vector is made; the others
++     * wait for the background, and the search does without them.
++     */
++    private static final long NOW_NANOS = TimeUnit.MILLISECONDS.toNanos(300);
++    private static final int QUESTIONS = 256;
++    private static final long WAIT_MILLIS = 200;
++    private static final long QUIET_NANOS = TimeUnit.HOURS.toNanos(1);
++
++    private final Sense sense;
++    private final Map<String, float[]> passages = new ConcurrentHashMap<>();
++    private final Map<String, float[]> questions = Collections.synchronizedMap(new LinkedHashMap<>(QUESTIONS, 0.75f, true) {
++        @Override
++        protected boolean removeEldestEntry(Map.Entry<String, float[]> eldest) {
++            return size() > QUESTIONS;
++        }
++    });
++    private final Semaphore turns = new Semaphore(2);
++    private final ExecutorService worker = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("meaning-shelf").factory());
++    private final AtomicReference<@Nullable List<Item>> next = new AtomicReference<>();
++    private final AtomicLong warned = new AtomicLong(System.nanoTime() - QUIET_NANOS);
++    private volatile List<Item> read = List.of();
++
++    Likeness(Sense sense) {
++        this.sense = sense;
++    }
++
++    /**
++     * The products of the pool that come close enough in meaning to the words, with how close they come, at most 1; or
++     * none, also when the model cannot say now. "shelf" are all products on sale: a product must stand out from the one
++     * in their middle, as every text comes somewhat close to every search.
++     */
++    Map<Long, Double> closest(String words, List<Item> pool, List<Item> shelf) {
++        var close = of(words, pool, shelf);
++        if (close.isEmpty()) {
++            return Map.of();
++        }
++        var bar = sense.bar();
++        double least = middle(close.values()) + bar.above();
++        var ids = pool.stream().map(Item::id).collect(Collectors.toSet());
++        var near = close.entrySet().stream().filter(e -> ids.contains(e.getKey()) && e.getValue() >= least).toList();
++        double best = near.stream().mapToDouble(Map.Entry::getValue).max().orElse(1);
++        return near.stream().filter(e -> e.getValue() >= best - bar.below())
++                .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
++    }
++
++    /**
++     * How close in meaning each product of the pool and of the shelf is to the words, as far as its vector is known by
++     * now. Those of the pool are read first.
++     */
++    Map<Long, Double> of(String words, List<Item> pool, List<Item> shelf) {
++        if (words.isBlank() || !sense.ready()) {
++            return Map.of();
++        }
++        keep(shelf);
++        boolean turn = false;
++        try {
++            turn = turns.tryAcquire(WAIT_MILLIS, TimeUnit.MILLISECONDS);
++            if (!turn) {
++                return Map.of();
++            }
++            long until = System.nanoTime() + NOW_NANOS;
++            var question = questions.get(words);
++            if (question == null) {
++                question = sense.question(words);
++                questions.put(words, question);
++            }
++            var items = Stream.concat(pool.stream(), shelf.stream()).toList();
++            var made = new HashMap<String, float[]>();
++            for (var text : items.stream().map(Item::about).filter(t -> !passages.containsKey(t)).distinct().toList()) {
++                if (System.nanoTime() - until >= 0) {
++                    break;
++                }
++                made.putAll(read(List.of(text)));
++            }
++            var close = new HashMap<Long, Double>();
++            for (var item : items) {
++                var passage = made.getOrDefault(item.about(), passages.get(item.about()));
++                if (passage != null) {
++                    close.putIfAbsent(item.id(), dot(question, passage));
++                }
++            }
++            return close;
++        } catch (InterruptedException e) {
++            Thread.currentThread().interrupt();
++            return Map.of();
++        } catch (RuntimeException e) {
++            failed(e);
++            return Map.of();
++        } finally {
++            if (turn) {
++                turns.release();
++            }
++        }
++    }
++
++    /** The one in the middle: as many come closer as come less close. */
++    static double middle(Collection<Double> values) {
++        var sorted = values.stream().mapToDouble(Double::doubleValue).sorted().toArray();
++        int half = sorted.length / 2;
++        return sorted.length % 2 == 1 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
++    }
++
++    /** When the shelf is another one, the vectors of its new texts are made in the background, and those of old texts go. */
++    void keep(List<Item> shelf) {
++        if (shelf != read && next.getAndSet(shelf) == null) {
++            worker.execute(this::refresh);
++        }
++    }
++
++    private void refresh() {
++        var shelf = next.getAndSet(null);
++        if (shelf == null) {
++            return;
++        }
++        read = shelf;
++        var texts = shelf.stream().map(Item::about).collect(Collectors.toSet());
++        passages.keySet().retainAll(texts);
++        long start = System.nanoTime();
++        int count = 0;
++        for (var text : texts) {
++            if (!sense.ready() || next.get() != null) {
++                // another shelf is waiting, and is read next
++                return;
++            }
++            if (passages.containsKey(text)) {
++                continue;
++            }
++            turns.acquireUninterruptibly();
++            try {
++                read(List.of(text));
++                count++;
++            } catch (RuntimeException e) {
++                failed(e);
++                return;
++            } finally {
++                turns.release();
++            }
++        }
++        if (count > 0) {
++            log.info("Search by meaning has read the texts of {} products, in {} s", count,
++                    TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - start));
++        }
++    }
++
++    private Map<String, float[]> read(List<String> texts) {
++        if (texts.isEmpty()) {
++            return Map.of();
++        }
++        var vectors = sense.passages(texts);
++        var made = new HashMap<String, float[]>();
++        for (int i = 0; i < texts.size(); i++) {
++            made.put(texts.get(i), vectors.get(i));
++        }
++        passages.putAll(made);
++        return made;
++    }
++
++    private static double dot(float[] a, float[] b) {
++        double sum = 0;
++        for (int k = 0; k < Math.min(a.length, b.length); k++) {
++            sum += a[k] * b[k];
++        }
++        return sum;
++    }
++
++    /** Said at most once an hour, so that a model that keeps failing does not fill the log. */
++    private void failed(RuntimeException e) {
++        long now = System.nanoTime();
++        long last = warned.get();
++        if (now - last >= QUIET_NANOS && warned.compareAndSet(last, now)) {
++            log.warn("Search by meaning failed, so the search reads only the words for now", e);
++        }
++    }
++
++    @Override
++    public void destroy() {
++        worker.shutdownNow();
++    }
++}
+diff --git a/backend/src/main/java/app/shop/search/MeaningProperties.java b/backend/src/main/java/app/shop/search/MeaningProperties.java
+new file mode 100644
+index 0000000..a747ff0
+--- /dev/null
++++ b/backend/src/main/java/app/shop/search/MeaningProperties.java
+@@ -0,0 +1,16 @@
++package app.shop.search;
++
++import java.nio.file.Path;
++import java.util.Optional;
++
++import org.jspecify.annotations.Nullable;
++import org.springframework.boot.context.properties.ConfigurationProperties;
++
++/** Where the small model lies that reads a search by its meaning. Without it, the search reads only the words. */
++@ConfigurationProperties("shop.meaning")
++record MeaningProperties(@Nullable String folder) {
++
++    Optional<Path> path() {
++        return folder == null || folder.isBlank() ? Optional.empty() : Optional.of(Path.of(folder).toAbsolutePath().normalize());
++    }
++}
+diff --git a/backend/src/main/java/app/shop/search/ModelSense.java b/backend/src/main/java/app/shop/search/ModelSense.java
+new file mode 100644
+index 0000000..3e666b3
+--- /dev/null
++++ b/backend/src/main/java/app/shop/search/ModelSense.java
+@@ -0,0 +1,174 @@
++package app.shop.search;
++
++import static java.nio.charset.StandardCharsets.UTF_8;
++
++import java.io.IOException;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.security.MessageDigest;
++import java.security.NoSuchAlgorithmException;
++import java.util.ArrayList;
++import java.util.HexFormat;
++import java.util.List;
++
++import org.jspecify.annotations.Nullable;
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import org.springframework.boot.context.event.ApplicationReadyEvent;
++import org.springframework.context.ApplicationEventPublisher;
++import org.springframework.context.event.EventListener;
++import org.springframework.stereotype.Component;
++
++/**
++ * The small model that reads the meaning of a search, worked out by the server's own processor: multilingual-e5-small,
++ * which knows Hindi, English and many other languages. It is fetched once, when the server or the laptop is set up, into
++ * the folder of shop.meaning.folder, and each of its files is checked against its sum in meaning-model.txt before it is
++ * used; while the shop runs, it asks nobody anything. The model is worked out in plain Java, by {@link Encoder}, so that
++ * nothing else has to be installed and it runs the same on every computer. Without the folder, or when a file is missing
++ * or another one, or the model cannot be read, the search reads only the words, as before.
++ */
++@Component
++class ModelSense implements Sense {
++
++    private static final Logger log = LoggerFactory.getLogger(ModelSense.class);
++    /** The most pieces of a search, and of the text of a product, that are read; the model could read 512. */
++    private static final int QUESTION = 64;
++    private static final int PASSAGE = 128;
++    /** Found with the sample shop; see docs/search-by-meaning.md. */
++    private static final Bar BAR = new Bar(0.04, 0.04);
++
++    private final @Nullable Path folder;
++    private final ApplicationEventPublisher events;
++    private volatile @Nullable Model model;
++
++    /** The model, ready to be asked. */
++    private record Model(Encoder encoder, Pieces pieces) {}
++
++    /** One file of the model, as meaning-model.txt says it must be. */
++    record File(String name, String sum, long size, String from) {
++
++        static List<File> all() throws IOException {
++            try (var in = ModelSense.class.getResourceAsStream("meaning-model.txt")) {
++                if (in == null) {
++                    throw new IOException("meaning-model.txt is missing");
++                }
++                var files = new ArrayList<File>();
++                for (var line : new String(in.readAllBytes(), UTF_8).lines().map(String::strip).toList()) {
++                    if (line.isEmpty() || line.startsWith("#")) {
++                        continue;
++                    }
++                    var parts = line.split("\\s+");
++                    if (parts.length != 4 || !parts[0].matches("[\\w.-]+") || !parts[1].matches("[0-9a-f]{64}")
++                            || !parts[2].matches("\\d{1,12}")) {
++                        throw new IOException("meaning-model.txt has a line that is not \"file sum size address\": " + line);
++                    }
++                    files.add(new File(parts[0], parts[1], Long.parseLong(parts[2]), parts[3]));
++                }
++                return files;
++            }
++        }
++
++        void check(Path folder) throws IOException {
++            var path = folder.resolve(name);
++            if (!Files.isRegularFile(path)) {
++                throw new IOException(name + " is missing");
++            }
++            if (Files.size(path) != size) {
++                throw new IOException(name + " has " + Files.size(path) + " bytes, and not " + size);
++            }
++            if (!sum(path).equals(sum)) {
++                throw new IOException(name + " is not the file it should be, as its SHA-256 sum is another one");
++            }
++        }
++
++        private static String sum(Path path) throws IOException {
++            try {
++                var digest = MessageDigest.getInstance("SHA-256");
++                try (var in = Files.newInputStream(path)) {
++                    var buffer = new byte[1 << 16];
++                    for (int n; (n = in.read(buffer)) > 0;) {
++                        digest.update(buffer, 0, n);
++                    }
++                }
++                return HexFormat.of().formatHex(digest.digest());
++            } catch (NoSuchAlgorithmException e) {
++                throw new IllegalStateException(e);
++            }
++        }
++    }
++
++    ModelSense(MeaningProperties properties, ApplicationEventPublisher events) {
++        this.folder = properties.path().orElse(null);
++        this.events = events;
++    }
++
++    @Override
++    public boolean ready() {
++        return model != null;
++    }
++
++    @Override
++    public Bar bar() {
++        return BAR;
++    }
++
++    /** The model was taught to read a search after "query: ", and the text it is compared with after "passage: ". */
++    @Override
++    public float[] question(String words) {
++        return vector("query: " + words, QUESTION);
++    }
++
++    @Override
++    public List<float[]> passages(List<String> texts) {
++        return texts.stream().map(t -> vector("passage: " + t, PASSAGE)).toList();
++    }
++
++    /** The shop starts without waiting for the model: until it is read, the search reads only the words. */
++    @EventListener(ApplicationReadyEvent.class)
++    void open() {
++        if (folder == null) {
++            log.info("Search by meaning is off, as shop.meaning.folder is not set: the search reads only the words");
++        } else if (!Files.isDirectory(folder)) {
++            log.info("Search by meaning is off, as {} is not there: the search reads only the words", folder);
++        } else {
++            Thread.ofPlatform().daemon().name("meaning").start(this::load);
++        }
++    }
++
++    /**
++     * Reads the model, tries it once, and then says so, for the texts of the products to be read. Whatever goes wrong
++     * leaves the search as it was, reading only the words.
++     */
++    boolean load() {
++        var folder = this.folder;
++        if (folder == null) {
++            return false;
++        }
++        long start = System.nanoTime();
++        try {
++            for (var file : File.all()) {
++                file.check(folder);
++            }
++            var pieces = Pieces.read(folder.resolve("tokenizer.json"));
++            var encoder = Encoder.read(folder.resolve("model.safetensors"));
++            model = new Model(encoder, pieces);
++            question("hello");
++        } catch (IOException | RuntimeException | OutOfMemoryError e) {
++            model = null;
++            log.warn("Search by meaning is off, so the search reads only the words. The model in {} cannot be used: {}",
++                    folder, e.getMessage());
++            return false;
++        }
++        log.info("Search by meaning is on, with the model in {}, read in {} ms", folder, (System.nanoTime() - start) / 1_000_000);
++        events.publishEvent(new Ready());
++        return true;
++    }
++
++    private float[] vector(String text, int most) {
++        var model = this.model;
++        if (model == null) {
++            throw new IllegalStateException("the model is not ready");
++        }
++        return model.encoder.vector(model.pieces.of(text, most));
++    }
++}
+diff --git a/backend/src/main/java/app/shop/search/Pieces.java b/backend/src/main/java/app/shop/search/Pieces.java
+new file mode 100644
+index 0000000..ba746f0
+--- /dev/null
++++ b/backend/src/main/java/app/shop/search/Pieces.java
+@@ -0,0 +1,376 @@
++package app.shop.search;
++
++import static java.nio.charset.StandardCharsets.UTF_8;
++
++import java.io.IOException;
++import java.nio.ByteBuffer;
++import java.nio.ByteOrder;
++import java.nio.file.Path;
++import java.text.BreakIterator;
++import java.util.ArrayList;
++import java.util.Arrays;
++import java.util.Base64;
++import java.util.List;
++import java.util.Locale;
++import java.util.regex.Pattern;
++
++import org.jspecify.annotations.Nullable;
++
++import tools.jackson.core.JsonParser;
++import tools.jackson.core.JsonToken;
++import tools.jackson.databind.DeserializationFeature;
++import tools.jackson.databind.JsonNode;
++import tools.jackson.databind.json.JsonMapper;
++
++/**
++ * Cuts a text into the pieces the model knows, as the model's own file tokenizer.json says, and as the "tokenizers" of
++ * Hugging Face, which read the same file, do it: the characters made plain by the table in the file (that of
++ * SentencePiece's "nmt_nfkc"), each run of spaces made one, a "▁" in front of every word, and then, word by word, the
++ * pieces whose scores together are best (a "unigram" model). It does only what this one file asks for, and refuses a
++ * file that asks for more.
++ */
++final class Pieces {
++
++    static final int START = 0;
++    static final int PAD = 1;
++    static final int END = 2;
++    static final int UNKNOWN = 3;
++    private static final char SPACE = '▁';
++    /** A character that is no piece costs this much more than the least likely piece, as in "tokenizers". */
++    private static final double UNKNOWN_COST = 10.0;
++    private static final Pattern SPACES = Pattern.compile(" {2,}");
++    /** More characters than this never fit into the pieces the model reads, so the rest is not looked at. */
++    private static final int MOST_CHARACTERS = 4_000;
++
++    private final Plain plain;
++    private final Vocabulary vocabulary;
++
++    private Pieces(Plain plain, Vocabulary vocabulary) {
++        this.plain = plain;
++        this.vocabulary = vocabulary;
++    }
++
++    /** The pieces of a text, with the model's start and end around them, at most this many in all. */
++    int[] of(String text, int most) {
++        int read = text.length() <= MOST_CHARACTERS ? text.length()
++                : Character.isHighSurrogate(text.charAt(MOST_CHARACTERS - 1)) ? MOST_CHARACTERS - 1 : MOST_CHARACTERS;
++        var words = SPACES.matcher(plain.of(text.substring(0, read))).replaceAll(" ").replace(' ', SPACE);
++        if (words.isEmpty() || words.charAt(0) != SPACE) {
++            words = SPACE + words;
++        }
++        var pieces = new ArrayList<Integer>();
++        pieces.add(START);
++        // each word starts with its "▁"
++        for (int from = 0, i = 1; i <= words.length(); i++) {
++            if (i == words.length() || words.charAt(i) == SPACE) {
++                word(words.substring(from, i), pieces);
++                from = i;
++            }
++        }
++        var cut = pieces.subList(0, Math.min(pieces.size(), most - 1));
++        var all = new int[cut.size() + 1];
++        for (int i = 0; i < cut.size(); i++) {
++            all[i] = cut.get(i);
++        }
++        all[cut.size()] = END;
++        return all;
++    }
++
++    /**
++     * The best way to cut one word, found from its start to its end: for each place in it, the best score of the pieces
++     * up to there. A character that no piece covers is unknown, and unknown characters next to each other are one.
++     */
++    private void word(String word, List<Integer> pieces) {
++        int n = word.length();
++        var best = new double[n + 1];
++        var from = new int[n + 1];
++        var piece = new int[n + 1];
++        Arrays.fill(from, -1);
++        for (int start = 0, next; start < n; start = next) {
++            next = start + Character.charCount(word.codePointAt(start));
++            boolean single = false;
++            int stop = Math.min(n, start + vocabulary.longest);
++            for (int end = next; end <= stop; end = end < n ? end + Character.charCount(word.codePointAt(end)) : n + 1) {
++                int id = vocabulary.id(word, start, end);
++                if (id < 0) {
++                    continue;
++                }
++                double score = best[start] + vocabulary.scores[id];
++                if (from[end] < 0 || score > best[end]) {
++                    best[end] = score;
++                    from[end] = start;
++                    piece[end] = id;
++                }
++                single |= end == next;
++            }
++            if (!single) {
++                double score = best[start] + vocabulary.unknown;
++                if (from[next] < 0 || score > best[next]) {
++                    best[next] = score;
++                    from[next] = start;
++                    piece[next] = UNKNOWN;
++                }
++            }
++        }
++        var backwards = new ArrayList<Integer>();
++        for (int end = n; end > 0; end = from[end]) {
++            if (piece[end] != UNKNOWN || backwards.isEmpty() || backwards.getLast() != UNKNOWN) {
++                backwards.add(piece[end]);
++            }
++        }
++        pieces.addAll(backwards.reversed());
++    }
++
++    /** Reads tokenizer.json. */
++    static Pieces read(Path file) throws IOException {
++        // each part is read on its own, in the middle of the file
++        var mapper = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
++        @Nullable JsonNode normalizer = null;
++        @Nullable JsonNode words = null;
++        @Nullable JsonNode around = null;
++        @Nullable Vocabulary vocabulary = null;
++        try (var parser = mapper.createParser(file)) {
++            expect(parser, JsonToken.START_OBJECT);
++            while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
++                var name = parser.currentName();
++                parser.nextToken();
++                switch (name) {
++                    case "normalizer" -> normalizer = mapper.readTree(parser);
++                    case "pre_tokenizer" -> words = mapper.readTree(parser);
++                    case "post_processor" -> around = mapper.readTree(parser);
++                    case "model" -> vocabulary = model(parser);
++                    default -> parser.skipChildren();
++                }
++            }
++        } catch (RuntimeException e) {
++            throw new IOException("tokenizer.json cannot be read: " + e.getMessage(), e);
++        }
++        if (normalizer == null || words == null || around == null || vocabulary == null) {
++            throw new IOException("tokenizer.json lacks a part");
++        }
++        var steps = normalizer.path("normalizers");
++        check(normalizer.path("type").asString().equals("Sequence") && steps.size() == 2
++                && steps.get(0).path("type").asString().equals("Precompiled")
++                && steps.get(1).path("type").asString().equals("Replace")
++                && steps.get(1).path("pattern").path("Regex").asString().equals(" {2,}")
++                && steps.get(1).path("content").asString().equals(" "), "its characters are made plain otherwise");
++        check(words.path("type").asString().equals("Metaspace") && words.path("replacement").asString().equals("▁")
++                && !words.path("prepend_scheme").asString("always").equals("never")
++                && words.path("add_prefix_space").asBoolean(true) && words.path("split").asBoolean(true),
++                "its words are found otherwise");
++        check(around.path("type").asString().equals("TemplateProcessing")
++                && around.path("special_tokens").path("<s>").path("ids").path(0).asInt(-1) == START
++                && around.path("special_tokens").path("</s>").path("ids").path(0).asInt(-1) == END,
++                "it starts and ends otherwise");
++        var plain = Plain.of(Base64.getDecoder().decode(steps.get(0).path("precompiled_charsmap").asString()));
++        return new Pieces(plain, vocabulary);
++    }
++
++    /** The unigram model: its pieces with their scores, in the order of their numbers. */
++    private static Vocabulary model(JsonParser parser) throws IOException {
++        expect(parser, JsonToken.START_OBJECT);
++        String type = "";
++        int unknown = -1;
++        boolean bytes = false;
++        @Nullable Vocabulary vocabulary = null;
++        while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
++            var name = parser.currentName();
++            var token = parser.nextToken();
++            switch (name) {
++                case "type" -> type = parser.getString();
++                case "unk_id" -> unknown = token == JsonToken.VALUE_NUMBER_INT ? parser.getIntValue() : -1;
++                case "byte_fallback" -> bytes = token == JsonToken.VALUE_TRUE;
++                case "vocab" -> vocabulary = Vocabulary.read(parser);
++                default -> parser.skipChildren();
++            }
++        }
++        check(type.equals("Unigram") && unknown == UNKNOWN && !bytes && vocabulary != null, "its model is another one");
++        return vocabulary;
++    }
++
++    private static void expect(JsonParser parser, JsonToken token) throws IOException {
++        if (parser.currentToken() != token && parser.nextToken() != token) {
++            throw new IOException("tokenizer.json has " + parser.currentToken() + " where " + token + " belongs");
++        }
++    }
++
++    private static void check(boolean holds, String why) throws IOException {
++        if (!holds) {
++            throw new IOException("tokenizer.json is not the one this program reads: " + why);
++        }
++    }
++
++    /**
++     * The pieces, in a table of their own: a quarter of a million of them, without a Java object for each number. The
++     * special pieces, such as "<s>", are never part of a text.
++     */
++    private static final class Vocabulary {
++
++        private final String[] keys;
++        private final int[] ids;
++        private final double[] scores;
++        private final int longest;
++        private final double unknown;
++
++        private Vocabulary(List<String> pieces, double[] scores) {
++            int size = Integer.highestOneBit(Math.max(pieces.size(), 1) * 2) * 2;
++            this.keys = new String[size];
++            this.ids = new int[size];
++            this.scores = scores;
++            int longest = 1;
++            double least = 0;
++            for (int id = 0; id < pieces.size(); id++) {
++                var piece = pieces.get(id);
++                least = Math.min(least, scores[id]);
++                if (id <= UNKNOWN || piece.equals("<mask>") || piece.isEmpty()) {
++                    continue;
++                }
++                longest = Math.max(longest, piece.length());
++                int at = piece.hashCode() & (size - 1);
++                while (keys[at] != null) {
++                    at = (at + 1) & (size - 1);
++                }
++                keys[at] = piece;
++                ids[at] = id;
++            }
++            this.longest = longest;
++            this.unknown = least - UNKNOWN_COST;
++        }
++
++        /** The number of the piece that is text[start, end), or -1. */
++        int id(String text, int start, int end) {
++            int length = end - start;
++            int hash = 0;
++            for (int i = start; i < end; i++) {
++                hash = 31 * hash + text.charAt(i);
++            }
++            for (int at = hash & (keys.length - 1); keys[at] != null; at = (at + 1) & (keys.length - 1)) {
++                var key = keys[at];
++                if (key.length() == length && key.regionMatches(0, text, start, length)) {
++                    return ids[at];
++                }
++            }
++            return -1;
++        }
++
++        static Vocabulary read(JsonParser parser) throws IOException {
++            expect(parser, JsonToken.START_ARRAY);
++            var pieces = new ArrayList<String>(250_100);
++            var scores = new double[250_100];
++            while (parser.nextToken() == JsonToken.START_ARRAY) {
++                parser.nextToken();
++                var piece = parser.getString();
++                parser.nextToken();
++                double score = parser.getDoubleValue();
++                if (parser.nextToken() != JsonToken.END_ARRAY) {
++                    throw new IOException("a piece of tokenizer.json has more than its score");
++                }
++                if (pieces.size() == scores.length) {
++                    scores = Arrays.copyOf(scores, scores.length * 2);
++                }
++                scores[pieces.size()] = score;
++                pieces.add(piece);
++            }
++            return new Vocabulary(pieces, Arrays.copyOf(scores, pieces.size()));
++        }
++    }
++
++    /**
++     * The table that makes characters plain: a "double array" of darts-clone, from bytes of a text to the text they
++     * become, read as "tokenizers" reads it. Like "tokenizers" it is used on each whole letter with its marks (a
++     * "grapheme") shorter than 6 bytes, and otherwise on each character, and the first and shortest rule that fits
++     * counts.
++     */
++    private static final class Plain {
++
++        private final int[] units;
++        private final byte[] texts;
++
++        private Plain(int[] units, byte[] texts) {
++            this.units = units;
++            this.texts = texts;
++        }
++
++        static Plain of(byte[] table) throws IOException {
++            var buffer = ByteBuffer.wrap(table).order(ByteOrder.LITTLE_ENDIAN);
++            int size = table.length >= 4 ? buffer.getInt() : -1;
++            if (size <= 0 || size % 4 != 0 || size > table.length - 4) {
++                throw new IOException("the table of plain characters in tokenizer.json is broken");
++            }
++            var units = new int[size / 4];
++            for (int i = 0; i < units.length; i++) {
++                units[i] = buffer.getInt();
++            }
++            return new Plain(units, Arrays.copyOfRange(table, 4 + size, table.length));
++        }
++
++        String of(String text) {
++            var plain = new StringBuilder(text.length());
++            var letters = BreakIterator.getCharacterInstance(Locale.ROOT);
++            letters.setText(text);
++            for (int start = letters.first(), end = letters.next(); end != BreakIterator.DONE; start = end, end = letters.next()) {
++                var letter = text.substring(start, end);
++                var bytes = letter.getBytes(UTF_8);
++                var whole = bytes.length < 6 ? rule(bytes) : null;
++                if (whole != null) {
++                    plain.append(whole);
++                    continue;
++                }
++                letter.codePoints().forEach(c -> {
++                    var one = Character.toString(c);
++                    var made = rule(one.getBytes(UTF_8));
++                    plain.append(made != null ? made : one);
++                });
++            }
++            return plain.toString();
++        }
++
++        /** What the first and shortest start of these bytes that is in the table becomes, or null. */
++        private @Nullable String rule(byte[] key) {
++            int node = offset(units[0]);
++            for (byte b : key) {
++                int c = b & 0xFF;
++                if (c == 0) {
++                    return null;
++                }
++                node ^= c;
++                if (node < 0 || node >= units.length) {
++                    return null;
++                }
++                int unit = units[node];
++                if (label(unit) != c) {
++                    return null;
++                }
++                node ^= offset(unit);
++                if (hasLeaf(unit)) {
++                    return node < units.length ? text(value(units[node])) : null;
++                }
++            }
++            return null;
++        }
++
++        private String text(int at) {
++            int end = at;
++            while (end < texts.length && texts[end] != 0) {
++                end++;
++            }
++            return new String(texts, at, end - at, UTF_8);
++        }
++
++        private static boolean hasLeaf(int unit) {
++            return ((unit >>> 8) & 1) == 1;
++        }
++
++        private static int value(int unit) {
++            return unit & 0x7FFF_FFFF;
++        }
++
++        private static int label(int unit) {
++            return unit & 0x8000_00FF;
++        }
++
++        private static int offset(int unit) {
++            return (unit >>> 10) << ((unit & (1 << 9)) >>> 6);
++        }
++    }
++}
+diff --git a/backend/src/main/java/app/shop/search/Round.java b/backend/src/main/java/app/shop/search/Round.java
+index 02c0cc2..40e9f67 100644
+--- a/backend/src/main/java/app/shop/search/Round.java
++++ b/backend/src/main/java/app/shop/search/Round.java
+@@ -107,16 +107,29 @@ final class Round {
+             case ORIGIN -> Comparator.<Fit, String>comparing(f -> f.item.country());
+             case MATCH -> match();
+         };
++        return sorted(how);
++    }
++
++    /** As the best match, where the products that come closer in meaning to the search come first, after the conditions. */
++    List<Fit> sorted(Map<Long, Double> likeness) {
++        return sorted(match(Comparator.comparingDouble(f -> -likeness.getOrDefault(f.item.id(), 0.0))));
++    }
++
++    private List<Fit> sorted(Comparator<Fit> how) {
+         return fits.stream().sorted(Comparator.<Fit, Boolean>comparing(f -> f.offer.left() == 0).thenComparing(how)
+                 .thenComparingInt(f -> f.item.place())).toList();
+     }
+ 
+     private Comparator<Fit> match() {
++        return match(Comparator.comparingInt(f -> -f.score));
++    }
++
++    private Comparator<Fit> match(Comparator<Fit> then) {
+         var by = Comparator.<Fit>comparingInt(f -> -f.hits);
+         for (var wish : order) {
+             by = by.thenComparing(wish.kind() == Kind.FAST ? fastest() : cheapest());
+         }
+-        return by.thenComparingInt(f -> -f.score);
++        return by.thenComparing(then);
+     }
+ 
+     private Comparator<Fit> cheapest() {
+diff --git a/backend/src/main/java/app/shop/search/Search.java b/backend/src/main/java/app/shop/search/Search.java
+index bb47298..f4233e2 100644
+--- a/backend/src/main/java/app/shop/search/Search.java
++++ b/backend/src/main/java/app/shop/search/Search.java
+@@ -5,16 +5,22 @@ import java.util.List;
+ import java.util.Locale;
+ import java.util.Optional;
+ import java.util.Set;
++import java.util.stream.Collectors;
+ 
+ import app.shop.price.Prices;
+ import app.shop.search.Ask.Order;
+ import app.shop.search.Found.Chip;
+ import app.shop.search.Found.Hit;
+ import app.shop.search.Reader.Reading;
++import app.shop.search.Round.Fit;
+ 
++import org.springframework.context.event.EventListener;
+ import org.springframework.stereotype.Service;
+ 
+-/** Finds products by what people say. Nobody can pay to come first: the order depends only on the words. */
++/**
++ * Finds products by what people say. Nobody can pay to come first: the order depends only on the words, and on what they
++ * mean.
++ */
+ @Service
+ public class Search {
+ 
+@@ -25,14 +31,31 @@ public class Search {
+     private final Shelf shelf;
+     private final Prices prices;
+     private final SearchLog log;
++    private final Likeness likeness;
+ 
+-    Search(Shelf shelf, Prices prices, SearchLog log) {
++    Search(Shelf shelf, Prices prices, SearchLog log, Likeness likeness) {
+         this.shelf = shelf;
+         this.prices = prices;
+         this.log = log;
++        this.likeness = likeness;
+     }
+ 
++    /** Once the model can be asked, it reads the texts of the products on sale, before anybody searches. */
++    @EventListener
++    void ready(Sense.Ready ready) {
++        likeness.keep(shelf.now().items());
++    }
++
++    /**
++     * When the words alone find nothing, or leave some of the sentence out, the search also asks the model what the whole
++     * sentence means, and shows the products that come closest to it, if they are others. Without the model, or while it
++     * cannot answer, the search reads only the words.
++     */
+     public Found find(Ask ask) {
++        return find(ask, true);
++    }
++
++    private Found find(Ask ask, boolean meaning) {
+         var stand = shelf.now();
+         var reading = read(ask.words(), stand.vocabulary(), ask.exact());
+         var picked = ask.with().stream().limit(MOST_PICKS).flatMap(key -> pick(key, stand.vocabulary()).stream()).toList();
+@@ -42,29 +65,55 @@ public class Search {
+         var wishes = new ArrayList<>(typed);
+         wishes.addAll(picked);
+ 
+-        var pool = reading.hopeless() ? List.<Shelf.Item>of()
+-                : stand.items().stream().filter(i -> ask.department() == null || i.department().equals(ask.department())).toList();
+-        var round = new Round(pool, wishes, prices);
++        var department = stand.items().stream().filter(i -> ask.department() == null || i.department().equals(ask.department()))
++                .toList();
++        var round = new Round(reading.hopeless() ? List.<Shelf.Item>of() : department, wishes, prices);
+         var fits = round.sorted(ask.order());
++        boolean close = false;
++        var words = cut(ask.words()).strip();
++        if (meaning && !words.isEmpty() && (fits.isEmpty() || !reading.leftOut().isEmpty())) {
++            var likeness = this.likeness.closest(words, department, stand.items());
++            if (!likeness.isEmpty()) {
++                var other = new Round(department.stream().filter(i -> likeness.containsKey(i.id())).toList(), wishes, prices);
++                var found = ask.order() == Order.MATCH ? other.sorted(likeness) : other.sorted(ask.order());
++                if (!found.isEmpty() && !ids(found).equals(ids(fits))) {
++                    round = other;
++                    fits = found;
++                    close = true;
++                }
++            }
++        }
+         var hits = fits.stream().skip(ask.from()).limit(ask.most()).map(f -> new Hit(f.item().id(), f.offer().variant())).toList();
+         var chips = wishes.stream().map(w -> new Chip(w.key(), w.label(), typed.contains(w))).toList();
+         return new Found(hits, fits.size(), round.near(), chips, reading.repairs(), reading.leftOut(),
+-                Filters.of(round, stand.vocabulary(), wishes));
++                Filters.of(round, stand.vocabulary(), wishes), close);
++    }
++
++    private static Set<Long> ids(List<Fit> fits) {
++        return fits.stream().map(f -> f.item().id()).collect(Collectors.toSet());
+     }
+ 
+-    /** Remembers a search that did not find what it asked for. The shop looks for itself, whatever a browser claims. */
++    /**
++     * Remembers a search that did not find what it asked for. The shop looks for itself, whatever a browser claims, and
++     * only with the words, so that the owner learns which words the search does not know, also when their meaning found
++     * something.
++     */
+     public void missed(String words) {
+         if (words.isBlank() || words.length() > LONGEST) {
+             return;
+         }
+-        var found = find(new Ask(words, null, List.of(), Set.of(), false, Order.MATCH, 0, 1));
++        var found = find(new Ask(words, null, List.of(), Set.of(), false, Order.MATCH, 0, 1), false);
+         if (found.total() == 0 || found.near() || !found.leftOut().isEmpty()) {
+             log.add(words, found.leftOut());
+         }
+     }
+ 
+     private static Reading read(String words, Vocabulary vocabulary, boolean exact) {
+-        return Reader.read(words.substring(0, Math.min(words.length(), LONGEST)), vocabulary, exact);
++        return Reader.read(cut(words), vocabulary, exact);
++    }
++
++    private static String cut(String words) {
++        return words.substring(0, Math.min(words.length(), LONGEST));
+     }
+ 
+     /** A filter from the address of the page. What is not a filter is ignored. */
+diff --git a/backend/src/main/java/app/shop/search/Sense.java b/backend/src/main/java/app/shop/search/Sense.java
+new file mode 100644
+index 0000000..8ff0ba7
+--- /dev/null
++++ b/backend/src/main/java/app/shop/search/Sense.java
+@@ -0,0 +1,31 @@
++package app.shop.search;
++
++import java.util.List;
++
++/**
++ * What reads the meaning of words. It turns a search, and the text of a product, each into a row of numbers of length
++ * 1, a vector: the closer two meanings are, the larger the product of their vectors, at most 1.
++ */
++interface Sense {
++
++    /** Whether it can be asked now. */
++    boolean ready();
++
++    /** The vector of what somebody searched for. */
++    float[] question(String words);
++
++    /** The vectors of the texts of products, in their order. */
++    List<float[]> passages(List<String> texts);
++
++    /** How close a product must come to a search to be shown. */
++    Bar bar();
++
++    /**
++     * At least "above" over the product in the middle of all those on sale, and not more than "below" under the product
++     * that comes closest.
++     */
++    record Bar(double above, double below) {}
++
++    /** Said once the model can be asked, for the texts of the products to be read before anybody searches. */
++    record Ready() {}
++}
+diff --git a/backend/src/main/java/app/shop/search/Shelf.java b/backend/src/main/java/app/shop/search/Shelf.java
+index 600ad48..64ac4fa 100644
+--- a/backend/src/main/java/app/shop/search/Shelf.java
++++ b/backend/src/main/java/app/shop/search/Shelf.java
+@@ -14,6 +14,8 @@ import java.util.Optional;
+ import java.util.Set;
+ import java.util.concurrent.ConcurrentHashMap;
+ import java.util.concurrent.locks.ReentrantLock;
++import java.util.regex.Pattern;
++import java.util.stream.Collectors;
+ import java.util.stream.Stream;
+ 
+ import app.shop.catalogue.Catalogue;
+@@ -40,6 +42,7 @@ class Shelf {
+     private static final int WORD_TAG = 3;
+     private static final int TAG = 2;
+     private static final int TEXT = 1;
++    private static final Pattern ENDS = Pattern.compile("[.。।]+$");
+ 
+     private final Catalogue catalogue;
+     private final Prices prices;
+@@ -56,9 +59,12 @@ class Shelf {
+     record Offer(long variant, String colour, String hex, String colourValue, Set<String> colours, String size,
+             BigDecimal items, int left) {}
+ 
+-    /** "says" are the keys of all wishes the product answers, and how clearly it does. */
++    /**
++     * "says" are the keys of all wishes the product answers, and how clearly it does. "about" is all it is in words, for
++     * the model that reads a search by its meaning.
++     */
+     record Item(long id, String department, int place, String country, String countryValue, int dispatchDays,
+-            Map<String, Integer> says, Set<String> uses, List<Offer> offers) {
++            Map<String, Integer> says, Set<String> uses, List<Offer> offers, String about) {
+ 
+         int says(Wish wish) {
+             return says.getOrDefault(wish.key(), 0);
+@@ -138,7 +144,8 @@ class Shelf {
+         var offers = offers(catalogue.products(List.copyOf(ids)), stand.vocabulary);
+         var items = stand.items.stream().map(i -> {
+             var now = offers.get(i.id);
+-            return now == null ? i : new Item(i.id, i.department, i.place, i.country, i.countryValue, i.dispatchDays, i.says, i.uses, now);
++            return now == null ? i
++                    : new Item(i.id, i.department, i.place, i.country, i.countryValue, i.dispatchDays, i.says, i.uses, now, i.about);
+         }).toList();
+         return new Stand(items, stand.vocabulary, stand.until);
+     }
+@@ -185,7 +192,16 @@ class Shelf {
+                 .forEach(t -> uses.add(vocabulary.value(Kind.USE, t.value())));
+         var country = p.label().countryOfOrigin();
+         return new Item(p.id(), p.category().slug(), place, country, Words.key(country), p.dispatchDays(), Map.copyOf(says),
+-                Set.copyOf(uses), offers);
++                Set.copyOf(uses), offers, about(p));
++    }
++
++    /** Its name, what it is, its department, what is said about it, its tags and its colours, one after the other. */
++    private static String about(Product p) {
++        var tags = p.tags().stream().map(Product.Tag::value).distinct().collect(Collectors.joining(", "));
++        var colours = p.activeVariants().stream().map(Product.Variant::colour).distinct().collect(Collectors.joining(", "));
++        return Stream.of(Stream.of(p.name(), p.label().commonName(), p.category().name(), p.summary()), p.facts().stream(),
++                Stream.of(tags, colours)).flatMap(s -> s).map(s -> ENDS.matcher(s.strip()).replaceAll(""))
++                .filter(s -> !s.isEmpty()).distinct().collect(Collectors.joining(". "));
+     }
+ 
+     private static void heard(Map<String, Integer> says, Collection<String> keys, int clearly) {
+diff --git a/backend/src/main/java/app/shop/storefront/Storefront.java b/backend/src/main/java/app/shop/storefront/Storefront.java
+index 50a8a88..21369d5 100644
+--- a/backend/src/main/java/app/shop/storefront/Storefront.java
++++ b/backend/src/main/java/app/shop/storefront/Storefront.java
+@@ -141,7 +141,8 @@ class Storefront {
+         }
+         var found = search.find(ask);
+         return new Wall(cards(found.hits(), delivery.areaOrHome(pin)), found.total() > ask.from() + found.hits().size(),
+-                found.total(), found.near(), found.chips(), found.repairs(), found.leftOut(), found.filters());
++                found.total(), found.near(), found.chips(), found.repairs(), found.leftOut(), found.filters(),
++                found.meaning());
+     }
+ 
+     ProductPage product(String slug, @Nullable String pin) {
+diff --git a/backend/src/main/java/app/shop/storefront/Views.java b/backend/src/main/java/app/shop/storefront/Views.java
+index bc28dc7..d8f9bde 100644
+--- a/backend/src/main/java/app/shop/storefront/Views.java
++++ b/backend/src/main/java/app/shop/storefront/Views.java
+@@ -40,10 +40,11 @@ final class Views {
+ 
+     /**
+      * A wall of products and how the search was understood. "near" says that nothing fits everything and these are the
+-     * closest ones. "total" counts all of them, not only the ones on this page.
++     * closest ones. "total" counts all of them, not only the ones on this page. "meaning" says that the words alone did
++     * not find it all, and these products come closest to what the whole search means.
+      */
+     record Wall(List<Card> cards, boolean more, int total, boolean near, List<Chip> chips, List<Repair> repairs,
+-            List<String> leftOut, List<Filter> filters) {}
++            List<String> leftOut, List<Filter> filters, boolean meaning) {}
+ 
+     /**
+      * One product on a wall of products, in one colour. "variant" is what a press on + puts in the cart when there is
+diff --git a/backend/src/main/resources/app/shop/search/meaning-model.txt b/backend/src/main/resources/app/shop/search/meaning-model.txt
+new file mode 100644
+index 0000000..cf1cc02
+--- /dev/null
++++ b/backend/src/main/resources/app/shop/search/meaning-model.txt
+@@ -0,0 +1,8 @@
++# The small model that reads a search by its meaning: multilingual-e5-small, made by intfloat and shared under the MIT
++# licence, https://huggingface.co/intfloat/multilingual-e5-small, at the version below. It is fetched once: on a laptop
++# by infra/local/start.mjs into .local/meaning, and on the server by infra/server/meaning.sh into the volume "meaning".
++# Neither is ever part of the code. The shop checks every file against its sum before it uses it, and asks nobody
++# anything while it runs. Each line: the file, its SHA-256 sum, its size in bytes, and where it comes from. See
++# docs/search-by-meaning.md.
++model.safetensors 1a55775f53449dac10a2bcbc312469fac40b96d53198c407081a831f81c98477 470641600 https://huggingface.co/intfloat/multilingual-e5-small/resolve/614241f622f53c4eeff9890bdc4f31cfecc418b3/model.safetensors
++tokenizer.json 0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39 17082730 https://huggingface.co/intfloat/multilingual-e5-small/resolve/614241f622f53c4eeff9890bdc4f31cfecc418b3/tokenizer.json
+diff --git a/backend/src/main/resources/application.yaml b/backend/src/main/resources/application.yaml
+index ca583fe..58f2c5c 100644
+--- a/backend/src/main/resources/application.yaml
++++ b/backend/src/main/resources/application.yaml
+@@ -101,6 +101,10 @@ shop:
+     # laptop and the test website (the profiles local and samples); the shop does not start with it anywhere else, nor
+     # while Razorpay's keys are set.
+     pretend: ${SHOP_PRETEND_PAYMENTS:false}
++  # The small model that reads a search by its meaning, in Hindi, English and Hinglish alike: the folder that
++  # infra/server/meaning.sh fetched it into. Without it the search reads only the words. See docs/search-by-meaning.md.
++  meaning:
++    folder: ${SHOP_MEANING_FOLDER:}
+ 
+ ---
+ # The laptop: a PostgreSQL of its own, sample products, nothing to install.
+@@ -146,6 +150,9 @@ shop:
+     lifeline: false
+   staff:
+     key-file: ${shop.local.folder}/staff.key
++  meaning:
++    # fetched by infra/local/start.mjs; the tests have a fake model of their own
++    folder: ${SHOP_MEANING_FOLDER:${shop.local.folder}/meaning}
+   payments:
+     # the laptop pays with the pretend gateway (SHOP_PRETEND_PAYMENTS=false to try Razorpay's test keys)
+     pretend: ${SHOP_PRETEND_PAYMENTS:true}
+diff --git a/backend/src/test/java/app/shop/ShopTest.java b/backend/src/test/java/app/shop/ShopTest.java
+index 79ad4fa..2aeec9f 100644
+--- a/backend/src/test/java/app/shop/ShopTest.java
++++ b/backend/src/test/java/app/shop/ShopTest.java
+@@ -5,14 +5,17 @@ import java.lang.annotation.Retention;
+ import java.lang.annotation.RetentionPolicy;
+ import java.lang.annotation.Target;
+ 
++import app.shop.search.FakeSense;
++
+ import org.springframework.boot.test.context.SpringBootTest;
+ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
++import org.springframework.context.annotation.Import;
+ import org.springframework.test.context.ActiveProfiles;
+ 
+ /**
+  * The whole shop with a real PostgreSQL of its own and the sample products, in throw-away folders. The watch over the
+  * server looks, the shop tidies, asks about payments and matches the days with the gateway, only when a test asks
+- * it to.
++ * it to. The search reads the meaning of words with a fake model, and only when a test turns it on.
+  */
+ @Target(ElementType.TYPE)
+ @Retention(RetentionPolicy.RUNTIME)
+@@ -21,4 +24,5 @@ import org.springframework.test.context.ActiveProfiles;
+         "shop.payments.match-cron=-"})
+ @AutoConfigureMockMvc
+ @ActiveProfiles("local")
++@Import(FakeSense.class)
+ public @interface ShopTest {}
+diff --git a/backend/src/test/java/app/shop/backoffice/WordAdminTests.java b/backend/src/test/java/app/shop/backoffice/WordAdminTests.java
+index 98d741b..1deee08 100644
+--- a/backend/src/test/java/app/shop/backoffice/WordAdminTests.java
++++ b/backend/src/test/java/app/shop/backoffice/WordAdminTests.java
+@@ -12,6 +12,7 @@ import java.util.List;
+ import app.shop.ShopTest;
+ import app.shop.backoffice.Forms.DoneText;
+ import app.shop.backoffice.Forms.WordText;
++import app.shop.search.FakeSense;
+ import app.shop.staff.ActivityLog;
+ 
+ import org.junit.jupiter.api.Test;
+@@ -39,6 +40,9 @@ class WordAdminTests {
+     @Autowired
+     JdbcClient jdbc;
+ 
++    @Autowired
++    FakeSense sense;
++
+     /** The search learns only from saved words, so this test saves the line for real and takes it away at the end. */
+     @Test
+     void theSearchUnderstandsATaughtWordAtOnce() {
+@@ -115,4 +119,20 @@ class WordAdminTests {
+         assertThat(log.read(null, "search", 0L, null)).extracting(e -> e.sentence())
+                 .contains("Took the search “qxzzyv wrrbl” off the list of searches that found nothing.");
+     }
++
++    /** With the fake model of the tests, which knows an umbrella in Hindi. */
++    @Test
++    void tryingASentenceSaysWhenTheMeaningFoundIt() {
++        var admin = Admin.owner(mvc, json, jdbc);
++        assertThat(admin.get("/words/try?q=छाता").get("meaning").asBoolean()).isFalse();
++        sense.on();
++        try {
++            var understood = admin.get("/words/try?q=छाता");
++            assertThat(understood.get("meaning").asBoolean()).isTrue();
++            assertThat(strings(understood.get("leftOut"))).containsExactly("छाता");
++            assertThat(strings(understood.get("products"))).containsExactly("Wide umbrella, one-hand open");
++        } finally {
++            sense.off();
++        }
++    }
+ }
+diff --git a/backend/src/test/java/app/shop/search/FakeSense.java b/backend/src/test/java/app/shop/search/FakeSense.java
+new file mode 100644
+index 0000000..3b0e5bb
+--- /dev/null
++++ b/backend/src/test/java/app/shop/search/FakeSense.java
+@@ -0,0 +1,77 @@
++package app.shop.search;
++
++import java.util.List;
++import java.util.Locale;
++import java.util.Set;
++import java.util.regex.Pattern;
++
++import org.springframework.boot.test.context.TestComponent;
++import org.springframework.context.annotation.Primary;
++
++/**
++ * The model of the tests, so that they need no download: it knows three things, each by a few words in English, Hindi
++ * and Hinglish, and nothing else. Each test that turns it on turns it off again, so that the other tests read only the
++ * words, as a shop without the model does.
++ */
++@TestComponent
++@Primary
++public class FakeSense implements Sense {
++
++    private static final List<Set<String>> THINGS = List.of(Set.of("mug", "cup", "chai", "tea", "कप", "चाय"),
++            Set.of("bottle", "botal", "बोतल"), Set.of("umbrella", "chhata", "छाता"));
++    private static final Pattern BETWEEN = Pattern.compile("[^\\p{L}\\p{M}\\p{N}]+");
++
++    private volatile boolean on;
++    private volatile boolean failing;
++
++    public void on() {
++        on = true;
++        failing = false;
++    }
++
++    /** As a model that is there, but fails each time it is asked. */
++    public void failing() {
++        on = true;
++        failing = true;
++    }
++
++    public void off() {
++        on = false;
++        failing = false;
++    }
++
++    @Override
++    public boolean ready() {
++        return on;
++    }
++
++    @Override
++    public Bar bar() {
++        return new Bar(0.5, 0.2);
++    }
++
++    @Override
++    public float[] question(String words) {
++        return vector(words);
++    }
++
++    @Override
++    public List<float[]> passages(List<String> texts) {
++        return texts.stream().map(this::vector).toList();
++    }
++
++    private float[] vector(String text) {
++        if (failing) {
++            throw new IllegalStateException("the fake model fails, as the test asked");
++        }
++        var vector = new float[THINGS.size()];
++        for (var word : BETWEEN.split(text.toLowerCase(Locale.ROOT))) {
++            for (int k = 0; k < THINGS.size(); k++) {
++                if (THINGS.get(k).contains(word)) {
++                    vector[k]++;
++                }
++            }
++        }
++        return Encoder.unit(vector);
++    }
++}
+diff --git a/backend/src/test/java/app/shop/search/LikenessTests.java b/backend/src/test/java/app/shop/search/LikenessTests.java
+new file mode 100644
+index 0000000..0fc88fa
+--- /dev/null
++++ b/backend/src/test/java/app/shop/search/LikenessTests.java
+@@ -0,0 +1,106 @@
++package app.shop.search;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.within;
++
++import java.util.List;
++import java.util.Map;
++import java.util.Set;
++
++import app.shop.search.Shelf.Item;
++
++import org.junit.jupiter.api.AfterEach;
++import org.junit.jupiter.api.Test;
++
++/** Which products come close enough in meaning, with a model that reads how close each text is from a table. */
++class LikenessTests {
++
++    /** A model that says, for every search, how close each text is, from 1 for the same to 0. */
++    static final class Table implements Sense {
++
++        private final Map<String, Double> close;
++        volatile boolean ready = true;
++        volatile boolean failing;
++
++        Table(Map<String, Double> close) {
++            this.close = close;
++        }
++
++        @Override
++        public boolean ready() {
++            return ready;
++        }
++
++        @Override
++        public Bar bar() {
++            return new Bar(0.04, 0.2);
++        }
++
++        @Override
++        public float[] question(String words) {
++            fail();
++            return new float[] {1, 0};
++        }
++
++        @Override
++        public List<float[]> passages(List<String> texts) {
++            fail();
++            return texts.stream().map(t -> {
++                double c = close.getOrDefault(t, 0.0);
++                return new float[] {(float) c, (float) Math.sqrt(1 - c * c)};
++            }).toList();
++        }
++
++        private void fail() {
++            if (failing) {
++                throw new IllegalStateException("the model fails, as the test asked");
++            }
++        }
++    }
++
++    static Item item(long id, String about) {
++        return new Item(id, "home", (int) id, "India", "india", 1, Map.of(), Set.of(), List.of(), about);
++    }
++
++    final Table table = new Table(Map.of("a", 0.95, "b", 0.80, "c", 0.70, "d", 0.40));
++    final Likeness likeness = new Likeness(table);
++    final List<Item> shelf = List.of(item(1, "a"), item(2, "b"), item(3, "c"), item(4, "d"));
++
++    @AfterEach
++    void stop() {
++        likeness.destroy();
++    }
++
++    @Test
++    void aProductMustStandOutFromTheMiddleOfTheShop() {
++        assertThat(Likeness.middle(List.of(0.4, 0.95, 0.7, 0.8))).isCloseTo(0.75, within(1e-9));
++        assertThat(Likeness.middle(List.of(0.4, 0.95, 0.7))).isEqualTo(0.7);
++        // the middle of the shop is 0.75, so that "b" at 0.80 comes through, and "c" at 0.70 does not
++        assertThat(likeness.closest("some words", shelf, shelf)).containsOnlyKeys(1L, 2L);
++    }
++
++    @Test
++    void theClosestComeThroughWithThoseNearlyAsClose() {
++        var close = likeness.closest("some words", shelf, shelf);
++        assertThat(close).containsOnlyKeys(1L, 2L);
++        assertThat(close.get(1L)).isGreaterThan(close.get(2L));
++    }
++
++    @Test
++    void onlyThePoolCountsAndNothingFarComesThrough() {
++        assertThat(likeness.closest("some words", List.of(item(2, "b"), item(3, "c"), item(4, "d")), shelf)).containsOnlyKeys(2L);
++        assertThat(likeness.closest("some words", List.of(item(3, "c"), item(4, "d")), shelf)).isEmpty();
++        assertThat(likeness.closest(" ", shelf, shelf)).isEmpty();
++    }
++
++    @Test
++    void aModelThatIsNotReadyOrFailsFindsNothing() {
++        table.ready = false;
++        assertThat(likeness.closest("some words", shelf, shelf)).isEmpty();
++        table.ready = true;
++        table.failing = true;
++        assertThat(likeness.closest("other words", shelf, shelf)).isEmpty();
++        table.failing = false;
++        assertThat(likeness.closest("other words", shelf, shelf)).containsOnlyKeys(1L, 2L);
++    }
++}
+diff --git a/backend/src/test/java/app/shop/search/MeaningTests.java b/backend/src/test/java/app/shop/search/MeaningTests.java
+new file mode 100644
+index 0000000..42a614b
+--- /dev/null
++++ b/backend/src/test/java/app/shop/search/MeaningTests.java
+@@ -0,0 +1,160 @@
++package app.shop.search;
++
++import static java.nio.charset.StandardCharsets.UTF_8;
++import static org.assertj.core.api.Assertions.assertThat;
++
++import java.util.List;
++import java.util.Set;
++
++import app.shop.ShopTest;
++import app.shop.catalogue.Catalogue;
++import app.shop.search.Ask.Order;
++import app.shop.search.Found.Chip;
++import app.shop.search.Found.Option;
++
++import org.jspecify.annotations.Nullable;
++import org.junit.jupiter.api.AfterEach;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.test.web.servlet.assertj.MockMvcTester;
++import tools.jackson.databind.JsonNode;
++import tools.jackson.databind.json.JsonMapper;
++
++/**
++ * The search by meaning, with the fake model of the tests, which knows a mug, a bottle and an umbrella. The meaning is
++ * asked only where the words alone fall short, and it never stands in the way of the words.
++ */
++@ShopTest
++class MeaningTests {
++
++    @Autowired
++    Search search;
++
++    @Autowired
++    SearchLog log;
++
++    @Autowired
++    FakeSense sense;
++
++    @Autowired
++    Catalogue catalogue;
++
++    @Autowired
++    MockMvcTester mvc;
++
++    @Autowired
++    JsonMapper json;
++
++    @AfterEach
++    void off() {
++        sense.off();
++    }
++
++    Found find(String sentence) {
++        return in(null, sentence);
++    }
++
++    Found in(@Nullable String department, String sentence) {
++        return search.find(new Ask(sentence, department, List.of(), Set.of(), false, Order.MATCH, 0, 100));
++    }
++
++    List<String> slugs(Found found) {
++        return found.hits().stream().map(h -> catalogue.product(h.product()).orElseThrow().slug()).toList();
++    }
++
++    String colour(Found.Hit hit) {
++        return catalogue.product(hit.product()).orElseThrow().variants().stream().filter(v -> v.id() == hit.variant())
++                .findFirst().orElseThrow().colour();
++    }
++
++    JsonNode wall(String q) throws Exception {
++        var result = mvc.get().uri("/api/shop/products").param("q", q).exchange();
++        assertThat(result).hasStatusOk();
++        return json.readTree(result.getResponse().getContentAsString(UTF_8));
++    }
++
++    @Test
++    void hindiThatTheWordsDoNotKnowIsFoundByWhatItMeans() {
++        var words = find("पानी की बोतल");
++        assertThat(words.total()).isZero();
++        assertThat(words.meaning()).isFalse();
++
++        sense.on();
++        var found = find("पानी की बोतल");
++        assertThat(slugs(found)).containsExactly("steel-bottle-750-ml");
++        assertThat(found.total()).isEqualTo(1);
++        assertThat(found.meaning()).isTrue();
++        assertThat(found.near()).isFalse();
++        assertThat(found.leftOut()).as("what the words could not read is still said").isEqualTo(words.leftOut());
++        assertThat(slugs(find("चाय का कप"))).containsExactly("chai-mug-320-ml");
++    }
++
++    @Test
++    void theMeaningKeepsWhatTheWordsUnderstood() {
++        var words = find("red छाता");
++        assertThat(words.total()).as("everything in red").isGreaterThan(1);
++
++        sense.on();
++        var found = find("red छाता");
++        assertThat(slugs(found)).containsExactly("wide-umbrella-one-hand-open");
++        assertThat(colour(found.hits().getFirst())).isEqualTo("Red");
++        assertThat(found.meaning()).isTrue();
++        assertThat(found.chips()).extracting(Chip::label).containsExactly("In red");
++        assertThat(SearchTests.filter(found, "colour").options()).as("the filters count what the meaning found")
++                .extracting(Option::count).containsOnly(1);
++    }
++
++    @Test
++    void whatTheWordsFindAloneStaysAsItWas() {
++        var before = find("red kurta under 900");
++        sense.on();
++        var after = find("red kurta under 900");
++        assertThat(after.meaning()).isFalse();
++        assertThat(after.hits()).isEqualTo(before.hits());
++
++        var steel = find("steel बोतल");
++        assertThat(steel.leftOut()).containsExactly("बोतल");
++        assertThat(slugs(steel)).as("the meaning finds the same, so the words stay").containsExactly("steel-bottle-750-ml");
++        assertThat(steel.meaning()).isFalse();
++    }
++
++    @Test
++    void theMeaningStaysInTheDepartment() {
++        sense.on();
++        assertThat(slugs(in("carry", "छाता"))).containsExactly("wide-umbrella-one-hand-open");
++        var kitchen = in("kitchen", "छाता");
++        assertThat(kitchen.total()).isZero();
++        assertThat(kitchen.meaning()).isFalse();
++    }
++
++    @Test
++    void withoutTheModelOrWhileItFailsTheSearchReadsTheWords() {
++        assertThat(find("छाता चाहिए").total()).isZero();
++        sense.failing();
++        var failed = find("छाता चाहिए");
++        assertThat(failed.total()).isZero();
++        assertThat(failed.meaning()).isFalse();
++        assertThat(slugs(find("red kurta under 900"))).containsExactly("cotton-kurta");
++
++        sense.on();
++        assertThat(slugs(find("छाता चाहिए"))).containsExactly("wide-umbrella-one-hand-open");
++    }
++
++    @Test
++    void theOwnerStillHearsOfWordsTheSearchDoesNotKnow() {
++        sense.on();
++        assertThat(find("पानी की बड़ी बोतल").meaning()).isTrue();
++        search.missed("पानी की बड़ी बोतल");
++        assertThat(log.missed(100)).anySatisfy(m -> assertThat(m.words()).isEqualTo("पानी की बड़ी बोतल"));
++        log.done("पानी की बड़ी बोतल");
++    }
++
++    @Test
++    void theShopPageSaysWhenTheMeaningFoundIt() throws Exception {
++        assertThat(wall("छाता").get("meaning").asBoolean()).isFalse();
++        sense.on();
++        var wall = wall("छाता");
++        assertThat(wall.get("meaning").asBoolean()).isTrue();
++        assertThat(wall.get("total").asInt()).isEqualTo(1);
++    }
++}
+diff --git a/backend/src/test/java/app/shop/search/ModelSenseTests.java b/backend/src/test/java/app/shop/search/ModelSenseTests.java
+new file mode 100644
+index 0000000..7658c55
+--- /dev/null
++++ b/backend/src/test/java/app/shop/search/ModelSenseTests.java
+@@ -0,0 +1,139 @@
++package app.shop.search;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++import static org.assertj.core.api.Assertions.within;
++import static org.junit.jupiter.api.Assumptions.assumeTrue;
++
++import java.io.IOException;
++import java.nio.ByteBuffer;
++import java.nio.ByteOrder;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.util.ArrayList;
++import java.util.List;
++
++import org.junit.jupiter.api.Test;
++import org.junit.jupiter.api.io.TempDir;
++
++/**
++ * The model on the server's own processor. The last tests need the model itself, which infra/local/start.mjs fetches
++ * into .local/meaning on a laptop; where it is not, as in the checks on GitHub, they are skipped.
++ */
++class ModelSenseTests {
++
++    static final Path FOLDER = Path.of("../.local/meaning");
++
++    @Test
++    void theModelIsOneVersionWithASizeAndASumForEachFile() throws IOException {
++        var files = ModelSense.File.all();
++        assertThat(files).extracting(ModelSense.File::name).containsExactly("model.safetensors", "tokenizer.json");
++        assertThat(files).allSatisfy(f -> assertThat(f.from())
++                .startsWith("https://huggingface.co/intfloat/multilingual-e5-small/resolve/614241f622f53c4eeff9890bdc4f31cfecc418b3/"));
++    }
++
++    @Test
++    void aFileIsUsedOnlyWhenItIsTheOneItShouldBe(@TempDir Path folder) throws IOException {
++        // the SHA-256 sum of "abc"
++        var file = new ModelSense.File("x.bin", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", 3,
++                "https://example.com/x.bin");
++        assertThatThrownBy(() -> file.check(folder)).hasMessage("x.bin is missing");
++        Files.writeString(folder.resolve("x.bin"), "abcd");
++        assertThatThrownBy(() -> file.check(folder)).hasMessage("x.bin has 4 bytes, and not 3");
++        Files.writeString(folder.resolve("x.bin"), "abd");
++        assertThatThrownBy(() -> file.check(folder)).hasMessageContaining("SHA-256");
++        Files.writeString(folder.resolve("x.bin"), "abc");
++        file.check(folder);
++    }
++
++    @Test
++    void withoutTheRightModelTheSearchReadsTheWords(@TempDir Path folder) throws IOException {
++        var said = new ArrayList<Object>();
++        assertThat(new ModelSense(new MeaningProperties(null), said::add).load()).isFalse();
++        var empty = new ModelSense(new MeaningProperties(folder.toString()), said::add);
++        assertThat(empty.load()).isFalse();
++        assertThat(empty.ready()).isFalse();
++        Files.writeString(folder.resolve("model.safetensors"), "not a model");
++        Files.writeString(folder.resolve("tokenizer.json"), "{}");
++        var other = new ModelSense(new MeaningProperties(folder.toString()), said::add);
++        assertThat(other.load()).isFalse();
++        assertThat(other.ready()).isFalse();
++        assertThat(said).isEmpty();
++    }
++
++    @Test
++    void aFileThatIsNotTheModelIsNotRead(@TempDir Path folder) throws IOException {
++        assertThat(read(folder, "not a model".getBytes(StandardCharsets.UTF_8))).hasMessage("the model is not a safetensors file");
++        assertThat(read(folder, safetensors("{\"embeddings.word_embeddings.weight\":{\"dtype\":\"F32\",\"shape\":[2,3],\"data_offsets\":[0,24]}}", 24)))
++                .hasMessage("embeddings.word_embeddings.weight has the shape [2, 3] and not [2, 384]");
++        assertThat(read(folder, safetensors("{\"embeddings.word_embeddings.weight\":{\"dtype\":\"F16\",\"shape\":[2,384],\"data_offsets\":[0,1536]}}", 1536)))
++                .hasMessage("embeddings.word_embeddings.weight holds F16 and not F32");
++        assertThat(read(folder, safetensors("{\"embeddings.word_embeddings.weight\":{\"dtype\":\"F32\",\"shape\":[2,384],\"data_offsets\":[0,3000]}}", 3072)))
++                .hasMessage("embeddings.word_embeddings.weight does not lie where the list says");
++        assertThat(read(folder, safetensors("{\"embeddings.word_embeddings.weight\":{\"dtype\":\"F32\",\"shape\":[2,384],\"data_offsets\":[0,3072]}}", 3072)))
++                .hasMessage("the model has no embeddings.position_embeddings.weight");
++    }
++
++    /** Each in a file of its own, as Windows keeps a file that was read until nothing uses it anymore. */
++    static IOException read(Path folder, byte[] bytes) throws IOException {
++        var file = Files.createTempFile(folder, "model", ".safetensors");
++        Files.write(file, bytes);
++        try {
++            Encoder.read(file);
++        } catch (IOException e) {
++            return e;
++        }
++        throw new AssertionError("the model was read");
++    }
++
++    @Test
++    void theGeluOfTheModelIsTheOneByTheErrorFunction() {
++        assertThat(Encoder.erf(0)).isCloseTo(0, within(1e-7));
++        assertThat(Encoder.erf(0.5)).isCloseTo(0.5204998778, within(2e-7));
++        assertThat(Encoder.erf(1)).isCloseTo(0.8427007929, within(2e-7));
++        assertThat(Encoder.erf(-2)).isCloseTo(-0.9953222650, within(2e-7));
++        assertThat(Encoder.gelu(1)).isCloseTo(0.8413447f, within(1e-6f));
++        assertThat(Encoder.gelu(-1)).isCloseTo(-0.1586553f, within(1e-6f));
++    }
++
++    @Test
++    void theRealModelReadsHindiAndEnglishAlike() {
++        assumeTrue(Files.isRegularFile(FOLDER.resolve("model.safetensors")), "the model is fetched by infra/local/start.mjs");
++        var said = new ArrayList<Object>();
++        var sense = new ModelSense(new MeaningProperties(FOLDER.toString()), said::add);
++        assertThat(sense.load()).isTrue();
++        assertThat(said).containsExactly(new Sense.Ready());
++        var products = sense.passages(List.of(
++                "Steel bottle, 750 ml. Water bottle. Kitchen. A steel bottle that keeps water cold or hot and fits a bicycle or a car",
++                "Wide umbrella, one-hand open. Umbrella. Carry. A wide umbrella that opens and closes with one hand and covers two people",
++                "Chai mug, 320 ml. Mug. Kitchen. A stoneware mug that holds two small cups of chai"));
++        assertThat(products).allSatisfy(p -> assertThat(dot(p, p)).isCloseTo(1.0, within(1e-4)));
++        var searches = List.of(List.of("पानी की बोतल", "water bottle"), List.of("छाता", "umbrella"), List.of("चाय का कप", "tea cup"));
++        for (int i = 0; i < searches.size(); i++) {
++            for (var words : searches.get(i)) {
++                var question = sense.question(words);
++                int closest = 0;
++                for (int k = 1; k < products.size(); k++) {
++                    if (dot(question, products.get(k)) > dot(question, products.get(closest))) {
++                        closest = k;
++                    }
++                }
++                assertThat(closest).as(words).isEqualTo(i);
++            }
++        }
++    }
++
++    static byte[] safetensors(String list, int data) {
++        var json = list.getBytes(StandardCharsets.UTF_8);
++        return ByteBuffer.allocate(8 + json.length + data).order(ByteOrder.LITTLE_ENDIAN).putLong(json.length).put(json).array();
++    }
++
++    static double dot(float[] a, float[] b) {
++        double sum = 0;
++        for (int k = 0; k < a.length; k++) {
++            sum += a[k] * b[k];
++        }
++        return sum;
++    }
++}
+diff --git a/backend/src/test/java/app/shop/search/PiecesTests.java b/backend/src/test/java/app/shop/search/PiecesTests.java
+new file mode 100644
+index 0000000..21d500e
+--- /dev/null
++++ b/backend/src/test/java/app/shop/search/PiecesTests.java
+@@ -0,0 +1,53 @@
++package app.shop.search;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.junit.jupiter.api.Assumptions.assumeTrue;
++
++import java.io.IOException;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.util.LinkedHashMap;
++
++import org.junit.jupiter.api.Test;
++
++/**
++ * The pieces of words the model reads. These tests need the model's own list of pieces, which infra/local/start.mjs
++ * fetches into .local/meaning on a laptop; where it is not, as in the checks on GitHub, they are skipped.
++ */
++class PiecesTests {
++
++    static final Path TOKENIZER = Path.of("../.local/meaning/tokenizer.json");
++
++    static Pieces pieces() throws IOException {
++        assumeTrue(Files.isRegularFile(TOKENIZER), "the model is fetched by infra/local/start.mjs");
++        return Pieces.read(TOKENIZER);
++    }
++
++    /** As the tokenizers of Hugging Face, which the model was taught with, cut them (version 0.23.3). */
++    @Test
++    void thePiecesAreThoseTheModelWasTaughtWith() throws IOException {
++        var pieces = pieces();
++        var cases = new LinkedHashMap<String, int[]>();
++        cases.put("Hello world", new int[] {0, 35378, 8999, 2});
++        cases.put("पानी की बोतल", new int[] {0, 24261, 471, 25776, 996, 1471, 2});
++        cases.put("laal chhatariya", new int[] {0, 21, 289, 3863, 82448, 9375, 2});
++        cases.put("  leading and   many   spaces  ", new int[] {0, 105207, 136, 5941, 32628, 7, 6, 2});
++        // letters and their accents apart, letters of full width, emoji with a skin tone and a family of three
++        cases.put("Café déjà", new int[] {0, 61427, 15154, 2});
++        cases.put("ＦＵＬＬＷＩＤＴＨ ｶﾀｶﾅ ｱｲｳ",
++                new int[] {0, 167765, 1456, 7146, 23415, 6, 10045, 10793, 10045, 17456, 6, 96718, 19451, 2});
++        cases.put("😀 emoji 👍🏽 family 👨‍👩‍👧",
++                new int[] {0, 21119, 28, 121505, 6, 118280, 245164, 14449, 6, 244314, 6, 244785, 6, 245719, 2});
++        // characters the model does not know become one piece for all of them together
++        cases.put("𠀀𠀁 rare 𠀀", new int[] {0, 6, 3, 41207, 6, 3, 2});
++        cases.forEach((text, ids) -> assertThat(pieces.of(text, 512)).as(text).containsExactly(ids));
++    }
++
++    @Test
++    void aLongTextIsCut() throws IOException {
++        var ids = pieces().of("word ".repeat(2_000), 64);
++        assertThat(ids).hasSize(64);
++        assertThat(ids[0]).isEqualTo(Pieces.START);
++        assertThat(ids[63]).isEqualTo(Pieces.END);
++    }
++}
+diff --git a/docs/new-server.md b/docs/new-server.md
+index 4666495..8a9b52e 100644
+--- a/docs/new-server.md
++++ b/docs/new-server.md
+@@ -166,6 +166,10 @@ the four parts running: `database`, `backend`, `website` and `door`. The door ge
+ by itself, once the addresses point at the server. Open the shop's address in a browser: it asks for the test
+ password.
+ 
++The first start also fetches the small model of the search by meaning, about 490 MB, with a fifth part, `meaning`,
++which stops when that is done. Without it the shop starts all the same: see
++[search-by-meaning.md](search-by-meaning.md).
++
+ A new shop delivers nowhere until an owner says where: on the admin website, under **Where we deliver**, press
+ "Deliver to all of India", or add the places one by one.
+ 
+diff --git a/docs/search-by-meaning.md b/docs/search-by-meaning.md
+new file mode 100644
+index 0000000..8004d6c
+--- /dev/null
++++ b/docs/search-by-meaning.md
+@@ -0,0 +1,98 @@
++# Search by meaning
++
++The shop's search reads the words a shopper types, and fixes small spelling mistakes. Search by meaning adds one thing:
++when the words alone find nothing, or have to leave some words out, a small model reads what the whole search means, and
++shows the products that come closest to it. In the sample shop, "something to drink tea in" finds the chai mug,
++although no product says "drink tea in". It reads Hindi, English and Hinglish alike: "पानी की बोतल" finds the steel
++bottle, and "chai ka cup" the chai mug.
++
++The search stays as it was whenever the words find what was asked for. The meaning only helps when they do not.
++
++When the shop sells nothing of the kind, it may show what comes nearest: in the sample shop, "laptop" shows the backpack
++and the reading lamp, and "mobile phone" the headphones. "Sofa" and "television" show nothing, as nothing comes near
++enough.
++
++## What shoppers see
++
++- Above the products: **These come closest to what you mean.**
++- No "We read ... as ..." and no "Keep my spelling" then, as the words did not decide what is shown.
++- Everything else is as in any search: the filters, the sorting, the prices and the delivery day for their PIN code.
++
++On the admin website, the page **Search** says it too: "The words alone do not find it all. By what the whole search
++means, it shows 3 products."
++
++## The model
++
++| | |
++| --- | --- |
++| Name | multilingual-e5-small, made by intfloat |
++| Licence | MIT: free, also for a shop, and nothing to pay |
++| Where it comes from | huggingface.co, at one fixed version |
++| Files | `model.safetensors`, 471 MB, and `tokenizer.json`, 17 MB |
++| Checked | Each file against its size and its SHA-256 sum, in `backend/src/main/resources/app/shop/search/meaning-model.txt` |
++
++The model is **never part of the code** on GitHub: it is fetched once, on each computer. It is worked out by the
++server's own processor, in plain Java, so nothing else has to be installed, and it runs the same on Windows, on Linux,
++and on the server's ARM processor.
++
++**While the shop runs, it asks nobody anything.** What shoppers search for never leaves the server.
++
++## On a laptop
++
++`start.cmd` (or `node infra/local/start.mjs`) fetches the model the first time, into `.local/meaning`, about 490 MB. It
++says how far it is. Later starts see the files are there, and fetch nothing.
++
++- `--no-meaning`: start without it. The search reads only the words.
++- The browser tests start the shop with `--no-meaning`, so that they find the same products on every computer.
++- The backend's own tests use a small made-up model of their own, so they never need the real one. The real model is
++  only tried by `ModelSenseTests`, and only when `.local/meaning` is there.
++
++## On the server
++
++`infra/server/compose.yaml` has a small service **meaning**. Each time the shop starts, it runs
++`infra/server/meaning.sh`, which fetches the model into the Docker volume `meaning` when it is not there yet, checks it,
++and stops. The first start takes a few minutes longer; later starts fetch nothing.
++
++- The backups leave the model out: it is not the shop's data, and the next start fetches it again.
++- A new server, or a lost volume: nothing to do, the next start fetches it.
++
++## When it is off
++
++The shop never waits for the model, and never fails because of it. Without it, the search reads only the words, as
++before. The server's log says which:
++
++| The log says | What it means | What to do |
++| --- | --- | --- |
++| Search by meaning is on, with the model in ..., read in 2600 ms | All is well | Nothing |
++| Search by meaning is off, as shop.meaning.folder is not set | Started on purpose without it, such as with `--no-meaning` | Nothing, or start without `--no-meaning` |
++| Search by meaning is off, as ... is not there | The model was never fetched | Start again with the internet on |
++| Search by meaning is off, ... cannot be used: ... is not the file it should be | A file is broken, or the fetch stopped halfway | Laptop: delete the folder `.local/meaning` and start again. Server: in `/srv/amazoo/infra/server`, `sudo docker compose down`, `sudo docker volume rm shop_meaning`, then `sudo docker compose up -d` |
++| Warning: model.safetensors could not be fetched | The server could not reach huggingface.co | Nothing: the next start tries again |
++| Search by meaning failed, so the search reads only the words for now | The model went wrong during a search | Said at most once an hour. If it stays, send the log to whoever looks after the server |
++
++## How fast, and how much memory
++
++Measured on a laptop with the sample shop:
++
++| | |
++| --- | --- |
++| Reading the model at the start, with its check | about 2.6 seconds, after the shop is already open |
++| Reading the texts of the products | about 0.4 seconds a product, in the background, one at a time; 12 products took 5.3 seconds |
++| One search by meaning | 26 to 41 thousandths of a second |
++| Memory | about 110 MB of the server's Java memory, and the 384 MB word table, which the system reads from the disk as needed |
++
++With a thousand products, reading them all after a start takes about 7 minutes. Until then, a search uses the products
++read so far, and those it can read at once (at most 0.3 seconds of each search). The texts of products are kept in
++memory only, and read again after every start.
++
++At most two searches use the model at the same time; a third one, at that moment, reads only the words.
++
++## Which products come close enough
++
++Every product comes somewhat close to every search, so the shop asks for more than that. A product is shown when:
++
++1. it comes closer than the product in the middle of the whole shop, by at least **0.04**, and
++2. it comes at most **0.04** less close than the closest product.
++
++These two numbers were found with the sample shop, in Hindi, English and Hinglish. **With the real catalogue they
++should be tried again**: with many more products, the middle moves. They are in `ModelSense.java`, at `BAR`.
+diff --git a/frontend/playwright.config.ts b/frontend/playwright.config.ts
+index a4b7b33..2d7dba0 100644
+--- a/frontend/playwright.config.ts
++++ b/frontend/playwright.config.ts
+@@ -33,7 +33,8 @@ export default defineConfig({
+     { name: 'laptop, after the shop', use: laptop, testMatch: changesTheShop, dependencies: ['phone', 'laptop'] },
+   ],
+   webServer: {
+-    command: 'node ../infra/local/start.mjs --no-browser',
++    // the search reads only the words, the same on every computer
++    command: 'node ../infra/local/start.mjs --no-browser --no-meaning',
+     url: 'http://localhost:4200/',
+     reuseExistingServer: !onServer,
+     timeout: 900_000,
+diff --git a/frontend/projects/admin/src/app/search/search-page.ts b/frontend/projects/admin/src/app/search/search-page.ts
+index 6fc2180..342d34e 100644
+--- a/frontend/projects/admin/src/app/search/search-page.ts
++++ b/frontend/projects/admin/src/app/search/search-page.ts
+@@ -338,6 +338,10 @@ export class SearchPage {
+   }
+ 
+   protected finds(u: Understood): string {
++    if (u.meaning) {
++      const shows = count(u.total, 'product');
++      return `The words alone do not find it all. By what the whole search means, it shows ${shows}.`;
++    }
+     if (u.near) return `Nothing fits all of it. The shop shows ${count(u.total, 'product')} that come close.`;
+     return u.total ? `Finds ${count(u.total, 'product')}.` : 'Finds nothing.';
+   }
+diff --git a/frontend/projects/shop/src/app/home/home.html b/frontend/projects/shop/src/app/home/home.html
+index 7fe4747..4ac586a 100644
+--- a/frontend/projects/shop/src/app/home/home.html
++++ b/frontend/projects/shop/src/app/home/home.html
+@@ -29,7 +29,7 @@
+     @if (notes()) {
+       <p class="note">
+         {{ notes() | tx }}
+-        @if (g.repairs.length) {
++        @if (g.repairs.length && !g.meaning) {
+           @let mine = spelling();
+           <a class="lk" [href]="href(mine)" (click)="tap($event, mine)">{{ 'Keep my spelling' | t }}</a>
+         }
+diff --git a/frontend/projects/shop/src/app/home/home.ts b/frontend/projects/shop/src/app/home/home.ts
+index bd8f9d2..de05e96 100644
+--- a/frontend/projects/shop/src/app/home/home.ts
++++ b/frontend/projects/shop/src/app/home/home.ts
+@@ -96,9 +96,10 @@ export class Home {
+     return this.searched() ? { size: sizes.length === 1 ? sizes[0].key.slice('size:'.length) : undefined } : null;
+   });
+ 
+-  /** What was done with the words. */
++  /** What was done with the words. When their meaning found the products, the words alone did not matter. */
+   protected readonly notes = computed(() => {
+-    const { repairs = [], leftOut = [], total = 0, near = false } = this.goods() ?? {};
++    const { repairs = [], leftOut = [], total = 0, near = false, meaning = false } = this.goods() ?? {};
++    if (meaning) return this.words.t('These come closest to what you mean.');
+     const notes: string[] = [];
+     const list = LISTS[this.words.language()];
+     if (repairs.length) {
+@@ -132,7 +133,7 @@ export class Home {
+     afterRenderEffect((cleanUp) => {
+       const { q } = this.asked();
+       const goods = this.goods();
+-      if (!q || !goods || (goods.total && !goods.near && !goods.leftOut.length)) return;
++      if (!q || !goods || (goods.total && !goods.near && !goods.leftOut.length && !goods.meaning)) return;
+       const timer = setTimeout(() => this.shop.missed(q), this.entered() === q ? 0 : LOOKED);
+       cleanUp(() => clearTimeout(timer));
+     });
+diff --git a/frontend/projects/shop/src/app/words/hi.ts b/frontend/projects/shop/src/app/words/hi.ts
+index ddd5a9f..25cf082 100644
+--- a/frontend/projects/shop/src/app/words/hi.ts
++++ b/frontend/projects/shop/src/app/words/hi.ts
+@@ -513,6 +513,7 @@ export const HI = {
+     'हम {words} नहीं समझ पाए, इसलिए उसे छोड़ दिया गया।',
+   'Nothing matches all of that. These come closest.':
+     'इन सब बातों से पूरी तरह मेल खाता कुछ नहीं मिला। ये सबसे करीब हैं।',
++  'These come closest to what you mean.': 'ये आपकी बात के सबसे करीब हैं।',
+   'Prices include tax and delivery.': 'कीमतों में टैक्स और डिलीवरी शामिल हैं।',
+   '1 product.': '1 प्रोडक्ट।',
+   '{total} products, {order}.': '{total} प्रोडक्ट, {order}।',
+diff --git a/frontend/projects/ui/src/lib/api.types.ts b/frontend/projects/ui/src/lib/api.types.ts
+index ffeb02d..c2357f3 100644
+--- a/frontend/projects/ui/src/lib/api.types.ts
++++ b/frontend/projects/ui/src/lib/api.types.ts
+@@ -3929,6 +3929,7 @@ export interface components {
+         Understood: {
+             chips: string[];
+             leftOut: string[];
++            meaning: boolean;
+             near: boolean;
+             products: string[];
+             repairs: string[];
+@@ -3983,6 +3984,7 @@ export interface components {
+             chips: components["schemas"]["Chip"][];
+             filters: components["schemas"]["Filter"][];
+             leftOut: string[];
++            meaning: boolean;
+             more: boolean;
+             near: boolean;
+             repairs: components["schemas"]["Repair"][];
+diff --git a/infra/local/start.mjs b/infra/local/start.mjs
+index b426ad2..d9cab7f 100644
+--- a/infra/local/start.mjs
++++ b/infra/local/start.mjs
+@@ -1,15 +1,32 @@
+ // Starts the whole shop on this computer: database, server, shop website and admin website.
+ // Builds what has changed first. Ctrl+C stops everything again.
++// --no-browser: no browser window. --no-meaning: the search reads only the words, as in the browser tests.
+ import { spawn, spawnSync } from 'node:child_process';
+-import { createReadStream, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
++import { createHash } from 'node:crypto';
++import {
++  createReadStream,
++  createWriteStream,
++  existsSync,
++  mkdirSync,
++  openSync,
++  readdirSync,
++  readFileSync,
++  renameSync,
++  rmSync,
++  statSync,
++  writeFileSync,
++} from 'node:fs';
+ import { createServer, request } from 'node:http';
+ import { dirname, extname, join, resolve, sep } from 'node:path';
++import { Readable } from 'node:stream';
++import { pipeline } from 'node:stream/promises';
+ import { fileURLToPath } from 'node:url';
+ 
+ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+ const backend = join(root, 'backend');
+ const frontend = join(root, 'frontend');
+ const logs = join(root, '.local');
++const meaning = join(logs, 'meaning');
+ const options = new Set(process.argv.slice(2));
+ const windows = process.platform === 'win32';
+ 
+@@ -30,17 +47,21 @@ async function main() {
+     if (await answers(port)) fail(`Port ${port} is in use. The shop may already be running: http://localhost:${SHOP}`);
+   }
+   build();
++  const sense = !options.has('--no-meaning');
++  if (sense) await fetchModel();
+ 
+   say('Starting the database and the server...');
+   const java = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin', windows ? 'java.exe' : 'java') : 'java';
+   const jar = join('target', 'shop-backend-local.jar');
+   const server = run('server', java, [
+-    '-Xmx256m',
++    // the model that reads a search by its meaning needs about 110 MB of it
++    '-Xmx384m',
+     '-XX:+UseSerialGC',
+     '-jar',
+     jar,
+     '--spring.profiles.active=local',
+     '--shop.local.lifeline=true',
++    ...(sense ? [] : ['--shop.meaning.folder=']),
+   ]);
+   const pages = run('website', process.execPath, [join(frontend, 'dist/shop/server/server.mjs')], {
+     PORT: String(PAGES),
+@@ -62,6 +83,61 @@ async function main() {
+   if (!options.has('--no-browser')) openBrowser(`http://localhost:${SHOP}`);
+ }
+ 
++/**
++ * Fetches the small model that reads a search by its meaning into .local/meaning, once: each file of
++ * meaning-model.txt, checked against its size and SHA-256 sum. When that does not work, the shop starts all the same,
++ * with a search that reads only the words, and the next start tries again.
++ */
++async function fetchModel() {
++  const list = join(backend, 'src/main/resources/app/shop/search/meaning-model.txt');
++  const files = readFileSync(list, 'utf8')
++    .split('\n')
++    .map((line) => line.trim())
++    .filter((line) => line && !line.startsWith('#'))
++    .map((line) => {
++      const [name, sum, size, from] = line.split(/\s+/);
++      return { name, sum, size: Number(size), from, file: join(meaning, name) };
++    });
++  const missing = files.filter((f) => !existsSync(f.file) || statSync(f.file).size !== f.size);
++  if (!missing.length) return;
++  const mb = Math.round(missing.reduce((all, f) => all + f.size, 0) / 1_000_000);
++  say(`Fetching the model that reads a search by its meaning, ${mb} MB, only this once...`);
++  mkdirSync(meaning, { recursive: true });
++  for (const f of missing) {
++    const part = `${f.file}.part`;
++    try {
++      const answer = await fetch(f.from, {
++        headers: { 'user-agent': 'model-fetch/1.0' },
++        signal: AbortSignal.timeout(3_600_000),
++      });
++      if (!answer.ok || !answer.body) throw new Error(`the answer was ${answer.status}`);
++      const hash = createHash('sha256');
++      let got = 0;
++      let told = 0;
++      await pipeline(
++        Readable.fromWeb(answer.body),
++        async function* (chunks) {
++          for await (const chunk of chunks) {
++            hash.update(chunk);
++            got += chunk.length;
++            const tenth = Math.floor((got * 10) / f.size);
++            if (f.size > 100_000_000 && tenth > told && tenth < 10) say(`  ${(told = tenth) * 10}%`);
++            yield chunk;
++          }
++        },
++        createWriteStream(part),
++      );
++      if (got !== f.size || hash.digest('hex') !== f.sum) throw new Error(`${f.name} is not the file it should be`);
++      renameSync(part, f.file);
++    } catch (e) {
++      rmSync(part, { force: true });
++      say(`The model could not be fetched (${e.message}): the search reads only the words. The next start tries again.`);
++      return;
++    }
++  }
++  say('The model is here.');
++}
++
+ /** Builds only what is older than its source. */
+ function build() {
+   const jar = join(backend, 'target/shop-backend-local.jar');
+diff --git a/infra/server/compose.yaml b/infra/server/compose.yaml
+index a65e6b3..4c47712 100644
+--- a/infra/server/compose.yaml
++++ b/infra/server/compose.yaml
+@@ -26,6 +26,19 @@ services:
+     restart: unless-stopped
+     logging: *logging
+ 
++  # Fetches the small model that reads a search by its meaning into a volume of its own, once, and checks each file
++  # against its sum (meaning.sh); then it stops. The shop asks nobody anything while it runs. When the model cannot be
++  # fetched, the shop starts all the same, and its search reads only the words. See docs/search-by-meaning.md.
++  meaning:
++    image: curlimages/curl:8.24.0
++    user: root
++    entrypoint: [sh, /fetch/meaning.sh, /fetch/meaning-model.txt, /meaning]
++    volumes:
++      - ./meaning.sh:/fetch/meaning.sh:ro
++      - ../../backend/src/main/resources/app/shop/search/meaning-model.txt:/fetch/meaning-model.txt:ro
++      - meaning:/meaning
++    logging: *logging
++
+   backend:
+     build:
+       context: ../..
+@@ -50,11 +63,15 @@ services:
+       SHOP_MAIL_PASSWORD: ${SHOP_MAIL_PASSWORD:-}
+       SHOP_MAIL_FROM: ${SHOP_MAIL_FROM:-}
+       SHOP_MAIL_SECURITY: ${SHOP_MAIL_SECURITY:-starttls}
++      SHOP_MEANING_FOLDER: /meaning
+     volumes:
+       - media:/media
++      - meaning:/meaning:ro
+     depends_on:
+       database:
+         condition: service_healthy
++      meaning:
++        condition: service_completed_successfully
+     restart: unless-stopped
+     logging: *logging
+ 
+@@ -97,6 +114,8 @@ volumes:
+   database:
+   media:
+   certificates:
++  # the model of the search by meaning, which is fetched again when it is lost: the backups leave it out
++  meaning:
+ 
+ # IPv6 on in the shop's own network: Docker then passes on visits over IPv6 with the shopper's own address, where it
+ # would otherwise give all of them the one address of its gateway (see docs/when-something-breaks.md). Its addresses
+diff --git a/infra/server/meaning.sh b/infra/server/meaning.sh
+new file mode 100755
+index 0000000..bbf9e17
+--- /dev/null
++++ b/infra/server/meaning.sh
+@@ -0,0 +1,34 @@
++#!/bin/sh
++# Fetches the small model that reads a search by its meaning, once: each file of meaning-model.txt, checked against its
++# size and SHA-256 sum, into FOLDER. On the server it runs in a container of its own just before the shop starts (the
++# service "meaning" in compose.yaml), and a file that is there already and right is kept. When a file cannot be fetched,
++# the shop starts all the same and its search reads only the words, until the next start tries again. See
++# docs/search-by-meaning.md.
++#
++#   sh meaning.sh LIST FOLDER
++set -u
++list=$1
++folder=$2
++
++# right FILE SIZE SUM: whether the file is there, with that size and that sum
++right() {
++  [ -f "$1" ] && [ "$(wc -c <"$1" | tr -d ' ')" = "$2" ] && [ "$(sha256sum "$1" | cut -d ' ' -f 1)" = "$3" ]
++}
++
++mkdir -p "$folder" || exit 0
++grep -v '^#' "$list" | while read -r name sum size from; do
++  [ -n "$name" ] || continue
++  file=$folder/$name
++  right "$file" "$size" "$sum" && continue
++  echo "Fetching $name for the search by meaning ($((size / 1000000)) MB)..."
++  if curl -fsSL --retry 3 --connect-timeout 30 --max-time 3600 -A model-fetch/1.0 -o "$file.part" "$from" &&
++    right "$file.part" "$size" "$sum"; then
++    chmod 644 "$file.part"
++    mv -f "$file.part" "$file"
++  else
++    rm -f "$file.part"
++    echo "Warning: $name could not be fetched, or is not the file it should be. The search reads only the words until" \
++      "the next start." >&2
++  fi
++done
++exit 0
+-- 
+2.51.0.windows.1
+

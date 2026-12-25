@@ -1,0 +1,468 @@
+From 998dd09a292ceff8bb7c7dc14ca52af54b733cf6 Mon Sep 17 00:00:00 2001
+From: ayushsaha56789-star <ayushsaha56789-star@users.noreply.github.com>
+Date: Sat, 5 Dec 2026 10:05:13 +0530
+Subject: [PATCH] Load test: a script plays many shoppers at once going round
+ the shop (front page, department, search, product, photo, product page, cart)
+ and measures every answer; the first run on the laptop, 50 shoppers for 3
+ minutes, had none wrong and 95 of 100 answers within 152 ms (phase 5G)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ docs/load-test.md   | 144 +++++++++++++++++++++++
+ docs/new-server.md  |   3 +
+ infra/load/load.mjs | 278 ++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 425 insertions(+)
+ create mode 100644 docs/load-test.md
+ create mode 100644 infra/load/load.mjs
+
+diff --git a/docs/load-test.md b/docs/load-test.md
+new file mode 100644
+index 0000000..f2b7fd6
+--- /dev/null
++++ b/docs/load-test.md
+@@ -0,0 +1,144 @@
++# The load test
++
++How many shoppers the shop can take at once, and how fast it answers them. A script plays many shoppers at the same
++time, each going round the shop as people do, and measures every answer. For whoever looks after the shop's code and
++its server.
++
++## In short
++
++- **The script**: `infra/load/load.mjs`. It needs Node 22 or newer, and nothing else.
++- **On the laptop**: against a copy of the shop of its own, on the ports 4600 to 4602, with a database of its own. The
++  laptop's usual shop (4200, 4201, 4300 and 8080) and its data stay as they are.
++- **On the server**: before the shop opens, or at a quiet hour, and without the cart (`--cart no`).
++- **Good** means: 95 of 100 answers come within a second, and at most 1 of 100 is wrong. Both can be set.
++
++## What a shopper does
++
++| Step | What is asked | In the shop |
++| --- | --- | --- |
++| 1 | `/` | The front page, made on the server, as a browser gets it first |
++| 2 | `/api/shop/products?department=...` | A department |
++| 3 | `/api/shop/products?q=...` | A search, for one of the examples the search box shows |
++| 4 | `/api/shop/products/<product>` | A product |
++| 5 | `/media/<photo>/<width>.webp` | Its photo, in the size the shop's pages ask for first |
++| 6 | `/p/<product>` | The product's page, made on the server |
++| 7 | `PUT /api/shop/cart/<choice>` | Into the cart (not with `--cart no`, and not when it is sold out) |
++| 8 | `/api/shop/cart` | The cart |
++
++Between two steps the shopper looks for about a second (half a second to one and a half, `--think`). Each shopper keeps
++cookies of their own, so they have one cart, as in a browser. After the last step the next visit starts, with another
++product, until the time is up. The shoppers come one after the other in the first 30 seconds (`--ramp`), not all in
++the same moment.
++
++What it leaves out:
++
++- **The page's own files** (scripts, styles, fonts): a browser keeps them after the first visit.
++- **Ordering**: orders would be real orders in the shop, and one network may have only 3 waiting at a time.
++- **Signing in**: the codes go by text message, and one network may ask for only a few.
++
++## On the laptop
++
++The copy of the shop uses the laptop's last build: `backend/target/shop-backend-local.jar` and `frontend/dist/shop`.
++`start.cmd` makes them, and makes them anew when the code changed. The copy keeps its database and its photos in a
++folder of its own (here `amazoo-load`, next to the repository), and fills it with the sample products the first time,
++as the laptop's shop does.
++
++From the top folder of the repository, in three windows (PowerShell; on Mac and Linux, `PORT=4600 SHOP_API=... node
++...` in one line):
++
++```
++cd backend
++java -Xmx1g -jar target/shop-backend-local.jar --spring.profiles.active=local --server.port=4601 --shop.local.folder=../../amazoo-load --shop.local.database-port=4602 --shop.media.folder=../../amazoo-load/media
++```
++
++```
++$env:PORT = '4600'; $env:SHOP_API = 'http://127.0.0.1:4601'
++node frontend/dist/shop/server/server.mjs
++```
++
++Once the second window says it is listening:
++
++```
++node infra/load/load.mjs --site http://127.0.0.1:4600 --api http://127.0.0.1:4601 --shoppers 50 --minutes 3
++```
++
++Ctrl+C ends the copy in the first two windows. The folder `amazoo-load` can be thrown away afterwards; the next start
++makes it anew.
++
++The laptop's copy is not held back by the shop's limits for one network (it asks from the laptop itself), so it can
++play many shoppers with carts. But the laptop is not the server: it also runs the browser, the editor and the script
++itself. Its figures show what changes from one version to the next; the server's own figures come from the server.
++
++## On the server
++
++Before the shop opens, both addresses ask for the test password: give it with `--user`. From your own computer, with
++the shop's address (the one here is an example):
++
++```
++node infra/load/load.mjs --site https://test.shop.example --user tester:password --cart no --shoppers 30 --minutes 3
++```
++
++- **`--cart no`**: all the shoppers of the test come from one network, and the shop lets one network make at most 60
++  new carts in an hour. More would be refused, and real shoppers on the same network would wait too.
++- **When**: while the test runs, the shop is slower for everyone, as in a crowd. Before the shop opens, or at a quiet
++  hour, such as early in the morning.
++- **From where**: from your own computer the figures include the way through the internet, as for shoppers. From the
++  server itself (`ssh`, then the same line with Node installed there) they show the shop alone.
++
++## Reading the result
++
++Every 10 seconds a line shows how many shoppers are there, how many answers came, how many were wrong, and how fast 95
++of 100 answers of those 10 seconds came. At the end a table, for each step:
++
++| Column | What |
++| --- | --- |
++| requests | How many times it was asked |
++| wrong | Answers that were not right: an error, a refusal, or none within 30 seconds |
++| median | Half the answers came faster than this |
++| p95 | 95 of 100 answers came within this: what nearly every shopper sees |
++| p99 | 99 of 100 answers came within this |
++| slowest | The slowest answer |
++| size | The size of an answer, on average |
++
++Then how many requests a second the shop answered, the first wrong answer of each step (to see why), and `Good:` or
++`NOT GOOD:`. The script ends with 0 when good, 1 when not, and 2 when it could not start, such as when the shop does not
++answer.
++
++When it is not good, the slowest step is the place to look first. The pages made on the server (`page: front` and
++`page: product`) ask the shop's server too, so they are slower than the steps they ask for.
++
++## The first run
++
++On 5 December 2026, on the laptop, with its build of that morning and the sample products: 50 shoppers for 3 minutes,
++with carts, as in "On the laptop". The laptop ran its usual shop, the editor and other work at the same time.
++
++| Step | requests | wrong | median | p95 | p99 | slowest |
++| --- | ---: | ---: | ---: | ---: | ---: | ---: |
++| page: front | 1060 | 0 | 104 ms | 330 ms | 580 ms | 787 ms |
++| page: product | 1027 | 0 | 77 ms | 283 ms | 481 ms | 659 ms |
++| api: department | 1057 | 0 | 8 ms | 14 ms | 26 ms | 77 ms |
++| api: search | 1049 | 0 | 7 ms | 13 ms | 24 ms | 70 ms |
++| api: product | 1039 | 0 | 8 ms | 15 ms | 27 ms | 49 ms |
++| photo | 1033 | 0 | 4 ms | 7 ms | 11 ms | 24 ms |
++| api: into the cart | 845 | 0 | 15 ms | 24 ms | 41 ms | 111 ms |
++| api: cart | 841 | 0 | 9 ms | 14 ms | 28 ms | 47 ms |
++| **all** | **7951** | **0** | **10 ms** | **152 ms** | **361 ms** | **787 ms** |
++
++About 44 requests a second, none of them wrong: good, by far. 95 of 100 answers came within 152 ms, where a second is
++allowed, and in the slowest 10 seconds within 458 ms. The shop's server answers in a few milliseconds; nearly all the
++time goes to the pages made on the server, which are the place to look when the shop grows.
++
++## The options
++
++| Option | What it does |
++| --- | --- |
++| `--site URL` | The shop's address. Needed. |
++| `--api URL` | The shop's server, when it is not at the same address: on the laptop, `http://127.0.0.1:4601`. |
++| `--shoppers N` | Shoppers at the same time (20). |
++| `--minutes M` | How long (2). |
++| `--ramp S` | Seconds until all the shoppers are there (30). |
++| `--think MS` | How long a shopper looks before the next step, on average (1000). `0`: not at all, as fast as the shop answers. |
++| `--cart yes` or `no` | Whether the shoppers put things in a cart (`yes`). |
++| `--user NAME:PASSWORD` | The name and password of the private test website. |
++| `--p95 MS` | Good when 95 of 100 answers come within this (1000). |
++| `--errors PERCENT` | Good when at most this many of 100 answers are wrong (1). |
+diff --git a/docs/new-server.md b/docs/new-server.md
+index 11f60ea..55804c2 100644
+--- a/docs/new-server.md
++++ b/docs/new-server.md
+@@ -177,6 +177,9 @@ sudo bash /srv/amazoo/infra/server/setup-vps.sh --check
+ Each line starts with `ok` or `NO`, and the last one says `All is well.` or how many things to look at. A `NO` line
+ says what is wrong, and where to look.
+ 
++Before the shop opens, a load test shows how fast the server answers many shoppers at once: "On the server" in
++[load-test.md](load-test.md).
++
+ ## IPv6
+ 
+ Many phones in India reach the shop over IPv6. Two things must work.
+diff --git a/infra/load/load.mjs b/infra/load/load.mjs
+new file mode 100644
+index 0000000..df31ec1
+--- /dev/null
++++ b/infra/load/load.mjs
+@@ -0,0 +1,278 @@
++// A load test of the shop: many shoppers at once, each going round the shop as people do: the front page, a
++// department, a search, a product with its photo and its page, and the cart. At the end it says, for each kind of
++// request, how many there were, how many went wrong, and how fast the shop answered: the median, p95, p99 and the
++// slowest. It needs Node 22 or newer and nothing else. See docs/load-test.md.
++//
++//   node infra/load/load.mjs --site http://localhost:4600 --api http://localhost:4601 --shoppers 50 --minutes 3
++//
++// The shop holds back many new carts and searches from one network, so against the server only with --cart no, or
++// from the server itself; the laptop's own copy of the shop has no such limits for the laptop.
++import { randomUUID } from 'node:crypto';
++import { parseArgs } from 'node:util';
++
++const { values: o } = parseArgs({
++  options: {
++    site: { type: 'string' },
++    api: { type: 'string' },
++    shoppers: { type: 'string', default: '20' },
++    minutes: { type: 'string', default: '2' },
++    ramp: { type: 'string', default: '30' },
++    think: { type: 'string', default: '1000' },
++    cart: { type: 'string', default: 'yes' },
++    user: { type: 'string' },
++    p95: { type: 'string', default: '1000' },
++    errors: { type: 'string', default: '1' },
++    help: { type: 'boolean', short: 'h' },
++  },
++});
++
++const HELP = `Usage: node infra/load/load.mjs --site URL [options]
++  --site URL       the shop's pages, such as http://localhost:4600
++  --api URL        the shop's server, when it is not at the same address (as with the laptop's own copy)
++  --shoppers N     shoppers at the same time (20)
++  --minutes M      how long (2)
++  --ramp S         seconds until all shoppers are there (30)
++  --think MS       how long a shopper looks before the next step, on average (1000); 0 for not at all
++  --cart yes|no    whether shoppers put things in a cart (yes)
++  --user NAME:PW   the name and password of the private test website
++  --p95 MS         good when 95 of 100 answers come within this (1000)
++  --errors PCT     good when at most this many of 100 answers are wrong (1)`;
++
++if (o.help || !o.site) {
++  console.log(HELP);
++  process.exit(o.help ? 0 : 2);
++}
++const number = (name, min) => {
++  const n = Number(o[name]);
++  if (!Number.isFinite(n) || n < min) fail(`--${name} must be a number of at least ${min}.`);
++  return n;
++};
++const site = o.site.replace(/\/$/, '');
++const api = (o.api ?? o.site).replace(/\/$/, '');
++const shoppers = number('shoppers', 1);
++const minutes = number('minutes', 0.1);
++const ramp = number('ramp', 0) * 1000;
++const think = number('think', 0);
++const maxP95 = number('p95', 1);
++const maxErrors = number('errors', 0);
++const withCart = o.cart !== 'no';
++const auth = o.user ? { authorization: `Basic ${Buffer.from(o.user).toString('base64')}` } : {};
++const TIMEOUT = 30_000;
++
++function fail(text) {
++  console.error(text);
++  process.exit(2);
++}
++
++/** What was measured, for each kind of request. */
++const kinds = new Map();
++const recent = [];
++let requests = 0;
++let wrong = 0;
++const firstErrors = new Map();
++
++function note(kind, ms, ok, bytes, error) {
++  let k = kinds.get(kind);
++  if (!k) kinds.set(kind, (k = { times: [], errors: 0, bytes: 0 }));
++  k.times.push(ms);
++  k.bytes += bytes;
++  requests++;
++  recent.push(ms);
++  if (!ok) {
++    k.errors++;
++    wrong++;
++    if (!firstErrors.has(kind)) firstErrors.set(kind, error);
++  }
++}
++
++/** One request of a shopper. The answer is read to its end, so its time counts what a browser waits. */
++async function ask(shopper, kind, url, init = {}) {
++  const started = performance.now();
++  try {
++    const answer = await fetch(url, {
++      ...init,
++      headers: { 'user-agent': 'amazoo-load-test', ...auth, ...shopper.cookies(), ...init.headers },
++      redirect: 'manual',
++      signal: AbortSignal.timeout(TIMEOUT),
++    });
++    const body = Buffer.from(await answer.arrayBuffer());
++    shopper.keep(answer.headers.getSetCookie());
++    const ok = answer.status >= 200 && answer.status < 300;
++    note(kind, performance.now() - started, ok, body.length, ok ? '' : `${answer.status} ${url}`);
++    return ok && (answer.headers.get('content-type') ?? '').includes('json')
++      ? JSON.parse(body.toString())
++      : null;
++  } catch (e) {
++    note(
++      kind,
++      performance.now() - started,
++      false,
++      0,
++      `${e.name === 'TimeoutError' ? 'no answer in 30 s' : e.message} ${url}`,
++    );
++    return null;
++  }
++}
++
++/** A shopper with cookies of their own, such as the one that knows their cart. */
++function newShopper() {
++  const jar = new Map();
++  return {
++    cookies: () => (jar.size ? { cookie: [...jar].map(([n, v]) => `${n}=${v}`).join('; ') } : {}),
++    keep: (lines) => {
++      for (const line of lines) {
++        const [pair] = line.split(';');
++        const at = pair.indexOf('=');
++        if (at > 0) jar.set(pair.slice(0, at).trim(), pair.slice(at + 1).trim());
++      }
++    },
++  };
++}
++
++const pick = (list) => list[Math.floor(Math.random() * list.length)];
++const pause = (ms) => new Promise((done) => setTimeout(done, ms));
++const look = () => (think ? pause(think * (0.5 + Math.random())) : Promise.resolve());
++
++/** The shop as it is: its departments, the searches it suggests, and products that have a photo. */
++async function learn() {
++  const someone = newShopper();
++  const shop = await ask(someone, 'learn', `${api}/api/shop`);
++  if (!shop)
++    fail(`The shop does not answer at ${api}/api/shop: ${[...firstErrors.values()].join('; ')}`);
++  const wall = await ask(someone, 'learn', `${api}/api/shop/products`);
++  const cards = wall?.cards ?? [];
++  if (!cards.length) fail('The shop has no products to look at.');
++  kinds.delete('learn');
++  requests = 0;
++  recent.length = 0;
++  return {
++    departments: (shop.departments ?? []).map((d) => d.slug),
++    searches: shop.examples?.length ? shop.examples : cards.map((c) => c.name.split(' ')[0]),
++    cards,
++  };
++}
++
++/** One visit: what a shopper does, step by step, with a look between the steps. */
++async function visit(shopper, shop, until) {
++  const steps = [() => ask(shopper, 'page: front', `${site}/`)];
++  if (shop.departments.length) {
++    const department = encodeURIComponent(pick(shop.departments));
++    steps.push(() =>
++      ask(shopper, 'api: department', `${api}/api/shop/products?department=${department}`),
++    );
++  }
++  const search = encodeURIComponent(pick(shop.searches));
++  steps.push(() => ask(shopper, 'api: search', `${api}/api/shop/products?q=${search}`));
++  const card = pick(shop.cards);
++  steps.push(() =>
++    ask(shopper, 'api: product', `${api}/api/shop/products/${encodeURIComponent(card.slug)}`),
++  );
++  if (card.picture?.widths?.length) {
++    // the size a browser takes when it does not choose: as in the shop's own photos (ui/src/lib/photo.ts)
++    const widths = card.picture.widths;
++    const width = widths.find((w) => w >= 640) ?? Math.max(...widths);
++    steps.push(() => ask(shopper, 'photo', `${api}/media/${card.picture.id}/${width}.webp`));
++  }
++  steps.push(() => ask(shopper, 'page: product', `${site}/p/${encodeURIComponent(card.slug)}`));
++  if (withCart && card.variant != null && !card.soldOut) {
++    steps.push(() =>
++      ask(shopper, 'api: into the cart', `${api}/api/shop/cart/${card.variant}`, {
++        method: 'PUT',
++        headers: { 'content-type': 'application/json' },
++        body: JSON.stringify({ quantity: 1, key: randomUUID() }),
++      }),
++    );
++    steps.push(() => ask(shopper, 'api: cart', `${api}/api/shop/cart`));
++  }
++  for (const step of steps) {
++    if (Date.now() >= until) return;
++    await step();
++    await look();
++  }
++}
++
++async function shopperLoop(index, shop, until) {
++  await pause((ramp * index) / shoppers);
++  const shopper = newShopper();
++  active++;
++  while (Date.now() < until) await visit(shopper, shop, until);
++  active--;
++}
++
++function percentile(sorted, p) {
++  if (!sorted.length) return 0;
++  return sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)];
++}
++const ms = (n) => `${Math.round(n)} ms`;
++const kb = (bytes) => `${bytes < 10_240 ? (bytes / 1024).toFixed(1) : Math.round(bytes / 1024)} KB`;
++const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
++
++let active = 0;
++const shop = await learn();
++const started = Date.now();
++const until = started + minutes * 60_000;
++console.log(
++  `${shoppers} shoppers for ${minutes} min (all there after ${ramp / 1000} s), a look of about ${think} ms between ` +
++    `steps, ${withCart ? 'with' : 'without'} a cart. ${shop.cards.length} products, ${shop.departments.length} departments.`,
++);
++const progress = setInterval(() => {
++  const times = recent.splice(0).sort((a, b) => a - b);
++  console.log(
++    `  ${clock((Date.now() - started) / 1000)}  shoppers ${active}  requests ${requests}  wrong ${wrong}` +
++      `  p95 of the last 10 s ${ms(percentile(times, 95))}`,
++  );
++}, 10_000);
++await Promise.all(Array.from({ length: shoppers }, (_, i) => shopperLoop(i, shop, until)));
++clearInterval(progress);
++
++const seconds = (Date.now() - started) / 1000;
++const all = [];
++const rows = [['', 'requests', 'wrong', 'median', 'p95', 'p99', 'slowest', 'size']];
++for (const [kind, k] of [...kinds].sort(([a], [b]) => a.localeCompare(b))) {
++  const t = k.times.sort((a, b) => a - b);
++  all.push(...t);
++  rows.push([
++    kind,
++    String(t.length),
++    String(k.errors),
++    ms(percentile(t, 50)),
++    ms(percentile(t, 95)),
++    ms(percentile(t, 99)),
++    ms(t.at(-1) ?? 0),
++    kb(k.bytes / Math.max(1, t.length)),
++  ]);
++}
++all.sort((a, b) => a - b);
++rows.push([
++  'all',
++  String(all.length),
++  String(wrong),
++  ms(percentile(all, 50)),
++  ms(percentile(all, 95)),
++  ms(percentile(all, 99)),
++  ms(all.at(-1) ?? 0),
++  '',
++]);
++const widths = rows[0].map((_, c) => Math.max(...rows.map((r) => r[c].length)));
++console.log('');
++for (const [i, r] of rows.entries()) {
++  if (i === rows.length - 1) console.log(widths.map((w) => '-'.repeat(w)).join('  '));
++  console.log(
++    r.map((cell, c) => (c === 0 ? cell.padEnd(widths[c]) : cell.padStart(widths[c]))).join('  '),
++  );
++}
++const errorShare = all.length ? (100 * wrong) / all.length : 100;
++const p95 = percentile(all, 95);
++console.log('');
++console.log(
++  `${Math.round(all.length / seconds)} requests a second, ${errorShare.toFixed(2)} % wrong.`,
++);
++for (const [kind, error] of firstErrors)
++  console.log(`  the first wrong one of "${kind}": ${error}`);
++const good = errorShare <= maxErrors && p95 <= maxP95;
++console.log(
++  good
++    ? `Good: p95 ${ms(p95)} (at most ${maxP95} ms), wrong ${errorShare.toFixed(2)} % (at most ${maxErrors} %).`
++    : `NOT GOOD: p95 ${ms(p95)} (at most ${maxP95} ms), wrong ${errorShare.toFixed(2)} % (at most ${maxErrors} %).`,
++);
++process.exit(good ? 0 : 1);
+-- 
+2.51.0.windows.1
+

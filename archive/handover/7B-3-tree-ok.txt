@@ -1,0 +1,27 @@
+7B-3 (things sent back from an order paid online, V35) - "tree OK" from the code chat, 2026-12-05 ~21:00, on main 2e5f3a5.
+To be taken by Time check only after the owner says "continue" (everything paused at 20:40).
+Checks by the code chat: full server run 54 classes / 517 tests, 0 failures (4:47); ng test shop 71/71, admin 52/52;
+tsc + ngc shop and admin 0; e2e tsc 0. online-returns.spec.ts waits for the gateway's "Paid" heading before "Back to the shop".
+All 17 files LF, in the main folder (uncommitted). sha256:
+621d383586411fb00590f38e5c82d9db817240b87fe5fc80903b482a5739babf  backend/openapi.json
+c735f5e4461fd147a342eaeaa17a01dc5fdc89ee792c849acb8b07eb4c871f62  backend/src/main/java/app/shop/backoffice/ReturnsController.java
+bda1cf49febe934c413b37e68a23e4b08230729dda0721a3df84882991cb217d  backend/src/main/java/app/shop/backoffice/ReturnsDesk.java
+d3e96562f5258938c35bf648900f621a7c6f729cedcec4a4b933bb2c7f4a670e  backend/src/main/java/app/shop/messages/SmsText.java
+4a233ec394b43fb513163b01426c77461c0f231e52e14b728d4fba51d05cf802  backend/src/main/java/app/shop/orders/OrderTexts.java
+9bb1f965a78022360c42c93780f1f98aadc8d4b90a9520efd09e9c16eaf2d159  backend/src/main/java/app/shop/orders/Returns.java
+bcfb71f66ea4fa1afd6503d6b0990f6daed4f3bfad95812b556240e1c1e7c579  backend/src/main/java/app/shop/payments/Payments.java
+ef20e96b6f66fad141d3e94a6b185b8e14a1fe3f0d71a2272b961a31fe5c7840  backend/src/main/java/app/shop/storefront/Checkout.java
+e6f351447598115433daa9ac1222c5599aeab90378dd97fb3833722dd3fad041  backend/src/test/java/app/shop/payments/PayOnlineTests.java
+b6570015647261dda53eb78a1ca37fa07a604798228c67705daa21e2848093b3  backend/src/main/resources/db/migration/V35__returns_online.sql
+29c7a256f4d2ddba1cd4e26aafd07c84d9af4964302e03ae78c140d4a83dd874  docs/online-payment.md
+3bebda14af65aa1816ddfc30954b78aa957431a9b82a5914fcb09eb584f01cdc  frontend/projects/admin/src/app/returns/return-page.ts
+c142842ab4153c4b855cc952f93c52e503a6dda9a6ec3a5ed8948a8f32715889  frontend/projects/shop/src/app/orders/send-back.ts
+f5ddf70ffd4957f4b836c12b314bde83c47b389b1cb43dbc1135d5487182c462  frontend/projects/shop/src/app/pages/help.ts
+a7aba3506f10c58957b7521aabc3b5d40c45e5ece83462b3c23af10cfb47b789  frontend/projects/shop/src/app/pages/returns.ts
+144db5406c698816e56b0563932c71720e714460543e0a5c9c4f1139c8462d37  frontend/projects/ui/src/lib/api.types.ts
+287a3a022b6317c4cfb519d27931873836a7fdb1efd00797dbd8dc02a3cca905  frontend/e2e/online-returns.spec.ts
+After "continue": Time check restarts the laptop stack (bebyx1tsb), then the code chat runs online-returns.spec.ts once,
+then returns.spec.ts + online-checkout.spec.ts, one run at a time; then Time check's clean-copy check, land, push,
+tick "Refunds to the same source" (phase 7 = 4 of 4), Phase 7 Summary from the PDF chat.
+Note for V38 "Where we deliver": checkout.spec.ts needs PIN 411001 undelivered, so no test may press "all of India"
+on the shared laptop data.

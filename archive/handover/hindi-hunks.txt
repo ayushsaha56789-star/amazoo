@@ -1,0 +1,1131 @@
+Hindi (b19efd19a9e47c3281826171e2513a2812581994 on e6e8addfe9524f81dff0b4f7782088fbab976879): every hunk in the files of the other chats, without context lines (git diff -U0).
+
+1. The size warning line of the shop's first download, 420 kB to 440 kB: it was 416.22 kB on the base and is
+   430.07 kB with Hindi (estimated transfer 112.22 kB to 115.66 kB). The error line stays 500 kB.
+
+diff --git a/frontend/angular.json b/frontend/angular.json
+index 8a87a00..5e0eb88 100644
+--- a/frontend/angular.json
++++ b/frontend/angular.json
+@@ -52 +52 @@
+-                  "maximumWarning": "420kB",
++                  "maximumWarning": "440kB",
+
+2. Time check's product files: word marking only.
+
+diff --git a/frontend/projects/shop/src/app/product/gallery.ts b/frontend/projects/shop/src/app/product/gallery.ts
+index 20bb7f1..1ea8a4c 100644
+--- a/frontend/projects/shop/src/app/product/gallery.ts
++++ b/frontend/projects/shop/src/app/product/gallery.ts
+@@ -3,0 +4,2 @@ import { calm, type Colour, Photo } from 'ui';
++import { T } from '../words/t';
++
+@@ -10 +12 @@ import { calm, type Colour, Photo } from 'ui';
+-  imports: [Photo],
++  imports: [Photo, T],
+@@ -20 +22 @@ import { calm, type Colour, Photo } from 'ui';
+-            [attr.aria-label]="many ? 'Photos' : null"
++            [attr.aria-label]="many ? ('Photos' | t) : null"
+@@ -34 +36 @@ import { calm, type Colour, Photo } from 'ui';
+-      <div class="thumbs" role="group" aria-label="Choose a photo">
++      <div class="thumbs" role="group" [attr.aria-label]="'Choose a photo' | t">
+@@ -38 +40 @@ import { calm, type Colour, Photo } from 'ui';
+-            [attr.aria-label]="'Photo ' + (i + 1) + ' of ' + n"
++            [attr.aria-label]="'Photo {n} of {count}' | t: { n: i + 1, count: n }"
+diff --git a/frontend/projects/shop/src/app/product/moving.ts b/frontend/projects/shop/src/app/product/moving.ts
+index 154aa1f..65fb801 100644
+--- a/frontend/projects/shop/src/app/product/moving.ts
++++ b/frontend/projects/shop/src/app/product/moving.ts
+@@ -18,0 +19 @@ import { Film, mayStart, type Mode } from '../videos/film';
++import { T } from '../words/t';
+@@ -30 +31 @@ const SEEN = 0.5;
+-  imports: [RouterLink, Icon, Film],
++  imports: [RouterLink, Icon, Film, T],
+@@ -40 +41 @@ const SEEN = 0.5;
+-        [attr.aria-label]="(stopped() ? 'Play the video of ' : 'Stop the video of ') + name()"
++        [attr.aria-label]="(stopped() ? ('Play the video of ' | t) : ('Stop the video of ' | t)) + name()"
+@@ -46,2 +47,2 @@ const SEEN = 0.5;
+-      <ui-icon name="play" /><span class="say">Watch it move</span
+-      ><span class="unseen">, video of {{ clip().seconds }} seconds</span>
++      <ui-icon name="play" /><span class="say">{{ 'Watch it move' | t }}</span
++      ><span class="unseen">{{ ', video of {seconds} seconds' | t: { seconds: clip().seconds } }}</span>
+diff --git a/frontend/projects/shop/src/app/product/product.html b/frontend/projects/shop/src/app/product/product.html
+index 60db83b..029799e 100644
+--- a/frontend/projects/shop/src/app/product/product.html
++++ b/frontend/projects/shop/src/app/product/product.html
+@@ -3 +3 @@
+-    <a class="back" href="/" (click)="back($event)"><ui-icon name="back" />Back to the shop</a>
++    <a class="back" href="/" (click)="back($event)"><ui-icon name="back" />{{ 'Back to the shop' | t }}</a>
+@@ -17 +17 @@
+-            <p class="price">{{ c.price.door | rupees }} <span class="m">at your door</span></p>
++            <p class="price">{{ c.price.door | rupees }} <span class="m">{{ 'at your door' | t }}</span></p>
+@@ -20 +20 @@
+-                Tax and delivery included.
++                {{ 'Tax and delivery included.' | t }}
+@@ -22 +22 @@
+-                {{ c.price.items | rupees }} + {{ c.price.delivery | rupees }} delivery, tax included.
++                {{ '{items} + {delivery} delivery, tax included.' | t: { items: (c.price.items | rupees), delivery: (c.price.delivery | rupees) } }}
+@@ -24 +24 @@
+-                  Delivery is free from {{ s.freeFrom | rupees }}.
++                  {{ 'Delivery is free from {freeFrom}.' | t: { freeFrom: (s.freeFrom | rupees) } }}
+@@ -32 +32,7 @@
+-            Colour: {{ chosen()?.name }}{{ chosen()?.soldOut ? ', sold out' : left() ? ', only ' + left() + ' left' : '' }}
++            {{
++              chosen()?.soldOut
++                ? ('Colour: {name}, sold out' | t: { name: chosen()?.name })
++                : left()
++                  ? ('Colour: {name}, only {left} left' | t: { name: chosen()?.name, left: left() })
++                  : ('Colour: {name}' | t: { name: chosen()?.name })
++            }}
+@@ -34 +40 @@
+-          <div class="sw" role="group" aria-label="Colour">
++          <div class="sw" role="group" [attr.aria-label]="'Colour' | t">
+@@ -40 +46 @@
+-                [attr.aria-label]="c.soldOut ? c.name + ', sold out' : null"
++                [attr.aria-label]="c.soldOut ? ('{name}, sold out' | t: { name: c.name }) : null"
+@@ -50,2 +56,2 @@
+-            <p class="l">Size</p>
+-            <div #sizeGroup class="sz" role="group" aria-label="Size">
++            <p class="l">{{ 'Size' | t }}</p>
++            <div #sizeGroup class="sz" role="group" [attr.aria-label]="'Size' | t">
+@@ -57 +63 @@
+-                  [attr.aria-label]="gone()[s] ? s + ', sold out' : null"
++                  [attr.aria-label]="gone()[s] ? ('{name}, sold out' | t: { name: s }) : null"
+@@ -68 +74 @@
+-            <p class="out gone">{{ m.size ? 'Size ' + m.size + ' is sold out.' : 'Sold out.' }}</p>
++            <p class="out gone">{{ m.size ? ('Size {size} is sold out.' | t: { size: m.size }) : ('Sold out.' | t) }}</p>
+@@ -71 +77 @@
+-            <p class="out">Sold out in this colour. Choose your size to be told when it is back.</p>
++            <p class="out">{{ 'Sold out in this colour. Choose your size to be told when it is back.' | t }}</p>
+@@ -94 +100,5 @@
+-              <li>Can be sent back within {{ p.returnDays }} {{ p.returnDays === 1 ? 'day' : 'days' }} of delivery.</li>
++              <li>{{
++                  p.returnDays === 1
++                    ? ('Can be sent back within 1 day of delivery.' | t)
++                    : ('Can be sent back within {days} days of delivery.' | t: { days: p.returnDays })
++                }}</li>
+@@ -96 +106 @@
+-              <li>Cannot be sent back, unless it arrives damaged, wrong, or different from its photos.</li>
++              <li>{{ 'Cannot be sent back, unless it arrives damaged, wrong, or different from its photos.' | t }}</li>
+@@ -102 +112 @@
+-            <h2 class="l">Price in the last 30 days (without delivery)</h2>
++            <h2 class="l">{{ 'Price in the last 30 days (without delivery)' | t }}</h2>
+@@ -112 +122 @@
+-            <h2 class="l">On the label</h2>
++            <h2 class="l">{{ 'On the label' | t }}</h2>
+@@ -116 +126 @@
+-                  <dt>{{ line.name }}</dt>
++                  <dt>{{ line.name | tx }}</dt>
+@@ -122,2 +132,2 @@
+-                  <dt>Maximum retail price</dt>
+-                  <dd>{{ mrp | rupees }}, all taxes included</dd>
++                  <dt>{{ 'Maximum retail price' | t }}</dt>
++                  <dd>{{ '{mrp}, all taxes included' | t: { mrp: (mrp | rupees) } }}</dd>
+@@ -128,2 +138,2 @@
+-                  <dt>Price of one unit</dt>
+-                  <dd>{{ unit }}</dd>
++                  <dt>{{ 'Price of one unit' | t }}</dt>
++                  <dd>{{ unit | tx }}</dd>
+diff --git a/frontend/projects/shop/src/app/product/product.ts b/frontend/projects/shop/src/app/product/product.ts
+index 37bf4fc..81b285c 100644
+--- a/frontend/projects/shop/src/app/product/product.ts
++++ b/frontend/projects/shop/src/app/product/product.ts
+@@ -33,0 +34 @@ import { PinBox } from './pin-box';
++import { T, Tx, injectWords } from '../words/t';
+@@ -39 +40 @@ const TODAY = makeStateKey<string>('today');
+-  imports: [Icon, Rupees, Missing, Chart, Gallery, Moving, PinBox, Counter, Heart, TellMe, PriceWatch, Picks, ProductReviews],
++  imports: [Icon, Rupees, Missing, Chart, Gallery, Moving, PinBox, Counter, Heart, TellMe, PriceWatch, Picks, ProductReviews, T, Tx],
+@@ -43,0 +45,2 @@ export class Product {
++  private readonly words = injectWords();
++
+@@ -132 +135 @@ export class Product {
+-    this.messages.say('Choose a size first.');
++    this.messages.say(this.words.t('Choose a size first.'));
+@@ -159 +162 @@ export class Product {
+-      this.messages.say('We cannot reach the shop. Check your connection and try again.');
++      this.messages.say(this.words.t('We cannot reach the shop. Check your connection and try again.'));
+
+3. The code chat's 7 shop files: word marking only (orders/money-back.ts is not changed).
+
+diff --git a/frontend/projects/shop/src/app/cart/coupon.ts b/frontend/projects/shop/src/app/cart/coupon.ts
+index 49c5163..eb93446 100644
+--- a/frontend/projects/shop/src/app/cart/coupon.ts
++++ b/frontend/projects/shop/src/app/cart/coupon.ts
+@@ -2 +2 @@ import { afterNextRender, Component, ElementRef, inject, Injector, input, signal
+-import { type CartCoupon, Icon, Messages, rupees, Rupees } from 'ui';
++import { type CartCoupon, Icon, Messages, rupees, Rupees, Sentence } from 'ui';
+@@ -4,0 +5 @@ import { Cart } from '../core/cart';
++import { T, Tx, injectWords } from '../words/t';
+@@ -16 +17 @@ let boxes = 0;
+-  imports: [Icon, Rupees],
++  imports: [Icon, Rupees, T, Sentence, Tx],
+@@ -23 +24 @@ let boxes = 0;
+-            <span class="unseen">Coupon </span><b class="code">{{ c.code }}</b>
++            <span class="unseen">{{ 'Coupon' | t }} </span><b class="code">{{ c.code }}</b>
+@@ -25 +26 @@ let boxes = 0;
+-          <p class="m small">{{ c.rules }}</p>
++          <p class="m small">{{ c.rules | tx }}</p>
+@@ -27 +28 @@ let boxes = 0;
+-            <p class="warn small">{{ c.why }}</p>
++            <p class="warn small">{{ c.why | tx }}</p>
+@@ -29 +30 @@ let boxes = 0;
+-            <p><span class="saved">You save {{ c.off | rupees }}</span></p>
++            <p><span class="saved">{{ 'You save {off}' | t: { off: (c.off | rupees) } }}</span></p>
+@@ -33 +34 @@ let boxes = 0;
+-          Remove<span class="unseen"> the coupon {{ c.code }}</span>
++          <ui-t [text]="'Remove{0}' | t"><ng-template><span class="unseen"> {{ 'the coupon {code}' | t: { code: c.code } }}</span></ng-template></ui-t>
+@@ -38 +39 @@ let boxes = 0;
+-        <label class="l" [for]="id + '-code'">Coupon code</label>
++        <label class="l" [for]="id + '-code'">{{ 'Coupon code' | t }}</label>
+@@ -54 +55 @@ let boxes = 0;
+-          <button class="btn s" [disabled]="busy()">Apply</button>
++          <button class="btn s" [disabled]="busy()">{{ 'Apply' | t }}</button>
+@@ -56,2 +57,2 @@ let boxes = 0;
+-        <p class="err small" [id]="id + '-error'" role="status">{{ error() }}</p>
+-        <button class="lk small" type="button" (click)="close()">Cancel</button>
++        <p class="err small" [id]="id + '-error'" role="status">{{ error() | tx }}</p>
++        <button class="lk small" type="button" (click)="close()">{{ 'Cancel' | t }}</button>
+@@ -60 +61 @@ let boxes = 0;
+-      <button #open class="lk ask" type="button" (click)="type()"><ui-icon name="tag" /> Have a coupon code?</button>
++      <button #open class="lk ask" type="button" (click)="type()"><ui-icon name="tag" /> {{ 'Have a coupon code?' | t }}</button>
+@@ -144,0 +146,2 @@ export class CouponBox {
++  private readonly words = injectWords();
++
+@@ -178 +181 @@ export class CouponBox {
+-      this.error.set('Type the code of your coupon.');
++      this.error.set(this.words.t('Type the code of your coupon.'));
+@@ -207 +210 @@ export class CouponBox {
+-    this.messages.say(`The coupon ${code} was taken out.`, { label: 'Undo', run: () => void this.back(code) });
++    this.messages.say(this.words.t('The coupon {code} was taken out.', { code }), { label: 'Undo', run: () => void this.back(code) });
+@@ -220,3 +223,3 @@ export class CouponBox {
+-    if (c?.code !== code) return `The coupon ${code} is in your cart.`;
+-    if (c.why) return `The coupon ${code} is in your cart. ${c.why}`;
+-    return c.off ? `The coupon ${code} is in your cart. You save ${rupees(c.off)}.` : `The coupon ${code} is in your cart.`;
++    if (c?.code !== code) return this.words.t('The coupon {code} is in your cart.', { code });
++    if (c.why) return this.words.t('The coupon {code} is in your cart. {why}', { code, why: c.why });
++    return c.off ? this.words.t('The coupon {code} is in your cart. You save {off}.', { code, off: rupees(c.off) }) : this.words.t('The coupon {code} is in your cart.', { code });
+diff --git a/frontend/projects/shop/src/app/cart/total.ts b/frontend/projects/shop/src/app/cart/total.ts
+index e995882..16e9586 100644
+--- a/frontend/projects/shop/src/app/cart/total.ts
++++ b/frontend/projects/shop/src/app/cart/total.ts
+@@ -3 +3 @@ import { Router } from '@angular/router';
+-import { Icon, isZero, Rupees } from 'ui';
++import { Icon, isZero, Rupees, Sentence } from 'ui';
+@@ -8,0 +9 @@ import { paise } from './money';
++import { T, Tx } from '../words/t';
+@@ -17 +18 @@ import { paise } from './money';
+-  imports: [CouponBox, Icon, Rupees],
++  imports: [CouponBox, Icon, Rupees, T, Sentence, Tx],
+@@ -26 +27 @@ import { paise } from './money';
+-                Add <b>{{ t.toFree | rupees }}</b> more for free delivery.
++                {{ 'Add' | t }} <b>{{ t.toFree | rupees }}</b> {{ 'more for free delivery.' | t }}
+@@ -28 +29 @@ import { paise } from './money';
+-                <ui-icon name="tick" /> Delivery is free.
++                <ui-icon name="tick" /> {{ 'Delivery is free.' | t }}
+@@ -42 +43 @@ import { paise } from './money';
+-            <dt>Items ({{ counted() }})</dt>
++            <dt>{{ 'Items ({counted})' | t: { counted: counted() } }}</dt>
+@@ -47 +48 @@ import { paise } from './money';
+-              <dt>Coupon {{ t.coupon?.code }}</dt>
++              <dt>{{ 'Coupon {code}' | t: { code: (t.coupon?.code) } }}</dt>
+@@ -52,2 +53,2 @@ import { paise } from './money';
+-            <dt>Delivery</dt>
+-            <dd>{{ isZero(t.delivery) ? 'Free' : (t.delivery | rupees) }}</dd>
++            <dt>{{ 'Delivery' | t }}</dt>
++            <dd>{{ isZero(t.delivery) ? ('Free' | t) : (t.delivery | rupees) }}</dd>
+@@ -56 +57 @@ import { paise } from './money';
+-            <dt>{{ t.overCashLimit && online() ? 'To pay online' : 'To pay in cash' }}</dt>
++            <dt>{{ t.overCashLimit && online() ? ('To pay online' | t) : ('To pay in cash' | t) }}</dt>
+@@ -61 +62 @@ import { paise } from './money';
+-          <p class="m">Arrives <b>{{ a.label }}</b> in {{ page.place.name }} {{ page.place.pin }}</p>
++          <p class="m"><ui-t [text]="'Arrives {0} in {name} {pin}' | t: { name: page.place.name, pin: page.place.pin }"><ng-template><b>{{ a.label | tx }}</b></ng-template></ui-t></p>
+@@ -65 +66 @@ import { paise } from './money';
+-            <p class="m">Cash on delivery goes up to {{ t.cashLimit | rupees }}: you pay this order online.</p>
++            <p class="m">{{ 'Cash on delivery goes up to {cashLimit}: you pay this order online.' | t: { cashLimit: (t.cashLimit | rupees) } }}</p>
+@@ -67 +68 @@ import { paise } from './money';
+-            <p class="warn">Cash orders go up to {{ t.cashLimit | rupees }}. Please take something out to order.</p>
++            <p class="warn">{{ 'Cash orders go up to {cashLimit}. Please take something out to order.' | t: { cashLimit: (t.cashLimit | rupees) } }}</p>
+@@ -76 +77 @@ import { paise } from './money';
+-          Go to checkout
++          {{ 'Go to checkout' | t }}
+diff --git a/frontend/projects/shop/src/app/checkout/page.ts b/frontend/projects/shop/src/app/checkout/page.ts
+index 4ca0f5f..3f79ace 100644
+--- a/frontend/projects/shop/src/app/checkout/page.ts
++++ b/frontend/projects/shop/src/app/checkout/page.ts
+@@ -28 +28 @@ import {
+-  Rupees,
++  Rupees, Sentence,
+@@ -39,0 +40 @@ import { inWords, pick, sixDigits, ten } from '../core/typed';
++import { T, Tx, injectWords, w } from '../words/t';
+@@ -60,6 +61,6 @@ const SAY: Readonly<Record<Exclude<Box, 'area'>, string>> = {
+-  pin: 'A PIN code has 6 digits.',
+-  name: 'Please write the name of the person who takes the parcel.',
+-  house: 'Please write the house or flat, and the building.',
+-  city: 'Please write the town or city.',
+-  state: 'Please choose the state.',
+-  phone: 'Type a 10-digit mobile number, such as 98765 43210.',
++  pin: w('A PIN code has 6 digits.'),
++  name: w('Please write the name of the person who takes the parcel.'),
++  house: w('Please write the house or flat, and the building.'),
++  city: w('Please write the town or city.'),
++  state: w('Please choose the state.'),
++  phone: w('Type a 10-digit mobile number, such as 98765 43210.'),
+@@ -68 +69 @@ const SAY: Readonly<Record<Exclude<Box, 'area'>, string>> = {
+-const LATE = 'The 15 minutes are over. Please place the order again.';
++const LATE = w('The 15 minutes are over. Please place the order again.');
+@@ -81 +82 @@ type Said = Partial<Record<Box | 'code', string>>;
+-  imports: [RouterLink, CouponBox, Icon, Photo, Rupees],
++  imports: [RouterLink, CouponBox, Icon, Photo, Rupees, T, Sentence, Tx],
+@@ -85 +86 @@ type Said = Partial<Record<Box | 'code', string>>;
+-      <h1 #heading class="d" tabindex="-1">{{ step() === 'done' ? 'Thank you' : 'Checkout' }}</h1>
++      <h1 #heading class="d" tabindex="-1">{{ step() === 'done' ? ('Thank you' | t) : ('Checkout' | t) }}</h1>
+@@ -90,2 +91,2 @@ type Said = Partial<Record<Box | 'code', string>>;
+-            <p class="err" role="status">{{ f }}</p>
+-            <button class="btn" type="button" (click)="start()">Try again</button>
++            <p class="err" role="status">{{ f | tx }}</p>
++            <button class="btn" type="button" (click)="start()">{{ 'Try again' | t }}</button>
+@@ -94 +95 @@ type Said = Partial<Record<Box | 'code', string>>;
+-          <p class="m wait">One moment…</p>
++          <p class="m wait">{{ 'One moment…' | t }}</p>
+@@ -103,3 +104,3 @@ type Said = Partial<Record<Box | 'code', string>>;
+-          <h2 class="h" id="done">Your order is placed.</h2>
+-          <p>Order number <b class="number">{{ o.number }}</b></p>
+-          <p>It arrives on <b>{{ o.arrival.label }}</b> at</p>
++          <h2 class="h" id="done">{{ 'Your order is placed.' | t }}</h2>
++          <p><ui-t [text]="'Order number {0}' | t"><ng-template><b class="number">{{ o.number }}</b></ng-template></ui-t></p>
++          <p><ui-t [text]="'It arrives on {0} at' | t"><ng-template><b>{{ o.arrival.label | tx }}</b></ng-template></ui-t></p>
+@@ -115 +116 @@ type Said = Partial<Record<Box | 'code', string>>;
+-            <p>The coupon <b>{{ d.coupon }}</b> saved you <b>{{ d.off | rupees }}</b>.</p>
++            <p><ui-t [text]="'The coupon {0} saved you {1}.' | t"><ng-template><b>{{ d.coupon }}</b></ng-template><ng-template><b>{{ d.off | rupees }}</b></ng-template></ui-t></p>
+@@ -118 +119 @@ type Said = Partial<Record<Box | 'code', string>>;
+-            <p>Paid <b>{{ o.total.door | rupees }}</b> online. There is nothing to pay when the parcel comes.</p>
++            <p><ui-t [text]="'Paid {0} online. There is nothing to pay when the parcel comes.' | t"><ng-template><b>{{ o.total.door | rupees }}</b></ng-template></ui-t></p>
+@@ -120 +121 @@ type Said = Partial<Record<Box | 'code', string>>;
+-            <p>Pay <b>{{ o.total.door | rupees }}</b> in cash when the parcel comes.</p>
++            <p><ui-t [text]="'Pay {0} in cash when the parcel comes.' | t"><ng-template><b>{{ o.total.door | rupees }}</b></ng-template></ui-t></p>
+@@ -125,2 +126 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                <b>See this order on any phone or computer.</b> Sign in with {{ o.phone }}. There is no password: we
+-                text you a code.
++                <ui-t [text]="'{0} Sign in with {phone}. There is no password: we text you a code.' | t: { phone: o.phone }"><ng-template><b>{{ 'See this order on any phone or computer.' | t }}</b></ng-template></ui-t>
+@@ -129 +129 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                Sign in with this number
++                {{ 'Sign in with this number' | t }}
+@@ -134,2 +134,2 @@ type Said = Partial<Record<Box | 'code', string>>;
+-            <a class="btn p" routerLink="/">Keep shopping</a>
+-            <a class="btn" [routerLink]="['/orders', o.number]">See your order</a>
++            <a class="btn p" routerLink="/">{{ 'Keep shopping' | t }}</a>
++            <a class="btn" [routerLink]="['/orders', o.number]">{{ 'See your order' | t }}</a>
+@@ -140,2 +140,2 @@ type Said = Partial<Record<Box | 'code', string>>;
+-          <p class="h">Taking you to the page of our payment company…</p>
+-          <p class="m">We keep your things for you while you pay.</p>
++          <p class="h">{{ 'Taking you to the page of our payment company…' | t }}</p>
++          <p class="m">{{ 'We keep your things for you while you pay.' | t }}</p>
+@@ -145,3 +145,3 @@ type Said = Partial<Record<Box | 'code', string>>;
+-          <p class="h">Your cart is empty.</p>
+-          <p class="m">Press + on anything you like, and it waits in your cart until you order it.</p>
+-          <a class="btn p" routerLink="/">Go to the shop</a>
++          <p class="h">{{ 'Your cart is empty.' | t }}</p>
++          <p class="m">{{ 'Press + on anything you like, and it waits in your cart until you order it.' | t }}</p>
++          <a class="btn p" routerLink="/">{{ 'Go to the shop' | t }}</a>
+@@ -154,4 +154,4 @@ type Said = Partial<Record<Box | 'code', string>>;
+-              <h2 class="h" id="late">Confirm your order</h2>
+-              <p>The 15 minutes are over. Please place the order again.</p>
+-              <button id="again" class="btn p" type="button" (click)="again()">Place the order again</button>
+-              <button class="lk" type="button" (click)="back()">Change the address or number</button>
++              <h2 class="h" id="late">{{ 'Confirm your order' | t }}</h2>
++              <p>{{ 'The 15 minutes are over. Please place the order again.' | t }}</p>
++              <button id="again" class="btn p" type="button" (click)="again()">{{ 'Place the order again' | t }}</button>
++              <button class="lk" type="button" (click)="back()">{{ 'Change the address or number' | t }}</button>
+@@ -161 +161 @@ type Said = Partial<Record<Box | 'code', string>>;
+-              <h2 class="h" id="confirm">Confirm your order</h2>
++              <h2 class="h" id="confirm">{{ 'Confirm your order' | t }}</h2>
+@@ -163 +163 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                <p>We texted a code to <b>{{ o.phone }}</b>. Type it here, and then you pay.</p>
++                <p><ui-t [text]="'We texted a code to {0}. Type it here, and then you pay.' | t"><ng-template><b>{{ o.phone }}</b></ng-template></ui-t></p>
+@@ -165 +165 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                <p>We texted a code to <b>{{ o.phone }}</b>. Type it here, and your order is placed.</p>
++                <p><ui-t [text]="'We texted a code to {0}. Type it here, and your order is placed.' | t"><ng-template><b>{{ o.phone }}</b></ng-template></ui-t></p>
+@@ -167 +167 @@ type Said = Partial<Record<Box | 'code', string>>;
+-              <p class="m">We keep your things for you for {{ held() }} more.</p>
++              <p class="m">{{ 'We keep your things for you for {held} more.' | t: { held: (held() | tx) } }}</p>
+@@ -169 +169 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                <label class="l" for="to-code">The code from the text</label>
++                <label class="l" for="to-code">{{ 'The code from the text' | t }}</label>
+@@ -176 +176 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                  placeholder="6 digits"
++                  [placeholder]="'6 digits' | t"
+@@ -183,2 +183,2 @@ type Said = Partial<Record<Box | 'code', string>>;
+-              <p class="err said" id="to-code-said" role="status">{{ said().code }}</p>
+-              <button class="btn p wide">{{ o.pay === 'ONLINE' ? 'Confirm and pay' : 'Confirm order' }}</button>
++              <p class="err said" id="to-code-said" role="status">{{ said().code | tx }}</p>
++              <button class="btn p wide">{{ o.pay === 'ONLINE' ? ('Confirm and pay' | t) : ('Confirm order' | t) }}</button>
+@@ -187 +187 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                  <span class="m">You can ask for a new code in {{ left }}.</span>
++                  <span class="m">{{ 'You can ask for a new code in {left}.' | t: { left: (left | tx) } }}</span>
+@@ -189 +189 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                  <button class="lk" type="button" (click)="resend()">Send a new code</button>
++                  <button class="lk" type="button" (click)="resend()">{{ 'Send a new code' | t }}</button>
+@@ -192 +192 @@ type Said = Partial<Record<Box | 'code', string>>;
+-              <button class="lk" type="button" (click)="back()">Change the address or number</button>
++              <button class="lk" type="button" (click)="back()">{{ 'Change the address or number' | t }}</button>
+@@ -197,2 +197,2 @@ type Said = Partial<Record<Box | 'code', string>>;
+-              <h2 class="h" id="inbox">Test inbox</h2>
+-              <p class="m small">This test shop does not send texts yet. It shows them here instead.</p>
++              <h2 class="h" id="inbox">{{ 'Test inbox' | t }}</h2>
++              <p class="m small">{{ 'This test shop does not send texts yet. It shows them here instead.' | t }}</p>
+@@ -202 +202 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                  <button class="btn s" type="button" (click)="use(found)">Use this code</button>
++                  <button class="btn s" type="button" (click)="use(found)">{{ 'Use this code' | t }}</button>
+@@ -205 +205 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                <p class="m">No text yet.</p>
++                <p class="m">{{ 'No text yet.' | t }}</p>
+@@ -217 +217 @@ type Said = Partial<Record<Box | 'code', string>>;
+-              <h2 class="h" id="where">Where should it go?</h2>
++              <h2 class="h" id="where">{{ 'Where should it go?' | t }}</h2>
+@@ -220 +220 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                  <label class="l" for="to-pin">PIN code</label>
++                  <label class="l" for="to-pin">{{ 'PIN code' | t }}</label>
+@@ -227 +227 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                    placeholder="6 digits"
++                    [placeholder]="'6 digits' | t"
+@@ -235 +235 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                      <span class="err">{{ s.pin }}</span>
++                      <span class="err">{{ s.pin | tx }}</span>
+@@ -239 +239 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                        <span>Arrives <b>{{ a.label }}</b> in {{ a.place }}</span>
++                        <span><ui-t [text]="'Arrives {0} in {place}' | t: { place: a.place }"><ng-template><b>{{ a.label | tx }}</b></ng-template></ui-t></span>
+@@ -245 +245 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                  <label class="l" for="to-name">Full name</label>
++                  <label class="l" for="to-name">{{ 'Full name' | t }}</label>
+@@ -257 +257 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                  <p class="err said" id="to-name-said">{{ s.name }}</p>
++                  <p class="err said" id="to-name-said">{{ s.name | tx }}</p>
+@@ -260 +260 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                  <label class="l" for="to-house">House or flat, and building</label>
++                  <label class="l" for="to-house">{{ 'House or flat, and building' | t }}</label>
+@@ -272 +272 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                  <p class="err said" id="to-house-said">{{ s.house }}</p>
++                  <p class="err said" id="to-house-said">{{ s.house | tx }}</p>
+@@ -275 +275 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                  <label class="l" for="to-area">Street, area or landmark, if there is one</label>
++                  <label class="l" for="to-area">{{ 'Street, area or landmark, if there is one' | t }}</label>
+@@ -287 +287 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                  <p class="err said" id="to-area-said">{{ s.area }}</p>
++                  <p class="err said" id="to-area-said">{{ s.area | tx }}</p>
+@@ -290 +290 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                  <label class="l" for="to-city">Town or city</label>
++                  <label class="l" for="to-city">{{ 'Town or city' | t }}</label>
+@@ -302 +302 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                  <p class="err said" id="to-city-said">{{ s.city }}</p>
++                  <p class="err said" id="to-city-said">{{ s.city | tx }}</p>
+@@ -305 +305 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                  <label class="l" for="to-state">State</label>
++                  <label class="l" for="to-state">{{ 'State' | t }}</label>
+@@ -315 +315 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                    <option value="" [selected]="!f.state">Choose…</option>
++                    <option value="" [selected]="!f.state">{{ 'Choose…' | t }}</option>
+@@ -320 +320 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                  <p class="err said" id="to-state-said">{{ s.state }}</p>
++                  <p class="err said" id="to-state-said">{{ s.state | tx }}</p>
+@@ -324,2 +324 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                Your name and address go only to the courier that brings the parcel.
+-                <a class="lk" routerLink="/privacy">How we look after them</a>
++                <ui-t [text]="'Your name and address go only to the courier that brings the parcel. {0}' | t"><ng-template><a class="lk" routerLink="/privacy">{{ 'How we look after them' | t }}</a></ng-template></ui-t>
+@@ -330 +329 @@ type Said = Partial<Record<Box | 'code', string>>;
+-              <h2 class="h" id="pay">How you pay</h2>
++              <h2 class="h" id="pay">{{ 'How you pay' | t }}</h2>
+@@ -336,2 +335,2 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                      <b>Pay online now</b><br />
+-                      <span class="m">UPI, cards, net banking or wallets, on the page of our payment company.</span>
++                      <b>{{ 'Pay online now' | t }}</b><br />
++                      <span class="m">{{ 'UPI, cards, net banking or wallets, on the page of our payment company.' | t }}</span>
+@@ -350 +349 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                      <b>Cash on delivery</b><br />
++                      <b>{{ 'Cash on delivery' | t }}</b><br />
+@@ -352 +351 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                        <span class="m">Cash on delivery goes up to {{ t.cashLimit | rupees }}, so you pay this order online.</span>
++                        <span class="m">{{ 'Cash on delivery goes up to {cashLimit}, so you pay this order online.' | t: { cashLimit: (t.cashLimit | rupees) } }}</span>
+@@ -354 +353 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                        <span class="m">Pay {{ t.door | rupees }} in cash when the parcel comes. Nothing is paid now.</span>
++                        <span class="m">{{ 'Pay {door} in cash when the parcel comes. Nothing is paid now.' | t: { door: (t.door | rupees) } }}</span>
+@@ -363,2 +362,2 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                    <b>Cash on delivery</b><br />
+-                    <span class="m">Pay {{ t.door | rupees }} in cash when the parcel comes. Nothing is paid now.</span>
++                    <b>{{ 'Cash on delivery' | t }}</b><br />
++                    <span class="m">{{ 'Pay {door} in cash when the parcel comes. Nothing is paid now.' | t: { door: (t.door | rupees) } }}</span>
+@@ -371 +370 @@ type Said = Partial<Record<Box | 'code', string>>;
+-              <h2 class="h" id="phone">Your mobile number</h2>
++              <h2 class="h" id="phone">{{ 'Your mobile number' | t }}</h2>
+@@ -373,2 +372,2 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                <p>The order goes with <b>{{ p.phone }}</b>, the number you signed in with.</p>
+-                <button class="lk" type="button" (click)="useOther(true)">Use another number</button>
++                <p><ui-t [text]="'The order goes with {0}, the number you signed in with.' | t"><ng-template><b>{{ p.phone }}</b></ng-template></ui-t></p>
++                <button class="lk" type="button" (click)="useOther(true)">{{ 'Use another number' | t }}</button>
+@@ -377 +376 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                  <label class="l" for="to-phone">Mobile number</label>
++                  <label class="l" for="to-phone">{{ 'Mobile number' | t }}</label>
+@@ -393 +392 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                  <p class="err said" id="to-phone-said">{{ s.phone }}</p>
++                  <p class="err said" id="to-phone-said">{{ s.phone | tx }}</p>
+@@ -396,2 +395 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                  We text a code to this number to confirm the order, and the courier may call it when the parcel
+-                  comes. It is never used for adverts.
++                  {{ 'We text a code to this number to confirm the order, and the courier may call it when the parcel comes. It is never used for adverts.' | t }}
+@@ -400 +398 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                  <button class="lk" type="button" (click)="useOther(false)">Use {{ p.phone }}</button>
++                  <button class="lk" type="button" (click)="useOther(false)">{{ 'Use {phone}' | t: { phone: p.phone } }}</button>
+@@ -408,2 +406,2 @@ type Said = Partial<Record<Box | 'code', string>>;
+-              <h2 class="h" id="yours">Your order</h2>
+-              <button class="lk" type="button" (click)="cart.open.set(true)">Change</button>
++              <h2 class="h" id="yours">{{ 'Your order' | t }}</h2>
++              <button class="lk" type="button" (click)="cart.open.set(true)">{{ 'Change' | t }}</button>
+@@ -421 +419 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                    <span class="m small">{{ l.colour }}@if (l.size) {<!---->, size {{ l.size }}}</span>
++                    <span class="m small">{{ l.colour }}@if (l.size) {<!---->{{ ', size {size}' | t: { size: l.size } }}}</span>
+@@ -439 +437 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                <dt>Items ({{ counted() }})</dt>
++                <dt>{{ 'Items ({counted})' | t: { counted: counted() } }}</dt>
+@@ -444 +442 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                  <dt>Coupon {{ t.coupon?.code }}</dt>
++                  <dt>{{ 'Coupon {code}' | t: { code: (t.coupon?.code) } }}</dt>
+@@ -449,2 +447,2 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                <dt>Delivery</dt>
+-                <dd>{{ isZero(t.delivery) ? 'Free' : (t.delivery | rupees) }}</dd>
++                <dt>{{ 'Delivery' | t }}</dt>
++                <dd>{{ isZero(t.delivery) ? ('Free' | t) : (t.delivery | rupees) }}</dd>
+@@ -453 +451 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                <dt>{{ online() ? 'To pay now' : 'To pay in cash' }}</dt>
++                <dt>{{ online() ? ('To pay now' | t) : ('To pay in cash' | t) }}</dt>
+@@ -459 +457 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                <p class="warn">Cash orders go up to {{ t.cashLimit | rupees }}. Take something out, or save it for later.</p>
++                <p class="warn">{{ 'Cash orders go up to {cashLimit}. Take something out, or save it for later.' | t: { cashLimit: (t.cashLimit | rupees) } }}</p>
+@@ -461 +459 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                <p class="warn">{{ w }}</p>
++                <p class="warn">{{ w | tx }}</p>
+@@ -463 +461 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                <p class="warn">The coupon {{ t.coupon?.code }} takes nothing off now. Remove it to order without it.</p>
++                <p class="warn">{{ 'The coupon {code} takes nothing off now. Remove it to order without it.' | t: { code: (t.coupon?.code) } }}</p>
+@@ -467 +465 @@ type Said = Partial<Record<Box | 'code', string>>;
+-              <button class="btn s" type="button" (click)="cart.open.set(true)">Look at your cart</button>
++              <button class="btn s" type="button" (click)="cart.open.set(true)">{{ 'Look at your cart' | t }}</button>
+@@ -474 +472 @@ type Said = Partial<Record<Box | 'code', string>>;
+-              {{ busy() ? 'Placing your order…' : 'Place order' }}
++              {{ busy() ? ('Placing your order…' | t) : ('Place order' | t) }}
+@@ -480,2 +478,2 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                    ? 'Next, you pay on the page of our payment company.'
+-                    : 'Next, you type the code we text you, and then you pay on the page of our payment company.'
++                    ? ('Next, you pay on the page of our payment company.' | t)
++                    : ('Next, you type the code we text you, and then you pay on the page of our payment company.' | t)
+@@ -484 +482 @@ type Said = Partial<Record<Box | 'code', string>>;
+-                {{ p.phone && !other() ? 'Your order is placed at once.' : 'Next, you type the code we text you.' }}
++                {{ p.phone && !other() ? ('Your order is placed at once.' | t) : ('Next, you type the code we text you.' | t) }}
+@@ -488 +486 @@ type Said = Partial<Record<Box | 'code', string>>;
+-              Placing the order means you agree to our <a class="lk" routerLink="/terms">terms of use</a>.
++              <ui-t [text]="'Placing the order means you agree to our {0}.' | t"><ng-template><a class="lk" routerLink="/terms">{{ 'terms of use' | t }}</a></ng-template></ui-t>
+@@ -841,0 +840,2 @@ export class CheckoutScreen {
++  private readonly words = injectWords();
++
+@@ -1076 +1076 @@ export class CheckoutScreen {
+-      this.messages.say('A new code is on its way.');
++      this.messages.say(this.words.t('A new code is on its way.'));
+@@ -1103 +1103 @@ export class CheckoutScreen {
+-      this.problem.set(`The total is ${rupees(now.door)} now. Please look at it again before you place the order.`);
++      this.problem.set(this.words.t('The total is {door} now. Please look at it again before you place the order.', { door: rupees(now.door) }));
+@@ -1121 +1121 @@ export class CheckoutScreen {
+-        return 'Sold out since you put it in. It is not counted.';
++        return this.words.t('Sold out since you put it in. It is not counted.');
+@@ -1123 +1123 @@ export class CheckoutScreen {
+-        return 'No longer sold. It is not counted.';
++        return this.words.t('No longer sold. It is not counted.');
+@@ -1125 +1125,2 @@ export class CheckoutScreen {
+-        return l.left ? `Only ${l.left} left, so ${l.left} ${l.left === 1 ? 'is' : 'are'} counted.` : 'Fewer are left.';
++        if (!l.left) return this.words.t('Fewer are left.');
++        return l.left === 1 ? this.words.t('Only 1 left, so 1 is counted.') : this.words.t('Only {left} left, so {left} are counted.', { left: l.left });
+@@ -1127 +1128 @@ export class CheckoutScreen {
+-        return l.left ? `Only ${l.left} left.` : null;
++        return l.left ? this.words.t('Only {left} left.', { left: l.left }) : null;
+@@ -1147,2 +1148,2 @@ export class CheckoutScreen {
+-        if (this.page()) this.problem.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
+-        else this.failed.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
++        if (this.page()) this.problem.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
++        else this.failed.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
+@@ -1226 +1227 @@ export class CheckoutScreen {
+-      const said = e instanceof Refused ? e.message : 'That did not work. Please try again.';
++      const said = e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.');
+@@ -1256 +1257 @@ export class CheckoutScreen {
+-    const said = box ? fields[box] : e instanceof Refused ? e.message : 'That did not work. Please try again.';
++    const said = box ? fields[box] : e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.');
+diff --git a/frontend/projects/shop/src/app/core/cart.ts b/frontend/projects/shop/src/app/core/cart.ts
+index a4c1c54..c575d0f 100644
+--- a/frontend/projects/shop/src/app/core/cart.ts
++++ b/frontend/projects/shop/src/app/core/cart.ts
+@@ -6,0 +7 @@ import { Pin } from './pin';
++import { injectWords } from '../words/t';
+@@ -22,0 +24,2 @@ export class Cart {
++  private readonly words = injectWords();
++
+@@ -92 +95 @@ export class Cart {
+-    this.messages.say('Added to your cart.', { label: 'View cart', run: () => this.open.set(true) });
++    this.messages.say(this.words.t('Added to your cart.'), { label: this.words.t('View cart'), run: () => this.open.set(true) });
+@@ -99 +102 @@ export class Cart {
+-    this.messages.say(`${name} was taken out.`, { label: 'Undo', run: () => this.set(variant, had) });
++    this.messages.say(this.words.t('{name} was taken out.', { name }), { label: this.words.t('Undo'), run: () => this.set(variant, had) });
+@@ -120 +123 @@ export class Cart {
+-      return e instanceof Refused ? e.message : 'We cannot reach the shop. Please try again.';
++      return e instanceof Refused ? e.message : this.words.t('We cannot reach the shop. Please try again.');
+diff --git a/frontend/projects/shop/src/app/core/lists.ts b/frontend/projects/shop/src/app/core/lists.ts
+index 39fc09d..e7d5533 100644
+--- a/frontend/projects/shop/src/app/core/lists.ts
++++ b/frontend/projects/shop/src/app/core/lists.ts
+@@ -6,0 +7 @@ import { Pin } from './pin';
++import { w } from '../words/t';
+@@ -208 +209 @@ export class Lists {
+-    if (!this.tries) this.messages.say(`We cannot reach the shop. ${SAVED[change.answers]} as soon as the connection is back.`);
++    if (!this.tries) this.messages.say(SAVED[change.answers]);
+@@ -289,3 +290,3 @@ const SAVED: Record<Change['answers'], string> = {
+-  cart: 'Your cart is saved',
+-  wishlist: 'Your wishlist is saved',
+-  both: 'The move is made',
++  cart: w('We cannot reach the shop. Your cart is saved as soon as the connection is back.'),
++  wishlist: w('We cannot reach the shop. Your wishlist is saved as soon as the connection is back.'),
++  both: w('We cannot reach the shop. The move is made as soon as the connection is back.'),
+diff --git a/frontend/projects/shop/src/app/orders/order-page.ts b/frontend/projects/shop/src/app/orders/order-page.ts
+index ecdacdb..e2ef4ba 100644
+--- a/frontend/projects/shop/src/app/orders/order-page.ts
++++ b/frontend/projects/shop/src/app/orders/order-page.ts
+@@ -4 +4 @@ import { Router, RouterLink } from '@angular/router';
+-import { Icon, isZero, type OrderLine, type OrderPage, type Paying, Photo, Rupees, type Shopper } from 'ui';
++import { Icon, isZero, type OrderLine, type OrderPage, type Paying, Photo, Rupees, type Shopper, Sentence } from 'ui';
+@@ -11,0 +12 @@ import { arrives, counted, placedOn, timeOf } from './when';
++import { T, Tx, injectWords, w } from '../words/t';
+@@ -21 +22 @@ const SLOW = 40;
+-const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can pay again.';
++const NOT_THROUGH = w('The payment did not go through. Nothing was paid: you can pay again.');
+@@ -31 +32 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-  imports: [RouterLink, Icon, Photo, Rupees, SendBack],
++  imports: [RouterLink, Icon, Photo, Rupees, SendBack, T, Sentence, Tx],
+@@ -35,2 +36,2 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-      <a class="lk back" routerLink="/orders"><ui-icon name="back" />Your orders</a>
+-      <h1 class="d" tabindex="-1">Order <span class="number">{{ number() }}</span></h1>
++      <a class="lk back" routerLink="/orders"><ui-icon name="back" />{{ 'Your orders' | t }}</a>
++      <h1 class="d" tabindex="-1"><ui-t [text]="'Order {0}' | t"><ng-template><span class="number">{{ number() }}</span></ng-template></ui-t></h1>
+@@ -41 +42 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-            <p class="h">We cannot find this order.</p>
++            <p class="h">{{ 'We cannot find this order.' | t }}</p>
+@@ -43 +44 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-              <p class="m">It is not one of the orders of this account.</p>
++              <p class="m">{{ 'It is not one of the orders of this account.' | t }}</p>
+@@ -46,4 +47 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                It may have been placed on another phone or computer. A browser also stops showing an order 30 days
+-                after it was delivered or cancelled.
+-                <a class="lk" routerLink="/account" [state]="{ then: '/orders/' + number() }">Sign in</a> with the
+-                number it was placed with to see it.
++                <ui-t [text]="'It may have been placed on another phone or computer. A browser also stops showing an order 30 days after it was delivered or cancelled. {0} with the number it was placed with to see it.' | t"><ng-template><a class="lk" routerLink="/account" [state]="{ then: '/orders/' + number() }">{{ 'Sign in' | t }}</a></ng-template></ui-t>
+@@ -52 +50 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-            <a class="btn p" routerLink="/orders">See your orders</a>
++            <a class="btn p" routerLink="/orders">{{ 'See your orders' | t }}</a>
+@@ -56,2 +54,2 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-            <p class="err" role="status">{{ f }}</p>
+-            <button class="btn" type="button" (click)="load()">Try again</button>
++            <p class="err" role="status">{{ f | tx }}</p>
++            <button class="btn" type="button" (click)="load()">{{ 'Try again' | t }}</button>
+@@ -60 +58 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-          <p class="m wait">One moment…</p>
++          <p class="m wait">{{ 'One moment…' | t }}</p>
+@@ -71 +69 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                  <h2 class="h" id="state">Cancelled</h2>
++                  <h2 class="h" id="state">{{ 'Cancelled' | t }}</h2>
+@@ -73 +71 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                    <p>We are sorry, we had to cancel this order. {{ o.cancelled?.reason }}</p>
++                    <p>{{ 'We are sorry, we had to cancel this order. {reason}' | t: { reason: (o.cancelled?.reason) } }}</p>
+@@ -75 +73 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                    <p>You cancelled this order.</p>
++                    <p>{{ 'You cancelled this order.' | t }}</p>
+@@ -78 +76 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                    <p class="m">The {{ t.door | rupees }} you paid goes back to how you paid, within 5 to 7 working days.</p>
++                    <p class="m">{{ 'The {door} you paid goes back to how you paid, within 5 to 7 working days.' | t: { door: (t.door | rupees) } }}</p>
+@@ -80 +78 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                    <p class="m">There is nothing to pay.</p>
++                    <p class="m">{{ 'There is nothing to pay.' | t }}</p>
+@@ -84 +82 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                  <h2 class="h" id="state">Not delivered</h2>
++                  <h2 class="h" id="state">{{ 'Not delivered' | t }}</h2>
+@@ -88,2 +86 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                      It comes back to us, and the {{ t.door | rupees }} you paid goes back to how you paid, within 5 to
+-                      7 working days.
++                      {{ 'It comes back to us, and the {door} you paid goes back to how you paid, within 5 to 7 working days.' | t: { door: (t.door | rupees) } }}
+@@ -92 +89 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                    <p class="m">It comes back to us, and there is nothing to pay.</p>
++                    <p class="m">{{ 'It comes back to us, and there is nothing to pay.' | t }}</p>
+@@ -96,2 +93,2 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                  <h2 class="h when" id="state"><ui-icon name="tick" /><span>Delivered</span></h2>
+-                  <p class="m">Placed {{ placedOn(o.placedAt) }}. Thank you for shopping with us!</p>
++                  <h2 class="h when" id="state"><ui-icon name="tick" /><span>{{ 'Delivered' | t }}</span></h2>
++                  <p class="m">{{ 'Placed {placedOn}. Thank you for shopping with us!' | t: { placedOn: placedOn(o.placedAt) } }}</p>
+@@ -101 +98 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                    <h2 class="h" id="state">Not paid yet</h2>
++                    <h2 class="h" id="state">{{ 'Not paid yet' | t }}</h2>
+@@ -103,3 +100,3 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                      <p class="wait" role="status">Checking your payment with the bank…</p>
+-                      <p class="m">Did you not pay? You can go on paying.</p>
+-                      <button class="btn" type="button" (click)="pay(o)" [disabled]="busy()">Go on paying</button>
++                      <p class="wait" role="status">{{ 'Checking your payment with the bank…' | t }}</p>
++                      <p class="m">{{ 'Did you not pay? You can go on paying.' | t }}</p>
++                      <button class="btn" type="button" (click)="pay(o)" [disabled]="busy()">{{ 'Go on paying' | t }}</button>
+@@ -109,2 +106 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                          We have not heard from the bank yet. If money was taken, this page shows your order as paid
+-                          within a few minutes.
++                          {{ 'We have not heard from the bank yet. If money was taken, this page shows your order as paid within a few minutes.' | t }}
+@@ -114 +110 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                        Pay {{ t.door | rupees }} online to place this order.
++                        {{ 'Pay {door} online to place this order.' | t: { door: (t.door | rupees) } }}
+@@ -116 +112 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                          We keep your things for you until {{ timeOf(u) }}.
++                          {{ 'We keep your things for you until {timeOf}.' | t: { timeOf: timeOf(u) } }}
+@@ -121 +117 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                          Taking you to pay…
++                          {{ 'Taking you to pay…' | t }}
+@@ -123 +119 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                          Go on paying
++                          {{ 'Go on paying' | t }}
+@@ -125 +121 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                          Pay {{ t.door | rupees }}
++                          {{ 'Pay {door}' | t: { door: (t.door | rupees) } }}
+@@ -130 +126 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                    <h2 class="h" id="state">Not placed yet</h2>
++                    <h2 class="h" id="state">{{ 'Not placed yet' | t }}</h2>
+@@ -132 +128 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                      <p>It waits for the code we texted to <b>{{ o.phone }}</b>. Type the code at the checkout, and then you pay.</p>
++                      <p><ui-t [text]="'It waits for the code we texted to {0}. Type the code at the checkout, and then you pay.' | t"><ng-template><b>{{ o.phone }}</b></ng-template></ui-t></p>
+@@ -134 +130 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                      <p>It waits for the code we texted to <b>{{ o.phone }}</b>. Type the code at the checkout to place it.</p>
++                      <p><ui-t [text]="'It waits for the code we texted to {0}. Type the code at the checkout to place it.' | t"><ng-template><b>{{ o.phone }}</b></ng-template></ui-t></p>
+@@ -136 +132 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                    <a class="btn" routerLink="/checkout">Back to the checkout</a>
++                    <a class="btn" routerLink="/checkout">{{ 'Back to the checkout' | t }}</a>
+@@ -140 +136 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                  <h2 class="h" id="state">Not placed</h2>
++                  <h2 class="h" id="state">{{ 'Not placed' | t }}</h2>
+@@ -142 +138 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                    <p>It was not paid in time, so this order was not placed.</p>
++                    <p>{{ 'It was not paid in time, so this order was not placed.' | t }}</p>
+@@ -144 +140 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                      <p class="m">The money you paid came too late. It goes back to how you paid, within 5 to 7 working days.</p>
++                      <p class="m">{{ 'The money you paid came too late. It goes back to how you paid, within 5 to 7 working days.' | t }}</p>
+@@ -146 +142 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                      <p class="m">Nothing is paid.</p>
++                      <p class="m">{{ 'Nothing is paid.' | t }}</p>
+@@ -149 +145 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                    <p>The code was not typed within 15 minutes, so this order was not placed. Nothing is paid.</p>
++                    <p>{{ 'The code was not typed within 15 minutes, so this order was not placed. Nothing is paid.' | t }}</p>
+@@ -151 +147 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                  <a class="btn" routerLink="/cart">Go to your cart</a>
++                  <a class="btn" routerLink="/cart">{{ 'Go to your cart' | t }}</a>
+@@ -157 +153 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                      <span>Out for delivery today</span>
++                      <span>{{ 'Out for delivery today' | t }}</span>
+@@ -159 +155 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                      <span>{{ arrives(o.arrival.date) }} {{ o.arrival.label }}</span>
++                      <span><ui-t [text]="arrives(o.arrival.date) === 'Arrives' ? ('Arrives {0}' | t) : ('Due {0}' | t)"><ng-template>{{ o.arrival.label | tx }}</ng-template></ui-t></span>
+@@ -164,2 +160 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                      Placed {{ placedOn(o.placedAt) }}. Paid {{ t.door | rupees }} online: there is nothing to pay when
+-                      the parcel comes.
++                      {{ 'Placed {placedOn}. Paid {door} online: there is nothing to pay when the parcel comes.' | t: { placedOn: placedOn(o.placedAt), door: (t.door | rupees) } }}
+@@ -168 +163 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                    <p class="m">Placed {{ placedOn(o.placedAt) }}. Pay {{ t.door | rupees }} in cash when the parcel comes.</p>
++                    <p class="m">{{ 'Placed {placedOn}. Pay {door} in cash when the parcel comes.' | t: { placedOn: placedOn(o.placedAt), door: (t.door | rupees) } }}</p>
+@@ -173 +168 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                <ol class="track" aria-label="Where your order is">
++                <ol class="track" [attr.aria-label]="'Where your order is' | t">
+@@ -178 +173 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                      <span class="unseen">{{ s.done ? ', done' : ', still to come' }}</span>
++                      <span class="unseen">{{ s.done ? ', done' : (', still to come' | t) }}</span>
+@@ -185 +180 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                  With {{ p.courier }}, parcel number <b>{{ p.tracking }}</b>.
++                  {{ 'With {courier}, parcel number' | t: { courier: p.courier } }} <b>{{ p.tracking }}</b>.
+@@ -187 +182 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                    <a class="lk" [href]="p.link" target="_blank" rel="noopener">Follow your parcel</a>
++                    <a class="lk" [href]="p.link" target="_blank" rel="noopener">{{ 'Follow your parcel' | t }}</a>
+@@ -193,4 +188,4 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                  <div class="ask" role="group" aria-label="Cancel this order?">
+-                    <p>{{ o.paid ? 'Cancel this order? Your money goes back to how you paid.' : 'Cancel this order? You pay nothing.' }}</p>
+-                    <button class="btn" type="button" (click)="cancel()" [disabled]="busy()">Yes, cancel it</button>
+-                    <button class="btn p" type="button" (click)="asking.set(false)">No, keep it</button>
++                  <div class="ask" role="group" [attr.aria-label]="'Cancel this order?' | t">
++                    <p>{{ o.paid ? ('Cancel this order? Your money goes back to how you paid.' | t) : ('Cancel this order? You pay nothing.' | t) }}</p>
++                    <button class="btn" type="button" (click)="cancel()" [disabled]="busy()">{{ 'Yes, cancel it' | t }}</button>
++                    <button class="btn p" type="button" (click)="asking.set(false)">{{ 'No, keep it' | t }}</button>
+@@ -199 +194 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                  <button class="btn" type="button" (click)="asking.set(true)">Cancel order</button>
++                  <button class="btn" type="button" (click)="asking.set(true)">{{ 'Cancel order' | t }}</button>
+@@ -203 +198 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                <p class="err" role="status">{{ w }}</p>
++                <p class="err" role="status">{{ w | tx }}</p>
+@@ -212 +207 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-              <h2 class="h" id="things">What you ordered</h2>
++              <h2 class="h" id="things">{{ 'What you ordered' | t }}</h2>
+@@ -223 +218 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                      <span class="m small">{{ l.colour }}@if (l.size) {<!---->, size {{ l.size }}}</span>
++                      <span class="m small">{{ l.colour }}@if (l.size) {<!---->{{ ', size {size}' | t: { size: l.size } }}}</span>
+@@ -235 +230 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-              <h2 class="h" id="where">Where it goes</h2>
++              <h2 class="h" id="where">{{ 'Where it goes' | t }}</h2>
+@@ -244 +239 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-              <p class="m small">Mobile number {{ o.phone }}</p>
++              <p class="m small">{{ 'Mobile number {phone}' | t: { phone: o.phone } }}</p>
+@@ -249 +244 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-            <h2 class="h" id="pay">Payment</h2>
++            <h2 class="h" id="pay">{{ 'Payment' | t }}</h2>
+@@ -252 +247 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                <dt>Items ({{ count() }})</dt>
++                <dt>{{ 'Items ({count})' | t: { count: count() } }}</dt>
+@@ -257 +252 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                  <dt>Coupon {{ d.coupon }}</dt>
++                  <dt>{{ 'Coupon {coupon}' | t: { coupon: d.coupon } }}</dt>
+@@ -262,2 +257,2 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                <dt>Delivery</dt>
+-                <dd>{{ isZero(t.delivery) ? 'Free' : (t.delivery | rupees) }}</dd>
++                <dt>{{ 'Delivery' | t }}</dt>
++                <dd>{{ isZero(t.delivery) ? ('Free' | t) : (t.delivery | rupees) }}</dd>
+@@ -268 +263 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                    <dt>Goes back to you</dt>
++                    <dt>{{ 'Goes back to you' | t }}</dt>
+@@ -271,2 +266,2 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                    <dt>To pay</dt>
+-                    <dd>Nothing</dd>
++                    <dt>{{ 'To pay' | t }}</dt>
++                    <dd>{{ 'Nothing' | t }}</dd>
+@@ -275 +270 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                  <dt>Paid online</dt>
++                  <dt>{{ 'Paid online' | t }}</dt>
+@@ -278 +273 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                  <dt>Paid in cash</dt>
++                  <dt>{{ 'Paid in cash' | t }}</dt>
+@@ -281 +276 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                  <dt>To pay online</dt>
++                  <dt>{{ 'To pay online' | t }}</dt>
+@@ -284 +279 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                  <dt>To pay in cash</dt>
++                  <dt>{{ 'To pay in cash' | t }}</dt>
+@@ -293 +288 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-              <span>{{ o.payment }}</span>
++              <span>{{ o.payment | tx }}</span>
+@@ -297 +292 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                <ui-icon name="download" />Download the invoice (PDF)
++                <ui-icon name="download" />{{ 'Download the invoice (PDF)' | t }}
+@@ -302 +297 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                <ui-icon name="download" />Download the credit note of your return (PDF)
++                <ui-icon name="download" />{{ 'Download the credit note of your return (PDF)' | t }}
+@@ -307 +302 @@ const NOT_THROUGH = 'The payment did not go through. Nothing was paid: you can p
+-                <ui-icon name="talk" />Something wrong? Make a complaint
++                <ui-icon name="talk" />{{ 'Something wrong? Make a complaint' | t }}
+@@ -551,0 +547,2 @@ export class OrderScreen {
++  private readonly words = injectWords();
++
+@@ -578,2 +575,2 @@ export class OrderScreen {
+-    SHIPPED: 'With the courier',
+-    OUT: 'Out for delivery',
++    SHIPPED: this.words.t('With the courier'),
++    OUT: this.words.t('Out for delivery'),
+@@ -581 +578 @@ export class OrderScreen {
+-    RETURNING: 'Not delivered',
++    RETURNING: this.words.t('Not delivered'),
+@@ -592 +589 @@ export class OrderScreen {
+-        return 'The courier says the parcel was refused at the door.';
++        return this.words.t('The courier says the parcel was refused at the door.');
+@@ -594 +591 @@ export class OrderScreen {
+-        return 'The courier says nobody was there to take the parcel.';
++        return this.words.t('The courier says nobody was there to take the parcel.');
+@@ -596 +593 @@ export class OrderScreen {
+-        return 'The courier could not find the address.';
++        return this.words.t('The courier could not find the address.');
+@@ -598 +595 @@ export class OrderScreen {
+-        return 'The courier could not deliver the parcel.';
++        return this.words.t('The courier could not deliver the parcel.');
+@@ -662 +659 @@ export class OrderScreen {
+-        this.failed.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
++        this.failed.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
+@@ -728 +725 @@ export class OrderScreen {
+-      this.said.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
++      this.said.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
+@@ -753 +750 @@ export class OrderScreen {
+-      this.said.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
++      this.said.set(e instanceof Refused ? e.message : this.words.t('That did not work. Please try again.'));
+diff --git a/frontend/projects/shop/src/app/orders/send-back.ts b/frontend/projects/shop/src/app/orders/send-back.ts
+index 1fb1e1c..a91f6f0 100644
+--- a/frontend/projects/shop/src/app/orders/send-back.ts
++++ b/frontend/projects/shop/src/app/orders/send-back.ts
+@@ -3 +3 @@ import { RouterLink } from '@angular/router';
+-import { type OrderLine, type OrderPage, type ReturnAsk, rupees, Rupees } from 'ui';
++import { type OrderLine, type OrderPage, type ReturnAsk, rupees, Rupees, Sentence } from 'ui';
+@@ -10,0 +11 @@ import { onDay } from './when';
++import { T, Tx, injectWords, w } from '../words/t';
+@@ -17,6 +18,6 @@ const REASONS: readonly (readonly [Reason, string])[] = [
+-  ['DAMAGED', 'It came broken or damaged'],
+-  ['WRONG', 'It is not what I ordered'],
+-  ['DIFFERENT', 'It looks different from the photos'],
+-  ['FIT', 'It does not fit'],
+-  ['MIND', 'I changed my mind'],
+-  ['OTHER', 'Something else'],
++  ['DAMAGED', w('It came broken or damaged')],
++  ['WRONG', w('It is not what I ordered')],
++  ['DIFFERENT', w('It looks different from the photos')],
++  ['FIT', w('It does not fit')],
++  ['MIND', w('I changed my mind')],
++  ['OTHER', w('Something else')],
+@@ -41 +42 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-  imports: [RouterLink, Rupees],
++  imports: [RouterLink, Rupees, T, Sentence, Tx],
+@@ -46 +47 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-        <h2 class="h" id="return">{{ TITLES[r.step] }}</h2>
++        <h2 class="h" id="return">{{ TITLES[r.step] | tx }}</h2>
+@@ -49 +50 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-            <p>We text you when a courier comes to collect it. Please keep the things unused, in their box.</p>
++            <p>{{ 'We text you when a courier comes to collect it. Please keep the things unused, in their box.' | t }}</p>
+@@ -53,2 +54 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-              {{ r.pickup?.courier }} comes to collect it, parcel number <b>{{ r.pickup?.tracking }}</b>. Please have
+-              the things ready in their box.
++              <ui-t [text]="'{courier} comes to collect it, parcel number {0}. Please have the things ready in their box.' | t: { courier: (r.pickup?.courier) }"><ng-template><b>{{ r.pickup?.tracking }}</b></ng-template></ui-t>
+@@ -57 +57 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-              <a class="lk" [href]="link" target="_blank" rel="noopener">Follow the pickup</a>
++              <a class="lk" [href]="link" target="_blank" rel="noopener">{{ 'Follow the pickup' | t }}</a>
+@@ -61 +61 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-            <p>It is back with us and fine. We send <b>{{ r.money | rupees }}</b> {{ goesTo(r) }} soon.</p>
++            <p><ui-t [text]="'It is back with us and fine. We send {0} {goesTo} soon.' | t: { goesTo: goesTo(r) }"><ng-template><b>{{ r.money | rupees }}</b></ng-template></ui-t></p>
+@@ -64 +64 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-            <p>We sent <b>{{ r.money | rupees }}</b> {{ goesTo(r) }}.</p>
++            <p><ui-t [text]="'We sent {0} {goesTo}.' | t: { goesTo: goesTo(r) }"><ng-template><b>{{ r.money | rupees }}</b></ng-template></ui-t></p>
+@@ -66 +66 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-              <p class="m small">Your bank shows it within 5 to 7 working days.</p>
++              <p class="m small">{{ 'Your bank shows it within 5 to 7 working days.' | t }}</p>
+@@ -68 +68 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-              <p class="m small">The bank's reference is {{ r.reference }}.</p>
++              <p class="m small">{{ 'The bank\\'s reference is {reference}.' | t: { reference: r.reference } }}</p>
+@@ -72 +72 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-            <p>We are sorry, we cannot take these things back. {{ r.refusedBecause }}</p>
++            <p>{{ 'We are sorry, we cannot take these things back. {refusedBecause}' | t: { refusedBecause: r.refusedBecause } }}</p>
+@@ -77 +77 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-            When the things are back with us and checked, we send {{ r.money | rupees }} {{ goesTo(r) }}.
++            {{ 'When the things are back with us and checked, we send {money} {goesTo}.' | t: { money: (r.money | rupees), goesTo: goesTo(r) } }}
+@@ -81 +81 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-          <ol class="track" aria-label="Where your return is">
++          <ol class="track" [attr.aria-label]="'Where your return is' | t">
+@@ -85,2 +85,2 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                <span>{{ TRACK[s.step] }}</span>
+-                <span class="unseen">{{ s.done ? ', done' : ', still to come' }}</span>
++                <span>{{ TRACK[s.step] | tx }}</span>
++                <span class="unseen">{{ s.done ? (', done' | t) : (', still to come' | t) }}</span>
+@@ -91 +91 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-        <ul class="what" aria-label="What goes back">
++        <ul class="what" [attr.aria-label]="'What goes back' | t">
+@@ -100,4 +100,4 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-            <div class="ask" role="group" aria-label="Stop this return?">
+-              <p>Stop this return? You keep the things.</p>
+-              <button class="btn" type="button" (click)="stop()" [disabled]="busy()">Yes, stop it</button>
+-              <button class="btn p" type="button" (click)="stopping.set(false)">No, send them back</button>
++            <div class="ask" role="group" [attr.aria-label]="'Stop this return?' | t">
++              <p>{{ 'Stop this return? You keep the things.' | t }}</p>
++              <button class="btn" type="button" (click)="stop()" [disabled]="busy()">{{ 'Yes, stop it' | t }}</button>
++              <button class="btn p" type="button" (click)="stopping.set(false)">{{ 'No, send them back' | t }}</button>
+@@ -106 +106 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-            <button class="btn" type="button" (click)="stopping.set(true)">Stop the return</button>
++            <button class="btn" type="button" (click)="stopping.set(true)">{{ 'Stop the return' | t }}</button>
+@@ -110 +110 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-          <p class="err" role="status">{{ w }}</p>
++          <p class="err" role="status">{{ w | tx }}</p>
+@@ -115 +115 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-        <h2 class="h" id="return">Send things back</h2>
++        <h2 class="h" id="return">{{ 'Send things back' | t }}</h2>
+@@ -117 +117 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-          <p role="status">Your return is stopped. You keep the things.</p>
++          <p role="status">{{ 'Your return is stopped. You keep the things.' | t }}</p>
+@@ -120 +120 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-          <p class="m">The days to send things back ended on {{ onDay(last) }}.</p>
++          <p class="m">{{ 'The days to send things back ended on {onDay}.' | t: { onDay: onDay(last) } }}</p>
+@@ -123,2 +123 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-            You can send things back until <b>{{ onDay(last) }}</b>: unused, with their tags, in their box. A courier
+-            collects them, and {{ howBack() }}.
++            <ui-t [text]="'You can send things back until {0}: unused, with their tags, in their box. A courier collects them, and {howBack}.' | t: { howBack: howBack() }"><ng-template><b>{{ onDay(last) | tx }}</b></ng-template></ui-t>
+@@ -127 +126 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-            <p class="m">Some things have days of their own: you see them when you choose what goes back.</p>
++            <p class="m">{{ 'Some things have days of their own: you see them when you choose what goes back.' | t }}</p>
+@@ -130 +129 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-            <button class="btn" type="button" (click)="start()">Send things back</button>
++            <button class="btn" type="button" (click)="start()">{{ 'Send things back' | t }}</button>
+@@ -133,2 +132 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-              First sign in with the number of this order, {{ o.phone }}, so that only you can
+-              {{ online() ? 'send its things back' : 'say where your money goes' }}. We text you a code.
++              {{ online() ? ('First sign in with the number of this order, {phone}, so that only you can send its things back. We text you a code.' | t: { phone: o.phone }) : ('First sign in with the number of this order, {phone}, so that only you can say where your money goes. We text you a code.' | t: { phone: o.phone }) }}
+@@ -137 +135 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-              Sign in to send things back
++              {{ 'Sign in to send things back' | t }}
+@@ -141 +139 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-            <p class="err" role="status">{{ w }}</p>
++            <p class="err" role="status">{{ w | tx }}</p>
+@@ -147 +145 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-              <legend class="l">What do you send back?</legend>
++              <legend class="l">{{ 'What do you send back?' | t }}</legend>
+@@ -162 +160 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                    <span class="m money">{{ l.each | rupees }}{{ l.quantity > 1 ? ' each' : '' }}</span>
++                    <span class="m money">{{ l.quantity > 1 ? ('{each} each' | t: { each: (l.each | rupees) }) : (l.each | rupees) }}</span>
+@@ -166 +164 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                      <span class="l">How many</span>
++                      <span class="l">{{ 'How many' | t }}</span>
+@@ -175 +173 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                    <p class="m small days" [id]="'back-days-' + i">{{ note }}</p>
++                    <p class="m small days" [id]="'back-days-' + i">{{ note | tx }}</p>
+@@ -179 +177 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-              <p class="err said" id="back-things-said">{{ s['things'] }}</p>
++              <p class="err said" id="back-things-said">{{ s['things'] | tx }}</p>
+@@ -184 +182 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                {{ needsWhy() ? 'Why? Please say what was wrong' : 'Why? You may leave this out' }}
++                {{ needsWhy() ? ('Why? Please say what was wrong' | t) : ('Why? You may leave this out' | t) }}
+@@ -194 +192 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                <option value="" [selected]="!reason()">Choose, if you like…</option>
++                <option value="" [selected]="!reason()">{{ 'Choose, if you like…' | t }}</option>
+@@ -196 +194 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                  <option [value]="w[0]" [selected]="w[0] === reason()">{{ w[1] }}</option>
++                  <option [value]="w[0]" [selected]="w[0] === reason()">{{ w[1] | tx }}</option>
+@@ -199 +197 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-              <p class="err said" id="back-reason-said">{{ s['reason'] }}</p>
++              <p class="err said" id="back-reason-said">{{ s['reason'] | tx }}</p>
+@@ -203 +201 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-              <label class="l" for="back-words">Anything to add? You may leave this out</label>
++              <label class="l" for="back-words">{{ 'Anything to add? You may leave this out' | t }}</label>
+@@ -215 +213 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-              <p class="err said" id="back-words-said">{{ s['words'] }}</p>
++              <p class="err said" id="back-words-said">{{ s['words'] | tx }}</p>
+@@ -220,3 +218,3 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                <p class="l">Where does the money go?</p>
+-                <p>Back to how you paid. Your bank shows it within 5 to 7 working days after we send it.</p>
+-                <p class="err said" id="back-refundTo-said">{{ s['refundTo'] }}</p>
++                <p class="l">{{ 'Where does the money go?' | t }}</p>
++                <p>{{ 'Back to how you paid. Your bank shows it within 5 to 7 working days after we send it.' | t }}</p>
++                <p class="err said" id="back-refundTo-said">{{ s['refundTo'] | tx }}</p>
+@@ -226 +224 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                <legend class="l">Where should the money go?</legend>
++                <legend class="l">{{ 'Where should the money go?' | t }}</legend>
+@@ -236 +234 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                    <span>UPI ID</span>
++                    <span>{{ 'UPI ID' | t }}</span>
+@@ -246 +244 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                    <span>Bank account</span>
++                    <span>{{ 'Bank account' | t }}</span>
+@@ -249 +247 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                <p class="err said" id="back-refundTo-said">{{ s['refundTo'] }}</p>
++                <p class="err said" id="back-refundTo-said">{{ s['refundTo'] | tx }}</p>
+@@ -252 +250 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                    <label class="l" for="back-upi">UPI ID</label>
++                    <label class="l" for="back-upi">{{ 'UPI ID' | t }}</label>
+@@ -267 +265 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                    <p class="err said" id="back-upi-said">{{ s['upi'] }}</p>
++                    <p class="err said" id="back-upi-said">{{ s['upi'] | tx }}</p>
+@@ -272 +270 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                      <label class="l" for="back-account">Account number</label>
++                      <label class="l" for="back-account">{{ 'Account number' | t }}</label>
+@@ -285 +283 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                      <p class="err said" id="back-account-said">{{ s['account'] }}</p>
++                      <p class="err said" id="back-account-said">{{ s['account'] | tx }}</p>
+@@ -288 +286 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                      <label class="l" for="back-accountAgain">Account number again</label>
++                      <label class="l" for="back-accountAgain">{{ 'Account number again' | t }}</label>
+@@ -301 +299 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                      <p class="err said" id="back-accountAgain-said">{{ s['accountAgain'] }}</p>
++                      <p class="err said" id="back-accountAgain-said">{{ s['accountAgain'] | tx }}</p>
+@@ -304 +302 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                      <label class="l" for="back-ifsc">IFSC of the branch</label>
++                      <label class="l" for="back-ifsc">{{ 'IFSC of the branch' | t }}</label>
+@@ -319 +317 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                      <p class="err said" id="back-ifsc-said">{{ s['ifsc'] }}</p>
++                      <p class="err said" id="back-ifsc-said">{{ s['ifsc'] | tx }}</p>
+@@ -322 +320 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                      <label class="l" for="back-holder">Name on the account</label>
++                      <label class="l" for="back-holder">{{ 'Name on the account' | t }}</label>
+@@ -334 +332 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                      <p class="err said" id="back-holder-said">{{ s['holder'] }}</p>
++                      <p class="err said" id="back-holder-said">{{ s['holder'] | tx }}</p>
+@@ -339 +337 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-                  We use it only to send your money back, and do not keep it once the money is sent.
++                  {{ 'We use it only to send your money back, and do not keep it once the money is sent.' | t }}
+@@ -346,2 +344,2 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-              <button class="btn p" type="submit" [disabled]="busy()">Confirm the return</button>
+-              <button class="btn" type="button" (click)="open.set(false)">Not now</button>
++              <button class="btn p" type="submit" [disabled]="busy()">{{ 'Confirm the return' | t }}</button>
++              <button class="btn" type="button" (click)="open.set(false)">{{ 'Not now' | t }}</button>
+@@ -350 +348 @@ const BOXES = ['things', 'reason', 'words', 'refundTo', 'upi', 'account', 'accou
+-              <p class="err" role="status">{{ w }}</p>
++              <p class="err" role="status">{{ w | tx }}</p>
+@@ -564,0 +563,2 @@ export class SendBack {
++  /** The shop's words: "words" are the ones typed here. */
++  private readonly wording = injectWords();
+@@ -587,6 +587,6 @@ export class SendBack {
+-    ASKED: 'Your return is asked for',
+-    COLLECTING: 'A courier collects your return',
+-    RECEIVED: 'Your return is back with us',
+-    REFUNDED: 'Your money is sent back',
+-    REFUSED: 'We could not take your return',
+-    WITHDRAWN: 'Your return is stopped',
++    ASKED: w('Your return is asked for'),
++    COLLECTING: w('A courier collects your return'),
++    RECEIVED: w('Your return is back with us'),
++    REFUNDED: w('Your money is sent back'),
++    REFUSED: w('We could not take your return'),
++    WITHDRAWN: w('Your return is stopped'),
+@@ -595,4 +595,4 @@ export class SendBack {
+-    ASKED: 'Asked',
+-    COLLECTING: 'Pickup booked',
+-    RECEIVED: 'Back with us',
+-    REFUNDED: 'Money sent',
++    ASKED: w('Asked'),
++    COLLECTING: w('Pickup booked'),
++    RECEIVED: w('Back with us'),
++    REFUNDED: w('Money sent'),
+@@ -610 +610 @@ export class SendBack {
+-    this.online() ? 'the money goes back to how you paid' : 'we send the money to your UPI ID or bank account',
++    this.online() ? w('the money goes back to how you paid') : w('we send the money to your UPI ID or bank account'),
+@@ -623 +623 @@ export class SendBack {
+-      return id ? `the UPI ID ${id}` : 'your UPI ID';
++      return id ? this.wording.t('the UPI ID {id}', { id }) : this.wording.t('your UPI ID');
+@@ -627 +627 @@ export class SendBack {
+-      return digits.length >= 4 ? `the bank account ending ${digits.slice(-4)}` : 'your bank account';
++      return digits.length >= 4 ? this.wording.t('the bank account ending {digits}', { digits: digits.slice(-4) }) : this.wording.t('your bank account');
+@@ -635 +635 @@ export class SendBack {
+-    if (!worth) return 'Tick what you send back, and we say here how much comes back to you.';
++    if (!worth) return this.wording.t('Tick what you send back, and we say here how much comes back to you.');
+@@ -638 +638 @@ export class SendBack {
+-    const coupon = this.order().discount ? ' That is what you paid for them, after the coupon.' : '';
++    const coupon = this.order().discount ? ' ' + this.wording.t('That is what you paid for them, after the coupon.') : '';
+@@ -640 +640 @@ export class SendBack {
+-      return `We send ${money} back to how you paid when the things are back with us and checked.${coupon}`;
++      return this.wording.t('We send {money} back to how you paid when the things are back with us and checked.', { money }) + coupon;
+@@ -644,2 +644,2 @@ export class SendBack {
+-      ? `We send ${money} to ${where} when the things are back with us and checked.${coupon}`
+-      : `We send ${money} back when the things are back with us and checked.${coupon} Choose where it goes.`;
++      ? this.wording.t('We send {money} to {where} when the things are back with us and checked.', { money, where }) + coupon
++      : this.wording.t('We send {money} back when the things are back with us and checked.', { money }) + coupon + ' ' + this.wording.t('Choose where it goes.');
+@@ -687 +687 @@ export class SendBack {
+-    const fault = 'when it arrived damaged, wrong, or different from its photos';
++    const fault = w('when it arrived damaged, wrong, or different from its photos');
+@@ -690 +690 @@ export class SendBack {
+-        return l.returnBy ? `Its days to send it back ended on ${onDay(l.returnBy)}.` : 'It cannot be sent back.';
++        return l.returnBy ? this.wording.t('Its days to send it back ended on {returnBy}.', { returnBy: onDay(l.returnBy) }) : this.wording.t('It cannot be sent back.');
+@@ -693,2 +693,2 @@ export class SendBack {
+-          ? `Its ${l.returnDays} days to send it back ended on ${onDay(l.returnBy)}. It can still come back ${fault}.`
+-          : `It cannot be sent back, only ${fault}.`;
++          ? this.wording.t('Its {returnDays} days to send it back ended on {returnBy}. It can still come back {fault}.', { returnDays: l.returnDays, returnBy: onDay(l.returnBy), fault })
++          : this.wording.t('It cannot be sent back, only {fault}.', { fault });
+@@ -696 +696 @@ export class SendBack {
+-        return l.returnBy && l.returnBy !== last ? `It can go back until ${onDay(l.returnBy)}.` : '';
++        return l.returnBy && l.returnBy !== last ? this.wording.t('It can go back until {returnBy}.', { returnBy: onDay(l.returnBy) }) : '';
+@@ -702 +702 @@ export class SendBack {
+-    return this.online() ? 'back to how you paid' : `to your ${r.sentTo}`;
++    return this.online() ? w('back to how you paid') : this.wording.t('to your {sentTo}', { sentTo: this.wording.tx(r.sentTo) });
+@@ -707 +707 @@ export class SendBack {
+-    return [l.colour, l.size ? `size ${l.size}` : ''].filter((k) => k).map((k) => `, ${k}`).join('');
++    return [l.colour, l.size ? this.wording.t('size {size}', { size: l.size }) : ''].filter((k) => k).map((k) => `, ${k}`).join('');
+@@ -749 +749 @@ export class SendBack {
+-        this.wrong.set(e instanceof Refused ? e.message : 'That did not work. Please try again.');
++        this.wrong.set(e instanceof Refused ? e.message : this.wording.t('That did not work. Please try again.'));
+@@ -767 +767 @@ export class SendBack {
+-      this.wrong.set(step ?? (e instanceof Refused ? e.message : 'That did not work. Please try again.'));
++      this.wrong.set(step ?? (e instanceof Refused ? e.message : this.wording.t('That did not work. Please try again.')));
