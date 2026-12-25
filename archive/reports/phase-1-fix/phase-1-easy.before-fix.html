@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Phase 1 in easy words</title>
+<style>
+@page { size: A4; margin: 14mm 15mm 15mm;
+  @bottom-center { content: "Phase 1 in easy words · page " counter(page) " of " counter(pages); font: 9pt "Segoe UI", Arial, sans-serif; color: #8a94a6; } }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 12.5pt; line-height: 1.5; color: #1d2430; margin: 0; }
+.cover { background: #123c69; color: #fff; border-radius: 14px; padding: 22px 26px 20px; margin: 0 0 16px; }
+.cover h1 { margin: 0 0 2px; font-size: 27pt; line-height: 1.15; }
+.cover p { margin: 0; font-size: 14pt; color: #dbe6f3; }
+.cover .tag { display: inline-block; margin-top: 12px; background: #f2c14e; color: #1d2430; border-radius: 20px; padding: 3px 12px; font-size: 10.5pt; font-weight: 600; }
+.short { background: #fff6e0; border: 2px solid #f2c14e; border-radius: 12px; padding: 12px 18px; font-size: 13.5pt; margin: 0 0 6px; page-break-inside: avoid; }
+.short p { margin: 0 0 6px; } .short p:last-child { margin: 0; }
+h2 { font-size: 17pt; color: #123c69; margin: 20px 0 8px; page-break-after: avoid; }
+.flow { display: grid; grid-template-columns: 1fr 22px 1fr 22px 1fr 22px 1fr; margin: 6px 0 8px; page-break-inside: avoid; }
+.b { border: 2px solid #123c69; background: #f4f7fb; border-radius: 12px; padding: 8px 6px; text-align: center; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; line-height: 1.3; }
+.b .e { font-size: 22pt; line-height: 1.25; }
+.b b { display: block; font-size: 11.5pt; color: #123c69; }
+.b small { display: block; font-size: 10pt; color: #5a6577; }
+.b.warm { border-color: #e0a400; background: #fff6e0; }
+.arr { display: flex; align-items: center; justify-content: center; font-size: 17pt; color: #123c69; font-weight: 700; }
+.chip { display: inline-block; background: #1d2430; color: #fff; border-radius: 6px; padding: 0 6px; margin: 3px 1px 0; font-size: 9.5pt; font-weight: 600; line-height: 1.5; }
+.note { font-size: 11.5pt; color: #3c4656; margin: 4px 0 0; }
+.phones { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 8mm; margin: 6px 0 0; page-break-inside: avoid; }
+figure { margin: 0; }
+.phones img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 12px; }
+figcaption { font-size: 10.5pt; line-height: 1.4; color: #3c4656; margin-top: 6px; }
+figcaption b { color: #123c69; }
+.wide { display: flex; align-items: center; gap: 6mm; margin: 6px 0 10px; page-break-inside: avoid; }
+.wide .crop { flex: 0 0 125mm; aspect-ratio: 1800 / 930; overflow: hidden; border: 1px solid #c3ccd8; border-radius: 12px; }
+.wide img { width: 100%; display: block; }
+.wide figcaption { margin: 0; font-size: 11pt; }
+.item { display: flex; gap: 14px; border: 1px solid #d5dbe5; border-radius: 12px; padding: 11px 14px; margin: 9px 0; page-break-inside: avoid; }
+.icon { flex: 0 0 48px; height: 48px; border-radius: 50%; background: #eef3f9; display: flex; align-items: center; justify-content: center; font-size: 21pt; }
+.item h3 { margin: 0 0 3px; font-size: 13.5pt; color: #123c69; }
+.item h3 .n { color: #8a94a6; margin-right: 6px; }
+.flag { display: inline-block; vertical-align: 2px; margin-left: 8px; background: #fff6e0; border: 1px solid #e0a400; color: #6b4c00; border-radius: 20px; padding: 0 9px; font-size: 9.5pt; font-weight: 600; }
+.item p { margin: 0 0 3px; }
+.item p.why { margin: 0; color: #3c4656; }
+.item p.why b { color: #0f7a3d; }
+.box { border-radius: 12px; padding: 12px 18px; margin: 10px 0; page-break-inside: avoid; background: #f4f7fb; border-left: 5px solid #123c69; }
+.box.you { background: #fff6e0; border-left-color: #e0a400; }
+.box ul, .box ol { margin: 6px 0 0; padding-left: 22px; } .box li { margin: 4px 0; }
+.small { font-size: 10.5pt; color: #5a6577; }
+table { width: 100%; border-collapse: collapse; font-size: 11.5pt; }
+td { border-bottom: 1px solid #e3e7ee; padding: 5px 8px; vertical-align: top; }
+td:first-child { font-weight: 700; color: #123c69; width: 24%; }
+tr { page-break-inside: avoid; }
+</style></head><body>
+
+<div class="cover">
+  <h1>Phase 1 in easy words</h1>
+  <p>Customers can look around and search</p>
+  <span class="tag">Almost finished: only your voice test is left · 2 December 2026</span>
+</div>
+
+<div class="short">
+<p>Phase 0 built the empty shop. <b>Phase 1 filled it</b>: products on the shelves, price tags, a helpful
+<b>shop assistant</b> who understands what customers ask for, and an <b>office</b> where you run it all.</p>
+<p>Customers can now look around and search. They cannot buy yet: the cart comes in phase 2, and buying with cash on
+delivery in phase 3.</p>
+</div>
+
+<h2>Pictures from your shop</h2>
+<div class="phones">
+<figure><img src="phase-1-easy-pictures/search.jpg" alt="The shop on a phone after searching for red kurta under 900, with three chips and one product">
+<figcaption><b>Searching.</b> Someone typed "red kurta under 900". The black labels show what the shop understood.</figcaption></figure>
+<figure><img src="phase-1-easy-pictures/product.jpg" alt="The page of the rainproof backpack on a phone, with a big photo, three small photos, the price and the colours">
+<figcaption><b>A product page.</b> A big photo, small photos below it, the price at your door, and the colours.</figcaption></figure>
+<figure><img src="phase-1-easy-pictures/videos.jpg" alt="The videos page on a phone, showing a video of an umbrella in the rain">
+<figcaption><b>Videos.</b> A short video of a product, with a button that opens the product.</figcaption></figure>
+</div>
+<p class="note">These are pictures of your shop on a phone. For now it is called "yourshop", until the name check is
+done. The products are samples, with drawings instead of photos. Wishlist, Orders and Cart at the bottom belong to the
+next phases.</p>
+
+<h2>How one search works</h2>
+<div class="flow">
+  <div class="b warm"><span class="e">🙋</span><b>1. The customer asks</b><small>types or says<br>"red kurta under 900"</small></div>
+  <div class="arr">→</div>
+  <div class="b"><span class="e">🧠</span><b>2. The shop understands</b><small>three wishes:</small><span><span class="chip">Kurta</span> <span class="chip">In red</span> <span class="chip">Up to ₹900</span></span></div>
+  <div class="arr">→</div>
+  <div class="b"><span class="e">⚖️</span><b>3. It picks fairly</b><small>best fits first, sold-out last; nobody can pay to be shown higher</small></div>
+  <div class="arr">→</div>
+  <div class="b warm"><span class="e">📱</span><b>4. It shows them</b><small>with photos and the price at your door</small></div>
+</div>
+<p class="note">The shop window (the website) never decides anything by itself. It always asks the manager (the server),
+who follows your rules. So a rule you set once in your office holds everywhere.</p>
+
+<h2>What we made for customers</h2>
+
+<div class="item"><div class="icon">🏬</div><div>
+<h3><span class="n">1</span>The shop window and the shelves</h3>
+<p>The main pages: the home page with the search box, a page for each department (such as Kitchen or Wear), and a page
+for each product with its photos, sizes, colours and price. The price shown is the <b>price at your door</b>: tax and
+delivery are already included. A small chart shows the price of the last 30 days.</p>
+<p class="why"><b>Why it helps:</b> no surprise at the end, and customers can see for themselves whether a low price is
+really low.</p>
+</div></div>
+
+<div class="item"><div class="icon">⚡</div><div>
+<h3><span class="n">2</span>Fast, even on slow internet</h3>
+<p>Every page arrives ready to read, like a printed page, while the rest still loads in the background. A tap made in
+that moment is not lost: it is carried out as soon as the page is ready.</p>
+<p class="why"><b>Why it helps:</b> on slow mobile data, people see the product at once instead of a white screen. Google
+can read every product too, which brings visitors.</p>
+</div></div>
+
+<div class="item"><div class="icon">🖼️</div><div>
+<h3><span class="n">3</span>Photos in five sizes</h3>
+<p>When you upload a photo, the server makes 5 sizes of it, from small to large. Each phone downloads only the size it
+needs. Photos further down the page load only when the customer scrolls near them. The server also removes the hidden
+details that cameras store inside a photo.</p>
+<p class="why"><b>Why it helps:</b> pages open faster and use less of the customer's mobile data.</p>
+</div></div>
+
+<div class="item"><div class="icon">🔎</div><div>
+<h3><span class="n">4</span>A shop assistant who understands</h3>
+<p>Customers type what they want the way they speak, for example "red kurta under 900" or "gift for my mother under
+1000". Prices can be written in many ways: "under 500", "500 se kam", "2k" or "1 lakh". Small spelling mistakes are
+forgiven, and the shop says which word it corrected.</p>
+<p>The best matches come first and sold-out products last. Nobody can pay to be shown higher.</p>
+<p class="why"><b>Why it helps:</b> most people do not know the exact name of a product, many mix Hindi and English, and
+typing on a phone brings mistakes.</p>
+</div></div>
+
+<div class="item"><div class="icon">🏷️</div><div>
+<h3><span class="n">5</span>Chips and filters</h3>
+<p>Above the results, the shop shows what it understood as small black labels called <b>chips</b>, such as "Kurta" and
+"In red". A tap on a chip removes that wish, and the results change at once. <b>Filters</b> narrow the results by price,
+size, colour, what it is for, and the country where it was made. Each choice shows how many products it would leave.</p>
+<p class="why"><b>Why it helps:</b> the customer sees at once whether the shop understood, and fixes it with one tap
+instead of typing again. Nobody ends up on an empty page.</p>
+</div></div>
+
+<div class="item"><div class="icon">🎤</div><div>
+<h3><span class="n">6</span>Search by speaking<span class="flag">waits for your voice test</span></h3>
+<p>A microphone button in the search box. The customer says what they want, and the words appear in the box. It works in
+browsers that can do it, such as Chrome. The shop never records or keeps anybody's voice: only the words reach it.</p>
+<p class="why"><b>Why it helps:</b> for many people, speaking is easier than typing, especially on a small phone.</p>
+</div></div>
+
+<div class="item"><div class="icon">🎬</div><div>
+<h3><span class="n">7</span>Short videos</h3>
+<p>Videos of 10 to 30 seconds, upright like on a phone, without sound and with a caption. A product with a video has a
+"Watch it move" link, and the Videos page lets customers scroll from one video to the next. A video plays only while it
+is on the screen, and it does not start by itself when the phone is saving data.</p>
+<p class="why"><b>Why it helps:</b> a video shows how a product moves or works much better than a photo.</p>
+</div></div>
+
+<div class="item"><div class="icon">✨</div><div>
+<h3><span class="n">8</span>The photo grows</h3>
+<p>When a customer taps a product, its photo grows smoothly from the list into the big photo of the product page. People
+who asked their phone for less movement simply get the new page.</p>
+<p class="why"><b>Why it helps:</b> the eye follows the product, so nobody feels lost, and the shop feels modern and
+alive.</p>
+</div></div>
+
+<div class="item"><div class="icon">📸</div><div>
+<h3><span class="n">9</span>Several photos of each colour</h3>
+<p>The product page shows every photo of the colour the customer picked. The sample backpack has 3 photos in each
+colour: the whole bag, its front pocket and its handle. On a phone, the customer swipes from one photo to the next, or
+taps a small photo below the big one.</p>
+<p class="why"><b>Why it helps:</b> seeing a product from several sides builds trust and avoids surprises when the parcel
+arrives.</p>
+</div></div>
+
+<div class="item"><div class="icon">🧾</div><div>
+<h3><span class="n">10</span>The label details the law asks for</h3>
+<p>Every product page has an "On the label" box: the common name, the quantity, the country where it was made, who made
+it, customer care, and the maximum retail price (MRP). You type these details into your office once.</p>
+<p class="why"><b>Why it helps:</b> Indian law asks online shops to show these details before people buy. And the shop
+never lets a price go above the MRP.</p>
+</div></div>
+
+<h2>What we made for you: your office</h2>
+<div class="wide"><div class="crop"><img src="phase-1-easy-pictures/admin-products.jpg" alt="The admin website on a laptop: the Products page with its menu, filters and the first product"></div>
+<figcaption><b>Your office (the admin website) on the laptop.</b> The menu at the top has a page for each job:
+Products, Stock and prices, Departments, Search, Staff and the Log. Here you see the Products page, with its "Add a
+product" button.</figcaption></div>
+
+<div class="item"><div class="icon">🔐</div><div>
+<h3><span class="n">11</span>A strong lock on the office door</h3>
+<p>You sign in with a password <b>and</b> a 6-digit code from an app on your phone. You invite staff with a link and
+give each person a role: <b>Owner</b> (everything), <b>Products and stock</b>, or <b>Prices</b>. Nobody stays signed in
+forever.</p>
+<p>Every change is written in a <b>log</b>: what changed, who did it and when. The register book refuses to change or
+erase any line of the log.</p>
+<p class="why"><b>Why it helps:</b> even if a password leaks, nobody gets in without the phone. And you can always see
+who changed what.</p>
+</div></div>
+
+<div class="item"><div class="icon">📦</div><div>
+<h3><span class="n">12</span>Putting products on the shelves</h3>
+<p>Pages to add and change products: name, description, sizes and colours, label details and department. A product is
+a <b>draft</b>, <b>on sale</b> or <b>off sale</b>. Before it can go on sale, the office tells you plainly what is still
+missing, for example a photo or a price. Departments can be added, renamed and put in order.</p>
+<p class="why"><b>Why it helps:</b> you run the shop yourself, without a programmer for every new product. If two people
+change the same product at the same time, the second one is warned, so nobody's work is lost.</p>
+</div></div>
+
+<div class="item"><div class="icon">💰</div><div>
+<h3><span class="n">13</span>Stock and prices</h3>
+<p>One page to change the price and the stock of every size and colour. A price above the MRP is refused, and the office
+says why. Every price is kept with its date: this makes the 30-day price chart in the shop.</p>
+<p class="why"><b>Why it helps:</b> prices and stock change often, so this must be quick and safe. Staff with the Prices
+role can change prices, but not the products themselves.</p>
+</div></div>
+
+<div class="item"><div class="icon">🎞️</div><div>
+<h3><span class="n">14</span>Photos and videos</h3>
+<p>Upload the photos and videos of each product, put them in order, or remove them. Every photo needs a short
+description of what it shows, and every video a caption. A product on sale always keeps at least one photo.</p>
+<p class="why"><b>Why it helps:</b> photos sell. A blind customer's phone reads the description aloud, and it helps
+Google find your products.</p>
+</div></div>
+
+<div class="item"><div class="icon">📚</div><div>
+<h3><span class="n">15</span>Teaching the shop assistant new words</h3>
+<p>The Search page of your office has three tools. <b>Try the search</b>: type some words and see what the shop
+understands. <b>Searches that found nothing</b>: what customers looked for in vain, the most frequent first. <b>Words
+the search knows</b>: teach new words, for example that "jhola" means the same as "bag".</p>
+<p class="why"><b>Why it helps:</b> every region has its own words, and you know your customers' words best. Only the
+words are kept, never who searched.</p>
+</div></div>
+
+<h2>How we checked it</h2>
+<div class="box">Robot tests use the shop like a person. One types "red kurta under 900", checks that the three chips
+appear, and removes "In red". Others try the rules of your office, for example that a price above the MRP is refused.
+Every page is checked on a phone-sized and a laptop-sized screen. GitHub runs all the tests on every change, and on
+2 December 2026 all of them passed.</div>
+
+<h2>What is left</h2>
+<div class="box you"><b>Only one thing: try the spoken search with your own voice</b>
+<ol>
+<li>Double-click <b>start.cmd</b> and wait until the shop is ready.</li>
+<li>Open Chrome and go to <b>http://localhost:4200</b>.</li>
+<li>Press the microphone button 🎤 in the search box, and allow the microphone.</li>
+<li>Say <b>"red kurta under 900"</b>.</li>
+<li>Tell me whether the three chips appeared: Kurta, In red, and Up to ₹900 at your door.</li>
+</ol>
+<p style="margin:8px 0 0">Then phase 1 is finished.</p></div>
+<div class="box you"><b>Also waiting for you, when you are ready</b>
+<ul>
+<li>About <b>20 real products</b>, with photos, prices and the label details.</li>
+<li>A few people who have never seen the shop <b>try the search</b>, while you quietly note what they type.</li>
+</ul></div>
+
+<h2>See it yourself</h2>
+<div class="box"><ol style="margin-top:0">
+<li>Double-click <b>start.cmd</b> and keep its window open.</li>
+<li>Your shop: <b>http://localhost:4200</b>. Search for "red kurta under 900", and tap the "In red" chip to remove it.
+Then tap a product and watch its photo grow.</li>
+<li>Open the <b>rainproof backpack</b>. Swipe through its photos, and scroll down to "On the label".</li>
+<li>Your office: <b>http://localhost:4201</b>. Press "Sign in as the sample owner", and look at Products, Stock and
+prices, and Search.</li>
+</ol>
+<p class="small" style="margin:6px 0 0">These addresses and the sample-owner button work only on this laptop.</p></div>
+
+<h2>Words you may hear</h2>
+<table>
+<tr><td>Chip</td><td>A small label that shows one thing the search understood. Tap it to remove it.</td></tr>
+<tr><td>Filter</td><td>A choice that narrows the results, such as a size or a colour.</td></tr>
+<tr><td>MRP</td><td>Maximum retail price. In India, no product may be sold above it.</td></tr>
+<tr><td>SKU</td><td>The stock code of one size or colour of a product.</td></tr>
+<tr><td>Draft</td><td>A product that is not in the shop yet. Only your office sees it.</td></tr>
+<tr><td>Role</td><td>What a staff member is allowed to do in the office.</td></tr>
+<tr><td>Log</td><td>The list of every change in the office: what, who and when.</td></tr>
+</table>
+
+<h2>What comes next</h2>
+<p><b>Phase 2:</b> customers put products in a cart, keep a wishlist, and sign in with a code sent to their phone. Work
+on the cart has already started. <b>Phase 3</b> brings ordering with cash on delivery: the first real orders.</p>
+
+</body></html>

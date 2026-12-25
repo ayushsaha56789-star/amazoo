@@ -1,0 +1,2232 @@
+From 30b9449a060f9595a14a008883c317e2eeeb39ed Mon Sep 17 00:00:00 2001
+From: ayushsaha56789-star <ayushsaha56789-star@users.noreply.github.com>
+Date: Thu, 10 Dec 2026 03:56:25 +0530
+Subject: [PATCH] Seller details: every product shows "Sold by" with the
+ seller's name and town, and a cart line of another seller says who sells it;
+ the name links to the seller's own page, /seller/ and its number, in English
+ and in Hindi, with the name shoppers see, since when they sell here, the
+ business with its address and GSTIN, the Udyam number, the customer care
+ phone, email and website, and the grievance officer with what they are in the
+ business and a phone, an email address or both, as the e-commerce rules ask,
+ and a line that the shopper may also complain to the shop, which answers
+ within 48 hours; it never shows the seller's PAN, bank account, mobile number
+ or sign-in email, or anything about their shoppers; a stopped seller's page
+ still shows, saying they no longer sell here, so a shopper with an order can
+ still reach them, and a number that is not a seller, or the shop's own row,
+ says "This seller is not here" with a 404; the shop's own products say "Sold
+ by" with the shop's name and link to the help page, so no shop details come
+ from the repository; a seller writes how shoppers reach them on their own
+ page of the admin website, every detail checked on the page and again on the
+ server, and until they do nothing of theirs is on sale: the product page
+ tells them so, and the Sellers page says "Not selling yet"; the log says
+ which details changed, never what they say; who sells is now written the same
+ in Java and in SQL, and a server test checks they agree; V44 adds the table
+ seller_contact; server tests, the sellers browser test, the privacy page,
+ docs/sellers.md, docs/personal-data.md and docs/marketplace.md cover it
+ (phase 9, line 5, second part)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ backend/openapi.json                          | 194 ++++++++++++++++-
+ .../java/app/shop/backoffice/ProductDesk.java |   9 +-
+ .../java/app/shop/catalogue/Catalogue.java    |  10 +-
+ .../main/java/app/shop/sellers/Checks.java    |  88 +++++++-
+ .../app/shop/sellers/SellerController.java    |  24 ++-
+ .../main/java/app/shop/sellers/Sellers.java   | 165 ++++++++++++++-
+ .../java/app/shop/storefront/Storefront.java  |  41 +++-
+ .../shop/storefront/StorefrontController.java |   7 +
+ .../main/java/app/shop/storefront/Views.java  |  25 ++-
+ .../src/main/java/app/shop/watch/Noticed.java |   4 +-
+ .../db/migration/V44__seller_contact.sql      |  18 ++
+ .../shop/backoffice/SellerContactTests.java   | 200 ++++++++++++++++++
+ .../app/shop/backoffice/SellerPanelTests.java |  23 +-
+ docs/marketplace.md                           |  22 +-
+ docs/personal-data.md                         |   1 +
+ docs/sellers.md                               |  37 +++-
+ frontend/e2e/sellers.spec.ts                  |  43 +++-
+ .../admin/src/app/seller/seller-page.ts       | 142 ++++++++++++-
+ .../admin/src/app/sellers/sellers-page.ts     |   3 +-
+ frontend/projects/shop/src/app/app.routes.ts  |  21 +-
+ frontend/projects/shop/src/app/cart/lines.ts  |   3 +
+ .../projects/shop/src/app/pages/privacy.ts    |   3 +
+ .../shop/src/app/product/product.html         |   1 +
+ .../projects/shop/src/app/product/product.ts  |   3 +-
+ frontend/projects/shop/src/app/sell/seller.ts | 197 +++++++++++++++++
+ .../projects/shop/src/app/sell/sold-by.ts     |  34 +++
+ frontend/projects/shop/src/app/words/hi.ts    |  16 ++
+ frontend/projects/ui/src/lib/api.types.ts     | 130 ++++++++++++
+ 28 files changed, 1420 insertions(+), 44 deletions(-)
+ create mode 100644 backend/src/main/resources/db/migration/V44__seller_contact.sql
+ create mode 100644 backend/src/test/java/app/shop/backoffice/SellerContactTests.java
+ create mode 100644 frontend/projects/shop/src/app/sell/seller.ts
+ create mode 100644 frontend/projects/shop/src/app/sell/sold-by.ts
+
+diff --git a/backend/openapi.json b/backend/openapi.json
+index 3fbc30f..8475bc7 100644
+--- a/backend/openapi.json
++++ b/backend/openapi.json
+@@ -335,6 +335,9 @@
+             "format" : "int32",
+             "type" : "integer"
+           },
++          "seller" : {
++            "type" : "string"
++          },
+           "size" : {
+             "type" : "string"
+           },
+@@ -1086,6 +1089,65 @@
+         "required" : [ "at", "body", "fromShop" ],
+         "type" : "object"
+       },
++      "Contact" : {
++        "properties" : {
++          "careEmail" : {
++            "type" : "string"
++          },
++          "carePhone" : {
++            "type" : "string"
++          },
++          "officerDesignation" : {
++            "type" : "string"
++          },
++          "officerEmail" : {
++            "type" : "string"
++          },
++          "officerName" : {
++            "type" : "string"
++          },
++          "officerPhone" : {
++            "type" : "string"
++          },
++          "udyam" : {
++            "type" : "string"
++          },
++          "website" : {
++            "type" : "string"
++          }
++        },
++        "required" : [ "careEmail", "carePhone", "officerDesignation", "officerEmail", "officerName", "officerPhone", "udyam", "website" ],
++        "type" : "object"
++      },
++      "ContactForm" : {
++        "properties" : {
++          "careEmail" : {
++            "type" : "string"
++          },
++          "carePhone" : {
++            "type" : "string"
++          },
++          "officerDesignation" : {
++            "type" : "string"
++          },
++          "officerEmail" : {
++            "type" : "string"
++          },
++          "officerName" : {
++            "type" : "string"
++          },
++          "officerPhone" : {
++            "type" : "string"
++          },
++          "udyam" : {
++            "type" : "string"
++          },
++          "website" : {
++            "type" : "string"
++          }
++        },
++        "type" : "object"
++      },
+       "CouponCode" : {
+         "properties" : {
+           "code" : {
+@@ -3395,6 +3457,9 @@
+             "format" : "int32",
+             "type" : "integer"
+           },
++          "seller" : {
++            "$ref" : "#/components/schemas/SoldBy"
++          },
+           "sizes" : {
+             "items" : {
+               "type" : "string"
+@@ -3414,7 +3479,7 @@
+             "type" : "array"
+           }
+         },
+-        "required" : [ "arrival", "choices", "colours", "department", "facts", "label", "name", "place", "returnDays", "sizes", "slug", "summary", "videos" ],
++        "required" : [ "arrival", "choices", "colours", "department", "facts", "label", "name", "place", "returnDays", "seller", "sizes", "slug", "summary", "videos" ],
+         "type" : "object"
+       },
+       "ProductRow" : {
+@@ -4192,6 +4257,9 @@
+           "businessName" : {
+             "type" : "string"
+           },
++          "contact" : {
++            "$ref" : "#/components/schemas/Contact"
++          },
+           "contactName" : {
+             "type" : "string"
+           },
+@@ -4483,6 +4551,59 @@
+         "required" : [ "active", "link", "waiting" ],
+         "type" : "object"
+       },
++      "SellerPage" : {
++        "properties" : {
++          "address" : {
++            "type" : "string"
++          },
++          "business" : {
++            "type" : "string"
++          },
++          "careEmail" : {
++            "type" : "string"
++          },
++          "carePhone" : {
++            "type" : "string"
++          },
++          "gstin" : {
++            "type" : "string"
++          },
++          "id" : {
++            "format" : "int64",
++            "type" : "integer"
++          },
++          "name" : {
++            "type" : "string"
++          },
++          "officerDesignation" : {
++            "type" : "string"
++          },
++          "officerEmail" : {
++            "type" : "string"
++          },
++          "officerName" : {
++            "type" : "string"
++          },
++          "officerPhone" : {
++            "type" : "string"
++          },
++          "selling" : {
++            "type" : "boolean"
++          },
++          "since" : {
++            "format" : "date",
++            "type" : "string"
++          },
++          "udyam" : {
++            "type" : "string"
++          },
++          "website" : {
++            "type" : "string"
++          }
++        },
++        "required" : [ "address", "business", "careEmail", "carePhone", "gstin", "id", "name", "officerDesignation", "officerEmail", "officerName", "officerPhone", "selling", "udyam", "website" ],
++        "type" : "object"
++      },
+       "SellerReason" : {
+         "properties" : {
+           "reason" : {
+@@ -4898,6 +5019,22 @@
+         },
+         "type" : "object"
+       },
++      "SoldBy" : {
++        "properties" : {
++          "id" : {
++            "format" : "int64",
++            "type" : "integer"
++          },
++          "name" : {
++            "type" : "string"
++          },
++          "place" : {
++            "type" : "string"
++          }
++        },
++        "required" : [ "name", "place" ],
++        "type" : "object"
++      },
+       "Spares" : {
+         "properties" : {
+           "codes" : {
+@@ -8926,6 +9063,34 @@
+         "tags" : [ "seller-controller" ]
+       }
+     },
++    "/api/seller/me/contact" : {
++      "put" : {
++        "operationId" : "contact",
++        "requestBody" : {
++          "content" : {
++            "application/json" : {
++              "schema" : {
++                "$ref" : "#/components/schemas/ContactForm"
++              }
++            }
++          },
++          "required" : true
++        },
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/Contact"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "seller-controller" ]
++      }
++    },
+     "/api/seller/prices/{variant}" : {
+       "put" : {
+         "operationId" : "sellerChangePrice",
+@@ -11194,6 +11359,33 @@
+         "tags" : [ "seller-sign-up-controller" ]
+       }
+     },
++    "/api/shop/sellers/{id}" : {
++      "get" : {
++        "operationId" : "sellerPage",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "id",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        } ],
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/SellerPage"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "storefront-controller" ]
++      }
++    },
+     "/api/shop/sign-in" : {
+       "post" : {
+         "operationId" : "signIn_1",
+diff --git a/backend/src/main/java/app/shop/backoffice/ProductDesk.java b/backend/src/main/java/app/shop/backoffice/ProductDesk.java
+index eed69da..3391162 100644
+--- a/backend/src/main/java/app/shop/backoffice/ProductDesk.java
++++ b/backend/src/main/java/app/shop/backoffice/ProductDesk.java
+@@ -40,6 +40,7 @@ import app.shop.media.Photo;
+ import app.shop.platform.NotFound;
+ import app.shop.platform.Refused;
+ import app.shop.price.Prices;
++import app.shop.sellers.Sellers;
+ import app.shop.settings.Settings;
+ import app.shop.staff.ActivityLog;
+ import app.shop.staff.ActivityLog.Change;
+@@ -67,9 +68,10 @@ class ProductDesk {
+     private final MediaStore media;
+     private final Settings settings;
+     private final ActivityLog log;
++    private final Sellers sellers;
+ 
+     ProductDesk(Catalogue catalogue, CatalogueEditor editor, Prices prices, Stock stock, MediaStore media,
+-            Settings settings, ActivityLog log) {
++            Settings settings, ActivityLog log, Sellers sellers) {
+         this.catalogue = catalogue;
+         this.editor = editor;
+         this.prices = prices;
+@@ -77,6 +79,7 @@ class ProductDesk {
+         this.media = media;
+         this.settings = settings;
+         this.log = log;
++        this.sellers = sellers;
+     }
+ 
+     /** Pages count from 1. A page past the end shows the last one. */
+@@ -403,6 +406,10 @@ class ProductDesk {
+             return settings.shopName() + " has not set its commission yet, so nothing of other sellers is on sale. It"
+                     + " goes on sale by itself once it is set.";
+         }
++        if (!sellers.stopped(p.seller()) && !sellers.reachable(p.seller())) {
++            return "Shoppers cannot see yet how to reach its seller, so it is not on sale. It goes on sale by itself once"
++                    + " the seller writes it on their page.";
++        }
+         return "Its seller is stopped, so it is not on sale.";
+     }
+ 
+diff --git a/backend/src/main/java/app/shop/catalogue/Catalogue.java b/backend/src/main/java/app/shop/catalogue/Catalogue.java
+index d03ed54..c6e6a5d 100644
+--- a/backend/src/main/java/app/shop/catalogue/Catalogue.java
++++ b/backend/src/main/java/app/shop/catalogue/Catalogue.java
+@@ -31,12 +31,14 @@ public class Catalogue {
+ 
+     /**
+      * Whether the seller "s" may sell now: it was never stopped, and it is the shop itself (the first row of seller), or
+-     * the owner has set the commission. The same rule as Sellers.sells, read with the products, so a seller who is
+-     * stopped, or a commission taken away, takes their products off sale at once, also in carts and wishlists.
++     * the owner has set the commission and the seller has written how shoppers reach them (seller_contact). The same
++     * rule as Sellers.sells, read with the products, so a seller who is stopped, or a commission taken away, takes their
++     * products off sale at once, also in carts and wishlists.
+      */
+     static final String SELLS = """
+-            (s.stopped_at is null and (s.id = (select min(id) from seller) or exists (
+-              select 1 from shop_setting k where k.key = 'marketplace.commission' and btrim(k.value) <> '')))""";
++            (s.stopped_at is null and (s.id = (select min(id) from seller) or (exists (
++              select 1 from shop_setting k where k.key = 'marketplace.commission' and btrim(k.value) <> '')
++              and exists (select 1 from seller_contact sc where sc.seller_id = s.id))))""";
+ 
+     /** Whether the product "p" of the seller "s" is on sale: put on sale, and its seller sells. */
+     static final String ON_SALE = "(p.state = 'live' and " + SELLS + ")";
+diff --git a/backend/src/main/java/app/shop/sellers/Checks.java b/backend/src/main/java/app/shop/sellers/Checks.java
+index 7c8a453..0c2f101 100644
+--- a/backend/src/main/java/app/shop/sellers/Checks.java
++++ b/backend/src/main/java/app/shop/sellers/Checks.java
+@@ -11,7 +11,8 @@ import org.jspecify.annotations.Nullable;
+ /**
+  * The checks of what a seller types: the PAN, the GSTIN, the IFSC, the bank account number and the PIN code. Each takes
+  * what was typed, leaves out spaces, writes letters as capitals, and gives it back as it is kept; or says what is wrong
+- * with it. The page of the shop makes the same checks before it sends anything.
++ * with it. The page of the shop makes the same checks before it sends anything. Below, the checks of how shoppers reach
++ * a seller: phone numbers, email addresses, a website and the Udyam number.
+  */
+ public final class Checks {
+ 
+@@ -27,6 +28,22 @@ public final class Checks {
+     private static final Pattern ACCOUNT = Pattern.compile("[0-9]{9,18}");
+     private static final Pattern PIN = Pattern.compile("[1-9][0-9]{5}");
+     private static final String CHARACTERS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
++    /**
++     * A phone number of India, without its spaces, dashes and brackets: a mobile, a landline with its area code, or a
++     * toll-free number. The same as the shop's own customer care.
++     */
++    private static final Pattern PHONE =
++            Pattern.compile("\\+91[1-9][0-9]{9}|0[1-9][0-9]{9}|[6-9][0-9]{9}|18[06]0[0-9]{6,7}");
++    private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s.]+(\\.[^@\\s.]+)+");
++    /** A website of its own: https, a name with a dot, and nothing that could hide where it goes. */
++    private static final Pattern WEBSITE = Pattern.compile(
++            "https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(/[^\\s<>\"]*)?");
++    /** The Udyam registration number of a small business: UDYAM, its state, its district, and 7 digits. */
++    private static final Pattern UDYAM = Pattern.compile("UDYAM-[A-Z]{2}-[0-9]{2}-[0-9]{7}");
++    private static final Pattern UNSEEN = Pattern.compile("[\\p{Cc}\\p{Cf}\\p{Z}\\s]+");
++
++    static final String NOT_A_PHONE = "Please write a phone number of India, such as 98765 43210, 080 4123 4567 or 1800 123"
++            + " 4567.";
+ 
+     private Checks() {}
+ 
+@@ -127,6 +144,75 @@ public final class Checks {
+         return CHARACTERS.charAt((36 - sum % 36) % 36);
+     }
+ 
++    /** A phone number as it was written, with single spaces; empty stays empty, unless "needed" says what to write. */
++    public static String phone(String field, @Nullable String typed, @Nullable String needed) {
++        var phone = tidy(typed);
++        if (phone.isEmpty() && needed != null) {
++            throw new Refused(field, needed);
++        }
++        if (!phone.isEmpty() && (phone.length() > 30 || !PHONE.matcher(phone.replaceAll("[\\s().-]", "")).matches())) {
++            throw new Refused(field, NOT_A_PHONE);
++        }
++        return phone;
++    }
++
++    /** An email address in small letters; empty stays empty, unless "needed" says what to write. */
++    public static String email(String field, @Nullable String typed, @Nullable String needed) {
++        var email = tidy(typed).toLowerCase(Locale.ROOT);
++        if (email.isEmpty() && needed != null) {
++            throw new Refused(field, needed);
++        }
++        if (!email.isEmpty() && (email.length() > 120 || !EMAIL.matcher(email).matches())) {
++            throw new Refused(field, "This does not look like an email address, such as help@example.com.");
++        }
++        return email;
++    }
++
++    /** A website, or nothing: https:// is added when it is left out, and the name is written in small letters. */
++    public static String website(@Nullable String typed) {
++        var site = bare(typed);
++        if (site.isEmpty()) {
++            return "";
++        }
++        if (!site.toLowerCase(Locale.ROOT).startsWith("http")) {
++            site = "https://" + site;
++        }
++        int path = site.indexOf('/', "https://".length());
++        site = path < 0 ? site.toLowerCase(Locale.ROOT)
++                : site.substring(0, path).toLowerCase(Locale.ROOT) + site.substring(path);
++        if (site.length() > 200 || !WEBSITE.matcher(site).matches()) {
++            throw new Refused("website", "Please write the address of your website, such as https://www.example.com."
++                    + " It has to start with https.");
++        }
++        return site;
++    }
++
++    /** The Udyam registration number, or nothing: UDYAM-XX-00-0000000, as the certificate says it. */
++    public static String udyam(@Nullable String typed) {
++        var udyam = bare(typed).toUpperCase(Locale.ROOT);
++        if (!udyam.isEmpty() && !UDYAM.matcher(udyam).matches()) {
++            throw new Refused("udyam", "A Udyam number looks like UDYAM-MH-01-0001234: UDYAM, 2 letters, 2 digits and"
++                    + " 7 digits. The Udyam certificate shows it.");
++        }
++        return udyam;
++    }
++
++    /** One line of words, with single spaces, at most "most" letters; "needed" says what to write when it is empty. */
++    public static String words(String field, @Nullable String typed, int most, String needed) {
++        var text = tidy(typed);
++        if (text.isEmpty()) {
++            throw new Refused(field, needed);
++        }
++        if (text.length() > most) {
++            throw new Refused(field, "Please keep this under " + most + " letters.");
++        }
++        return text;
++    }
++
++    private static String tidy(@Nullable String typed) {
++        return typed == null ? "" : UNSEEN.matcher(typed).replaceAll(" ").strip();
++    }
++
+     private static String bare(@Nullable String typed) {
+         return typed == null ? "" : typed.replaceAll("\\s+", "");
+     }
+diff --git a/backend/src/main/java/app/shop/sellers/SellerController.java b/backend/src/main/java/app/shop/sellers/SellerController.java
+index 51d8cda..92109fe 100644
+--- a/backend/src/main/java/app/shop/sellers/SellerController.java
++++ b/backend/src/main/java/app/shop/sellers/SellerController.java
+@@ -9,16 +9,25 @@ import app.shop.staff.Person;
+ import org.jspecify.annotations.Nullable;
+ import org.springframework.security.core.annotation.AuthenticationPrincipal;
+ import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.PutMapping;
++import org.springframework.web.bind.annotation.RequestBody;
+ import org.springframework.web.bind.annotation.RestController;
+ 
+-/** The seller's own page on the admin website: the details the shop keeps, with only the end of the bank account. */
++/**
++ * The seller's own page on the admin website: the details the shop keeps, with only the end of the bank account, and
++ * how shoppers reach the seller, which the seller writes themselves.
++ */
+ @RestController
+ class SellerController {
+ 
+-    /** "mobile" as people read it: +91 98765 43210. "bankLast4" are the last 4 digits of the account number. */
++    /**
++     * "mobile" as people read it: +91 98765 43210. "bankLast4" are the last 4 digits of the account number. "contact"
++     * is how shoppers reach the seller, empty until the seller writes it: until then nothing of theirs is on sale.
++     */
+     record SellerAccount(Sellers.SellerStatus status, String shownName, String businessName, String contactName,
+             String mobile, String email, String pan, String gstin, String address, String town, String state,
+-            String pin, String holder, String bankLast4, String ifsc, Instant appliedAt, @Nullable Instant approvedAt) {}
++            String pin, String holder, String bankLast4, String ifsc, Instant appliedAt, @Nullable Instant approvedAt,
++            Sellers.@Nullable Contact contact) {}
+ 
+     private final Sellers sellers;
+ 
+@@ -31,6 +40,13 @@ class SellerController {
+         var s = sellers.ofAccount(person.id()).orElseThrow(() -> new NotFound("This account belongs to no seller."));
+         return new SellerAccount(s.status(), s.shownName(), s.businessName(), s.contactName(),
+                 new Phone(s.mobile()).shown(), s.email(), s.pan(), s.gstin(), s.address(), s.town(), s.state(), s.pin(),
+-                s.holder(), s.bankLast4(), s.ifsc(), s.createdAt(), s.decidedAt());
++                s.holder(), s.bankLast4(), s.ifsc(), s.createdAt(), s.decidedAt(),
++                sellers.contact(person.id()).orElse(null));
++    }
++
++    /** The seller writes how shoppers reach them; the server says what is wrong field by field. */
++    @PutMapping("/api/seller/me/contact")
++    Sellers.Contact contact(@AuthenticationPrincipal Person person, @RequestBody Sellers.ContactForm form) {
++        return sellers.writeContact(person.id(), form);
+     }
+ }
+diff --git a/backend/src/main/java/app/shop/sellers/Sellers.java b/backend/src/main/java/app/shop/sellers/Sellers.java
+index 9497e24..f481872 100644
+--- a/backend/src/main/java/app/shop/sellers/Sellers.java
++++ b/backend/src/main/java/app/shop/sellers/Sellers.java
+@@ -8,8 +8,11 @@ import java.time.Duration;
+ import java.time.Instant;
+ import java.time.OffsetDateTime;
+ import java.time.ZoneOffset;
++import java.util.ArrayList;
++import java.util.HashMap;
+ import java.util.List;
+ import java.util.Locale;
++import java.util.Map;
+ import java.util.Optional;
+ import java.util.regex.Pattern;
+ 
+@@ -107,6 +110,26 @@ public class Sellers {
+     /** The seller's account has a link to choose a password: shown this one time, and emailed when "emailed". */
+     public record Invited(Seller seller, String token, boolean emailed) {}
+ 
++    /**
++     * How shoppers reach a seller, as the e-commerce rules ask the shop to show: customer care, the website and the
++     * Udyam number when the seller has them ("" when not), and the grievance officer who answers complaints, with a
++     * phone, an email address or both.
++     */
++    public record Contact(String carePhone, String careEmail, String website, String udyam, String officerName,
++            String officerDesignation, String officerPhone, String officerEmail) {}
++
++    /** How shoppers reach a seller, as the seller typed it. */
++    public record ContactForm(@Nullable String carePhone, @Nullable String careEmail, @Nullable String website,
++            @Nullable String udyam, @Nullable String officerName, @Nullable String officerDesignation,
++            @Nullable String officerPhone, @Nullable String officerEmail) {}
++
++    /**
++     * A seller as shoppers see them: "seller" is the row their products belong to, the address is where their parcels
++     * come from, "since" when the shop approved them, and "selling" whether they sell now.
++     */
++    public record Shown(long seller, String shownName, String businessName, String address, String town, String state,
++            String pin, String gstin, Contact contact, @Nullable Instant since, boolean selling) {}
++
+     Sellers(JdbcClient jdbc, BankNumbers banks, SellerAccounts accounts, ActivityLog log, Outbox outbox,
+             Settings settings, CatalogueEditor catalogue, Clock clock) {
+         this.jdbc = jdbc;
+@@ -307,6 +330,124 @@ public class Sellers {
+         return find(id).orElseThrow();
+     }
+ 
++    /**
++     * How shoppers reach the seller of an account, as they last wrote it; empty until they first do. An account that
++     * belongs to no seller, or to one who is stopped, has none to write.
++     */
++    public Optional<Contact> contact(long account) {
++        return ofAccount(account).filter(s -> s.sellerId() != null).flatMap(s -> contactOf(s.sellerId()));
++    }
++
++    /**
++     * The seller of an account writes how shoppers reach them. The customer care phone and email, and the grievance
++     * officer with their designation and a phone, an email address or both, are needed; the website and the Udyam
++     * number are written only when the seller has them. The first time, the seller's products that were put on sale go
++     * on sale, once the owner has set the commission. Every change goes into the log.
++     */
++    @Transactional
++    public Contact writeContact(long account, ContactForm form) {
++        var seller = ofAccount(account).filter(s -> s.status() == SellerStatus.APPROVED && s.sellerId() != null)
++                .orElseThrow(() -> new NotFound("This account belongs to no seller who sells."));
++        var contact = new Contact(
++                Checks.phone("carePhone", form.carePhone(), "Please write the phone number shoppers call."),
++                Checks.email("careEmail", form.careEmail(), "Please write the email address shoppers write to."),
++                Checks.website(form.website()), Checks.udyam(form.udyam()),
++                Checks.words("officerName", form.officerName(), CONTACT,
++                        "Please write the full name of the person who answers complaints."),
++                Checks.words("officerDesignation", form.officerDesignation(), CONTACT,
++                        "Please write what they are in the business, such as: Owner, or Customer care manager."),
++                Checks.phone("officerPhone", form.officerPhone(), null),
++                Checks.email("officerEmail", form.officerEmail(), null));
++        if (contact.officerPhone().isEmpty() && contact.officerEmail().isEmpty()) {
++            throw new Refused("officerEmail", "Please write how shoppers reach the grievance officer: an email address,"
++                    + " a phone number, or both.");
++        }
++        long sellerId = seller.sellerId();
++        var before = contactOf(sellerId);
++        if (before.filter(contact::equals).isPresent()) {
++            return contact;
++        }
++        jdbc.sql("""
++                insert into seller_contact (seller_id, care_phone, care_email, website, udyam, officer_name,
++                  officer_designation, officer_phone, officer_email, changed_at)
++                values (:seller, :carePhone, :careEmail, :website, :udyam, :officerName, :officerDesignation,
++                  :officerPhone, :officerEmail, :now)
++                on conflict (seller_id) do update set care_phone = excluded.care_phone,
++                  care_email = excluded.care_email, website = excluded.website, udyam = excluded.udyam,
++                  officer_name = excluded.officer_name, officer_designation = excluded.officer_designation,
++                  officer_phone = excluded.officer_phone, officer_email = excluded.officer_email,
++                  changed_at = excluded.changed_at
++                """).param("seller", sellerId).param("carePhone", contact.carePhone())
++                .param("careEmail", contact.careEmail()).param("website", contact.website())
++                .param("udyam", contact.udyam()).param("officerName", contact.officerName())
++                .param("officerDesignation", contact.officerDesignation())
++                .param("officerPhone", contact.officerPhone()).param("officerEmail", contact.officerEmail())
++                .param("now", now()).update();
++        if (before.isEmpty()) {
++            // its products that were put on sale may go on sale now (Catalogue.SELLS); the search reads them again
++            catalogue.sellingChanged(sellerId);
++        }
++        log.write("seller", seller.id(), seller.shownName() + (before.isEmpty() ? " wrote" : " changed")
++                + " how shoppers reach them: " + changed(before.orElse(null), contact) + ".");
++        return contact;
++    }
++
++    /**
++     * What a shopper reads of a seller who was approved: the names, the address the parcels come from, the GSTIN, how
++     * to reach them, when they started, and whether they sell now. Empty for the shop's own row, for a seller who never
++     * wrote how shoppers reach them, and for anything else.
++     */
++    public Optional<Shown> shown(long sellerId) {
++        return jdbc.sql(SELECT + " where seller_id = :seller and status in ('approved', 'stopped')")
++                .param("seller", sellerId).query(Sellers::seller).optional()
++                .flatMap(s -> contactOf(sellerId).map(c -> new Shown(sellerId, s.shownName(), s.businessName(),
++                        s.address(), s.town(), s.state(), s.pin(), s.gstin(), c, s.decidedAt(), sells(sellerId))));
++    }
++
++    /** Where the parcels of each row of seller come from, "town, state", for the products of other sellers only. */
++    public Map<Long, String> places() {
++        var places = new HashMap<Long, String>();
++        jdbc.sql("select seller_id, town, state from seller_application where seller_id is not null").query(rs -> {
++            places.put(rs.getLong("seller_id"), rs.getString("town") + ", " + rs.getString("state"));
++        });
++        return places;
++    }
++
++    private Optional<Contact> contactOf(long sellerId) {
++        return jdbc.sql("select * from seller_contact where seller_id = :seller").param("seller", sellerId)
++                .query((rs, n) -> new Contact(rs.getString("care_phone"), rs.getString("care_email"),
++                        rs.getString("website"), rs.getString("udyam"), rs.getString("officer_name"),
++                        rs.getString("officer_designation"), rs.getString("officer_phone"),
++                        rs.getString("officer_email")))
++                .optional();
++    }
++
++    /** What changed, in words for the log: the names of the details, never the numbers and addresses themselves. */
++    private static String changed(@Nullable Contact before, Contact after) {
++        var names = new ArrayList<String>();
++        if (before == null || !before.carePhone().equals(after.carePhone())) {
++            names.add("customer care phone");
++        }
++        if (before == null || !before.careEmail().equals(after.careEmail())) {
++            names.add("customer care email");
++        }
++        if (before == null || !before.website().equals(after.website())) {
++            names.add("website");
++        }
++        if (before == null || !before.udyam().equals(after.udyam())) {
++            names.add("Udyam number");
++        }
++        if (before == null || !before.officerName().equals(after.officerName())
++                || !before.officerDesignation().equals(after.officerDesignation())) {
++            names.add("grievance officer");
++        }
++        if (before == null || !before.officerPhone().equals(after.officerPhone())
++                || !before.officerEmail().equals(after.officerEmail())) {
++            names.add("grievance officer's phone and email");
++        }
++        return String.join(", ", names);
++    }
++
+     /**
+      * When the shopper of a mobile number deletes their account: the applications that are waiting or were refused go.
+      * Those of a seller who was approved stay, as the record of whom the shop worked with.
+@@ -344,17 +485,33 @@ public class Sellers {
+ 
+     /**
+      * Whether the products of a row of seller may be sold. The shop's own row, the first one, sells. Another seller
+-     * sells once approved, until stopped, and only while the owner has set the commission: approving does not wait for
+-     * it, so the owner can answer the applications, but the seller sells nothing before it is set.
++     * sells once approved, until stopped, only while the owner has set the commission, and once they have written how
++     * shoppers reach them: approving does not wait for it, so the owner can answer the applications, but the seller
++     * sells nothing before both are there. The same rule as Catalogue.SELLS.
+      */
+     public boolean sells(long sellerId) {
+         return jdbc.sql("""
+-                select id = (select min(id) from seller) as own, stopped_at is null as going from seller where id = :id
++                select id = (select min(id) from seller) as own, stopped_at is null as going,
++                       exists (select 1 from seller_contact c where c.seller_id = seller.id) as reachable
++                from seller where id = :id
+                 """).param("id", sellerId)
+-                .query((rs, n) -> rs.getBoolean("going") && (rs.getBoolean("own") || settings.commission().isPresent()))
++                .query((rs, n) -> rs.getBoolean("going") && (rs.getBoolean("own")
++                        || settings.commission().isPresent() && rs.getBoolean("reachable")))
+                 .optional().orElse(false);
+     }
+ 
++    /** Whether a row of seller was stopped. */
++    public boolean stopped(long sellerId) {
++        return jdbc.sql("select stopped_at is not null from seller where id = :id").param("id", sellerId)
++                .query(Boolean.class).optional().orElse(false);
++    }
++
++    /** Whether the seller of a row has written how shoppers reach them. The shop's own row needs not. */
++    public boolean reachable(long sellerId) {
++        return jdbc.sql("select exists (select 1 from seller_contact where seller_id = :id)").param("id", sellerId)
++                .query(Boolean.class).single();
++    }
++
+     private Seller locked(long id) {
+         jdbc.sql("select id from seller_application where id = :id for update").param("id", id).query(Long.class)
+                 .optional().orElseThrow(() -> new NotFound(GONE));
+diff --git a/backend/src/main/java/app/shop/storefront/Storefront.java b/backend/src/main/java/app/shop/storefront/Storefront.java
+index 46fdb48..500a428 100644
+--- a/backend/src/main/java/app/shop/storefront/Storefront.java
++++ b/backend/src/main/java/app/shop/storefront/Storefront.java
+@@ -35,6 +35,7 @@ import app.shop.price.Prices;
+ import app.shop.search.Ask;
+ import app.shop.search.Found.Hit;
+ import app.shop.search.Search;
++import app.shop.sellers.Sellers;
+ import app.shop.settings.Settings;
+ import app.shop.stock.Stock;
+ import app.shop.storefront.Views.Arrival;
+@@ -56,7 +57,9 @@ import app.shop.storefront.Views.PricePoint;
+ import app.shop.storefront.Views.ProductPage;
+ import app.shop.storefront.Views.Reel;
+ import app.shop.storefront.Views.Reels;
++import app.shop.storefront.Views.SellerPage;
+ import app.shop.storefront.Views.ShopInfo;
++import app.shop.storefront.Views.SoldBy;
+ import app.shop.storefront.Views.Stand;
+ import app.shop.storefront.Views.Wall;
+ import app.shop.storefront.Views.WishRow;
+@@ -87,6 +90,7 @@ class Storefront {
+     private final Orders orders;
+     private final Payments payments;
+     private final Coupons coupons;
++    private final Sellers sellers;
+ 
+     /** No money, to the paisa, as prices are kept. */
+     private static final BigDecimal NOTHING = BigDecimal.ZERO.setScale(2);
+@@ -101,7 +105,8 @@ class Storefront {
+             @Nullable LocalDate arrivesOn, @Nullable String coupon, BigDecimal discount) {}
+ 
+     Storefront(Catalogue catalogue, Prices prices, Stock stock, Delivery delivery, MediaStore media, Settings settings,
+-            Search search, Carts carts, Wishes wishes, Orders orders, Payments payments, Coupons coupons) {
++            Search search, Carts carts, Wishes wishes, Orders orders, Payments payments, Coupons coupons,
++            Sellers sellers) {
+         this.catalogue = catalogue;
+         this.prices = prices;
+         this.stock = stock;
+@@ -114,6 +119,7 @@ class Storefront {
+         this.orders = orders;
+         this.payments = payments;
+         this.coupons = coupons;
++        this.sellers = sellers;
+     }
+ 
+     ShopInfo shop(@Nullable String pin) {
+@@ -163,7 +169,33 @@ class Storefront {
+         var sizes = sellable.stream().map(Product.Variant::size).filter(s -> !s.isEmpty()).distinct().toList();
+         return new ProductPage(p.slug(), p.name(), p.summary(), department(p.category()), List.copyOf(colours.values()),
+                 sizes, choices, p.facts(), p.returnDays(), label(p.label()), arrival(area, p.dispatchDays()), place(area),
+-                facts.clips(p));
++                facts.clips(p), soldBy(p.seller()));
++    }
++
++    /**
++     * Who sells a product, as its page says it: the shop itself, with no number, whose details are on the help page; or
++     * another seller, with the town and state their parcels come from and the number of their own page.
++     */
++    private SoldBy soldBy(long seller) {
++        if (seller == catalogue.shopSeller()) {
++            return new SoldBy(null, settings.shopName(), "");
++        }
++        return new SoldBy(seller, catalogue.sellers().getOrDefault(seller, ""),
++                sellers.places().getOrDefault(seller, ""));
++    }
++
++    /**
++     * What a shopper reads of another seller, as the e-commerce rules ask: their names, the address their parcels come
++     * from, their GSTIN and Udyam number, customer care, website and grievance officer, and since when they sell here.
++     * Never anything of the shoppers who bought from them.
++     */
++    SellerPage seller(long id) {
++        var s = sellers.shown(id).orElseThrow(() -> new NotFound("There is no such seller on the shop."));
++        var c = s.contact();
++        return new SellerPage(s.seller(), s.shownName(), s.businessName(),
++                s.address() + ", " + s.town() + ", " + s.state() + " " + s.pin(), s.gstin(), c.udyam(), c.carePhone(),
++                c.careEmail(), c.website(), c.officerName(), c.officerDesignation(), c.officerPhone(), c.officerEmail(),
++                s.since() == null ? null : LocalDate.ofInstant(s.since(), Delivery.INDIA), s.selling());
+     }
+ 
+     Reels videos(@Nullable String start, int from, @Nullable String pin) {
+@@ -209,6 +241,8 @@ class Storefront {
+         var kinds = new HashMap<Long, Product>();
+         products.forEach(p -> p.variants().forEach(v -> kinds.put(v.id(), p)));
+         int most = settings.mostOfOne();
++        var names = catalogue.sellers();
++        long shop = catalogue.shopSeller();
+         var lines = new ArrayList<CartLine>();
+         var ordered = new ArrayList<Orders.Line>();
+         var items = BigDecimal.ZERO;
+@@ -237,7 +271,8 @@ class Storefront {
+             lines.add(new CartLine(v.id(), p.slug(), p.name(), v.colour(), v.size(),
+                     facts.pictures(p, v.colour()).stream().findFirst().orElse(null), line.quantity(), Math.min(most, left),
+                     text(each), text(sum), price == null || price.compareTo(line.price()) == 0 ? null : text(line.price()),
+-                    left > 0 && left < most ? left : null, stand));
++                    left > 0 && left < most ? left : null, stand,
++                    p.seller() == shop ? null : names.getOrDefault(p.seller(), null)));
+         }
+         var door = prices.atTheDoor(items);
+         var free = settings.freeDeliveryFrom();
+diff --git a/backend/src/main/java/app/shop/storefront/StorefrontController.java b/backend/src/main/java/app/shop/storefront/StorefrontController.java
+index 0144909..3389305 100644
+--- a/backend/src/main/java/app/shop/storefront/StorefrontController.java
++++ b/backend/src/main/java/app/shop/storefront/StorefrontController.java
+@@ -14,6 +14,7 @@ import app.shop.storefront.Views.Help;
+ import app.shop.storefront.Views.Place;
+ import app.shop.storefront.Views.ProductPage;
+ import app.shop.storefront.Views.Reels;
++import app.shop.storefront.Views.SellerPage;
+ import app.shop.storefront.Views.ShopInfo;
+ import app.shop.storefront.Views.Wall;
+ 
+@@ -93,6 +94,12 @@ class StorefrontController {
+         return storefront.product(slug, pin);
+     }
+ 
++    /** The page of another seller: who they are and how shoppers reach them. */
++    @GetMapping("/sellers/{id:[0-9]{1,18}}")
++    SellerPage sellerPage(@PathVariable long id) {
++        return storefront.seller(id);
++    }
++
+     /** One video of every product that has one. "start" is the product somebody wants to see first, the others follow. */
+     @GetMapping("/videos")
+     Reels videos(@RequestParam(required = false) @Nullable String start, @RequestParam(defaultValue = "0") int page,
+diff --git a/backend/src/main/java/app/shop/storefront/Views.java b/backend/src/main/java/app/shop/storefront/Views.java
+index 37f7964..f09ae9d 100644
+--- a/backend/src/main/java/app/shop/storefront/Views.java
++++ b/backend/src/main/java/app/shop/storefront/Views.java
+@@ -77,9 +77,26 @@ final class Views {
+ 
+     enum PickReason { CHOSEN, TOGETHER, DEPARTMENT }
+ 
++    /** "seller" says who sells it, as the e-commerce rules ask every product page to say. */
+     record ProductPage(String slug, String name, String summary, Department department, List<Colour> colours,
+             List<String> sizes, List<Choice> choices, List<String> facts, int returnDays, List<LabelLine> label,
+-            Arrival arrival, Place place, List<Clip> videos) {}
++            Arrival arrival, Place place, List<Clip> videos, SoldBy seller) {}
++
++    /**
++     * Who sells a product. The shop itself has no "id": how to reach it is on the help page. Another seller has the
++     * number of their own page, and "place" says the town and the state their parcels come from.
++     */
++    record SoldBy(@Nullable Long id, String name, String place) {}
++
++    /**
++     * Another seller as shoppers see them, as the e-commerce rules ask: the name on their products and the business
++     * behind it, the address their parcels come from, the GSTIN, the Udyam number and the website ("" when they have
++     * none), customer care, and the grievance officer, with a phone, an email address or both. "since" is the day the
++     * shop approved them; "selling" says whether they sell now.
++     */
++    record SellerPage(long id, String name, String business, String address, String gstin, String udyam,
++            String carePhone, String careEmail, String website, String officerName, String officerDesignation,
++            String officerPhone, String officerEmail, @Nullable LocalDate since, boolean selling) {}
+ 
+     /** A short video without sound. The caption says what it shows. */
+     record Clip(UUID id, String caption, int seconds, int width, int height, List<Integer> widths, Picture poster) {}
+@@ -110,10 +127,12 @@ final class Views {
+     /**
+      * One thing in the cart. "each" is today's price, and "was" the price when it was put in, only when that was
+      * different. "sum" counts only what can be sent. "left" is only said when it is fewer than a person may order;
+-     * "most" is how many the cart takes now.
++     * "most" is how many the cart takes now. "seller" is the name of another seller who sells it, not said when the
++     * shop sells it itself.
+      */
+     record CartLine(long variant, String slug, String name, String colour, String size, @Nullable Picture picture,
+-            int quantity, int most, String each, String sum, @Nullable String was, @Nullable Integer left, Stand stand) {}
++            int quantity, int most, String each, String sum, @Nullable String was, @Nullable Integer left, Stand stand,
++            @Nullable String seller) {}
+ 
+     /** FEW: fewer are left than are in the cart, and only those are counted. STOPPED: not sold any more. */
+     enum Stand { OK, FEW, SOLD_OUT, STOPPED }
+diff --git a/backend/src/main/java/app/shop/watch/Noticed.java b/backend/src/main/java/app/shop/watch/Noticed.java
+index bd4ef22..2175a9b 100644
+--- a/backend/src/main/java/app/shop/watch/Noticed.java
++++ b/backend/src/main/java/app/shop/watch/Noticed.java
+@@ -88,8 +88,8 @@ record Noticed(Watch.Kind kind, String what, String place, String code, String s
+      */
+     static final Set<String> PAGES = Set.of("/", "/p/:slug", "/wishlist", "/orders", "/orders/:number", "/complaints",
+             "/complaints/new", "/complaints/:number", "/reviews", "/review/:slug", "/cart", "/checkout", "/account",
+-            "/account/delete", "/help", "/returns", "/terms", "/privacy", "/how-we-sort", "/sell", "/app", "/trouble",
+-            "/list/:token", "/**");
++            "/account/delete", "/help", "/returns", "/terms", "/privacy", "/how-we-sort", "/sell", "/seller/:id",
++            "/app", "/trouble", "/list/:token", "/**");
+ 
+     /**
+      * A place in the files the build of the shop makes, such as "/main-QSB2SOWM.js:1:2345" in a browser, or
+diff --git a/backend/src/main/resources/db/migration/V44__seller_contact.sql b/backend/src/main/resources/db/migration/V44__seller_contact.sql
+new file mode 100644
+index 0000000..e317e49
+--- /dev/null
++++ b/backend/src/main/resources/db/migration/V44__seller_contact.sql
+@@ -0,0 +1,18 @@
++-- How shoppers reach another seller, as the e-commerce rules ask the shop to show next to everything that seller sells:
++-- their customer care phone and email, their website and Udyam number if they have them, and the grievance officer
++-- who answers complaints, with what they are in the business and a phone, an email address or both. The seller writes
++-- them on their own page of the admin website. A seller without a row here sells nothing (Catalogue.SELLS). The shop's
++-- own row never has one: the shop's own details are the admin settings that the help page shows.
++create table seller_contact (
++  seller_id bigint primary key references seller (id),
++  care_phone text not null check (care_phone <> '' and length(care_phone) <= 30),
++  care_email text not null check (care_email <> '' and length(care_email) <= 120),
++  website text not null default '' check (length(website) <= 200),
++  udyam text not null default '' check (udyam = '' or udyam ~ '^UDYAM-[A-Z]{2}-[0-9]{2}-[0-9]{7}$'),
++  officer_name text not null check (officer_name <> '' and length(officer_name) <= 80),
++  officer_designation text not null check (officer_designation <> '' and length(officer_designation) <= 80),
++  officer_phone text not null default '' check (length(officer_phone) <= 30),
++  officer_email text not null default '' check (length(officer_email) <= 120),
++  changed_at timestamptz not null,
++  check (officer_phone <> '' or officer_email <> '')
++);
+diff --git a/backend/src/test/java/app/shop/backoffice/SellerContactTests.java b/backend/src/test/java/app/shop/backoffice/SellerContactTests.java
+new file mode 100644
+index 0000000..be8c668
+--- /dev/null
++++ b/backend/src/test/java/app/shop/backoffice/SellerContactTests.java
+@@ -0,0 +1,200 @@
++package app.shop.backoffice;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.springframework.http.HttpMethod.PUT;
++
++import java.math.BigDecimal;
++import java.time.LocalDate;
++import java.time.ZoneId;
++import java.util.List;
++import java.util.Map;
++import java.util.function.LongFunction;
++import java.util.concurrent.ThreadLocalRandom;
++
++import app.shop.ShopTest;
++import app.shop.backoffice.Forms.CommissionText;
++import app.shop.catalogue.Catalogue;
++import app.shop.sellers.Sellers;
++import app.shop.sellers.Sellers.ContactForm;
++import app.shop.staff.ActivityLog;
++import app.shop.staff.SignedIn;
++
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.http.HttpStatus;
++import org.springframework.jdbc.core.simple.JdbcClient;
++import org.springframework.test.web.servlet.assertj.MockMvcTester;
++import org.springframework.transaction.annotation.Transactional;
++import tools.jackson.databind.JsonNode;
++import tools.jackson.databind.json.JsonMapper;
++
++/**
++ * How shoppers reach another seller: the seller writes it on their page of the admin website, nothing of theirs sells
++ * before it is there, and the shop shows it on the seller's own page, which every product of theirs links to. Every
++ * test is undone after it, the commission too.
++ */
++@ShopTest
++@Transactional
++class SellerContactTests {
++
++    @Autowired
++    MockMvcTester mvc;
++
++    @Autowired
++    JsonMapper json;
++
++    @Autowired
++    JdbcClient jdbc;
++
++    @Autowired
++    Sellers sellers;
++
++    @Autowired
++    ActivityLog log;
++
++    Admin owner;
++    Admin seller;
++    String mobile;
++    String email;
++    long application;
++    long sellerRow;
++
++    @BeforeEach
++    void anApprovedSeller() {
++        owner = Admin.owner(mvc, json, jdbc);
++        mobile = "+919%09d".formatted(ThreadLocalRandom.current().nextInt(1_000_000_000));
++        email = "reach" + mobile.substring(3) + "@example.com";
++        application = sellers.apply(mobile, email, SellerPanelTests.form()).id();
++        owner.post("/sellers/" + application + "/approve", Map.of());
++        var approved = sellers.find(application).orElseThrow();
++        sellerRow = approved.sellerId();
++        seller = Admin.seller(mvc, json, jdbc, SignedIn.of(jdbc, approved.account()));
++    }
++
++    @Test
++    void aSellerWritesHowShoppersReachThemAndTheShopShowsIt() {
++        owner.put("/shop-details/commission", new CommissionText(new BigDecimal("5")));
++        assertThat(seller.get("/me").hasNonNull("contact")).isFalse();
++        // nobody sees a page of the seller before they wrote how to reach them
++        assertThat(mvc.get().uri("/api/shop/sellers/" + sellerRow)).hasStatus(HttpStatus.NOT_FOUND);
++
++        var written = seller.put("/me/contact", new ContactForm(" 98765  43210 ", "Care@Test.Invalid",
++                "www.Test.Invalid/Shop", "udyam-ka-01-0012345", "Test Officer", "Owner", "", "grievance@test.invalid"));
++        assertThat(written.get("carePhone").asString()).isEqualTo("98765 43210");
++        assertThat(written.get("careEmail").asString()).isEqualTo("care@test.invalid");
++        assertThat(written.get("website").asString()).isEqualTo("https://www.test.invalid/Shop");
++        assertThat(written.get("udyam").asString()).isEqualTo("UDYAM-KA-01-0012345");
++        assertThat(seller.get("/me").get("contact")).isEqualTo(written);
++
++        var page = shopPage(sellerRow);
++        var shown = sellers.find(application).orElseThrow();
++        assertThat(page.get("name").asString()).isEqualTo(shown.shownName());
++        assertThat(page.get("business").asString()).isEqualTo("Zqs Metal Traders");
++        assertThat(page.get("address").asString())
++                .isEqualTo("Shop 9, 4th Cross, Jayanagar, Bengaluru, Karnataka 560011");
++        assertThat(page.get("gstin").asString()).isEqualTo(shown.gstin());
++        assertThat(page.get("udyam").asString()).isEqualTo("UDYAM-KA-01-0012345");
++        assertThat(page.get("officerName").asString()).isEqualTo("Test Officer");
++        assertThat(page.get("officerEmail").asString()).isEqualTo("grievance@test.invalid");
++        assertThat(page.get("selling").asBoolean()).isTrue();
++        assertThat(page.get("since").asString()).isEqualTo(LocalDate.now(ZoneId.of("Asia/Kolkata")).toString());
++        // what is between the seller and the shop stays there: the mobile, the email, who we talk to, the bank
++        assertThat(page.toString()).doesNotContain(mobile.substring(3), email, "Ravi Kumar", "ABCD0123456");
++        assertThat(page.propertyNames()).doesNotContain("mobile", "email", "contactName", "pan", "holder", "bankLast4");
++
++        // the log names what was written, never the numbers and addresses themselves
++        assertThat(sentences()).anyMatch(s -> s.equals(shown.shownName() + " wrote how shoppers reach them: customer"
++                + " care phone, customer care email, website, Udyam number, grievance officer, grievance officer's"
++                + " phone and email."));
++        assertThat(sentences()).noneMatch(s -> s.contains("98765") || s.contains("test.invalid"));
++
++        // the same again changes nothing; one change is one line
++        int lines = sentences().size();
++        seller.put("/me/contact", new ContactForm("98765 43210", "care@test.invalid", "https://www.test.invalid/Shop",
++                "UDYAM-KA-01-0012345", "Test Officer", "Owner", "", "grievance@test.invalid"));
++        assertThat(sentences()).hasSize(lines);
++        seller.put("/me/contact", new ContactForm("98765 43210", "help@test.invalid", "", "", "Test Officer", "Owner",
++                "", "grievance@test.invalid"));
++        assertThat(sentences()).hasSize(lines + 1).anyMatch(s -> s.equals(shown.shownName()
++                + " changed how shoppers reach them: customer care email, website, Udyam number."));
++
++        // a stopped seller's page stays, for the orders shoppers have from them, and says they sell no more
++        owner.post("/sellers/" + application + "/stop", Map.of("reason", "Parcels went out late again and again."));
++        assertThat(shopPage(sellerRow).get("selling").asBoolean()).isFalse();
++    }
++
++    @Test
++    void theDetailsAreCheckedFieldByField() {
++        var good = SellerPanelTests.contact();
++        assertThat(seller.refused(PUT, "/me/contact", new ContactForm("12345", good.careEmail(), "", "",
++                good.officerName(), good.officerDesignation(), "", good.officerEmail()), "carePhone"))
++                .startsWith("Please write a phone number of India");
++        assertThat(seller.refused(PUT, "/me/contact", new ContactForm("", good.careEmail(), "", "",
++                good.officerName(), good.officerDesignation(), "", good.officerEmail()), "carePhone"))
++                .isEqualTo("Please write the phone number shoppers call.");
++        assertThat(seller.refused(PUT, "/me/contact", new ContactForm(good.carePhone(), "care@", "", "",
++                good.officerName(), good.officerDesignation(), "", good.officerEmail()), "careEmail"))
++                .startsWith("This does not look like an email address");
++        assertThat(seller.refused(PUT, "/me/contact", new ContactForm(good.carePhone(), good.careEmail(),
++                "http://www.test.invalid", "", good.officerName(), good.officerDesignation(), "",
++                good.officerEmail()), "website")).contains("It has to start with https.");
++        assertThat(seller.refused(PUT, "/me/contact", new ContactForm(good.carePhone(), good.careEmail(),
++                "javascript:alert(1)", "", good.officerName(), good.officerDesignation(), "", good.officerEmail()),
++                "website")).startsWith("Please write the address of your website");
++        assertThat(seller.refused(PUT, "/me/contact", new ContactForm(good.carePhone(), good.careEmail(), "",
++                "UDYAM-KA-1-12345", good.officerName(), good.officerDesignation(), "", good.officerEmail()), "udyam"))
++                .startsWith("A Udyam number looks like");
++        assertThat(seller.refused(PUT, "/me/contact", new ContactForm(good.carePhone(), good.careEmail(), "", "",
++                "", good.officerDesignation(), "", good.officerEmail()), "officerName"))
++                .startsWith("Please write the full name");
++        assertThat(seller.refused(PUT, "/me/contact", new ContactForm(good.carePhone(), good.careEmail(), "", "",
++                good.officerName(), good.officerDesignation(), "", ""), "officerEmail"))
++                .startsWith("Please write how shoppers reach the grievance officer");
++        assertThat(seller.get("/me").hasNonNull("contact")).isFalse();
++    }
++
++    /**
++     * The rule of who sells is written twice: in Java (Sellers.sells) and as SQL for the lists of products
++     * (Catalogue.SELLS). Both say the same in every state a seller can be in.
++     */
++    @Test
++    void javaAndSqlAgreeOnWhoSells() throws ReflectiveOperationException {
++        var field = Catalogue.class.getDeclaredField("SELLS");
++        field.setAccessible(true);
++        var sql = (String) field.get(null);
++        long shop = jdbc.sql("select min(id) from seller").query(Long.class).single();
++        LongFunction<Boolean> inSql = id -> jdbc
++                .sql("select " + sql + " from seller s where s.id = :id").param("id", id).query(Boolean.class).single();
++
++        // no commission, no contact
++        assertThat(sellers.sells(sellerRow)).isFalse().isEqualTo(inSql.apply(sellerRow));
++        // a contact, still no commission
++        seller.put("/me/contact", SellerPanelTests.contact());
++        assertThat(sellers.sells(sellerRow)).isFalse().isEqualTo(inSql.apply(sellerRow));
++        // both
++        owner.put("/shop-details/commission", new CommissionText(new BigDecimal("5")));
++        assertThat(sellers.sells(sellerRow)).isTrue().isEqualTo(inSql.apply(sellerRow));
++        // the commission, but the contact taken away
++        jdbc.sql("delete from seller_contact where seller_id = :id").param("id", sellerRow).update();
++        assertThat(sellers.sells(sellerRow)).isFalse().isEqualTo(inSql.apply(sellerRow));
++        // stopped, with both
++        seller.put("/me/contact", SellerPanelTests.contact());
++        owner.post("/sellers/" + application + "/stop", Map.of("reason", "Parcels went out late again and again."));
++        assertThat(sellers.sells(sellerRow)).isFalse().isEqualTo(inSql.apply(sellerRow));
++        // the shop's own row sells in every state, and has no page of a seller: the help page says who it is
++        assertThat(sellers.sells(shop)).isTrue().isEqualTo(inSql.apply(shop));
++        assertThat(mvc.get().uri("/api/shop/sellers/" + shop)).hasStatus(HttpStatus.NOT_FOUND);
++        assertThat(mvc.get().uri("/api/shop/sellers/999999999")).hasStatus(HttpStatus.NOT_FOUND);
++    }
++
++    private JsonNode shopPage(long id) {
++        var answer = mvc.get().uri("/api/shop/sellers/" + id).exchange();
++        assertThat(answer).hasStatusOk();
++        return json.readTree(answer.getResponse().getContentAsByteArray());
++    }
++
++    private List<String> sentences() {
++        return log.read(null, "seller", application, null).stream().map(e -> e.sentence()).toList();
++    }
++}
+diff --git a/backend/src/test/java/app/shop/backoffice/SellerPanelTests.java b/backend/src/test/java/app/shop/backoffice/SellerPanelTests.java
+index 80e9b2a..1064e14 100644
+--- a/backend/src/test/java/app/shop/backoffice/SellerPanelTests.java
++++ b/backend/src/test/java/app/shop/backoffice/SellerPanelTests.java
+@@ -116,8 +116,21 @@ class SellerPanelTests {
+         assertThat(mvc.get().uri("/api/shop/products/" + slug)).hasStatus(HttpStatus.NOT_FOUND);
+ 
+         owner.put("/shop-details/commission", new CommissionText(new BigDecimal("4.25")));
++        // nor has the seller written how shoppers reach them: it waits for that too
++        assertThat(seller.get("/products/" + id).get("notOnSale").asString())
++                .startsWith("Shoppers cannot see yet how to reach its seller").contains("goes on sale by itself");
++        assertThat(mvc.get().uri("/api/shop/products/" + slug)).hasStatus(HttpStatus.NOT_FOUND);
++        seller.put("/me/contact", contact());
+         assertThat(seller.get("/products/" + id).hasNonNull("notOnSale")).isFalse();
+         assertThat(mvc.get().uri("/api/shop/products/" + slug)).hasStatusOk();
++        // the product says who sells it and where from, with their page; the shop's own say the shop
++        var soldBy = owner.read(mvc.get().uri("/api/shop/products/" + slug).exchange()).get("seller");
++        assertThat(soldBy.get("id").asLong()).isEqualTo(sellerRow);
++        assertThat(soldBy.get("name").asString()).isEqualTo(shownName());
++        assertThat(soldBy.get("place").asString()).isEqualTo("Bengaluru, Karnataka");
++        var own = owner.read(mvc.get().uri("/api/shop/products/chai-mug-320-ml").exchange()).get("seller");
++        assertThat(own.hasNonNull("id")).isFalse();
++        assertThat(own.get("name").asString()).isEqualTo("Amazoo");
+ 
+         // what the seller did is in the log, as their own work
+         assertThat(log.read(null, "product", id, null)).extracting(e -> e.sentence())
+@@ -182,6 +195,7 @@ class SellerPanelTests {
+     @Test
+     void stoppingASellerTakesTheirProductsOffSaleAtOnceEvenInACart() {
+         owner.put("/shop-details/commission", new CommissionText(new BigDecimal("3")));
++        seller.put("/me/contact", contact());
+         var slug = onSale("Zqs steel tiffin");
+         long variant = jdbc.sql("select v.id from product_variant v join product p on p.id = v.product_id"
+                 + " where p.slug = :slug").param("slug", slug).query(Long.class).single();
+@@ -189,6 +203,7 @@ class SellerPanelTests {
+         var cart = new Cart();
+         cart.set(variant, 1);
+         assertThat(cart.line(slug).get("stand").asString()).isEqualTo("OK");
++        assertThat(cart.line(slug).get("seller").asString()).isEqualTo(shownName());
+ 
+         owner.post("/sellers/" + application + "/stop", Map.of("reason", "Parcels went out late again and again."));
+ 
+@@ -238,8 +253,14 @@ class SellerPanelTests {
+                 "#ff8800", "", new BigDecimal("1299"))));
+     }
+ 
++    /** How shoppers reach the seller, made up for the test. */
++    static Sellers.ContactForm contact() {
++        return new Sellers.ContactForm("98765 43210", "care@test.invalid", "", "", "Test Officer", "Owner", "",
++                "grievance@test.invalid");
++    }
++
+     /** An application of a firm in Karnataka, with a PAN and a GSTIN made up for it. */
+-    private static Sellers.Form form() {
++    static Sellers.Form form() {
+         var random = ThreadLocalRandom.current();
+         var pan = new StringBuilder();
+         for (int i = 0; i < 3; i++) {
+diff --git a/docs/marketplace.md b/docs/marketplace.md
+index ab3d325..7d85108 100644
+--- a/docs/marketplace.md
++++ b/docs/marketplace.md
+@@ -50,8 +50,10 @@ gets a number to follow it by (5(3)(b)), and from 2027 a copy of the complaint a
+   complaint shows everything the shopper and the shop wrote. The admin lists open complaints with the nearest
+   deadline first.
+ - **To check with the lawyer:** is the page of the complaint copy enough for a shopper without an email address?
++- **Done (phase 9):** each seller names their own grievance officer (rule 6), with a phone, an email address or both,
++  and the seller's page shows them. A seller who has not named one sells nothing.
+ - **Open (phase 9):** a complaint about a seller's thing still comes to the shop's grievance officer, who may ask the
+-  seller. Each seller also names their own grievance officer (rule 6), shown on the seller's page.
++  seller.
+ 
+ ## The National Consumer Helpline
+ 
+@@ -111,10 +113,15 @@ what sellers must tell about their things (5(3)(e) and rule 6), from 2027 with t
+ Every seller promises that their descriptions and pictures are accurate and match the thing (5(2)), and has a written
+ contract with the shop (rule 6).
+ 
+-- **Today:** the shop is the only seller, and its details are those of "The shop's own details".
+-- **Open (phase 9):** the seller sign-up asks for these details, checks them, and takes the seller's promise. The
+-  product page and the cart say who sells a thing, with a page for each seller and their grievance officer. Ratings
+-  come from buyers whose order arrived.
++- **Today:** the shop's own things say "Sold by" with the shop's name, linked to the help page and its "About the
++  shop".
++- **Done (phase 9):** the seller sign-up asks for the business with its PAN, GSTIN and address, and checks them. Each
++  seller writes, on their own page, a customer care phone and email, a website and a Udyam number if they have one,
++  and their grievance officer; until they do, nothing of theirs is on sale. The product page and the cart say "Sold
++  by" with the seller's name, and the product page links to a page for each seller (`/seller/` and its number) with
++  all of it, the address, the GSTIN and since when they sell here. See [sellers.md](sellers.md).
++- **Open (phase 9):** the seller's promise that descriptions and pictures are accurate, and ratings from buyers whose
++  order arrived, shown on the seller's page.
+ - **Open (the owner, with the lawyer):** the seller agreement.
+ 
+ ## Returns, delivery, payment and the label
+@@ -182,8 +189,9 @@ June 2025.
+ - A seller sees only what sending their orders needs: the seller panel shows a seller only their own orders.
+ - The details of a seller who is a person, such as a sole owner's name, address, PAN and bank account, are personal
+   data too.
+-- **Open (phase 9):** [personal-data.md](personal-data.md) gets a part for sellers, and its "Who else sees it" gets the
+-  sellers, when they come; the privacy page says the same.
++- **Done (phase 9):** [personal-data.md](personal-data.md) has a part for sellers, with what a seller shows shoppers,
++  and the privacy page says the same.
++- **Open (phase 9):** its "Who else sees it" gets the sellers, once they see their buyers' details for an order.
+ - **To check with the lawyer:** under the DPDP law, is each seller a data fiduciary of its own for its buyers' details,
+   or does the shop process them for the seller?
+ 
+diff --git a/docs/personal-data.md b/docs/personal-data.md
+index 64ce7d7..f669cdd 100644
+--- a/docs/personal-data.md
++++ b/docs/personal-data.md
+@@ -63,6 +63,7 @@ Businesses that apply on the shop's page "Sell on Amazoo": see [sellers.md](sell
+ | Why it was refused or stopped | `seller_application.reason` | Telling the applicant | The same |
+ | The seller's account on the admin website | `staff`, as for the staff, with the work "Seller" | Signing in to their own page | Until it is stopped, which switches it off |
+ | The name shoppers see, once approved, and when the seller was stopped | `seller`, the row its products belong to | Knowing whose products they are | As long as products or orders of the seller are kept |
++| How shoppers reach the seller: the customer care phone and email, the website, the Udyam number, the grievance officer's name, what they are in the business, their phone and email | `seller_contact`, written by the seller | Showing them on the seller's page and next to their products, as the e-commerce rules ask | The same, and the seller changes them whenever they like |
+ 
+ ## Who else sees it
+ 
+diff --git a/docs/sellers.md b/docs/sellers.md
+index 2a944e3..e1c1ec4 100644
+--- a/docs/sellers.md
++++ b/docs/sellers.md
+@@ -64,17 +64,48 @@ of the business and the state are the same.
+ - **Stock and prices** is the shop's stock page, again with the seller's own products only.
+ - A seller picks a department of the shop and never adds one. What goes well with a product, the search words, coupons
+   and the shop's settings stay the shop's work.
+-- A seller's product **is on sale only when all of these hold**: it is put on sale, the seller is not stopped, and the
+-  owner has set the commission. Until the commission is set, the product page tells the seller "Amazoo has not set its
+-  commission yet" and that the product goes on sale by itself once it is set.
++- A seller's product **is on sale only when all of these hold**: it is put on sale, the seller is not stopped, the
++  owner has set the commission, and the seller has written how shoppers reach them (below). Until the commission is
++  set, the product page tells the seller "Amazoo has not set its commission yet"; until the seller writes how shoppers
++  reach them, it says shoppers cannot see yet how to reach its seller. Either way the product goes on sale by itself
++  once that is done. The Sellers page says "Not selling yet" for both.
+ - **Stopping a seller** takes all their products off sale at once: shoppers no longer find them, their pages say "not
+   found", and a cart that has one says it can no longer be bought, so nobody orders it.
+ - The owner and the staff see every product, with **Sold by** and the seller's name, and can show one seller's products
+   only with the Seller box on the Products page. The shop's own products sell as before.
+ - Every change a seller makes goes into the log, under their name, as the staff's changes do.
+ 
++## How shoppers reach a seller
++
++The e-commerce rules ask the shop to show, next to everything another seller sells, who the seller is and how to reach
++them. So a seller writes, on their own page of the admin website, under **How shoppers reach you**:
++
++- a **customer care phone** and **email**, a **website** if they have one (it must start with https) and their
++  **Udyam number** if they have one, such as UDYAM-MH-01-0001234;
++- their **grievance officer**, who answers complaints: a name, what they are in the business (such as Owner), and a
++  phone, an email address or both.
++
++The page checks each of them, and the server checks them again. The log says which of them changed, never what they say.
++Until they are written, nothing of the seller's is on sale.
++
++What shoppers see:
++
++- On every product page, **Sold by** with the seller's name and town. It links to the seller's page, `/seller/` and the
++  seller's number. A cart line of another seller says "Sold by" and the name too.
++- The **seller's page** shows the name shoppers see, since when they sell here, the business with its address and
++  GSTIN, the Udyam number, the customer care phone, email and website, and the grievance officer. It also says the
++  shopper may complain to the shop itself, which answers within 48 hours, with a link to the complaints page.
++- It never shows the seller's PAN, bank account, mobile number, sign-in email or who the shop talks to, and nothing
++  about the seller's shoppers.
++- A stopped seller's page still shows, with "This seller does not sell here any more", so a shopper with an order from
++  them can still reach them. A number that is not a seller, or the shop's own row, says "This seller is not here".
++- The shop's own products say "Sold by Amazoo" and link to the help page, where the admin settings give the shop's own
++  details.
++
+ ## In the database
+ 
++- `seller_contact` keeps how shoppers reach a seller, one row a seller, written by the seller. The shop's own row has
++  none.
+ - `seller_application` keeps every application, with how it stands: waiting, approved, refused or stopped.
+ - `seller` is the table the products belong to (`product.seller_id`). Its first row is the shop itself, Amazoo, which
+   sells its own products: it stays as it is. Approving an application adds a row to `seller`, under the name shoppers
+diff --git a/frontend/e2e/sellers.spec.ts b/frontend/e2e/sellers.spec.ts
+index 409da21..5566103 100644
+--- a/frontend/e2e/sellers.spec.ts
++++ b/frontend/e2e/sellers.spec.ts
+@@ -133,8 +133,8 @@ test('a business applies, the owner approves, and the seller sees only their own
+     await expect(address).toHaveText(new RegExp(String.raw`^${ADMIN}/invitation#\S+$`));
+     link = (await address.textContent())?.trim() ?? '';
+     await expect(owner.page.getByText(`We e-mailed it to ${b.contactName}.`, { exact: false })).toBeVisible();
+-    // the commission is not set, so the approved seller sells nothing yet
+-    await expect(owner.page.getByText('Not selling yet: the commission for sellers is not set.')).toBeVisible();
++    // the commission is not set, nor how shoppers reach the seller, so the approved seller sells nothing yet
++    await expect(owner.page.getByText('Not selling yet.', { exact: false })).toBeVisible();
+     await fine(owner.page);
+   } finally {
+     await owner.close();
+@@ -176,6 +176,27 @@ test('a business applies, the owner approves, and the seller sees only their own
+     await expect(heading(p)).toHaveText('Stock and prices');
+     await fine(p);
+ 
++    // nothing of theirs is on sale before they write how shoppers reach them, which the shop then shows
++    await menu.getByRole('link', { name: 'Your seller account' }).click();
++    await expect(heading(p)).toHaveText('Your seller account');
++    const waiting = p.getByText('Please write below how shoppers reach you.', { exact: false });
++    await expect(waiting).toBeVisible();
++    const contact = p.getByRole('region', { name: 'How shoppers reach you' });
++    const phone = contact.getByRole('textbox', { name: 'Customer care phone' });
++    await phone.fill('12345');
++    await contact.getByRole('button', { name: 'Save how shoppers reach you' }).click();
++    await expect(phone).toHaveAccessibleDescription(/a phone number of India/);
++    await fine(p);
++    await phone.fill('98765 43210');
++    await contact.getByRole('textbox', { name: 'Customer care email' }).fill('care@test.invalid');
++    await contact.getByRole('textbox', { name: 'Grievance officer' }).fill('Test Officer');
++    await contact.getByRole('textbox', { name: 'Their designation' }).fill('Owner');
++    await contact.getByRole('textbox', { name: 'Their email' }).fill('grievance@test.invalid');
++    await contact.getByRole('button', { name: 'Save how shoppers reach you' }).click();
++    await expect(p.getByText('How shoppers reach you is saved.')).toBeVisible();
++    await expect(waiting).toHaveCount(0);
++    await fine(p);
++
+     // every other page of the admin website leads back to theirs, and its server says no
+     await open(p, `${ADMIN}/orders`);
+     await expect(heading(p)).toHaveText('Your seller account');
+@@ -241,3 +262,21 @@ test('a business that chose Hindi finds "Sell on …" at the foot of the page, a
+   await expect(page.getByText(HI['We know sellers by their mobile number, as we know shoppers.'])).toBeVisible();
+   await fine(page);
+ });
++
++test.describe('the page of a seller', () => {
++  test.use({ expected: /\b404\b/});
++
++  test("of a seller the shop does not know says so; the shop's own products lead to the help page", async ({ page }) => {
++    const answer = await page.goto('/seller/999999999');
++    expect(answer?.status()).toBe(404);
++    await expect(heading(page)).toHaveText('This seller is not here');
++    await fine(page);
++
++    await open(page, '/p/chai-mug-320-ml');
++    const by = page.locator('shop-sold-by');
++    await expect(by).toContainText('Sold by:');
++    await by.getByRole('link').click();
++    await expect(page).toHaveURL(/\/help$/);
++    await expect(heading(page)).toHaveText('Help and contact');
++  });
++});
+diff --git a/frontend/projects/admin/src/app/seller/seller-page.ts b/frontend/projects/admin/src/app/seller/seller-page.ts
+index ce735cd..5b7243b 100644
+--- a/frontend/projects/admin/src/app/seller/seller-page.ts
++++ b/frontend/projects/admin/src/app/seller/seller-page.ts
+@@ -1,18 +1,21 @@
+ import { Component, inject, signal } from '@angular/core';
+ import { RouterLink } from '@angular/router';
+-import type { SellerAccount } from 'ui';
++import type { Contact, ContactForm, SellerAccount } from 'ui';
++import { Messages } from 'ui';
+ 
++import { Field, FormState } from '../core/forms';
+ import { Server, why } from '../core/server';
+ import { when } from '../core/time';
+ 
+ /**
+- * The one page of a seller: how their seller account stands, and the details the shop has of them. The bank account
+- * shows only its last 4 digits. To change a detail, the seller asks the shop; their password and their phone are on
+- * their account page.
++ * The one page of a seller: how their seller account stands, the details the shop has of them, and how shoppers reach
++ * them, which the seller writes here: the e-commerce rules ask the shop to show it next to everything they sell, so
++ * nothing of theirs is on sale until it is written. The bank account shows only its last 4 digits. To change a detail,
++ * the seller asks the shop; their password and their phone are on their account page.
+  */
+ @Component({
+   selector: 'admin-seller-page',
+-  imports: [RouterLink],
++  imports: [RouterLink, Field],
+   template: `
+     <div class="in page">
+       <h1 class="d">Your seller account</h1>
+@@ -26,6 +29,11 @@ import { when } from '../core/time';
+             Your seller account is stopped.
+           }
+         </p>
++        @if (s.status === 'APPROVED' && !s.contact) {
++          <p class="warn" role="status">
++            Please write below how shoppers reach you. Until you do, nothing of yours is on sale.
++          </p>
++        }
+         @if (s.status === 'APPROVED') {
+           <p>
+             Add your products, with their sizes, photos and videos, and set their prices and stock:
+@@ -62,6 +70,98 @@ import { when } from '../core/time';
+             <a class="lk" routerLink="/account">your account page</a>.
+           </p>
+         </section>
++        @if (s.status === 'APPROVED') {
++          @let c = s.contact;
++          <section class="panel" aria-labelledby="contact-title">
++            <h2 class="h" id="contact-title">How shoppers reach you</h2>
++            <p class="m">
++              The shop shows these on your page, which every product of yours links to, with your name shoppers see,
++              your business, your pickup address and your GSTIN. The e-commerce rules ask for your customer care and a
++              grievance officer who answers complaints within 48 hours and resolves them within one month.
++            </p>
++            <form class="form" novalidate aria-labelledby="contact-title" (submit)="saveContact($event)">
++              <admin-field
++                label="Customer care phone"
++                name="carePhone"
++                type="tel"
++                inputmode="tel"
++                hint="Such as 98765 43210, 080 4123 4567 or 1800 123 4567."
++                [value]="c?.carePhone ?? ''"
++                [maxlength]="30"
++                [error]="contactForm.at('carePhone')"
++              />
++              <admin-field
++                label="Customer care email"
++                name="careEmail"
++                type="email"
++                inputmode="email"
++                hint="Such as help@example.com"
++                [value]="c?.careEmail ?? ''"
++                [maxlength]="120"
++                [plain]="true"
++                [error]="contactForm.at('careEmail')"
++              />
++              <admin-field
++                label="Website"
++                name="website"
++                hint="If you have one, such as https://www.example.com"
++                [value]="c?.website ?? ''"
++                [maxlength]="200"
++                [plain]="true"
++                [error]="contactForm.at('website')"
++              />
++              <admin-field
++                label="Udyam registration number"
++                name="udyam"
++                hint="If the business has one, such as UDYAM-RJ-17-0012345."
++                [value]="c?.udyam ?? ''"
++                [maxlength]="19"
++                [plain]="true"
++                [error]="contactForm.at('udyam')"
++              />
++              <admin-field
++                label="Grievance officer"
++                name="officerName"
++                hint="The person who answers complaints: their full name."
++                [value]="c?.officerName ?? ''"
++                [maxlength]="80"
++                [error]="contactForm.at('officerName')"
++              />
++              <admin-field
++                label="Their designation"
++                name="officerDesignation"
++                hint="What they are in the business, such as: Owner, or Customer care manager."
++                [value]="c?.officerDesignation ?? ''"
++                [maxlength]="80"
++                [error]="contactForm.at('officerDesignation')"
++              />
++              <admin-field
++                label="Their phone"
++                name="officerPhone"
++                type="tel"
++                inputmode="tel"
++                hint="A phone number, an email address below, or both."
++                [value]="c?.officerPhone ?? ''"
++                [maxlength]="30"
++                [error]="contactForm.at('officerPhone')"
++              />
++              <admin-field
++                label="Their email"
++                name="officerEmail"
++                type="email"
++                inputmode="email"
++                [value]="c?.officerEmail ?? ''"
++                [maxlength]="120"
++                [plain]="true"
++                [error]="contactForm.at('officerEmail')"
++              />
++              @if (contactForm.general(); as said) {
++                <p class="err" role="alert">{{ said }}</p>
++              }
++              <div><button class="btn p" [disabled]="contactForm.busy()">Save how shoppers reach you</button></div>
++            </form>
++          </section>
++        }
+       } @else {
+         <p class="m" role="status">Asking the server.</p>
+       }
+@@ -69,6 +169,7 @@ import { when } from '../core/time';
+   `,
+   styles: `
+     .state,
++    .warn,
+     .panel {
+       max-width: 720px;
+     }
+@@ -96,13 +197,25 @@ import { when } from '../core/time';
+     .code {
+       letter-spacing: 0.04em;
+     }
++    .warn {
++      padding: 10px 14px;
++      border: 1px solid var(--line);
++      border-left: 6px solid var(--pop);
++      border-radius: var(--radius);
++      background: var(--s2);
++    }
++    .form {
++      max-width: 640px;
++    }
+   `,
+ })
+ export class SellerPage {
+   private readonly server = inject(Server);
++  private readonly messages = inject(Messages);
+ 
+   protected readonly me = signal<SellerAccount | null>(null);
+   protected readonly trouble = signal('');
++  protected readonly contactForm = new FormState();
+   protected readonly when = when;
+ 
+   constructor() {
+@@ -111,4 +224,23 @@ export class SellerPage {
+       .then((me) => this.me.set(me))
+       .catch((e: unknown) => this.trouble.set(why(e)));
+   }
++
++  protected async saveContact(event: Event): Promise<void> {
++    const done = await this.contactForm.send(event, async (v) => {
++      // the server tidies the spaces and the capital letters, and says what is wrong field by field
++      const form: ContactForm = {
++        carePhone: v.text('carePhone'),
++        careEmail: v.text('careEmail'),
++        website: v.text('website'),
++        udyam: v.text('udyam'),
++        officerName: v.text('officerName'),
++        officerDesignation: v.text('officerDesignation'),
++        officerPhone: v.text('officerPhone'),
++        officerEmail: v.text('officerEmail'),
++      };
++      const contact = await this.server.send<Contact>('PUT', '/api/seller/me/contact', form);
++      this.me.update((me) => (me ? { ...me, contact } : me));
++    });
++    if (done) this.messages.say('How shoppers reach you is saved.');
++  }
+ }
+diff --git a/frontend/projects/admin/src/app/sellers/sellers-page.ts b/frontend/projects/admin/src/app/sellers/sellers-page.ts
+index cf0b597..aca5541 100644
+--- a/frontend/projects/admin/src/app/sellers/sellers-page.ts
++++ b/frontend/projects/admin/src/app/sellers/sellers-page.ts
+@@ -81,7 +81,8 @@ const API = '/api/admin/sellers';
+           }
+           @if (f.status === 'APPROVED' && !f.selling) {
+             <p class="why">
+-              Not selling yet: the commission for sellers is not set. Their products go on sale only once it is.
++              Not selling yet. Their products go on sale once the commission for sellers is set on the Shop page, and
++              they have written how shoppers reach them on their own page.
+             </p>
+           }
+           @if (f.others.length) {
+diff --git a/frontend/projects/shop/src/app/app.routes.ts b/frontend/projects/shop/src/app/app.routes.ts
+index 55c263b..b43e8ab 100644
+--- a/frontend/projects/shop/src/app/app.routes.ts
++++ b/frontend/projects/shop/src/app/app.routes.ts
+@@ -7,7 +7,7 @@ import {
+   type UrlMatchResult,
+   type UrlSegment,
+ } from '@angular/router';
+-import type { Help, ProductPage, Reel, SharedList } from 'ui';
++import type { Help, ProductPage, Reel, SellerPage, SharedList } from 'ui';
+ 
+ import { Account } from './core/account';
+ import { Api, Refused } from './core/api';
+@@ -105,6 +105,19 @@ const titled =
+ const sellTitle: ResolveFn<string> = () =>
+   injectWords().t('Sell on {shop}', { shop: inject(Shop).info()?.name ?? 'the shop' });
+ 
++/** Another business that sells on the shop. Null for a number the shop does not know, and for the shop itself. */
++const seller: ResolveFn<SellerPage | null> = (route) =>
++  orNothing(inject(Api).get<SellerPage>(`/api/shop/sellers/${route.params['id']}`));
++
++/** "Test Crafts - Amazoo": the seller's name, as shoppers see it. */
++const sellerTitle: ResolveFn<string> = (route) => {
++  const name = inject(Shop).info()?.name ?? 'Shop';
++  const words = injectWords();
++  return orNothing(inject(Api).get<SellerPage>(`/api/shop/sellers/${route.params['id']}`)).then(
++    (s) => `${s ? s.name : words.t('Not found')} - ${name}`,
++  );
++};
++
+ /** The page itself keeps it right when the person signs in or out on it. */
+ const accountTitle: ResolveFn<string> = () => {
+   const words = injectWords();
+@@ -234,6 +247,12 @@ export const routes: Routes = [
+     loadComponent: () => import('./sell/page').then((m) => m.SellScreen),
+     title: sellTitle,
+   },
++  {
++    path: 'seller/:id',
++    loadComponent: () => import('./sell/seller').then((m) => m.SellerScreen),
++    resolve: { seller },
++    title: sellerTitle,
++  },
+   {
+     path: 'app',
+     loadComponent: () => import('./pages/app').then((m) => m.GetTheApp),
+diff --git a/frontend/projects/shop/src/app/cart/lines.ts b/frontend/projects/shop/src/app/cart/lines.ts
+index 9cbddeb..3bb2a5f 100644
+--- a/frontend/projects/shop/src/app/cart/lines.ts
++++ b/frontend/projects/shop/src/app/cart/lines.ts
+@@ -65,6 +65,9 @@ interface Gone {
+                   <span class="t">{{ l.name }}<span class="unseen">,</span></span>
+                   <span class="m">{{ l.colour }}@if (l.size) {<!---->{{ ', size {size}' | t: { size: l.size } }}}</span>
+                 </a>
++                @if (l.seller; as seller) {
++                  <span class="m">{{ 'Sold by {seller}' | t: { seller } }}</span>
++                }
+                 @if (l.quantity > 1 && counted(l)) {
+                   <span class="m">{{ '{each} each' | t: { each: (l.each | rupees) } }}</span>
+                 }
+diff --git a/frontend/projects/shop/src/app/pages/privacy.ts b/frontend/projects/shop/src/app/pages/privacy.ts
+index 61419ee..40bb6f9 100644
+--- a/frontend/projects/shop/src/app/pages/privacy.ts
++++ b/frontend/projects/shop/src/app/pages/privacy.ts
+@@ -73,6 +73,9 @@ import { T } from '../words/t';
+           <li>
+             <ui-t [text]="'{0}, only if you send one: the name shoppers would see, the business with its PAN and GSTIN, who we talk to, the address the courier picks up from, and the bank account we pay into, to decide and, once we say yes, to pick up and to pay. The account number is kept locked, and our pages show only its last 4 digits.' | t"><ng-template><strong>{{ 'An application to sell here' | t }}</strong></ng-template></ui-t>
+           </li>
++          <li>
++            <ui-t [text]="'{0}, once we said yes to a seller: the customer care phone and email, the website, the Udyam number and the grievance officer the seller writes, to show them on the seller\\'s page and next to their products, as the e-commerce rules ask. The seller changes them whenever they like.' | t"><ng-template><strong>{{ 'How shoppers reach a seller' | t }}</strong></ng-template></ui-t>
++          </li>
+           <li>
+             <ui-t [text]="'{0}: when you agree to something, we keep what you agreed to, and the day.' | t"><ng-template><strong>{{ 'Your yes' | t }}</strong></ng-template></ui-t>
+           </li>
+diff --git a/frontend/projects/shop/src/app/product/product.html b/frontend/projects/shop/src/app/product/product.html
+index 34e740d..e3f8d5e 100644
+--- a/frontend/projects/shop/src/app/product/product.html
++++ b/frontend/projects/shop/src/app/product/product.html
+@@ -110,6 +110,7 @@
+               <li>{{ 'Cannot be sent back, unless it arrives damaged, wrong, or different from its photos.' | t }}</li>
+             }
+           </ul>
++          <shop-sold-by [by]="p.seller" />
+         </div>
+         @if (shown(); as c) {
+           <div class="panel">
+diff --git a/frontend/projects/shop/src/app/product/product.ts b/frontend/projects/shop/src/app/product/product.ts
+index 81b285c..c536777 100644
+--- a/frontend/projects/shop/src/app/product/product.ts
++++ b/frontend/projects/shop/src/app/product/product.ts
+@@ -24,6 +24,7 @@ import { Pages } from '../core/pages';
+ import { takes } from '../core/press';
+ import { Shop } from '../core/shop';
+ import { Missing } from '../pages/missing';
++import { SoldBy } from '../sell/sold-by';
+ import { Picks } from '../picks/picks';
+ import { ProductReviews } from '../reviews/product-reviews';
+ import { Heart } from '../wishlist/heart';
+@@ -37,7 +38,7 @@ const TODAY = makeStateKey<string>('today');
+ 
+ @Component({
+   selector: 'shop-product',
+-  imports: [Icon, Rupees, Missing, Chart, Gallery, Moving, PinBox, Counter, Heart, TellMe, PriceWatch, Picks, ProductReviews, T, Tx],
++  imports: [Icon, Rupees, Missing, Chart, Gallery, Moving, PinBox, Counter, Heart, TellMe, PriceWatch, Picks, ProductReviews, SoldBy, T, Tx],
+   templateUrl: './product.html',
+   styleUrl: './product.css',
+ })
+diff --git a/frontend/projects/shop/src/app/sell/seller.ts b/frontend/projects/shop/src/app/sell/seller.ts
+new file mode 100644
+index 0000000..ee75bf6
+--- /dev/null
++++ b/frontend/projects/shop/src/app/sell/seller.ts
+@@ -0,0 +1,197 @@
++import { Component, computed, inject, input, RESPONSE_INIT } from '@angular/core';
++import { RouterLink } from '@angular/router';
++import type { SellerPage } from 'ui';
++
++import { Shop } from '../core/shop';
++import { call } from '../pages/words';
++import { injectWords, T } from '../words/t';
++
++/** A seller the shop does not know, or the shop itself, which the help page shows. */
++@Component({
++  selector: 'shop-seller-gone',
++  imports: [RouterLink, T],
++  template: `
++    <div class="in plain">
++      <h1 class="d" tabindex="-1">{{ 'This seller is not here' | t }}</h1>
++      <p class="m">{{ 'The address may have a mistake in it.' | t }}</p>
++      <a class="btn p" routerLink="/">{{ 'Go to the shop' | t }}</a>
++    </div>
++  `,
++  styleUrl: '../pages/plain.css',
++})
++export class SellerGone {
++  constructor() {
++    const answer = inject(RESPONSE_INIT, { optional: true });
++    if (answer) answer.status = 404;
++  }
++}
++
++/**
++ * Another business that sells on the shop, as the e-commerce rules ask a marketplace to show it: its name and the
++ * business behind it, the address it sends from, its GSTIN and Udyam number, its customer care, and the grievance
++ * officer who answers complaints. The seller wrote the contacts on their page of the admin website; the rest is what
++ * the shop checked before it said yes. Shoppers' names and numbers are never on it.
++ */
++@Component({
++  selector: 'shop-seller',
++  imports: [RouterLink, SellerGone, T],
++  template: `
++    @if (seller(); as s) {
++      <div class="in page">
++        <div class="top">
++          <h1 class="d" tabindex="-1">{{ s.name }}</h1>
++          @if (s.selling && since(); as d) {
++            <p class="m">{{ 'Sells on {shop} since {since}.' | t: { shop: shop.info()?.name ?? '', since: d } }}</p>
++          } @else if (!s.selling) {
++            <p class="m">{{ 'This seller does not sell here any more. Orders you have from them are still looked after.' | t }}</p>
++          }
++        </div>
++
++        <section class="panel" aria-labelledby="who">
++          <h2 class="h" id="who">{{ 'Who sells' | t }}</h2>
++          <dl class="ways">
++            <div>
++              <dt>{{ 'Business' | t }}</dt>
++              <dd>{{ s.business }}</dd>
++            </div>
++            <div>
++              <dt>{{ 'Address' | t }}</dt>
++              <dd>{{ s.address }}</dd>
++            </div>
++            <div>
++              <dt>{{ 'GSTIN' | t }}</dt>
++              <dd>{{ s.gstin }}</dd>
++            </div>
++            @if (s.udyam) {
++              <div>
++                <dt>{{ 'Udyam number' | t }}</dt>
++                <dd>{{ s.udyam }}</dd>
++              </div>
++            }
++          </dl>
++        </section>
++
++        <section class="panel" aria-labelledby="care">
++          <h2 class="h" id="care">{{ 'Talk to the seller' | t }}</h2>
++          <dl class="ways">
++            <div>
++              <dt>{{ 'Phone' | t }}</dt>
++              <dd><a class="lk" [href]="call(s.carePhone)">{{ s.carePhone }}</a></dd>
++            </div>
++            <div>
++              <dt>{{ 'Email' | t }}</dt>
++              <dd><a class="lk" [href]="'mailto:' + s.careEmail">{{ s.careEmail }}</a></dd>
++            </div>
++            @if (s.website) {
++              <div>
++                <dt>{{ 'Website' | t }}</dt>
++                <dd><a class="lk" [href]="s.website" rel="noopener nofollow" target="_blank">{{ s.website }}</a></dd>
++              </div>
++            }
++          </dl>
++        </section>
++
++        <section class="panel" aria-labelledby="grievance">
++          <h2 class="h" id="grievance">{{ 'Complaints' | t }}</h2>
++          <dl class="ways">
++            <div>
++              <dt>{{ 'Grievance officer' | t }}</dt>
++              <dd>{{ s.officerName }}, {{ s.officerDesignation }}</dd>
++            </div>
++            @if (s.officerPhone) {
++              <div>
++                <dt>{{ 'Phone' | t }}</dt>
++                <dd><a class="lk" [href]="call(s.officerPhone)">{{ s.officerPhone }}</a></dd>
++              </div>
++            }
++            @if (s.officerEmail) {
++              <div>
++                <dt>{{ 'Email' | t }}</dt>
++                <dd><a class="lk" [href]="'mailto:' + s.officerEmail">{{ s.officerEmail }}</a></dd>
++              </div>
++            }
++          </dl>
++          <p class="m">{{ 'You may also make a complaint to us about anything you ordered here: a person answers within 48 hours.' | t }}</p>
++          <div class="acts">
++            <a class="btn" routerLink="/complaints/new">{{ 'Make a complaint' | t }}</a>
++            <a class="lk" routerLink="/help">{{ 'Help and contact' | t }}</a>
++          </div>
++        </section>
++      </div>
++    } @else {
++      <shop-seller-gone />
++    }
++  `,
++  styles: `
++    .page {
++      display: grid;
++      gap: 20px;
++      align-content: start;
++      padding-block: clamp(24px, 5vw, 56px);
++    }
++    .page > * {
++      max-width: 760px;
++    }
++    h1,
++    h2,
++    p {
++      margin: 0;
++    }
++    .top,
++    section {
++      display: grid;
++      gap: 12px;
++    }
++    .ways {
++      display: grid;
++      gap: 8px;
++      margin: 0;
++    }
++    .ways div {
++      display: grid;
++      grid-template-columns: 10em 1fr;
++      gap: 0 16px;
++      align-items: baseline;
++    }
++    dt {
++      color: var(--mut);
++    }
++    dd {
++      margin: 0;
++      overflow-wrap: anywhere;
++    }
++    .acts {
++      display: flex;
++      flex-wrap: wrap;
++      align-items: center;
++      gap: 8px 20px;
++    }
++    @media (max-width: 560px) {
++      .ways div {
++        grid-template-columns: 1fr;
++      }
++    }
++  `,
++})
++export class SellerScreen {
++  /** The seller, or null for a number the shop does not know. */
++  readonly seller = input.required<SellerPage | null>();
++  /** "Sells on Amazoo since…": the shop's name as the owner wrote it. */
++  protected readonly shop = inject(Shop);
++
++  private readonly words = injectWords();
++
++  /** "December 2026", in the language the shop speaks. */
++  protected readonly since = computed(() => {
++    const day = this.seller()?.since;
++    if (!day) return null;
++    const [year, month] = day.split('-').map(Number);
++    return new Intl.DateTimeFormat(this.words.language() === 'hi' ? 'hi-IN' : 'en-IN', {
++      month: 'long',
++      year: 'numeric',
++      timeZone: 'UTC',
++    }).format(new Date(Date.UTC(year, month - 1, 1)));
++  });
++
++  protected readonly call = call;
++}
+diff --git a/frontend/projects/shop/src/app/sell/sold-by.ts b/frontend/projects/shop/src/app/sell/sold-by.ts
+new file mode 100644
+index 0000000..44ce7a6
+--- /dev/null
++++ b/frontend/projects/shop/src/app/sell/sold-by.ts
+@@ -0,0 +1,34 @@
++import { Component, input } from '@angular/core';
++import { RouterLink } from '@angular/router';
++import type { SoldBy as Seller } from 'ui';
++
++import { T } from '../words/t';
++
++/**
++ * "Sold by: Test Crafts, Jaipur, Rajasthan" under a product, as the e-commerce rules ask: who sells it, with a link to
++ * the page that says where they are and how to reach them. The shop's own products link to the help page, which shows
++ * the shop's address and contacts as the owner wrote them.
++ */
++@Component({
++  selector: 'shop-sold-by',
++  imports: [RouterLink, T],
++  template: `
++    <p class="m sold">
++      {{ 'Sold by' | t }}:
++      @if (by().id; as id) {
++        <a class="lk" [routerLink]="['/seller', id]">{{ by().name }}</a>@if (by().place) {<!---->, {{ by().place }}}
++      } @else {
++        <a class="lk" routerLink="/help">{{ by().name }}</a>
++      }
++    </p>
++  `,
++  styles: `
++    .sold {
++      margin: 12px 0 0;
++    }
++  `,
++})
++export class SoldBy {
++  /** Who sells the product: the shop itself has no number. */
++  readonly by = input.required<Seller>();
++}
+diff --git a/frontend/projects/shop/src/app/words/hi.ts b/frontend/projects/shop/src/app/words/hi.ts
+index 3c2290d..7bd7f51 100644
+--- a/frontend/projects/shop/src/app/words/hi.ts
++++ b/frontend/projects/shop/src/app/words/hi.ts
+@@ -1734,4 +1734,20 @@ export const HI = {
+   'This address got 3 codes today. You can ask for another in {again}, or use another address.':
+     'इस पते पर आज 3 कोड भेजे जा चुके हैं। आप {again} बाद दूसरा कोड माँग सकते हैं, या कोई दूसरा पता इस्तेमाल करें।',
+   'bank account ending {digits}': 'आखिरी अंक {digits} वाले बैंक खाते',
++  // cart/lines, sell/seller
++  'Sold by {seller}': 'विक्रेता: {seller}',
++  'This seller is not here': 'यह विक्रेता नहीं मिला',
++  'The address may have a mistake in it.': 'हो सकता है कि वेब पते में कोई गलती हो।',
++  'Sells on {shop} since {since}.': '{since} से {shop} पर बेचते हैं।',
++  'This seller does not sell here any more. Orders you have from them are still looked after.':
++    'यह विक्रेता अब यहाँ नहीं बेचते। उनसे किए गए आपके ऑर्डर का ध्यान अब भी रखा जाता है।',
++  Business: 'बिज़नेस',
++  'Udyam number': 'उद्यम नंबर',
++  'Talk to the seller': 'विक्रेता से बात करें',
++  Website: 'वेबसाइट',
++  'You may also make a complaint to us about anything you ordered here: a person answers within 48 hours.':
++    'यहाँ ऑर्डर किए गए किसी भी सामान के बारे में आप हमसे भी शिकायत कर सकते हैं: 48 घंटे के अंदर कोई व्यक्ति जवाब देता है।',
++  "{0}, once we said yes to a seller: the customer care phone and email, the website, the Udyam number and the grievance officer the seller writes, to show them on the seller's page and next to their products, as the e-commerce rules ask. The seller changes them whenever they like.":
++    '{0}, जब हम किसी विक्रेता को हाँ कह चुके हों: विक्रेता का लिखा कस्टमर केयर फ़ोन और ईमेल, वेबसाइट, उद्यम नंबर और शिकायत अधिकारी, ताकि ई-कॉमर्स के नियमों के अनुसार उन्हें विक्रेता के पेज पर और उनके सामान के पास दिखाया जा सके। विक्रेता इन्हें जब चाहें बदल सकते हैं।',
++  'How shoppers reach a seller': 'खरीदार विक्रेता तक कैसे पहुँचें',
+ };
+diff --git a/frontend/projects/ui/src/lib/api.types.ts b/frontend/projects/ui/src/lib/api.types.ts
+index 0dbc9b8..be58e98 100644
+--- a/frontend/projects/ui/src/lib/api.types.ts
++++ b/frontend/projects/ui/src/lib/api.types.ts
+@@ -1348,6 +1348,22 @@ export interface paths {
+         patch?: never;
+         trace?: never;
+     };
++    "/api/seller/me/contact": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put: operations["contact"];
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
+     "/api/seller/prices/{variant}": {
+         parameters: {
+             query?: never;
+@@ -2276,6 +2292,22 @@ export interface paths {
+         patch?: never;
+         trace?: never;
+     };
++    "/api/shop/sellers/{id}": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get: operations["sellerPage"];
++        put?: never;
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
+     "/api/shop/sign-in": {
+         parameters: {
+             query?: never;
+@@ -2745,6 +2777,7 @@ export interface components {
+             picture?: components["schemas"]["Picture"];
+             /** Format: int32 */
+             quantity: number;
++            seller?: string;
+             size: string;
+             slug: string;
+             /** @enum {string} */
+@@ -3019,6 +3052,26 @@ export interface components {
+             body: string;
+             fromShop: boolean;
+         };
++        Contact: {
++            careEmail: string;
++            carePhone: string;
++            officerDesignation: string;
++            officerEmail: string;
++            officerName: string;
++            officerPhone: string;
++            udyam: string;
++            website: string;
++        };
++        ContactForm: {
++            careEmail?: string;
++            carePhone?: string;
++            officerDesignation?: string;
++            officerEmail?: string;
++            officerName?: string;
++            officerPhone?: string;
++            udyam?: string;
++            website?: string;
++        };
+         CouponCode: {
+             code?: string;
+         };
+@@ -3805,6 +3858,7 @@ export interface components {
+             place: components["schemas"]["Place"];
+             /** Format: int32 */
+             returnDays: number;
++            seller: components["schemas"]["SoldBy"];
+             sizes: string[];
+             slug: string;
+             summary: string;
+@@ -4084,6 +4138,7 @@ export interface components {
+             approvedAt?: string;
+             bankLast4: string;
+             businessName: string;
++            contact?: components["schemas"]["Contact"];
+             contactName: string;
+             email: string;
+             gstin: string;
+@@ -4187,6 +4242,25 @@ export interface components {
+             link: boolean;
+             waiting: boolean;
+         };
++        SellerPage: {
++            address: string;
++            business: string;
++            careEmail: string;
++            carePhone: string;
++            gstin: string;
++            /** Format: int64 */
++            id: number;
++            name: string;
++            officerDesignation: string;
++            officerEmail: string;
++            officerName: string;
++            officerPhone: string;
++            selling: boolean;
++            /** Format: date */
++            since?: string;
++            udyam: string;
++            website: string;
++        };
+         SellerReason: {
+             reason?: string;
+         };
+@@ -4324,6 +4398,12 @@ export interface components {
+         SignOut: {
+             everywhere?: boolean;
+         };
++        SoldBy: {
++            /** Format: int64 */
++            id?: number;
++            name: string;
++            place: string;
++        };
+         Spares: {
+             codes: string[];
+         };
+@@ -4643,6 +4723,8 @@ export type ComplaintPage = components['schemas']['ComplaintPage'];
+ export type ComplaintReply = components['schemas']['ComplaintReply'];
+ export type ComplaintRow = components['schemas']['ComplaintRow'];
+ export type ComplaintSaid = components['schemas']['ComplaintSaid'];
++export type Contact = components['schemas']['Contact'];
++export type ContactForm = components['schemas']['ContactForm'];
+ export type CouponCode = components['schemas']['CouponCode'];
+ export type CouponForm = components['schemas']['CouponForm'];
+ export type CouponList = components['schemas']['CouponList'];
+@@ -4779,6 +4861,7 @@ export type SellerChoice = components['schemas']['SellerChoice'];
+ export type SellerFile = components['schemas']['SellerFile'];
+ export type SellerList = components['schemas']['SellerList'];
+ export type SellerLogin = components['schemas']['SellerLogin'];
++export type SellerPage = components['schemas']['SellerPage'];
+ export type SellerReason = components['schemas']['SellerReason'];
+ export type SellerRow = components['schemas']['SellerRow'];
+ export type SellerSignUp = components['schemas']['SellerSignUp'];
+@@ -4796,6 +4879,7 @@ export type ShopDetailsText = components['schemas']['ShopDetailsText'];
+ export type ShopInfo = components['schemas']['ShopInfo'];
+ export type Shopper = components['schemas']['Shopper'];
+ export type SignOut = components['schemas']['SignOut'];
++export type SoldBy = components['schemas']['SoldBy'];
+ export type Spares = components['schemas']['Spares'];
+ export type StaffReview = components['schemas']['StaffReview'];
+ export type StarCount = components['schemas']['StarCount'];
+@@ -7307,6 +7391,30 @@ export interface operations {
+             };
+         };
+     };
++    contact: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["ContactForm"];
++            };
++        };
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["Contact"];
++                };
++            };
++        };
++    };
+     sellerChangePrice: {
+         parameters: {
+             query?: never;
+@@ -9033,6 +9141,28 @@ export interface operations {
+             };
+         };
+     };
++    sellerPage: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                id: number;
++            };
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["SellerPage"];
++                };
++            };
++        };
++    };
+     signIn_1: {
+         parameters: {
+             query?: never;
+-- 
+2.51.0.windows.1
+

@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Phase 4 Summary</title>
+<style>
+@page { size: A4; margin: 14mm 15mm 15mm;
+  @bottom-center { content: "Phase 4 Summary · page " counter(page) " of " counter(pages); font: 9pt "Segoe UI", Arial, sans-serif; color: #8a94a6; } }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 12pt; line-height: 1.45; color: #1d2430; margin: 0; }
+.cover { background: #123c69; color: #fff; border-radius: 14px; padding: 22px 26px 20px; margin: 0 0 16px; }
+.cover h1 { margin: 0 0 2px; font-size: 27pt; line-height: 1.15; }
+.cover p { margin: 0; font-size: 14pt; color: #dbe6f3; }
+.cover .tag { display: inline-block; margin-top: 12px; background: #f2c14e; color: #1d2430; border-radius: 20px; padding: 3px 12px; font-size: 10.5pt; font-weight: 600; }
+.short { background: #fff6e0; border: 2px solid #f2c14e; border-radius: 12px; padding: 12px 18px; font-size: 13.5pt; margin: 0 0 6px; page-break-inside: avoid; }
+.short p { margin: 0 0 6px; } .short p:last-child { margin: 0; }
+h2 { font-size: 17pt; color: #123c69; margin: 16px 0 6px; page-break-after: avoid; }
+.flow { display: grid; grid-template-columns: 1fr 22px 1fr 22px 1fr 22px 1fr; margin: 6px 0 8px; page-break-inside: avoid; }
+.b { border: 2px solid #123c69; background: #f4f7fb; border-radius: 12px; padding: 8px 6px; text-align: center; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; line-height: 1.3; }
+.b .e { font-size: 22pt; line-height: 1.25; }
+.b b { display: block; font-size: 11.5pt; color: #123c69; }
+.b small { display: block; font-size: 10pt; color: #5a6577; }
+.b.warm { border-color: #e0a400; background: #fff6e0; }
+.arr { display: flex; align-items: center; justify-content: center; font-size: 17pt; color: #123c69; font-weight: 700; }
+.note { font-size: 11.5pt; color: #3c4656; margin: 4px 0 0; }
+/* nine pictures in three rows: two rows fit on one page */
+.phones { display: grid; grid-template-columns: repeat(3, 48mm); column-gap: 11mm; justify-content: center; margin: 6px 0 0; page-break-inside: avoid; }
+figure { margin: 0; }
+.phones img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 12px; }
+figcaption { font-size: 10.5pt; line-height: 1.4; color: #3c4656; margin-top: 6px; }
+figcaption b { color: #123c69; }
+.item { display: flex; gap: 14px; border: 1px solid #d5dbe5; border-radius: 12px; padding: 9px 14px; margin: 7px 0; page-break-inside: avoid; }
+.icon { flex: 0 0 48px; height: 48px; border-radius: 50%; background: #eef3f9; display: flex; align-items: center; justify-content: center; font-size: 21pt; }
+.item h3 { margin: 0 0 3px; font-size: 13.5pt; color: #123c69; }
+.item h3 .n { color: #8a94a6; margin-right: 6px; }
+.flag { display: inline-block; vertical-align: 2px; margin-left: 8px; background: #fff6e0; border: 1px solid #e0a400; color: #6b4c00; border-radius: 20px; padding: 0 9px; font-size: 9.5pt; font-weight: 600; }
+.item p { margin: 0 0 3px; }
+.item p.why { margin: 0; color: #3c4656; }
+.item p.why b { color: #0f7a3d; }
+.box { border-radius: 12px; padding: 12px 18px; margin: 10px 0; page-break-inside: avoid; background: #f4f7fb; border-left: 5px solid #123c69; }
+.box.you { background: #fff6e0; border-left-color: #e0a400; }
+.box ul, .box ol { margin: 6px 0 0; padding-left: 22px; } .box li { margin: 4px 0; }
+.small { font-size: 10.5pt; color: #5a6577; }
+table { width: 100%; border-collapse: collapse; font-size: 11.5pt; }
+td { border-bottom: 1px solid #e3e7ee; padding: 5px 8px; vertical-align: top; }
+td:first-child { font-weight: 700; color: #123c69; width: 24%; }
+tr { page-break-inside: avoid; }
+.phones + .phones { margin-top: 12px; }
+/* twelve pictures in rows of four */
+.phones.four { grid-template-columns: repeat(4, 40mm); column-gap: 6.6mm; }
+.phones.four figcaption { font-size: 10pt; }
+/* the team's pages on a laptop, and the papers of a parcel */
+.laptop { margin: 10px 0 0; page-break-inside: avoid; }
+.laptop img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 10px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; column-gap: 8mm; align-items: start; margin: 10px 0 0; page-break-inside: avoid; }
+.pair img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 8px; }
+.papers { display: grid; grid-template-columns: 102mm 1fr; column-gap: 9mm; align-items: start; margin: 10px 0 0; page-break-inside: avoid; }
+.papers img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 6px; }
+/* real texts of a test order, as a phone shows them */
+.sms { background: #eef1f5; border-radius: 14px; padding: 8px 14px 10px; margin: 8px 0 4px; page-break-inside: avoid; }
+.sms p { background: #fff; border: 1px solid #d5dbe5; border-radius: 12px 12px 12px 4px; padding: 6px 11px; margin: 6px 0 0; font-size: 10.5pt; line-height: 1.4; max-width: 92%; }
+.sms p.l { background: none; border: 0; padding: 0; margin: 0; font-size: 9.5pt; color: #5a6577; max-width: none; }
+.emo { width: 1.28em; height: 1.28em; vertical-align: -0.3em; }
+</style></head><body>
+
+<div class="cover">
+  <h1>Phase 4 Summary</h1>
+  <p>After the order: the parcel is packed, sent, followed, and can come back</p>
+  <span class="tag">Built and checked · 4 December 2026</span>
+</div>
+
+<div class="short">
+<p>Phase 3 let customers order. <b>Phase 4 looks after the order until it is in their hands</b>, and after.
+The customer follows the parcel step by step, can <b>cancel</b> with one button while it is still in the shop, and can
+<b>send things back within 7 days</b> and get the money back. Every step sends a text, and an email to customers who
+add one (both wait in test inboxes for now). A new <b>help page</b> answers the common questions, and takes
+<b>complaints</b>.</p>
+<p>Your team gets new pages in the admin website: <b>pack</b>, print the <b>invoice</b> and the parcel <b>label</b>,
+hand the parcel to the courier, take returns back, send refunds, check the cash the courier pays you, and answer
+complaints.</p>
+</div>
+
+<h2>Pictures from your shop</h2>
+<div class="phones four">
+<figure><img src="phase-4-pictures/track.jpg" alt="A phone showing order 144-783-679: arrives Tuesday 8 December, the steps confirmed, packed and with the courier done, out for delivery and delivered still to come, the parcel number and the link Follow your parcel">
+<figcaption><b>Follow it.</b> The steps so far, the parcel number and a link.</figcaption></figure>
+<figure><img src="phase-4-pictures/out.jpg" alt="A phone showing the same order: Out for delivery today, pay 1,148 rupees in cash when the parcel comes">
+<figcaption><b>Out for delivery.</b> The day to keep the cash ready.</figcaption></figure>
+<figure><img src="phase-4-pictures/delivered.jpg" alt="A phone showing the order delivered, with all the steps done, and Send things back until Friday 11 December">
+<figcaption><b>Delivered.</b> Things can go back until the day shown.</figcaption></figure>
+<figure><img src="phase-4-pictures/cancel-ask.jpg" alt="A phone showing an order that is only confirmed, with the question Cancel this order? You pay nothing, and the buttons Yes, cancel it and No, keep it">
+<figcaption><b>Cancel?</b> One question while it is in the shop. Nothing to pay.</figcaption></figure>
+</div>
+<div class="phones four">
+<figure><img src="phase-4-pictures/send-back.jpg" alt="A phone showing Send things back: the chai mug ticked, the reason It came broken or damaged, a note The handle came off, and the money going to a UPI ID whose name is hidden">
+<figcaption><b>Send back.</b> What, why, and where the money goes.</figcaption></figure>
+<figure><img src="phase-4-pictures/refunded.jpg" alt="A phone showing Your money is sent back: 249 rupees sent to the UPI ID, with the bank's reference number, and the steps asked, pickup booked, back with us and money sent">
+<figcaption><b>Money sent.</b> With the bank's reference as proof.</figcaption></figure>
+<figure><img src="phase-4-pictures/not-delivered.jpg" alt="A phone showing order 993-457-732 not delivered: the courier says the parcel was refused at the door, it comes back, and there is nothing to pay">
+<figcaption><b>Not delivered.</b> Refused at the door: nothing to pay.</figcaption></figure>
+<figure><img src="phase-4-pictures/help.jpg" alt="A phone showing Help and contact, with the answers to When does my order arrive, How do I pay, What does delivery cost, Can I cancel an order and How do I send something back">
+<figcaption><b>Help and contact.</b> The common questions answered first.</figcaption></figure>
+</div>
+<div class="phones four">
+<figure><img src="phase-4-pictures/complaint-form.jpg" alt="A phone showing the complaint form: what is it about, with A product chosen, the order, and what happened: The colour of the kurta ran in its first wash">
+<figcaption><b>A complaint.</b> What it is about, the order, what happened.</figcaption></figure>
+<figure><img src="phase-4-pictures/complaint.jpg" alt="A phone showing Complaint C-120360, waiting for our answer: a person answers by Sunday 6 December, and it is resolved by Monday 4 January">
+<figcaption><b>Its number.</b> When a person answers, and when it is resolved.</figcaption></figure>
+<figure><img src="phase-4-pictures/email-kept.jpg" alt="A phone showing the account page: Email, we email you a copy of our texts at asha.rao@example.com, the buttons Remove and Use another address, and the message Your email address is added">
+<figcaption><b>Email too.</b> An address of their own, added with a code.</figcaption></figure>
+<figure><img src="phase-4-pictures/email-complaint.jpg" alt="A phone showing the test mailbox with the email Your complaint C-336925: a person answers within 48 hours, it is resolved by Monday 4 January, and what you wrote: The parcel has not come yet, and nobody called me">
+<figcaption><b>The email.</b> A complaint, with a copy of what was written.</figcaption></figure>
+</div>
+<p class="note" style="margin-top:10px">Your shop on a phone. The products and the address are samples, the orders
+are tests, and the mobile numbers were made up: the pictures show at most their last two digits. The UPI ID is made up
+and hidden too, and the email address is made up as well.</p>
+
+<h2>The life of an order</h2>
+<div class="flow">
+  <div class="b warm"><span class="e"><img class="emo" src="emoji/1f9fe.png" alt=""></span><b>1. Placed</b><small>the customer orders (phase 3)</small></div>
+  <div class="arr">→</div>
+  <div class="b"><span class="e"><img class="emo" src="emoji/1f4e6.png" alt=""></span><b>2. Packed</b><small>invoice and label are made</small></div>
+  <div class="arr">→</div>
+  <div class="b"><span class="e"><img class="emo" src="emoji/1f69a.png" alt=""></span><b>3. On its way</b><small>with the courier, then out for delivery</small></div>
+  <div class="arr">→</div>
+  <div class="b warm"><span class="e"><img class="emo" src="emoji/1f3e0.png" alt=""></span><b>4. Delivered</b><small>paid in cash at the door</small></div>
+</div>
+<p class="note">Until step 3, the customer can cancel with one button. After step 4, they have 7 days to send things
+back. At every step the customer gets a text.</p>
+
+<h2>What we made for customers</h2>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4cd.png" alt=""></div><div>
+<h3><span class="n">1</span>Follow the parcel</h3>
+<p>The page of each order shows a line of steps: <b>confirmed, packed, with the courier, out for delivery,
+delivered</b>.
+When the courier has it, "Follow your parcel" opens the courier's own tracking page, with the parcel number.</p>
+<p class="why"><b>Why it helps:</b> like the shopkeeper saying "it left this morning, it comes today". Fewer calls
+asking "Where is my order?"</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4f2.png" alt=""></div><div>
+<h3><span class="n">2</span>A text at every step</h3>
+<p>The customer gets a short text when the order is placed, when it is on its way ("Follow it here"), on the day it
+is out for delivery ("Please keep ₹… ready in cash"), when it is delivered, and if it could not be delivered, with
+the reason. Returns, refunds and complaints have their own texts too. Until real texts start in phase 5, they wait in
+a test inbox on this laptop. You can read the texts of one test order further on.</p>
+<p class="why"><b>Why it helps:</b> the customer keeps the cash ready on the right day, so fewer parcels come back
+unpaid.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/270b.png" alt=""></div><div>
+<h3><span class="n">3</span>Cancel with one button</h3>
+<p>While the parcel is still in the shop, the order page has <b>"Cancel order"</b>. It asks once, "Cancel this order?
+You pay nothing.", and the things go back on the shelf for other customers. Once the parcel is with the courier, the
+button is gone.</p>
+<p class="why"><b>Why it helps:</b> a customer who changed their mind does not refuse the parcel at the door, which
+would cost you the delivery both ways.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/21a9-fe0f.png" alt=""></div><div>
+<h3><span class="n">4</span>Send things back within 7 days</h3>
+<p>On a delivered order, <b>"Send things back"</b> lets the customer choose the things and how many, give a reason if
+they like, and choose where the money goes: <b>UPI or a bank account</b>. The amount is shown before they confirm.
+Until a courier is on the way to collect, they can still <b>stop the return</b> and keep the things.</p>
+<p class="why"><b>Why it helps:</b> your policy (7 days, unused, in the box) is followed by the shop itself, the same
+way for every customer.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4b8.png" alt=""></div><div>
+<h3><span class="n">5</span>The money comes back, with proof</h3>
+<p>When the things are back and checked, the shop sends the money and texts the customer the <b>bank's reference
+number</b>. If the mistake was the shop's (the wrong thing, or a damaged one), your team gives the delivery charge back
+too, with one tick.</p>
+<p class="why"><b>Why it helps:</b> the customer can show the reference to their bank, and trusts the shop next
+time.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f9fe.png" alt=""></div><div>
+<h3><span class="n">6</span>An invoice for every order</h3>
+<p>When an order is packed it gets the next invoice number of the year, like <b>AZ/26-27/000001</b>, and an invoice
+PDF that goes in the box. The customer can also download it from the order page. Once your <b>GST number</b> is filled
+in, the invoice shows the tax by itself, split the right way for the customer's state.</p>
+<p class="why"><b>Why it helps:</b> a proper bill, as from any real shop, for warranties and returns.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4ac.png" alt=""></div><div>
+<h3><span class="n">7</span>A help page</h3>
+<p><b>"Help and contact"</b> answers the common questions first: when the order arrives, how to pay, what delivery
+costs, how to cancel, how to send something back, and when the money comes. Below them: how to <b>talk to a
+person</b> (phone, email and hours), a <b>Complaints</b> part with your grievance officer, as India's rules for online
+shops ask, and who sells. Until you give these details, the page says they come before the shop opens.</p>
+<p class="why"><b>Why it helps:</b> like the help desk at a shop's door: most people find their answer at once, and
+the others know whom to call.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4e3.png" alt=""></div><div>
+<h3><span class="n">8</span>Make a complaint</h3>
+<p>When something went wrong and was not put right, a signed-in customer can make a <b>complaint</b> from the help
+page, about one of their orders or about anything else. A text confirms it at once, with its number, like
+<b>C-123456</b>, and the day it will be resolved by. A person of your team answers within <b>48 hours</b>, the customer
+can write back, and the complaint is resolved within <b>one month</b>, as India's rules for online shops ask.</p>
+<p class="why"><b>Why it helps:</b> like a complaints book at the counter that someone really reads: the customer
+knows they are heard, and you hear of a problem before it turns into a bad review.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4e7.png" alt=""></div><div>
+<h3><span class="n">9</span>Messages by email too</h3>
+<p>If they like, customers can add an <b>email address</b> to their account. It is confirmed with a code sent to it.
+From then on, what the shop texts them also comes <b>by email</b>: their orders, returns and complaints, and the
+alerts they ask for, never adverts. The email about a complaint carries a full copy of what they wrote. The codes for
+signing in still come only by text, and the address can be removed at any time. Until real emails start, they wait in
+a test mailbox on this laptop.</p>
+<p class="why"><b>Why it helps:</b> an email stays in the inbox, so the customer can find an order or a complaint
+again later, with every word of it.</p>
+</div></div>
+
+<h2>The texts of one test order</h2>
+<div class="sms">
+<p class="l">From the test inbox, oldest first. The orders were tests, so no real text was sent.</p>
+<p>Amazoo: order 144-783-679 is placed. It arrives by Tuesday 8 December. Please pay ₹1,148 in cash when it comes.</p>
+<p>Amazoo: order 144-783-679 is on its way with Shiprocket, parcel number SR179636872836. Follow it here:
+https://shiprocket.co/tracking/SR179636872836 Please pay ₹1,148 in cash when it comes.</p>
+<p>Amazoo: order 144-783-679 is out for delivery today. Please keep ₹1,148 ready in cash.</p>
+<p>Amazoo: order 144-783-679 was delivered. Thank you for shopping with us!</p>
+<p>Amazoo: we sent ₹249 to your UPI ID as***@okaxis for your return of order 144-783-679. The bank's reference is
+UTR1796368739805.</p>
+<p class="l">Another test order, refused at the door:</p>
+<p>Amazoo: order 993-457-732 was not delivered: the courier says it was refused at the door. It comes back to us, and
+there is nothing to pay.</p>
+<p class="l">And a complaint:</p>
+<p>Amazoo: we have your complaint C-120360. A person answers you within 48 hours, and we resolve it by Monday 4
+January. You find it, with what you wrote, in Help and contact.</p>
+</div>
+<p class="note">The parcel numbers, the link and the bank's reference were made up for the test.</p>
+
+<h2>What we made for your team</h2>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4e6.png" alt=""></div><div>
+<h3><span class="n">A</span>Pack, label, hand over</h3>
+<p>A list of orders to pack. One press marks an order packed and makes the invoice and a <b>4 × 6 inch label</b> to
+stick on the parcel. Then the parcel is handed to the courier, and its steps are recorded until it is delivered.
+Only people with the <b>Packing</b> job see these pages.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f501.png" alt=""></div><div>
+<h3><span class="n">B</span>Returns and refunds</h3>
+<p>Book the courier pickup, check the things when they are back (they go back into stock), and send the money,
+writing down the bank's reference. Bank and UPI details stay hidden behind a "Show" button that only the
+<b>Money</b> job has, every look is written in the log, and the details are erased when the return is closed.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f3ea.png" alt=""></div><div>
+<h3><span class="n">C</span>Your shop's details</h3>
+<p>One page for who sells, the GST number, the return address and the invoice numbers, the phone and email for
+customers, and the grievance officer; and for each product its GST rate and HSN code. A wrong GST number is refused
+with what is wrong. What you write here shows on the invoices and on the help page.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4b0.png" alt=""></div><div>
+<h3><span class="n">D</span>Check the cash from the courier</h3>
+<p>The courier collects the cash at the door and pays it into your bank later, with a list of the parcels it is for.
+The <b>Cash</b> page matches that list with your orders: for each parcel, what was expected, what came, and what is
+still open. Every delivered parcel waits under <b>"Waiting for the courier"</b> until its money comes. If the money is
+more than 10 days late, or less or more comes than expected, the parcel goes on the <b>"Missing"</b> list, and stays
+there until someone with the Money job closes the difference and writes why. Like counting the cash drawer at the end of the day: no rupee is lost quietly.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f519.png" alt=""></div><div>
+<h3><span class="n">E</span>Parcels that were not delivered</h3>
+<p>When the courier could not hand a parcel over (refused at the door, nobody there, or an address it could not
+find), one button writes down why, and the customer is told there is nothing to pay. When the parcel is back, your
+team opens it and checks each thing: what is fine goes back on the shelf, and what is not is written down. If a
+parcel for a mobile number was refused before, the next order of that number shows <b>"Please note"</b>, so your team
+knows before packing it.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4cb.png" alt=""></div><div>
+<h3><span class="n">F</span>Complaints, with their deadlines</h3>
+<p>The <b>Complaints</b> page lists the open complaints with the nearest deadline first, and says how many are late.
+Your team answers there, and closes a complaint by writing what was done; the customer gets a text each time. A
+complaint can be found by its number, the order's number or the phone number.</p>
+</div></div>
+
+<h2>Pictures from your team's website</h2>
+<div class="pair">
+<figure><img src="phase-4-pictures/admin-packed.jpg" alt="The admin website on a laptop: order 144-783-679, packed, 1,148 rupees to collect in cash, what to pack, where it goes with the mobile number hidden, and the buttons to download the invoice and the label">
+<figcaption><b>An order to pack.</b> What goes in the box, where it goes, and its two papers to print.</figcaption></figure>
+<figure><img src="phase-4-pictures/admin-cash.jpg" alt="The admin website on a laptop: the Cash page with what was expected at the doors, received from couriers, settled by a person, waiting for the courier and missing, and the lists Missing, Waiting for the courier, Settled and Payments">
+<figcaption><b>Cash.</b> What was expected, what came, what still waits and what is missing: they add up.</figcaption></figure>
+</div>
+<div class="papers">
+<figure><img src="phase-4-pictures/invoice.png" alt="The top of the invoice of order 144-783-679: invoice number AZ/26-27/000089, the customer's name and address with the phone number hidden, the kurta and the mug, a total of 1,148 rupees, the amount in words, and a line saying it is made by computer">
+<figcaption><b>The invoice</b>, which goes in the box. The tax shows once your GST number is in.</figcaption></figure>
+<figure><img src="phase-4-pictures/label.png" alt="The parcel label: Amazoo, cash on delivery, deliver to Asha Rao in Bengaluru, PIN 560001, 1,148 rupees of cash to collect, the order and invoice numbers, and where to return it">
+<figcaption><b>The label</b>, 4 × 6 inches: the PIN code big, and the cash to collect.</figcaption></figure>
+</div>
+<p class="note" style="margin-top:8px">The cash numbers come from many test orders. The papers show their top part,
+with the mobile number hidden as in every picture.</p>
+
+<h2>How we checked it</h2>
+<div class="box">Robot tests use the shop like a person. A guest orders, and the team packs the order, hands it to the
+courier and delivers it, while the guest follows it step by step. Another guest cancels while the parcel is still in
+the shop, and the things go back on the shelf. A packed order has its invoice and its label, and an order cancelled
+after packing keeps its invoice, marked cancelled. A customer sends a mug back, and the team collects it, checks it
+and sends the money; a return form with mistakes says what is wrong at each box. A courier pays the cash of two
+parcels: one is settled, and what came short for the other is closed with the reason. A parcel refused at the door
+comes back, its customer pays nothing, and the next order of that number stands out. The help page shows your
+contacts as you write them. A signed-in customer complains about an order and gets its number by text; the team
+answers it and closes it, and the customer reads both. A complaint that waits too long is marked late. A customer adds an email address with the code sent to it, and
+a wrong code, or something that cannot be an address, is said at its box. Their order and their complaint then come
+by email too, a code never does, the team sees the emails among the texts with the codes hidden, and once the
+address is removed, no more emails go to it.
+Each step is checked on a phone-sized and a laptop-sized screen, with
+a check that blind customers can use it. In all, 362 tests in a real browser passed, and so did 290 tests
+of the server. GitHub ran all the tests on 4 December 2026, and all of them passed.</div>
+
+<h2>Numbers the shop uses now</h2>
+<div class="box"><ul style="margin-top:0">
+<li>Courier: <b>Shiprocket</b>, your choice. Until you sign up, a pretend courier moves the parcels on this
+laptop.</li>
+<li>Delivery: <b>all of India</b>, every PIN code the courier reaches.</li>
+<li>Returns: <b>7 days</b> after delivery, unused things in their box, money back to UPI or a bank account.</li>
+<li>Largest cash order: <b>₹5,000</b>. Delivery <b>₹49</b>, free from <b>₹499</b>.</li>
+</ul>
+<p style="margin:6px 0 0">To change any of them, just tell me.</p></div>
+
+<h2>What is left</h2>
+<div class="box you"><b>From you, when you are ready <img class="emo" src="emoji/1f4dd.png" alt=""></b>
+<ol>
+<li>Who packs the parcels and where, and the <b>address for returns</b>.</li>
+<li>The details for the invoice: business name, address, <b>GST number</b> if you have one, and the letters at the
+start of the invoice numbers (now <b>AZ</b>).</li>
+<li>A <b>phone number and email for customers</b>, with the hours they are answered, and a <b>grievance officer</b>
+for complaints: a person of your team, with their job title, phone and email.</li>
+<li>Your <b>Shiprocket</b> sign-up, before the shop opens to real customers. Then the labels and the parcel's steps
+come from Shiprocket, and the shop knows on which days Shiprocket pays the cash into your bank.</li>
+</ol>
+<p style="margin:8px 0 0">Until then the shop uses stand-ins, so the work does not stop.</p></div>
+<div class="box you"><b>Questions for you and your accountant</b>
+<ul>
+<li>With your accountant: GST on the delivery charge, the <b>GST rate and HSN code</b> of each product, the line
+"made by computer, needs no signature" on the invoice, and the papers for money given back (credit notes).</li>
+<li>A customer who refused parcels again and again: should they still pay in cash at the door? For now, their next
+order only stands out with "Please note".</li>
+<li>The <b>"Videos"</b> button of the shop: keep it, or hide it for now? It waits for your yes or no.</li>
+</ul></div>
+<p class="note">Good to know: the label is a stand-in until Shiprocket, and for now a name written in Hindi or another
+Indian script prints as "?" on the invoice and the label.</p>
+
+<h2>What comes next</h2>
+<p><b>Phase 5: get ready to open.</b> The shop is put on a real server on the internet, still closed to the public.
+It gets daily backups (and one is brought back to life to prove they work), alerts when something breaks, a security
+check, a test with many shoppers at once, a check for people who use a keyboard or a screen reader, the legal pages,
+and real text messages and emails in place of the test inboxes.</p>
+<p>For phase 5, the shop needs from you: the text-message registration, a sign-up with a service that sends emails,
+the courier contract (Shiprocket), the answers of your accountant and lawyer, and a domain name (the shop's address on
+the internet, which its emails come from too).</p>
+
+<h2>See it yourself</h2>
+<div class="box"><ol style="margin-top:0">
+<li>Double-click <b>start.cmd</b> and keep its window open.</li>
+<li>Open <b>http://localhost:4200</b> and order the <b>chai mug</b> as in Phase 3: PIN code <b>560001</b>, a made-up
+mobile number that starts with 9, and "Use this code".</li>
+<li>Open <b>http://localhost:4201</b>, the website of your team, and press <b>"Sign in as the sample owner"</b>. Open
+<b>Orders</b>, and then your order.</li>
+<li>Press "Mark as packed", and open "Download the invoice (PDF)" and "Download the label (PDF)". Type any parcel
+number, like SR123, and press "Handed to the courier", then "Out for delivery", then "Delivered, cash collected".</li>
+<li>In the shop, open your order again: the steps it went through, the invoice, and <b>"Send things back"</b>.</li>
+<li>At the bottom of every page of the shop, <b>"Help and contact"</b> opens the help page.</li>
+<li>In the shop, open <b>Account</b>, sign in with your made-up number, and add an email address such as
+<b>name@example.com</b>. Its code shows in the <b>Test mailbox</b> under it. Order the mug once more, and its email
+shows there too.</li>
+</ol>
+<p class="small" style="margin:6px 0 0">These addresses work only on this laptop. Nothing is paid, no real text or
+email is sent, and nothing is delivered: the test inbox and the test mailbox keep them instead.</p>
+
+<h2>Words you may hear</h2>
+<table>
+<tr><td>Tracking</td><td>Following where the parcel is, step by step.</td></tr>
+<tr><td>Invoice</td><td>The bill of the order, with its own number.</td></tr>
+<tr><td>GST number (GSTIN)</td><td>Your 15-character tax number. With it, invoices show the tax.</td></tr>
+<tr><td>HSN code</td><td>A number for each kind of product that the tax rules use.</td></tr>
+<tr><td>Label</td><td>The sticker on the parcel with the address and the parcel number.</td></tr>
+<tr><td>Return, refund</td><td>The customer sends things back; the shop sends the money back.</td></tr>
+<tr><td>Pickup</td><td>The courier collects a return from the customer's door.</td></tr>
+<tr><td>UPI</td><td>India's phone payment system, like an address for money, for example name@bank.</td></tr>
+<tr><td>AWB</td><td>The parcel number the courier gives each parcel.</td></tr>
+<tr><td>UTR</td><td>The bank's reference number of a payment: proof that the money was sent.</td></tr>
+<tr><td>Grievance officer</td><td>The person of your shop who answers complaints. India's rules for online shops ask for one.</td></tr>
+</table>
+
+</body></html>

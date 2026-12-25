@@ -1,0 +1,180 @@
+From d33381c03cf58dd2950db953be899ea46df22a9d Mon Sep 17 00:00:00 2001
+From: ayushsaha56789-star <ayushsaha56789-star@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 17:22:12 +0530
+Subject: [PATCH] =?UTF-8?q?Taps=20that=20were=20cancelled=20by=20mistake,?=
+ =?UTF-8?q?=20as=20in=20the=20cart=20drawer:=20on=20the=20front=20page,=20?=
+ =?UTF-8?q?a=20link=20pressed=20with=20a=20key=20held=20down,=20Ctrl=20or?=
+ =?UTF-8?q?=20=E2=8C=98=20for=20a=20new=20tab=20or=20Shift=20for=20a=20new?=
+ =?UTF-8?q?=20window,=20opened=20nothing,=20for=20an=20example=20under=20t?=
+ =?UTF-8?q?he=20search=20box,=20for=20the=20cross=20of=20a=20chip=20and=20?=
+ =?UTF-8?q?for=20"Keep=20my=20spelling",=20because=20the=20page=20gave=20b?=
+ =?UTF-8?q?ack=20false=20for=20that=20tap=20and=20Angular=20then=20cancels?=
+ =?UTF-8?q?=20it;=20now=20these=20taps=20give=20back=20nothing,=20so=20the?=
+ =?UTF-8?q?=20browser=20opens=20the=20link=20and=20the=20page=20stays=20as?=
+ =?UTF-8?q?=20it=20was;=20and=20the=20photo=20of=20a=20review,=20opened=20?=
+ =?UTF-8?q?over=20the=20page,=20cancelled=20every=20tap=20on=20it=20in=20t?=
+ =?UTF-8?q?he=20same=20way,=20which=20did=20no=20harm=20yet,=20as=20nothin?=
+ =?UTF-8?q?g=20in=20it=20is=20a=20link=20or=20a=20button,=20but=20would=20?=
+ =?UTF-8?q?have=20stopped=20the=20first=20one=20put=20in=20it;=20now=20onl?=
+ =?UTF-8?q?y=20a=20tap=20beside=20the=20photo=20closes=20it,=20and=20nothi?=
+ =?UTF-8?q?ng=20is=20cancelled;=20a=20browser=20test=20opens=20the=20three?=
+ =?UTF-8?q?=20links=20in=20new=20tabs,=20and=20another=20adds=20a=20photo?=
+ =?UTF-8?q?=20to=20a=20review,=20taps=20it=20and=20taps=20beside=20it?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ frontend/e2e/reviews.spec.ts                  | 17 +++++++++++
+ frontend/e2e/search.spec.ts                   | 28 ++++++++++++++++++-
+ frontend/projects/shop/src/app/home/home.html |  2 +-
+ frontend/projects/shop/src/app/home/home.ts   | 13 ++++++---
+ .../shop/src/app/reviews/product-reviews.ts   | 11 +++++++-
+ 5 files changed, 64 insertions(+), 7 deletions(-)
+
+diff --git a/frontend/e2e/reviews.spec.ts b/frontend/e2e/reviews.spec.ts
+index ef4ceb7..c95840a 100644
+--- a/frontend/e2e/reviews.spec.ts
++++ b/frontend/e2e/reviews.spec.ts
+@@ -110,6 +110,10 @@ test('a buyer reviews what came, the shop reads it first, shows it, answers it,
+     await expect(page.getByRole('status').filter({ hasText: 'Waiting to be read' })).toBeVisible();
+     await expect(heading(page)).toHaveText('Your review');
+ 
++    // with a photo of what came
++    await page.getByLabel('Add photos').setInputFiles('../backend/src/main/resources/sample/media/mug-blue.webp');
++    await expect(bar(page)).toContainText('The photo was added. We read it before it shows.');
++
+     // nobody else reads it yet
+     await open(page, MUG_PAGE);
+     const reviews = page.getByRole('region', { name: 'Reviews from buyers' });
+@@ -137,6 +141,19 @@ test('a buyer reviews what came, the shop reads it first, shows it, answers it,
+     await expect(card).toContainText('Meera');
+     await expect(card).toContainText('Keeps the chai hot.');
+ 
++    // its photo opens over the page: a tap on the photo is left to the photo, and a tap beside it closes it
++    await card.getByRole('button', { name: 'Photo 1 of 1 by Meera' }).click();
++    const viewer = page.getByRole('dialog', { name: 'Photo' });
++    await expect(viewer).toBeVisible();
++    await page.evaluate(() =>
++      document.addEventListener('click', (e) => (document.body.dataset['cancelled'] = String(e.defaultPrevented))),
++    );
++    await viewer.locator('ui-photo').click();
++    await expect(page.locator('body')).toHaveAttribute('data-cancelled', 'false');
++    await expect(viewer).toBeVisible();
++    await page.mouse.click(4, 4);
++    await expect(viewer).toBeHidden();
++
+     // the shop answers under it
+     await review.getByText('Answer under the review').click();
+     await review.getByRole('textbox', { name: 'The answer, from the shop' }).fill('Thank you, Meera. Enjoy your chai.');
+diff --git a/frontend/e2e/search.spec.ts b/frontend/e2e/search.spec.ts
+index bbd176b..016d635 100644
+--- a/frontend/e2e/search.spec.ts
++++ b/frontend/e2e/search.spec.ts
+@@ -1,4 +1,4 @@
+-import type { Page } from '@playwright/test';
++import type { Locator, Page } from '@playwright/test';
+ 
+ import { expect, heading, open, seenMoving, test, watchMovement } from './test';
+ 
+@@ -133,6 +133,32 @@ test.describe('normal words', () => {
+     await expect(page.locator(cards).first()).toBeInViewport({ ratio: 0.8 });
+   });
+ 
++  test('stay on the page when one of their links opens in a new tab, with a key held down', async ({
++    page,
++    isMobile,
++  }) => {
++    test.skip(isMobile, 'a phone has no key to hold down');
++    // Ctrl, or ⌘ on a Mac: the browser opens the link in a tab of its own, and nothing happens here
++    const inTab = async (link: Locator): Promise<void> => {
++      const href = await link.evaluate((a) => (a as HTMLAnchorElement).href);
++      const [tab] = await Promise.all([
++        page.context().waitForEvent('page'),
++        link.click({ modifiers: ['ControlOrMeta'] }),
++      ]);
++      await expect(tab).toHaveURL(href);
++      await tab.close();
++    };
++    await open(page, '/?q=stel+bottle');
++    await inTab(page.getByRole('link', { name: 'Keep my spelling' }));
++    await inTab(remove(page, 'Steel'));
++    await expect(page).toHaveURL('/?q=stel%20bottle');
++    await expect(chips(page)).toHaveText(['Steel', 'Bottle']);
++    await open(page, '/');
++    await inTab(page.getByRole('group', { name: 'Examples' }).getByRole('link').first());
++    await expect(page).toHaveURL('/');
++    await expect(box(page)).toHaveValue('');
++  });
++
+   test('that were typed before the page was ready are not lost', async ({ page }) => {
+     await page.route('**/*.js', async (route) => {
+       await new Promise((done) => setTimeout(done, 400));
+diff --git a/frontend/projects/shop/src/app/home/home.html b/frontend/projects/shop/src/app/home/home.html
+index 4ac586a..a196d98 100644
+--- a/frontend/projects/shop/src/app/home/home.html
++++ b/frontend/projects/shop/src/app/home/home.html
+@@ -22,7 +22,7 @@
+       <div class="chips ex" role="group" [attr.aria-label]="'Examples' | t">
+         @for (e of examples(); track e) {
+           @let words = example(e);
+-          <a class="chip" [href]="href(words)" (click)="tap($event, words) && finish(e)">{{ e }}</a>
++          <a class="chip" [href]="href(words)" (click)="tap($event, words, e)">{{ e }}</a>
+         }
+       </div>
+     }
+diff --git a/frontend/projects/shop/src/app/home/home.ts b/frontend/projects/shop/src/app/home/home.ts
+index de05e96..05a3926 100644
+--- a/frontend/projects/shop/src/app/home/home.ts
++++ b/frontend/projects/shop/src/app/home/home.ts
+@@ -180,10 +180,15 @@ export class Home {
+     return this.router.serializeUrl(this.router.createUrlTree([this.place()], { queryParams: address(next) }));
+   }
+ 
+-  protected tap(event: MouseEvent, next: Asked): boolean {
+-    const ours = takes(event);
+-    if (ours) this.go(next);
+-    return ours;
++  /**
++   * A tap on a link of this page, with the search it leads to, and the example it is, if it is one. With a key held
++   * down it is the browser's, which opens the link in a new tab or window. It gives back nothing on purpose: when a
++   * handler in a template gives back false, Angular cancels the tap, and then that tab would never open.
++   */
++  protected tap(event: MouseEvent, next: Asked, example?: string): void {
++    if (!takes(event)) return;
++    this.go(next);
++    if (example !== undefined) this.finish(example);
+   }
+ 
+   /** Other goods on this page. Only the first step of a search is a step back, so "Back" does not go letter by letter. */
+diff --git a/frontend/projects/shop/src/app/reviews/product-reviews.ts b/frontend/projects/shop/src/app/reviews/product-reviews.ts
+index 3f91143..a001f82 100644
+--- a/frontend/projects/shop/src/app/reviews/product-reviews.ts
++++ b/frontend/projects/shop/src/app/reviews/product-reviews.ts
+@@ -151,7 +151,7 @@ import { T } from '../words/t';
+       }
+     </section>
+ 
+-    <dialog #viewer class="viewer" [attr.aria-label]="'Photo' | t" (click)="$event.target === viewer && viewer.close()">
++    <dialog #viewer class="viewer" [attr.aria-label]="'Photo' | t" (click)="beside($event)">
+       @if (looking(); as p) {
+         <ui-photo [picture]="p" sizes="(max-width: 900px) 100vw, 900px" [style.aspect-ratio]="p.width / p.height" />
+       }
+@@ -431,4 +431,13 @@ export class ProductReviews {
+     this.looking.set(photo);
+     this.viewer().nativeElement.showModal();
+   }
++
++  /**
++   * A tap beside the photo, on the dim page, closes it; a tap on it is left to what was tapped. It gives back nothing
++   * on purpose: when a handler in a template gives back false, Angular cancels the tap.
++   */
++  protected beside(event: MouseEvent): void {
++    const viewer = this.viewer().nativeElement;
++    if (event.target === viewer) viewer.close();
++  }
+ }
+-- 
+2.51.0.windows.1
+

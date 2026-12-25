@@ -1,0 +1,37 @@
+<button class="skip btn p" type="button" (click)="main.focus()">Skip to the page</button>
+<header>
+  <div class="in top">
+    <a class="logo" routerLink="/"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 8h12M6 12h12M6 16h7" /></svg></span>Admin</a>
+    @if (staff.signedIn()) {
+      <a
+        class="who"
+        routerLink="/account"
+        routerLinkActive
+        #mine="routerLinkActive"
+        [attr.aria-current]="mine.isActive ? 'page' : null"
+      >
+        <span class="unseen">Your account: </span>{{ staff.me()?.name }}
+      </a>
+    }
+    <ui-theme />
+  </div>
+  @if (staff.signedIn()) {
+    <nav class="in" aria-label="Main">
+      @for (p of places(); track p.path) {
+        <a
+          [routerLink]="p.path"
+          routerLinkActive
+          #here="routerLinkActive"
+          [routerLinkActiveOptions]="{ exact: p.path === '/' }"
+          [attr.aria-current]="here.isActive ? 'page' : null"
+        >
+          {{ p.label }}
+        </a>
+      }
+    </nav>
+  }
+</header>
+<main #main tabindex="-1">
+  <router-outlet />
+</main>
+<ui-message-bar />

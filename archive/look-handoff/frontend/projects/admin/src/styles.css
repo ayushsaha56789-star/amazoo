@@ -1,0 +1,208 @@
+/* The shared styles are in projects/ui/src/styles, listed in angular.json. These are only for the admin website. */
+
+/* no tabs at the bottom here, so the message bar sits low on phones too */
+:root {
+  --tabs: 0px;
+}
+@media (min-width: 641px) {
+  /* the menu stays at the top: what gets the focus never hides under it */
+  html {
+    scroll-padding-top: calc(var(--head) + 76px);
+  }
+}
+
+/* the admin has longer button names: on a narrow screen they break into two lines instead of sticking out */
+.btn {
+  padding-block: 10px;
+  white-space: normal;
+  text-align: center;
+}
+.btn.s {
+  padding-block: 8px;
+}
+
+.page {
+  display: grid;
+  gap: 24px;
+  align-content: start;
+  padding-block: 28px 64px;
+}
+.form {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 440px);
+}
+.field {
+  display: grid;
+  gap: 6px;
+}
+.hint {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--mut);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.stack {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+fieldset {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.tick {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: var(--tap);
+  padding-block: 10px;
+  cursor: pointer;
+}
+.tick input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  accent-color: var(--acc);
+}
+/* a short list of facts: the name of each on the left, the value on the right */
+.facts {
+  display: grid;
+  width: min(100%, 520px);
+  padding-block: 8px;
+}
+.facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding-block: 8px;
+}
+.facts > div + div {
+  border-top: 1px solid var(--line);
+}
+.facts dt {
+  color: var(--mut);
+}
+.facts dd {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.code {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  letter-spacing: 0.02em;
+}
+.field-in[aria-invalid='true'] {
+  border-color: var(--sig);
+}
+
+/* the sign of the admin website, at the top and on the way in: the lines of a list, in the brand's colours */
+.mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--acc) var(--brand);
+  color: var(--on);
+  box-shadow: 0 6px 16px -6px color-mix(in oklab, var(--acc) 80%, transparent);
+}
+.mark svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+/* the way in (signing in, a link from an owner): one card on slow-moving light in the brand's colours */
+.door {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  min-height: calc(100svh - var(--head) - 1px - env(safe-area-inset-top, 0px));
+  padding: clamp(20px, 5vw, 56px) var(--pr) 64px var(--pl);
+}
+.door::before,
+.door::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: min(110vw, 760px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: drift 16s ease-in-out infinite alternate;
+}
+.door::before {
+  top: -30%;
+  left: -18%;
+  background: radial-gradient(closest-side, light-dark(#2ec4b047, #3fd6c238), transparent);
+}
+.door::after {
+  right: -22%;
+  bottom: -38%;
+  background: radial-gradient(closest-side, light-dark(#4aa3e047, #7cc4ff33), transparent);
+  animation-delay: -8s;
+}
+@keyframes drift {
+  to {
+    transform: translate(10%, 8%) scale(1.15);
+  }
+}
+.card {
+  display: grid;
+  gap: 20px;
+  width: min(100%, 460px);
+  padding: clamp(24px, 6vw, 40px);
+  border-radius: 28px;
+  background: color-mix(in oklab, var(--s2) 86%, transparent);
+  border: 1px solid color-mix(in oklab, var(--line) 80%, transparent);
+  box-shadow: var(--lift-l);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  animation: rise var(--t-page) var(--ease) both;
+}
+.card > .mark {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+}
+.card > .mark svg {
+  width: 28px;
+  height: 28px;
+}
+.card .form {
+  width: 100%;
+}
+.card .field-in {
+  background: var(--s1);
+}
+/* the button that goes on: the whole width, as thumbs expect */
+.card .form > div:last-child > .btn,
+.card .or .btn {
+  width: 100%;
+}
+.or {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}

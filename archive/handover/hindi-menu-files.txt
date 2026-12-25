@@ -1,0 +1,4 @@
+frontend/e2e/hindi.spec.ts
+frontend/projects/shop/src/app/app.html
+frontend/projects/shop/src/app/menu.ts
+frontend/projects/shop/src/app/words/hi.ts

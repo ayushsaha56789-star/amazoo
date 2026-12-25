@@ -1,0 +1,169 @@
+.ask {
+  padding-block: clamp(24px, 4vw, 52px) 20px;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+}
+/* the last word in the bright sweep of colour */
+.glow {
+  color: var(--g2);
+  background: var(--hot);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* examples: one line that slides */
+.ex {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: -4px calc(-1 * var(--pr)) -4px -4px;
+  padding: 4px var(--pr) 4px 4px;
+}
+.ex .chip {
+  flex: none;
+  white-space: nowrap;
+}
+.got ui-icon {
+  width: 16px;
+  height: 16px;
+}
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  align-items: center;
+}
+
+/* departments, and how the goods are shown */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+/* departments: pills, the open one in the bright sweep */
+.cats {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* room below for the glow under the chosen one, which a sliding row would cut off; the margin gives it back */
+  margin: 0 calc(-1 * var(--pr)) -12px calc(-1 * var(--pl));
+  padding: 4px var(--pr) 16px var(--pl);
+}
+.cats a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 48px;
+  padding: 0 18px;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--mut);
+  text-decoration: none;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  background: var(--s2);
+  transition:
+    color var(--t-press) ease-out,
+    background var(--t-press) ease-out,
+    border-color var(--t-press) ease-out;
+}
+.cats a[aria-current] {
+  color: var(--on-hot);
+  background: var(--g2) var(--hot) border-box;
+  border-color: transparent;
+  font-weight: 650;
+  /* a glow only below it, 14px deep and 4px to the sides, so it stays inside the row's room */
+  box-shadow: 0 10px 14px -10px color-mix(in oklab, var(--g2) 80%, transparent);
+}
+/* kept for the bold tiles while they come (deals.ts): as high as they will be. Without JavaScript they never come, so
+   no empty gap either */
+.room {
+  min-height: 206px;
+}
+@media (scripting: none) {
+  .room {
+    display: none;
+  }
+}
+.say {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.say p {
+  flex: 1;
+  line-height: 20px;
+}
+.say shop-filters {
+  flex: none;
+}
+
+.end {
+  padding-bottom: 48px;
+}
+.more {
+  display: grid;
+  place-items: center;
+  padding-bottom: 48px;
+}
+.none {
+  padding: 16px 0 72px;
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.prom {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px;
+  padding-block: 48px;
+}
+
+@media (hover: hover) {
+  .cats a:not([aria-current]):hover {
+    color: var(--ink);
+    background: var(--s3);
+  }
+}
+@media (min-width: 1180px) {
+  .room {
+    min-height: 184px;
+  }
+}
+@media (min-width: 1101px) {
+  .ask {
+    padding-bottom: 28px;
+  }
+  .row {
+    display: flex;
+    gap: 24px;
+    align-items: center;
+    margin-inline: calc(-1 * var(--pl)) calc(-1 * var(--pr));
+    padding: 8px var(--pr) 12px var(--pl);
+  }
+  .cats {
+    flex: 1;
+    margin: 0 0 -12px;
+    padding: 4px 4px 16px;
+  }
+  .say {
+    flex: none;
+  }
+}
+@media (max-width: 640px) {
+  .ask {
+    gap: 12px;
+  }
+  .say span {
+    display: none;
+  }
+  .prom {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}

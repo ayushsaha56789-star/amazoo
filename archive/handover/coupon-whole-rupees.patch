@@ -1,0 +1,526 @@
+From 55618ad859698cf928d5bb0409364d6ef8a28a9c Mon Sep 17 00:00:00 2001
+From: ayushsaha56789-star <ayushsaha56789-star@users.noreply.github.com>
+Date: Wed, 9 Dec 2026 18:33:12 +0530
+Subject: [PATCH] =?UTF-8?q?Coupons=20take=20off=20whole=20rupees:=20a=20pe?=
+ =?UTF-8?q?rcent,=20its=20"up=20to"=20and=20the=20half=20of=20the=20things?=
+ =?UTF-8?q?=20are=20each=20rounded=20down=20to=20the=20rupee,=20so=2010%?=
+ =?UTF-8?q?=20of=20=E2=82=B91,299=20is=20=E2=82=B9129=20and=20not=20?=
+ =?UTF-8?q?=E2=82=B9129.90,=20and=20the=20cash=20the=20courier=20collects?=
+ =?UTF-8?q?=20has=20no=20paise=20because=20of=20a=20coupon;=20the=20admin?=
+ =?UTF-8?q?=20website=20takes=20the=20amounts=20of=20a=20coupon=20in=20who?=
+ =?UTF-8?q?le=20rupees=20only=20("100.00"=20is=20100,=20"49.50"=20is=20ref?=
+ =?UTF-8?q?used,=20on=20the=20page=20and=20on=20the=20server);=20a=20coupo?=
+ =?UTF-8?q?n=20made=20with=20paise=20before=20takes=20off=20whole=20rupees?=
+ =?UTF-8?q?=20too,=20and=20its=20rules=20say=20what=20it=20takes=20off;=20?=
+ =?UTF-8?q?orders=20placed=20before=20keep=20what=20they=20took=20off,=20t?=
+ =?UTF-8?q?o=20the=20paisa,=20so=20their=20pages,=20invoices=20and=20money?=
+ =?UTF-8?q?=20back=20stay=20as=20they=20were;=20the=20cart,=20the=20drawer?=
+ =?UTF-8?q?=20and=20the=20checkout=20show=20what=20the=20server=20takes=20?=
+ =?UTF-8?q?off,=20as=20before?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../app/shop/backoffice/CouponController.java |  8 ++--
+ .../java/app/shop/backoffice/CouponDesk.java  | 12 +++++-
+ .../main/java/app/shop/coupon/Coupons.java    | 29 +++++++++-----
+ .../java/app/shop/backoffice/CouponTests.java | 40 +++++++++++--------
+ .../java/app/shop/coupon/CouponsTests.java    | 35 +++++++++++++---
+ docs/coupons.md                               | 20 +++++++---
+ .../admin/src/app/coupons/coupons-page.ts     | 10 ++---
+ .../admin/src/app/coupons/words.spec.ts       | 15 ++++---
+ .../projects/admin/src/app/coupons/words.ts   | 10 ++---
+ 9 files changed, 119 insertions(+), 60 deletions(-)
+
+diff --git a/backend/src/main/java/app/shop/backoffice/CouponController.java b/backend/src/main/java/app/shop/backoffice/CouponController.java
+index cd311d9..a5944cf 100644
+--- a/backend/src/main/java/app/shop/backoffice/CouponController.java
++++ b/backend/src/main/java/app/shop/backoffice/CouponController.java
+@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
+  * For the people of the shop who may change prices: coupons. A coupon takes a percent off the things of an order, up
+  * to an amount if they like, or an amount off; it may ask for things of at least an amount, start on a later day, end
+  * on a day, go to a number of orders in all, and go to one order of each mobile number. It takes at most half of the
+- * things off, and never the delivery. A coupon is never changed or deleted, only stopped: one code is one discount, for
++ * things off, and never the delivery; its amounts are whole rupees, and so is what it takes off. A coupon is never changed or deleted, only stopped: one code is one discount, for
+  * ever. Every answer is the whole list.
+  */
+ @RestController
+@@ -53,11 +53,11 @@ class CouponController {
+             @DecimalMin(value = "1", message = CouponDesk.PERCENT) @DecimalMax(value = "50", message = CouponDesk.PERCENT)
+             @Digits(integer = 2, fraction = 0, message = CouponDesk.PERCENT) @Nullable BigDecimal percent,
+             @Positive(message = CouponDesk.MORE_THAN_0) @DecimalMax(value = "1000000", message = CouponDesk.AT_MOST)
+-            @Digits(integer = 7, fraction = 2, message = CouponDesk.PAISE) @Nullable BigDecimal flat,
++            @Digits(integer = 7, fraction = 2, message = CouponDesk.WHOLE) @Nullable BigDecimal flat,
+             @Positive(message = CouponDesk.MORE_THAN_0) @DecimalMax(value = "1000000", message = CouponDesk.AT_MOST)
+-            @Digits(integer = 7, fraction = 2, message = CouponDesk.PAISE) @Nullable BigDecimal most,
++            @Digits(integer = 7, fraction = 2, message = CouponDesk.WHOLE) @Nullable BigDecimal most,
+             @PositiveOrZero(message = CouponDesk.NOT_BELOW_0) @DecimalMax(value = "1000000", message = CouponDesk.AT_MOST)
+-            @Digits(integer = 7, fraction = 2, message = CouponDesk.PAISE) @Nullable BigDecimal minItems,
++            @Digits(integer = 7, fraction = 2, message = CouponDesk.WHOLE) @Nullable BigDecimal minItems,
+             @Nullable LocalDate startsOn,
+             @Nullable LocalDate endsOn,
+             @DecimalMin(value = "1", message = CouponDesk.USES) @DecimalMax(value = "1000000", message = CouponDesk.USES)
+diff --git a/backend/src/main/java/app/shop/backoffice/CouponDesk.java b/backend/src/main/java/app/shop/backoffice/CouponDesk.java
+index 3c48e61..eb8cd21 100644
+--- a/backend/src/main/java/app/shop/backoffice/CouponDesk.java
++++ b/backend/src/main/java/app/shop/backoffice/CouponDesk.java
+@@ -29,7 +29,7 @@ class CouponDesk {
+     static final String MORE_THAN_0 = "The amount must be more than 0.";
+     static final String NOT_BELOW_0 = "The amount can be 0 or more.";
+     static final String AT_MOST = "The amount can be at most ₹10,00,000.";
+-    static final String PAISE = "Rupees with at most 2 digits of paise.";
++    static final String WHOLE = "Whole rupees, without paise, such as 100.";
+     static final String USES = "The number of orders is a whole number from 1 to 10,00,000.";
+ 
+     private static final String SUBJECT = "coupon";
+@@ -55,6 +55,9 @@ class CouponDesk {
+     @Transactional
+     CouponList make(CouponForm form) {
+         var code = code(form.code());
++        whole("flat", form.flat());
++        whole("most", form.most());
++        whole("minItems", form.minItems());
+         var percent = form.percent();
+         var flat = form.flat();
+         if (percent == null && flat == null) {
+@@ -95,6 +98,13 @@ class CouponDesk {
+         return list();
+     }
+ 
++    /** A coupon's amounts are whole rupees, so that what it takes off is too; "100.00" is 100. */
++    private static void whole(String field, @Nullable BigDecimal amount) {
++        if (amount != null && amount.stripTrailingZeros().scale() > 0) {
++            throw new Refused(field, WHOLE);
++        }
++    }
++
+     /**
+      * Stops a coupon that has not ended, and says so in the log; one that was stopped or ended already stays as it is,
+      * so pressing twice changes nothing.
+diff --git a/backend/src/main/java/app/shop/coupon/Coupons.java b/backend/src/main/java/app/shop/coupon/Coupons.java
+index f8c2c94..9cbf0ed 100644
+--- a/backend/src/main/java/app/shop/coupon/Coupons.java
++++ b/backend/src/main/java/app/shop/coupon/Coupons.java
+@@ -165,8 +165,9 @@ public class Coupons {
+     }
+ 
+     /**
+-     * What a coupon takes off things that cost "items" now: a percent of them, rounded down to the paisa and up to its
+-     * most, or its amount; at most half of them.
++     * What a coupon takes off things that cost "items" now: a percent of them up to its most, or its amount, and at
++     * most half of them; always whole rupees, rounded down, so that what is paid has no paise the coupon put there.
++     * A coupon made with paise before the admin website took only whole rupees is rounded down the same way.
+      */
+     public Judged judge(Coupon coupon, BigDecimal items, @Nullable UUID owner) {
+         var closed = closed(coupon, clock.instant());
+@@ -184,14 +185,14 @@ public class Coupons {
+                     "Add " + Rupees.of(coupon.minItems().subtract(items)) + " more to use this coupon.");
+         }
+         var percent = coupon.percent();
+-        var off = percent != null
+-                ? items.multiply(BigDecimal.valueOf(percent)).divide(HUNDRED, 2, RoundingMode.DOWN)
+-                : Optional.ofNullable(coupon.flat()).orElse(NOTHING).setScale(2, RoundingMode.DOWN);
++        var off = rupees(percent != null
++                ? items.multiply(BigDecimal.valueOf(percent)).divide(HUNDRED)
++                : Optional.ofNullable(coupon.flat()).orElse(NOTHING));
+         var most = coupon.most();
+-        if (most != null && off.compareTo(most) > 0) {
+-            off = most.setScale(2, RoundingMode.DOWN);
++        if (most != null && off.compareTo(rupees(most)) > 0) {
++            off = rupees(most);
+         }
+-        var half = items.divide(BigDecimal.TWO, 2, RoundingMode.DOWN);
++        var half = rupees(items.divide(BigDecimal.TWO));
+         if (off.compareTo(half) > 0) {
+             off = half;
+         }
+@@ -229,17 +230,18 @@ public class Coupons {
+ 
+     /**
+      * What a coupon asks, in the words of the shop, such as "10% off, up to ₹200, when your things come to ₹999 or more,
+-     * until 31 December, one order of each mobile number".
++     * until 31 December, one order of each mobile number". What it takes off is in whole rupees, as {@link #judge}
++     * takes it off.
+      */
+     public String rules(Coupon coupon) {
+         var today = LocalDate.now(clock.withZone(INDIA));
+         var parts = new ArrayList<String>();
+         var percent = coupon.percent();
+         parts.add(percent != null ? percent + "% off"
+-                : Rupees.of(Optional.ofNullable(coupon.flat()).orElse(NOTHING)) + " off");
++                : Rupees.of(rupees(Optional.ofNullable(coupon.flat()).orElse(NOTHING))) + " off");
+         var most = coupon.most();
+         if (most != null) {
+-            parts.add("up to " + Rupees.of(most));
++            parts.add("up to " + Rupees.of(rupees(most)));
+         }
+         if (coupon.minItems().signum() > 0) {
+             parts.add("when your things come to " + Rupees.of(coupon.minItems()) + " or more");
+@@ -410,6 +412,11 @@ public class Coupons {
+         return null;
+     }
+ 
++    /** An amount in whole rupees, rounded down, such as 129.00 for 129.90. */
++    private static BigDecimal rupees(BigDecimal amount) {
++        return amount.setScale(0, RoundingMode.DOWN).setScale(2);
++    }
++
+     private static boolean usedUp(Coupon coupon, Counted counted) {
+         var uses = coupon.uses();
+         return uses != null && counted.all() >= uses;
+diff --git a/backend/src/test/java/app/shop/backoffice/CouponTests.java b/backend/src/test/java/app/shop/backoffice/CouponTests.java
+index 979982a..5216f20 100644
+--- a/backend/src/test/java/app/shop/backoffice/CouponTests.java
++++ b/backend/src/test/java/app/shop/backoffice/CouponTests.java
+@@ -118,20 +118,21 @@ class CouponTests {
+                 assertThat(total.get("items").asString()).isEqualTo("498.00");
+                 // 498 is under 499, so the delivery is 49, also when the coupon takes the things further down
+                 assertThat(total.get("delivery").asString()).isEqualTo("49.00");
+-                assertThat(total.get("door").asString()).isEqualTo("497.20");
++                // 10% of 498 is 49.80: a coupon takes off whole rupees, rounded down, so the cash has no paise
++                assertThat(total.get("door").asString()).isEqualTo("498.00");
+                 var coupon = total.get("coupon");
+                 assertThat(coupon.get("code").asString()).isEqualTo(code);
+                 assertThat(coupon.get("rules").asString()).isEqualTo("10% off");
+-                assertThat(coupon.get("off").asString()).isEqualTo("49.80");
++                assertThat(coupon.get("off").asString()).isEqualTo("49.00");
+                 assertThat(none(coupon.path("why"))).isTrue();
+                 assertThat(shopper.read(shopper.checkout("560001")).get("cart").get("total")).isEqualTo(total);
+ 
+                 var placed = shopper.read(shopper.place(orderForm(cart, phone)));
+                 assertThat(placed.get("total").get("items").asString()).isEqualTo("498.00");
+                 assertThat(placed.get("total").get("delivery").asString()).isEqualTo("49.00");
+-                assertThat(placed.get("total").get("door").asString()).isEqualTo("497.20");
++                assertThat(placed.get("total").get("door").asString()).isEqualTo("498.00");
+                 assertThat(placed.get("discount").get("coupon").asString()).isEqualTo(code);
+-                assertThat(placed.get("discount").get("off").asString()).isEqualTo("49.80");
++                assertThat(placed.get("discount").get("off").asString()).isEqualTo("49.00");
+                 var number = placed.get("number").asString();
+                 shopper.confirm(number, phone);
+ 
+@@ -145,22 +146,22 @@ class CouponTests {
+                 assertThat(page.get("discount")).isEqualTo(placed.get("discount"));
+                 var line = page.get("lines").get(0);
+                 assertThat(line.get("sum").asString()).isEqualTo("498.00");
+-                assertThat(line.get("off").asString()).isEqualTo("49.80");
++                assertThat(line.get("off").asString()).isEqualTo("49.00");
+ 
+                 // as it is kept, and the cash due at the door
+                 var order = order(number);
+                 assertThat(order.coupon()).isEqualTo(code);
+-                assertThat(order.discount()).isEqualByComparingTo("49.80");
+-                assertThat(order.total()).isEqualByComparingTo("497.20");
++                assertThat(order.discount()).isEqualByComparingTo("49.00");
++                assertThat(order.total()).isEqualByComparingTo("498.00");
+                 assertThat(order.lines()).singleElement()
+-                        .satisfies(l -> assertThat(l.discount()).isEqualByComparingTo("49.80"));
++                        .satisfies(l -> assertThat(l.discount()).isEqualByComparingTo("49.00"));
+                 assertThat(jdbc.sql("select amount from payment where order_id = :id").param("id", order.id())
+-                        .query(BigDecimal.class).single()).isEqualByComparingTo("497.20");
++                        .query(BigDecimal.class).single()).isEqualByComparingTo("498.00");
+ 
+                 // and as who packs sees it
+                 var packing = owner.with(Role.PACKING).get("/orders/" + number);
+                 assertThat(packing.get("coupon").asString()).isEqualTo(code);
+-                assertThat(packing.get("discount").asString()).isEqualTo("₹49.80");
++                assertThat(packing.get("discount").asString()).isEqualTo("₹49");
+             } finally {
+                 stop(owner, code);
+             }
+@@ -241,9 +242,9 @@ class CouponTests {
+         keeping(mug, () -> {
+             shopper.put(mug, 1);
+             var total = shopper.coupon(stopped).get("total");
+-            // 5% of 249, and the delivery of 49
+-            assertThat(total.get("coupon").get("off").asString()).isEqualTo("12.45");
+-            assertThat(total.get("door").asString()).isEqualTo("285.55");
++            // 5% of 249 is 12.45, so 12, and the delivery of 49
++            assertThat(total.get("coupon").get("off").asString()).isEqualTo("12.00");
++            assertThat(total.get("door").asString()).isEqualTo("286.00");
+             stop(owner, stopped);
+             total = shopper.cart().get("total");
+             assertThat(total.get("coupon").get("why").asString())
+@@ -278,7 +279,7 @@ class CouponTests {
+ 
+                 // but not for the cart that placed it: placing again takes the place of that order
+                 var cart = first.cart();
+-                assertThat(cart.get("total").get("coupon").get("off").asString()).isEqualTo("12.45");
++                assertThat(cart.get("total").get("coupon").get("off").asString()).isEqualTo("12.00");
+                 var again = first.read(first.place(orderForm(cart, phone))).get("number").asString();
+                 assertThat(first.read(first.page(number)).get("status").asString()).isEqualTo("LAPSED");
+                 assertThat(row(owner.get("/coupons"), code).get("used").asInt()).isOne();
+@@ -288,7 +289,7 @@ class CouponTests {
+                 assertThat(first.read(first.page(again)).get("status").asString()).isEqualTo("LAPSED");
+                 assertThat(row(owner.get("/coupons"), code).get("state").asString()).isEqualTo("On");
+                 var other = second.coupon(code);
+-                assertThat(other.get("total").get("coupon").get("off").asString()).isEqualTo("12.45");
++                assertThat(other.get("total").get("coupon").get("off").asString()).isEqualTo("12.00");
+                 second.read(second.place(orderForm(other, phone())));
+ 
+                 // now the first cart is told, and cannot order with it
+@@ -424,7 +425,14 @@ class CouponTests {
+         assertThat(refused(prices, newCode(), Map.of("flat", 50, "most", 100, "minItems", 100), "most"))
+                 .isEqualTo("“Up to” goes with a percent off.");
+         assertThat(refused(prices, newCode(), Map.of("flat", 0), "flat")).isEqualTo(CouponDesk.MORE_THAN_0);
+-        assertThat(refused(prices, newCode(), Map.of("flat", 10.555), "flat")).isEqualTo(CouponDesk.PAISE);
++        // amounts are whole rupees, so that what a coupon takes off is too
++        assertThat(refused(prices, newCode(), Map.of("flat", 10.555), "flat")).isEqualTo(CouponDesk.WHOLE);
++        assertThat(refused(prices, newCode(), Map.of("flat", 49.5, "minItems", 100), "flat"))
++                .isEqualTo(CouponDesk.WHOLE);
++        assertThat(refused(prices, newCode(), Map.of("percent", 10, "most", 199.99), "most"))
++                .isEqualTo(CouponDesk.WHOLE);
++        assertThat(refused(prices, newCode(), Map.of("percent", 10, "minItems", 998.5), "minItems"))
++                .isEqualTo(CouponDesk.WHOLE);
+         assertThat(refused(prices, newCode(), Map.of("percent", 10, "minItems", -1), "minItems"))
+                 .isEqualTo(CouponDesk.NOT_BELOW_0);
+         assertThat(refused(prices, newCode(), Map.of("percent", 10, "startsOn", today.minusDays(1).toString()),
+diff --git a/backend/src/test/java/app/shop/coupon/CouponsTests.java b/backend/src/test/java/app/shop/coupon/CouponsTests.java
+index 286203b..f2d3c52 100644
+--- a/backend/src/test/java/app/shop/coupon/CouponsTests.java
++++ b/backend/src/test/java/app/shop/coupon/CouponsTests.java
+@@ -44,11 +44,15 @@ class CouponsTests {
+     }
+ 
+     @Test
+-    void aPercentIsRoundedDownToThePaisa() {
+-        var judged = coupons.judge(percent(10, null, "0"), new BigDecimal("999.99"), null);
++    void aPercentIsRoundedDownToTheRupee() {
++        var judged = coupons.judge(percent(10, null, "0"), new BigDecimal("1299"), null);
+         assertThat(judged.counts()).isTrue();
+         assertThat(judged.why()).isNull();
+-        assertThat(judged.off()).isEqualByComparingTo("99.99");
++        assertThat(judged.off()).isEqualTo(new BigDecimal("129.00"));
++        assertThat(coupons.judge(percent(10, null, "0"), new BigDecimal("999.99"), null).off())
++                .isEqualTo(new BigDecimal("99.00"));
++        assertThat(coupons.judge(percent(10, null, "0"), new BigDecimal("1300"), null).off())
++                .isEqualTo(new BigDecimal("130.00"));
+     }
+ 
+     @Test
+@@ -59,11 +63,25 @@ class CouponsTests {
+                 .isEqualByComparingTo("150.00");
+     }
+ 
++    @Test
++    void aCouponMadeWithPaiseTakesOffWholeRupeesToo() {
++        assertThat(coupons.judge(flat("49.50", "100"), new BigDecimal("200"), null).off()).isEqualTo(new BigDecimal(
++                "49.00"));
++        assertThat(coupons.judge(percent(10, "199.99", "0"), new BigDecimal("5000"), null).off())
++                .isEqualTo(new BigDecimal("199.00"));
++        assertThat(coupons.rules(flat("49.50", "1000"))).isEqualTo("₹49 off, when your things come to ₹1,000 or more");
++        assertThat(coupons.rules(percent(10, "199.99", "0"))).isEqualTo("10% off, up to ₹199");
++        // the least the things cost is not taken off: it stays as it was made
++        assertThat(coupons.judge(flat("49.50", "998.50"), new BigDecimal("998"), null).why())
++                .isEqualTo("Add ₹0.50 more to use this coupon.");
++    }
++
+     @Test
+     void neverMoreThanHalfOfTheThings() {
+         assertThat(coupons.judge(flat("100", "0"), new BigDecimal("150"), null).off()).isEqualByComparingTo("75.00");
+         assertThat(coupons.judge(percent(50, null, "0"), new BigDecimal("99.99"), null).off())
+-                .isEqualByComparingTo("49.99");
++                .isEqualByComparingTo("49.00");
++        assertThat(coupons.judge(flat("500", "0"), new BigDecimal("999"), null).off()).isEqualByComparingTo("499.00");
+         assertThat(coupons.judge(flat("100", "200"), new BigDecimal("200"), null).off())
+                 .isEqualByComparingTo("100.00");
+     }
+@@ -77,7 +95,7 @@ class CouponsTests {
+         assertThat(coupons.judge(percent(10, null, "999"), new BigDecimal("998.50"), null).why())
+                 .isEqualTo("Add ₹0.50 more to use this coupon.");
+         assertThat(coupons.judge(percent(10, null, "999"), new BigDecimal("999"), null).off())
+-                .isEqualByComparingTo("99.90");
++                .isEqualByComparingTo("99.00");
+     }
+ 
+     @Test
+@@ -86,6 +104,11 @@ class CouponsTests {
+                 .isEqualTo("Add things to your cart to use this coupon.");
+         assertThat(coupons.judge(percent(1, null, "0"), new BigDecimal("0.50"), null).why())
+                 .isEqualTo("This coupon takes nothing off these things.");
++        // 1% of 99 is 99 paise: not a whole rupee
++        assertThat(coupons.judge(percent(1, null, "0"), new BigDecimal("99"), null).why())
++                .isEqualTo("This coupon takes nothing off these things.");
++        assertThat(coupons.judge(percent(1, null, "0"), new BigDecimal("100"), null).off())
++                .isEqualByComparingTo("1.00");
+     }
+ 
+     @Test
+@@ -114,7 +137,7 @@ class CouponsTests {
+     void theRulesInWords() {
+         assertThat(coupons.rules(percent(10, null, "0"))).isEqualTo("10% off");
+         assertThat(coupons.rules(flat("150", "0"))).isEqualTo("₹150 off");
+-        assertThat(coupons.rules(flat("49.50", "1000"))).isEqualTo("₹49.50 off, when your things come to ₹1,000 or more");
++        assertThat(coupons.rules(flat("50", "1000"))).isEqualTo("₹50 off, when your things come to ₹1,000 or more");
+ 
+         var all = new Coupon(1, "SAVE10", 10, null, new BigDecimal("200"), new BigDecimal("999"),
+                 midnight(LocalDate.of(2026, 12, 10)), Coupons.endOf(LocalDate.of(2027, 1, 15)), 1, true, null, NOW);
+diff --git a/docs/coupons.md b/docs/coupons.md
+index b000083..63737a1 100644
+--- a/docs/coupons.md
++++ b/docs/coupons.md
+@@ -14,10 +14,11 @@ things of one order. The staff make coupons on the admin website, on the page **
+ - **Code**: 4 to 20 capital letters and digits. Small letters and spaces are fine when typing it: the shop keeps it in
+   capitals, without spaces. A code is never used again, also after its coupon was stopped. One code is one discount,
+   for ever.
+-- **It takes off**: either a percent of the things, a whole number from 1 to 50, or an amount in rupees. A percent may
+-  have **Up to**, the most it takes off one order.
+-- **The things cost at least**: the delivery does not count. With an amount off, this must be at least twice that
+-  amount.
++- **It takes off**: either a percent of the things, a whole number from 1 to 50, or an amount in whole rupees. A
++  percent may have **Up to**, the most it takes off one order, in whole rupees too.
++- **The things cost at least**: in whole rupees, and the delivery does not count. With an amount off, this must be at
++  least twice that amount.
++- Amounts with paise, such as 49.50, are refused. "100.00" is fine: it is 100.
+ - **First day** and **Last day**: days in India. A coupon starts at midnight on its first day, or at once when that is
+   today. It works until the end of its last day. Without a last day, it works until it is stopped.
+ - **Orders in all**: how many orders may use it. Leave it empty for no limit.
+@@ -37,7 +38,11 @@ things of one order. The staff make coupons on the admin website, on the page **
+ ## The rules
+ 
+ - A coupon takes money off the things only, never off the delivery.
+-- It takes at most half of the things, whatever it says. A percent is rounded down to the paisa.
++- It takes at most half of the things, whatever it says.
++- **What a coupon takes off is always whole rupees, rounded down.** 10% of ₹1,299 is ₹129, not ₹129.90. Half of ₹999
++  is ₹499. So the cash the courier collects has no paise because of a coupon. A coupon that would take off less than
++  ₹1 takes nothing off.
++- The cart, the checkout and the order show exactly what the shop takes off: the shop works it out once, on the server.
+ - **Free delivery** (from ₹499) counts the things before the coupon.
+ - **The cash limit** (₹5,000) counts what is paid at the door, after the coupon.
+ - An order uses its coupon while it holds it. That is while it waits for its code or its online payment, and from
+@@ -59,13 +64,16 @@ things of one order. The staff make coupons on the admin website, on the page **
+ ## Orders, invoices and money back
+ 
+ - What the coupon takes off is shared among the things of the order, by what they cost. A paisa that is left over goes
+-  to the thing with the largest part of one. So each thing has a price that was paid for it.
++  to the thing with the largest part of one. So each thing has a price that was paid for it. These shares may have
++  paise, such as ₹33.34 of ₹100 off three things; together they come to the whole rupees the coupon took off.
+ - The invoice lists each thing at what was paid for it, after its part of the coupon, with the tax inside that amount.
+   A note under the list says which coupon it was and what it took off.
+ - On the packing page of the admin, the staff see the coupon. The cash the courier collects is the amount after it.
+ - When things are sent back, the money back is what was paid for them, after their part of the coupon. For some of the
+   things of a line, it is their share, never more than was paid. The credit note lists the same amounts. The coupon's
+   use is not given back.
++- Orders placed before coupons took off whole rupees keep what they took off, to the paisa: their pages, invoices and
++  money back stay as they were.
+ 
+ ## For the accountant, before the shop opens
+ 
+diff --git a/frontend/projects/admin/src/app/coupons/coupons-page.ts b/frontend/projects/admin/src/app/coupons/coupons-page.ts
+index ef9218f..20c6886 100644
+--- a/frontend/projects/admin/src/app/coupons/coupons-page.ts
++++ b/frontend/projects/admin/src/app/coupons/coupons-page.ts
+@@ -25,8 +25,8 @@ const API = '/api/admin/coupons';
+       <h1 class="d">Coupons</h1>
+       <p class="m intro">
+         Shoppers type the code of a coupon in their cart or at the checkout. It takes a percent or an amount off the
+-        things of the order, never the delivery, and at most half of the things. A coupon is never changed or deleted,
+-        only stopped: one code is one discount, for ever.
++        things of the order, never the delivery, and at most half of the things. It takes off whole rupees, rounded down:
++        10% of ₹1,299 is ₹129. A coupon is never changed or deleted, only stopped: one code is one discount, for ever.
+       </p>
+ 
+       @if (trouble(); as said) {
+@@ -72,7 +72,7 @@ const API = '/api/admin/coupons';
+               <admin-cell
+                 label="Up to, in rupees"
+                 name="most"
+-                inputmode="decimal"
++                inputmode="numeric"
+                 [maxlength]="12"
+                 hint="The most it takes off an order. Leave it empty for no limit."
+                 [error]="making.at('most')"
+@@ -81,7 +81,7 @@ const API = '/api/admin/coupons';
+               <admin-cell
+                 label="Amount off, in rupees"
+                 name="flat"
+-                inputmode="decimal"
++                inputmode="numeric"
+                 [maxlength]="12"
+                 [error]="making.at('flat')"
+               />
+@@ -89,7 +89,7 @@ const API = '/api/admin/coupons';
+             <admin-cell
+               label="The things cost at least, in rupees"
+               name="minItems"
+-              inputmode="decimal"
++              inputmode="numeric"
+               [maxlength]="12"
+               hint="Without the delivery. Leave it empty for any amount. With an amount off, at least twice that amount."
+               [error]="making.at('minItems')"
+diff --git a/frontend/projects/admin/src/app/coupons/words.spec.ts b/frontend/projects/admin/src/app/coupons/words.spec.ts
+index 0e02a18..603c185 100644
+--- a/frontend/projects/admin/src/app/coupons/words.spec.ts
++++ b/frontend/projects/admin/src/app/coupons/words.spec.ts
+@@ -1,5 +1,5 @@
+ import { Refused } from '../core/server';
+-import { AT_MOST, CODE, MORE_THAN_0, PAISE, PERCENT, readCode, readOff, readPercent, readUses, USES } from './words';
++import { AT_MOST, CODE, MORE_THAN_0, PERCENT, readCode, readOff, readPercent, readUses, USES, WHOLE } from './words';
+ 
+ /** The message a check gives at its field. */
+ function said(check: () => unknown, field: string): string {
+@@ -30,16 +30,19 @@ describe('making a coupon', () => {
+     expect(said(() => readPercent(''), 'percent')).toBe('Write the percent it takes off.');
+   });
+ 
+-  it('reads rupees as people type them', () => {
++  it('reads whole rupees as people type them', () => {
+     expect(readOff('flat', '₹ 1,299', true)).toBe(1299);
+-    expect(readOff('flat', 'Rs. 49.50', true)).toBe(49.5);
++    expect(readOff('flat', 'Rs. 50', true)).toBe(50);
++    expect(readOff('flat', '100.00', true)).toBe(100);
+     expect(readOff('most', '', false)).toBeUndefined();
+     expect(readOff('minItems', '0', false, true)).toBe(0);
+     expect(said(() => readOff('flat', '', true), 'flat')).toBe('Write the amount it takes off.');
+     expect(said(() => readOff('flat', '0', true), 'flat')).toBe(MORE_THAN_0);
+-    expect(said(() => readOff('flat', '10.505', true), 'flat')).toBe(PAISE);
+-    expect(said(() => readOff('most', '1000000.01', false), 'most')).toBe(AT_MOST);
+-    expect(said(() => readOff('most', 'ten', false), 'most')).toBe('Write an amount in rupees, such as 100 or 49.50.');
++    expect(said(() => readOff('flat', '49.50', true), 'flat')).toBe(WHOLE);
++    expect(said(() => readOff('minItems', '998.5', false, true), 'minItems')).toBe(WHOLE);
++    expect(said(() => readOff('flat', '10.505', true), 'flat')).toBe(WHOLE);
++    expect(said(() => readOff('most', '1000001', false), 'most')).toBe(AT_MOST);
++    expect(said(() => readOff('most', 'ten', false), 'most')).toBe('Write an amount in rupees, such as 100.');
+   });
+ 
+   it('reads how many orders may use it, or no limit', () => {
+diff --git a/frontend/projects/admin/src/app/coupons/words.ts b/frontend/projects/admin/src/app/coupons/words.ts
+index 21e9147..7720e00 100644
+--- a/frontend/projects/admin/src/app/coupons/words.ts
++++ b/frontend/projects/admin/src/app/coupons/words.ts
+@@ -5,9 +5,9 @@ export const CODE = 'A code has 4 to 20 capital letters and digits, such as DIWA
+ export const PERCENT = 'A percent off is a whole number from 1 to 50.';
+ export const MORE_THAN_0 = 'The amount must be more than 0.';
+ export const AT_MOST = 'The amount can be at most ₹10,00,000.';
+-export const PAISE = 'Rupees with at most 2 digits of paise.';
++export const WHOLE = 'Whole rupees, without paise, such as 100.';
+ export const USES = 'The number of orders is a whole number from 1 to 10,00,000.';
+-const AMOUNT = 'Write an amount in rupees, such as 100 or 49.50.';
++const AMOUNT = 'Write an amount in rupees, such as 100.';
+ const MOST = 1_000_000;
+ 
+ /** The code as the server keeps it: spaces left out, in capitals. Throws the mistake at the field. */
+@@ -27,8 +27,8 @@ export function readPercent(typed: string): number {
+ }
+ 
+ /**
+- * Rupees as people type them, such as "1,299" or "₹ 49.50", for the field "field": nothing when nothing is typed and
+- * it may be empty. "zero" lets 0 be one.
++ * Whole rupees as people type them, such as "1,299", "₹ 500" or "100.00", for the field "field": nothing when nothing
++ * is typed and it may be empty. "zero" lets 0 be one. Paise are refused, as what a coupon takes off is whole rupees.
+  */
+ export function readOff(field: string, typed: string, needed: boolean, zero = false): number | undefined {
+   const plain = typed.replace(/[₹,\s]/g, '').replace(/^rs\.?/i, '');
+@@ -38,7 +38,7 @@ export function readOff(field: string, typed: string, needed: boolean, zero = fa
+   }
+   const parts = /^(\d+)(?:\.(\d+))?$/.exec(plain);
+   if (!parts) throw mistake(field, AMOUNT);
+-  if ((parts[2] ?? '').length > 2) throw mistake(field, PAISE);
++  if (/[1-9]/.test(parts[2] ?? '')) throw mistake(field, WHOLE);
+   const amount = Number(plain);
+   if (amount > MOST) throw mistake(field, AT_MOST);
+   if (amount === 0 && !zero) throw mistake(field, MORE_THAN_0);
+-- 
+2.51.0.windows.1
+

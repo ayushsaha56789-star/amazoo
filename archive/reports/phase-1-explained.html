@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Amazoo – Phase 1 explained</title>
+<style>
+@page { size: A4; margin: 16mm 15mm 16mm; }
+* { box-sizing: border-box; }
+body { font: 11.3pt/1.55 "Segoe UI", Arial, sans-serif; color: #1d2430; margin: 0; }
+.cover { background: #123c69; color: #fff; padding: 22px 24px 20px; border-radius: 10px; }
+.cover h1 { margin: 0; font-size: 26pt; letter-spacing: .3px; }
+.cover p { margin: 6px 0 0; color: #dbe6f3; }
+.cover .tag { display: inline-block; background: #f2c14e; color: #123c69; font-weight: 700; border-radius: 99px; padding: 2px 12px; margin-top: 12px; font-size: 10pt; }
+h2 { font-size: 15.5pt; color: #123c69; margin: 24px 0 8px; padding-bottom: 4px; border-bottom: 2px solid #f2c14e; page-break-after: avoid; }
+p { margin: 6px 0; }
+.lead { font-size: 12pt; }
+.card { border: 1px solid #d5dbe5; border-radius: 9px; padding: 12px 14px 10px; margin: 12px 0; page-break-inside: avoid; }
+.card h3 { margin: 0 0 6px; font-size: 12.5pt; color: #123c69; }
+.card h3 .n { display: inline-block; width: 24px; height: 24px; border-radius: 50%; background: #123c69; color: #fff; text-align: center; font-size: 10.5pt; line-height: 24px; margin-right: 8px; }
+.card.open { border-color: #e0a400; }
+.card h3 .flag { display: inline-block; background: #fff6e0; color: #8a5a00; border: 1px solid #e0a400; border-radius: 99px; font-size: 9pt; font-weight: 600; padding: 0 9px; margin-left: 8px; vertical-align: 2px; }
+.row { display: grid; grid-template-columns: 62px 1fr; gap: 2px 10px; margin: 3px 0; }
+.row > b { color: #5a6577; font-size: 9.5pt; text-transform: uppercase; letter-spacing: .6px; padding-top: 2px; }
+.tech { background: #f4f7fb; border-radius: 6px; padding: 6px 10px; margin-top: 7px; font-size: 10pt; color: #3b4658; }
+.tech::before { content: "Technical names: "; font-weight: 700; color: #123c69; }
+.box { background: #f4f7fb; border-left: 4px solid #123c69; padding: 10px 14px; margin: 12px 0; page-break-inside: avoid; }
+.you { background: #fff6e0; border-left-color: #e0a400; }
+table { border-collapse: collapse; width: 100%; font-size: 10.5pt; margin: 8px 0; }
+th, td { border: 1px solid #d5dbe5; padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: #123c69; color: #fff; }
+tr { page-break-inside: avoid; }
+ul, ol { margin: 4px 0 6px; padding-left: 20px; } li { margin: 2px 0; }
+svg { width: 100%; height: auto; display: block; margin: 6px 0 4px; }
+.small { font-size: 9.5pt; color: #5a6577; }
+.q { white-space: nowrap; }
+</style></head><body>
+
+<div class="cover">
+  <h1>Phase 1 explained</h1>
+  <p>Browse and search in the Amazoo shop: what was built, why it was needed and how it was done, in easy words.</p>
+  <span class="tag">Almost finished: 15 of 17 parts · 2 December 2026</span>
+</div>
+
+<h2>Phase 1 in one minute</h2>
+<p class="lead">In phase 0 we built the building. Phase 1 fills it: the <b>shop window and the shelves</b>, a helpful
+<b>shop assistant</b> who understands what people ask for in their own words, <b>short videos</b> of the products, and the
+<b>labels</b> the law asks for. It also gives you a <b>back office</b>, the admin website, where you and your staff put
+products on the shelves and set prices, safely. Phase 1 covers everything up to the moment a customer wants to buy. The cart
+comes in phase 2, and checkout with cash on delivery in phase 3.</p>
+
+<h2>How one search works</h2>
+<svg viewBox="0 0 680 258" role="img" aria-label="A customer types or says: red kurta under 900. The server reads it as three chips: Kurta, In red, and Up to 900 rupees at your door. The server picks the products that fit best, sold-out last, and the shop shows them. Below: you add products in the admin website, the server checks the rules, and everything is kept in the database, where the search finds the products.">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#123c69"/></marker></defs>
+  <g font-family="Segoe UI, Arial" text-anchor="middle">
+    <rect x="0" y="4" width="152" height="112" rx="10" fill="#fff6e0" stroke="#e0a400"/>
+    <text x="76" y="30" font-size="12.5" font-weight="700" fill="#1d2430">1. Customer asks</text>
+    <text x="76" y="63" font-size="12" fill="#1d2430">“red kurta under 900”</text>
+    <text x="76" y="86" font-size="10.5" fill="#5a6577">typed or spoken</text>
+
+    <rect x="176" y="4" width="152" height="112" rx="10" fill="#f4f7fb" stroke="#123c69"/>
+    <text x="252" y="30" font-size="12.5" font-weight="700" fill="#123c69">2. Server reads</text>
+    <rect x="194" y="41" width="54" height="21" rx="10.5" fill="#fff" stroke="#123c69"/>
+    <text x="221" y="56" font-size="10" fill="#123c69">Kurta</text>
+    <rect x="254" y="41" width="58" height="21" rx="10.5" fill="#fff" stroke="#123c69"/>
+    <text x="283" y="56" font-size="10" fill="#123c69">In red</text>
+    <rect x="184" y="67" width="136" height="21" rx="10.5" fill="#fff" stroke="#123c69"/>
+    <text x="252" y="82" font-size="10" fill="#123c69">Up to ₹900 at your door</text>
+    <text x="252" y="106" font-size="10.5" fill="#5a6577">three chips</text>
+
+    <rect x="352" y="4" width="152" height="112" rx="10" fill="#123c69"/>
+    <text x="428" y="30" font-size="12.5" font-weight="700" fill="#fff">3. Server picks</text>
+    <text x="428" y="57" font-size="10.5" fill="#dbe6f3">best fit first</text>
+    <text x="428" y="76" font-size="10.5" fill="#dbe6f3">sold-out last</text>
+    <text x="428" y="95" font-size="10.5" fill="#dbe6f3">nobody pays to be higher</text>
+
+    <rect x="528" y="4" width="152" height="112" rx="10" fill="#f4f7fb" stroke="#123c69"/>
+    <text x="604" y="30" font-size="12.5" font-weight="700" fill="#123c69">4. Shop shows</text>
+    <text x="604" y="57" font-size="10.5" fill="#5a6577">cards with photos</text>
+    <text x="604" y="76" font-size="10.5" fill="#5a6577">price at your door</text>
+    <text x="604" y="95" font-size="10.5" fill="#5a6577">tap: the photo grows</text>
+
+    <rect x="0" y="172" width="190" height="80" rx="10" fill="#fff6e0" stroke="#e0a400"/>
+    <text x="95" y="199" font-size="12.5" font-weight="700" fill="#1d2430">You, in the admin</text>
+    <text x="95" y="219" font-size="10.5" fill="#5a6577">products, prices, photos,</text>
+    <text x="95" y="236" font-size="10.5" fill="#5a6577">videos and search words</text>
+
+    <rect x="230" y="172" width="200" height="80" rx="10" fill="#123c69"/>
+    <text x="330" y="199" font-size="12.5" font-weight="700" fill="#fff">Server checks the rules</text>
+    <text x="330" y="219" font-size="10.5" fill="#dbe6f3">for example: price at most MRP</text>
+    <text x="330" y="236" font-size="10.5" fill="#dbe6f3">and every change in the log</text>
+
+    <rect x="470" y="172" width="210" height="80" rx="10" fill="#f4f7fb" stroke="#123c69"/>
+    <text x="575" y="199" font-size="12.5" font-weight="700" fill="#123c69">Database</text>
+    <text x="575" y="219" font-size="10.5" fill="#5a6577">products, prices, stock,</text>
+    <text x="575" y="236" font-size="10.5" fill="#5a6577">photos and videos</text>
+  </g>
+  <g stroke="#123c69" stroke-width="2" fill="none">
+    <path d="M154 60 H172" marker-end="url(#a)"/>
+    <path d="M330 60 H348" marker-end="url(#a)"/>
+    <path d="M506 60 H524" marker-end="url(#a)"/>
+    <path d="M192 212 H226" marker-end="url(#a)"/>
+    <path d="M432 212 H466" marker-end="url(#a)"/>
+    <path d="M487 170 V120" marker-end="url(#a)" stroke-dasharray="5 4"/>
+  </g>
+  <text x="497" y="150" font-family="Segoe UI, Arial" font-size="10.5" fill="#5a6577">the products on the shelf</text>
+</svg>
+<p class="small">The shop website never decides prices or what is on sale by itself. It always asks the server, so a rule you
+set once in the admin holds everywhere.</p>
+
+<h2>What was built for customers: the shop website</h2>
+
+<div class="card"><h3><span class="n">1</span>Home, department and product pages</h3>
+<div class="row"><b>What</b><span>The main pages of the shop: the home page with the search box, a page for each department, and a page for
+each product with its photos, price, sizes and colours, facts and label.</span></div>
+<div class="row"><b>Why</b><span>People must find a product and like it before they buy it. These pages are the shop window and the shelves.</span></div>
+<div class="row"><b>How</b><span>The pages are put together from the shared pieces of phase 0, such as the product card, the price and the
+photo. The price shown is the <b>price at your door</b>: the product with its tax plus the delivery, which is what the
+customer really pays. A small chart on the product page shows the price of the last 30 days (without delivery), so customers
+can see for themselves whether a low price is really low.</span></div>
+</div>
+
+<div class="card"><h3><span class="n">2</span>Pages that open fast, even on slow phones</h3>
+<div class="row"><b>What</b><span>The words and pictures of every page arrive ready to show, before the page's program has loaded.</span></div>
+<div class="row"><b>Why</b><span>On slow mobile data, people see the product at once instead of a white screen. Google can read every product
+too, which brings visitors.</span></div>
+<div class="row"><b>How</b><span>A separate <i>page server</i> puts every page together first and sends it as a finished page. Then the
+program in the phone quietly takes over and makes the buttons work. A tap made in between is not lost: it is carried out as
+soon as the program is ready.</span></div>
+<div class="tech">Angular server-side rendering (SSR) with hydration and event replay, on a Node.js page server.</div>
+</div>
+
+<div class="card"><h3><span class="n">3</span>Photos in several sizes</h3>
+<div class="row"><b>What</b><span>Every product photo is kept in 5 widths, from 320 to 1280 pixels, in WebP, a small modern photo format.</span></div>
+<div class="row"><b>Why</b><span>A phone downloads only the size it needs, so pages open faster and use less mobile data.</span></div>
+<div class="row"><b>How</b><span>When a photo is uploaded in the admin (JPEG, PNG or WebP, at least 600 pixels on each side, at most
+30 MB), the server turns it upright, removes the hidden details that cameras store inside a photo, and makes the 5 sizes.
+The browser then picks the right size for the screen. While a photo loads, its space is filled with the photo's average
+colour, so the page does not jump. Photos further down load only when the customer scrolls near them.</span></div>
+<div class="tech">WebP, responsive images (srcset), lazy loading.</div>
+</div>
+
+<div class="card"><h3><span class="n">4</span>Search in normal words</h3>
+<div class="row"><b>What</b><span>Customers type, or say, what they want in their own words, for example
+<span class="q">"red kurta under 900"</span> or <span class="q">"gift for my mother under 1000"</span>.</span></div>
+<div class="row"><b>Why</b><span>Most people do not know the exact name of a product. Many mix English and Hindi, and typing on a phone
+brings mistakes.</span></div>
+<div class="row"><b>How</b><span>The server reads the sentence and turns it into wishes: the kind of product, what it is for, who it is
+for, colour, size, material, the occasion, the country of origin and the price. Prices can be written in many ways: "under 500",
+"500 se kam", "between 500 and 1000", "2k" or "1 lakh". Small spelling mistakes are forgiven: words of up to 3 letters must
+be right, words of 4 to 7 letters may have one mistake, and longer words two. When the shop corrects a word, it says so
+("We read … as …").<br>Then it picks the products. Those that meet the most wishes come first, and a word in a product's
+name counts more than one in its description. Sold-out products always come last, and nobody can pay to be shown higher.
+If nothing meets every wish, the shop shows the products that come closest, but it never drops the price limit or who the
+product is for.</span></div>
+<div class="tech">the search is the shop's own code inside the Java server, so no outside search service is needed.</div>
+</div>
+
+<div class="card"><h3><span class="n">5</span>Chips and filters</h3>
+<div class="row"><b>What</b><span>Above the results, the shop shows what it understood as small labels called <b>chips</b>, such as
+"Kurta", "In red" and "Up to ₹900 at your door". Next to them are filters and a choice of order.</span></div>
+<div class="row"><b>Why</b><span>The customer sees at once whether the shop understood, and fixes it with one tap instead of typing again.</span></div>
+<div class="row"><b>How</b><span>Tapping a chip removes that wish, and the results change. The filters are: price at your door, size,
+colour, what it is for, and country of origin. Each choice shows how many products it would leave, so nobody taps into an
+empty page. A filter with fewer than two choices is hidden, except the country of origin, which is always there because
+Indian rules ask online shops to show where products come from.<br>Searches that find nothing are kept for you to learn from
+(part 15). Only the words and how often they were searched are kept, never who searched. Words that look like a phone
+number or an email address are not kept at all.</span></div>
+</div>
+
+<div class="card open"><h3><span class="n">6</span>Spoken search<span class="flag">waits for your voice test</span></h3>
+<div class="row"><b>What</b><span>A microphone button in the search box: the customer can say what they want instead of typing.</span></div>
+<div class="row"><b>Why</b><span>Speaking is easier than typing for many people, especially on a small phone.</span></div>
+<div class="row"><b>How</b><span>It uses the speech recognition that is built into the browser, set to Indian English. The button
+appears only in browsers that can do this, such as Chrome. The words appear in the search box while the customer speaks,
+and are then searched like typed words. The shop itself never records or keeps anybody's voice: only the words reach it.
+It is built, but it counts as done only after one try with your own voice.</span></div>
+</div>
+
+<div class="card"><h3><span class="n">7</span>Short product videos</h3>
+<div class="row"><b>What</b><span>Short videos of products, 10 to 30 seconds long and filmed upright like on a phone, without sound and
+with a caption. There is a "Watch it move" link on the product page, and a feed of videos to scroll through.</span></div>
+<div class="row"><b>Why</b><span>A video shows how a product moves, fits or works much better than a photo. Most people watch videos
+without sound, so the caption carries the words.</span></div>
+<div class="row"><b>How</b><span>When you upload a video (MP4, MOV or WebM, at least 720 × 1280 pixels), the server checks it and makes
+a fresh copy with ffmpeg, a free video tool: in phone shape, 30 pictures a second, without sound, with very bright (HDR)
+colours toned down, and without the hidden details inside the file. It makes two sizes: a small one for slow connections and
+data saver, and a sharp one. The first picture of the video becomes its cover photo. In the feed, a video plays only when
+most of it (60 %) is on the screen. It does not start by itself when the phone is saving data, or when the customer has
+asked their phone for less movement.</span></div>
+<div class="tech">ffmpeg; H.264 MP4 files, which play on every phone.</div>
+</div>
+
+<div class="card"><h3><span class="n">8</span>The photo grows into the product page</h3>
+<div class="row"><b>What</b><span>When a customer taps a product, its photo grows smoothly from the list into the big photo of the
+product page.</span></div>
+<div class="row"><b>Why</b><span>The eye follows the product, so nobody feels lost, and the shop feels modern and alive.</span></div>
+<div class="row"><b>How</b><span>The browser's own <i>view transitions</i> move the photo from its old place to its new one in a fraction
+of a second. People who asked their phone for less movement get the new page without the animation, and browsers that
+cannot do it simply open the page.</span></div>
+<div class="tech">View Transitions, through the Angular router.</div>
+</div>
+
+<div class="card"><h3><span class="n">9</span>Several photos of each colour</h3>
+<div class="row"><b>What</b><span>On the product page, customers see every photo of the colour they picked, not just one. The sample
+rainproof backpack, for example, has 3 photos in each colour: the whole bag, its front pocket and its carry handle.</span></div>
+<div class="row"><b>Why</b><span>One photo rarely shows enough. Seeing a product from several sides builds trust and avoids surprises
+when the parcel arrives.</span></div>
+<div class="row"><b>How</b><span>The photos of a colour sit side by side. On a phone, the customer swipes from one to the next; on a
+computer, the arrow keys do the same. Pressing one of the small photos below the big one shows that photo at once. The small
+photos appear only when a colour has more than one photo. When the customer picks another colour, its photos come in over the old ones and start again
+at the first one.</span></div>
+</div>
+
+<div class="card"><h3><span class="n">10</span>The label details Indian law asks for</h3>
+<div class="row"><b>What</b><span>An "On the label" panel on every product page: the common name, net quantity, country of origin, who
+made, packed or imported it, customer care, the maximum retail price (MRP) "all taxes included", and the price of one unit.</span></div>
+<div class="row"><b>Why</b><span>Indian law (the Legal Metrology (Packaged Commodities) Rules, 2011) asks online shops to show the details
+of the printed label before people buy.</span></div>
+<div class="row"><b>How</b><span>You type these details into the admin for every product, and the shop shows them the same way on every
+product page. The selling price can never be higher than the MRP (part 13).</span></div>
+</div>
+
+<h2>What was built for you: the admin website</h2>
+
+<div class="card"><h3><span class="n">11</span>Safe sign-in for you and your staff</h3>
+<div class="row"><b>What</b><span>Signing in to the admin with a password and a 6-digit code from an app on the phone. You invite staff
+with a link and give each person a role.</span></div>
+<div class="row"><b>Why</b><span>The admin can change prices and products, so only the right people may get in, even if a password leaks.</span></div>
+<div class="row"><b>How</b><span>Passwords have at least 12 characters and are kept only in a scrambled form that cannot be turned back.
+Spare codes help when a phone is lost. An invitation link works only once and only for a few days. After several wrong tries,
+signing in pauses for a while. Nobody stays signed in forever: after 2 hours without use, or after 12 hours in any case,
+everyone signs in again. There are three roles: <b>Owner</b> (everything, also the staff and the log), <b>Products and
+stock</b>, and <b>Prices</b>. Every change is written into a log with who made it and when, and the database refuses to change
+or delete any line of the log.</span></div>
+<div class="tech">Spring Security; BCrypt (password scrambling); TOTP (the 6-digit codes of authenticator apps).</div>
+</div>
+
+<div class="card"><h3><span class="n">12</span>Products and departments</h3>
+<div class="row"><b>What</b><span>Pages to add and change products: name, description, facts, label details, department, and the sizes
+and colours, each with its own stock code (SKU). Departments can be added, renamed, put in order and removed.</span></div>
+<div class="row"><b>Why</b><span>You run the shop yourself, without needing a programmer for every new product.</span></div>
+<div class="row"><b>How</b><span>A product is a draft, on sale or off sale. Before it can go on sale, the admin says plainly what is
+still missing: a description, a size or colour, the MRP and a price of each size, prices no higher than the MRP, or a photo.
+If two people change the same product at the same time, the second one is told "Someone else changed this product in the
+meantime" instead of quietly overwriting the first one's work. A department can be removed only when it is empty: the admin
+asks you to move its products first.</span></div>
+</div>
+
+<div class="card"><h3><span class="n">13</span>Stock and prices</h3>
+<div class="row"><b>What</b><span>One page to change the price and the stock of every size.</span></div>
+<div class="row"><b>Why</b><span>Prices and stock change often, so this must be quick.</span></div>
+<div class="row"><b>How</b><span>A price must be more than ₹0 and at most the MRP, as the law asks. Stock is a whole number from 0 to
+10 lakh. Every price is kept with its date, which gives the 30-day price chart in the shop. A person with the Prices role can
+change prices and put products on sale or take them off, but cannot change the products themselves.</span></div>
+</div>
+
+<div class="card"><h3><span class="n">14</span>Photos and videos</h3>
+<div class="row"><b>What</b><span>Upload, describe, reorder and remove the photos and videos of each product.</span></div>
+<div class="row"><b>Why</b><span>Photos sell. A short description also tells blind customers, who use a screen reader, what a photo
+shows, and it helps Google.</span></div>
+<div class="row"><b>How</b><span>Every photo needs a description of what it shows and every video a caption, each at most 200 letters.
+A product on sale always keeps at least one photo. The server checks and prepares each file as told in parts 3 and 7.</span></div>
+</div>
+
+<div class="card"><h3><span class="n">15</span>Teaching the search new words</h3>
+<div class="row"><b>What</b><span>The Search page of the admin, with three tools: "Try the search", "Searches that found nothing" and
+"Words the search knows".</span></div>
+<div class="row"><b>Why</b><span>Every shop and every region has its own words, and you know your customers' words best.</span></div>
+<div class="row"><b>How</b><span>In <b>Try the search</b> you type some words and see what the search understood (the chips) and the
+first products it shows. <b>Searches that found nothing</b> lists what customers searched for without finding anything, the
+most frequent first, each with a "Try it" button. In <b>Words the search knows</b> you teach new words, for example that
+"jhola" means the same as "bag". A word can be taught as: means the same as, what it is for, who it is for, what it is made
+of, occasion, colour, where it is made, fastest delivery first, lowest price first, or a word to leave out.</span></div>
+</div>
+
+<h2>How it was checked</h2>
+<ul>
+<li><b>Browser tests use the shop like a person.</b> One types "red kurta under 900", checks that 3 chips appear, removes
+"In red", and checks that "Kurta" and "Up to ₹900 at your door" stay. Another types "gift for my mother under 1000" and
+checks that the cotton kurta is among the results.</li>
+<li><b>Server tests try the admin rules on a fresh, real database.</b> For example: a price above the MRP is refused with
+"The price can be at most the MRP of ₹999. The law does not allow more.", a product on sale keeps at least one photo, and two
+people cannot overwrite each other's changes.</li>
+<li><b>Every page is checked</b> on a phone-sized and a laptop-sized screen, for the screen-reader rules (WCAG 2.2 AA),
+thumb-sized buttons, and that nothing sticks out. New in phase 1: pages must still work when people set wider spacing
+between letters, words and lines, which helps some people read.</li>
+<li><b>GitHub runs all of these on every change.</b> On 2 December 2026 every test passed there, with the admin pages included.</li>
+</ul>
+
+<h2>What is still open in phase 1</h2>
+<div class="box"><b>Spoken search</b> is built, and waits for one try with your own voice (see below). After that, one last full
+test run on GitHub, and phase 1 is finished.</div>
+<div class="box you"><b>Waiting for you</b>
+<ul>
+<li><b>One try of spoken search.</b> On the laptop, open the shop in Chrome, press the microphone button in the search box,
+allow the microphone, and say "red kurta under 900". Then tell me whether the right chips appeared.</li>
+<li><b>About 20 real products</b> with photos, videos, prices and the label details.</li>
+<li><b>A few people who have never seen the shop</b> try the search, while you quietly note what they type.</li>
+</ul></div>
+
+<h2>See it yourself</h2>
+<ol>
+<li>Double-click <b>start.cmd</b> in the project folder and leave its window open.</li>
+<li>Open <b>http://localhost:4200</b> for the shop. Search for "red kurta under 900", tap the "In red" chip to remove it, then
+tap a product and watch its photo grow. On the page of the rainproof backpack, swipe through its photos or press the
+small photos below them. Scroll down to "On the label". If a product has a video, tap "Watch it move".</li>
+<li>Open <b>http://localhost:4201</b> for the admin and press "Sign in as the sample owner". This works only on this laptop,
+without a password or phone. Then look at Products, Stock and prices, Departments and Search.</li>
+</ol>
+
+<h2>Words you may hear</h2>
+<table>
+<tr><th style="width:24%">Word</th><th>What it means</th></tr>
+<tr><td>Chip</td><td>A small label that shows one thing the search understood. Tap it to remove it.</td></tr>
+<tr><td>Filter</td><td>A choice that narrows the results, such as a size or a colour.</td></tr>
+<tr><td>Server-side rendering</td><td>The page is put together on a server and arrives ready to read.</td></tr>
+<tr><td>WebP, H.264</td><td>Modern formats for photos and videos: small files that work on all phones.</td></tr>
+<tr><td>ffmpeg</td><td>A free, widely used tool that converts videos.</td></tr>
+<tr><td>SKU</td><td>The stock code of one size or colour of a product.</td></tr>
+<tr><td>MRP</td><td>Maximum retail price: in India, no product may be sold above it.</td></tr>
+<tr><td>Two-step sign-in</td><td>A password plus a code from an app on the phone.</td></tr>
+<tr><td>Role</td><td>What a staff member is allowed to do in the admin.</td></tr>
+<tr><td>Log</td><td>The list of every change in the admin: what, who and when.</td></tr>
+</table>
+
+<h2>What comes next</h2>
+<p><b>Phase 2, cart, wishlist and account.</b> Customers will put products in a cart, keep a wishlist, and sign in with a code
+sent to their phone. Work on the cart has already started. After that, <b>phase 3</b> brings checkout with cash on delivery:
+the first real orders.</p>
+</body></html>

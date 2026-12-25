@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Phase 3 Summary</title>
+<style>
+@page { size: A4; margin: 14mm 15mm 15mm;
+  @bottom-center { content: "Phase 3 Summary · page " counter(page) " of " counter(pages); font: 9pt "Segoe UI", Arial, sans-serif; color: #8a94a6; } }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 12.5pt; line-height: 1.5; color: #1d2430; margin: 0; }
+.cover { background: #123c69; color: #fff; border-radius: 14px; padding: 22px 26px 20px; margin: 0 0 16px; }
+.cover h1 { margin: 0 0 2px; font-size: 27pt; line-height: 1.15; }
+.cover p { margin: 0; font-size: 14pt; color: #dbe6f3; }
+.cover .tag { display: inline-block; margin-top: 12px; background: #f2c14e; color: #1d2430; border-radius: 20px; padding: 3px 12px; font-size: 10.5pt; font-weight: 600; }
+.short { background: #fff6e0; border: 2px solid #f2c14e; border-radius: 12px; padding: 12px 18px; font-size: 13.5pt; margin: 0 0 6px; page-break-inside: avoid; }
+.short p { margin: 0 0 6px; } .short p:last-child { margin: 0; }
+h2 { font-size: 17pt; color: #123c69; margin: 20px 0 8px; page-break-after: avoid; }
+.flow { display: grid; grid-template-columns: 1fr 22px 1fr 22px 1fr 22px 1fr; margin: 6px 0 8px; page-break-inside: avoid; }
+.b { border: 2px solid #123c69; background: #f4f7fb; border-radius: 12px; padding: 8px 6px; text-align: center; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; line-height: 1.3; }
+.b .e { font-size: 22pt; line-height: 1.25; }
+.b b { display: block; font-size: 11.5pt; color: #123c69; }
+.b small { display: block; font-size: 10pt; color: #5a6577; }
+.b.warm { border-color: #e0a400; background: #fff6e0; }
+.arr { display: flex; align-items: center; justify-content: center; font-size: 17pt; color: #123c69; font-weight: 700; }
+.note { font-size: 11.5pt; color: #3c4656; margin: 4px 0 0; }
+/* nine pictures in three rows: two rows fit on one page */
+.phones { display: grid; grid-template-columns: repeat(3, 48mm); column-gap: 11mm; justify-content: center; margin: 6px 0 0; page-break-inside: avoid; }
+figure { margin: 0; }
+.phones img { width: 100%; display: block; border: 1px solid #c3ccd8; border-radius: 12px; }
+figcaption { font-size: 10.5pt; line-height: 1.4; color: #3c4656; margin-top: 6px; }
+figcaption b { color: #123c69; }
+.item { display: flex; gap: 14px; border: 1px solid #d5dbe5; border-radius: 12px; padding: 11px 14px; margin: 9px 0; page-break-inside: avoid; }
+.icon { flex: 0 0 48px; height: 48px; border-radius: 50%; background: #eef3f9; display: flex; align-items: center; justify-content: center; font-size: 21pt; }
+.item h3 { margin: 0 0 3px; font-size: 13.5pt; color: #123c69; }
+.item h3 .n { color: #8a94a6; margin-right: 6px; }
+.flag { display: inline-block; vertical-align: 2px; margin-left: 8px; background: #fff6e0; border: 1px solid #e0a400; color: #6b4c00; border-radius: 20px; padding: 0 9px; font-size: 9.5pt; font-weight: 600; }
+.item p { margin: 0 0 3px; }
+.item p.why { margin: 0; color: #3c4656; }
+.item p.why b { color: #0f7a3d; }
+.box { border-radius: 12px; padding: 12px 18px; margin: 10px 0; page-break-inside: avoid; background: #f4f7fb; border-left: 5px solid #123c69; }
+.box.you { background: #fff6e0; border-left-color: #e0a400; }
+.box ul, .box ol { margin: 6px 0 0; padding-left: 22px; } .box li { margin: 4px 0; }
+.small { font-size: 10.5pt; color: #5a6577; }
+table { width: 100%; border-collapse: collapse; font-size: 11.5pt; }
+td { border-bottom: 1px solid #e3e7ee; padding: 5px 8px; vertical-align: top; }
+td:first-child { font-weight: 700; color: #123c69; width: 24%; }
+tr { page-break-inside: avoid; }
+.phones + .phones { margin-top: 12px; }
+.emo { width: 1.28em; height: 1.28em; vertical-align: -0.3em; }
+/* page 7 only: the words get more room, so two lines lose their last lonely word, and their lines sit a little
+   closer; "What comes next" sits a little closer too. The size of the letters stays the same. */
+td:first-child { width: 18%; }
+table { line-height: 1.4; }
+body > h2:last-of-type { margin-top: 16px; margin-bottom: 6px; }
+body > h2:last-of-type ~ p { margin: 0 0 8px; }
+body > h2:last-of-type ~ p:last-child { margin-bottom: 0; }
+</style></head><body>
+
+<div class="cover">
+  <h1>Phase 3 Summary</h1>
+  <p>Customers can order, and pay in cash when the parcel comes</p>
+  <span class="tag">Built and checked · 3 December 2026</span>
+</div>
+
+<div class="short">
+<p>Phase 2 gave every customer a cart. <b>Phase 3 lets them order.</b> One checkout page asks where the parcel goes,
+shows the day it arrives, and places the order with <b>cash on delivery</b>. Nothing is paid online.</p>
+<p>A guest confirms the order with a <b>code sent by text</b>, while the shop keeps the things aside for 15 minutes.
+Every order then has its own page under <b>Orders</b>.</p>
+</div>
+
+<h2>Pictures from your shop</h2>
+<div class="phones">
+<figure><img src="phase-3-pictures/checkout.jpg" alt="A phone showing the checkout: the PIN code 560001 with Arrives Monday 7 December in Bengaluru, the name Asha Rao and the house">
+<figcaption><b>Where should it go?</b> The PIN code fills in the town, and tells the day it arrives.</figcaption></figure>
+<figure><img src="phase-3-pictures/pay.jpg" alt="A phone showing How you pay: cash on delivery, pay 1,148 rupees in cash when the parcel comes, nothing is paid now; below it the mobile number, with only its last two digits shown">
+<figcaption><b>How you pay.</b> Cash on delivery: nothing is paid now. The code goes to the mobile number.</figcaption></figure>
+<figure><img src="phase-3-pictures/button.jpg" alt="A phone showing Your order: a cotton kurta and a chai mug, free delivery, 1,148 rupees to pay in cash, and the Place order button">
+<figcaption><b>One button.</b> The things, the delivery and the amount to pay in cash, then "Place order".</figcaption></figure>
+</div>
+<div class="phones">
+<figure><img src="phase-3-pictures/code.jpg" alt="A phone showing Confirm your order: a box for the code from the text, We keep your things for you for 15:00 more, and the Confirm order button">
+<figcaption><b>The code.</b> A guest types the 6 digits from the text. The things are kept for 15 minutes.</figcaption></figure>
+<figure><img src="phase-3-pictures/inbox.jpg" alt="A phone showing the Test inbox with the text 403183 is your Amazoo code to confirm your order, and a Use this code button">
+<figcaption><b>The test inbox.</b> Until real texts come in phase 5, the text shows here, on this laptop.</figcaption></figure>
+<figure><img src="phase-3-pictures/thanks.jpg" alt="A phone showing Thank you with a green tick: Your order is placed, order number 536-303-638, it arrives on Monday 7 December">
+<figcaption><b>Thank you.</b> A tick draws itself, with the order number, the day and the amount to pay.</figcaption></figure>
+</div>
+<div class="phones">
+<figure><img src="phase-3-pictures/order.jpg" alt="A phone showing the page of order 536-303-638: arrives Monday 7 December, pay 1,148 rupees in cash, and what was ordered">
+<figcaption><b>The order page.</b> The day it arrives, what was ordered, and what to pay at the door.</figcaption></figure>
+<figure><img src="phase-3-pictures/orders.jpg" alt="A phone showing Your orders: order 536-303-638 for 1,148 rupees with photos of the kurta and the mug, arriving Monday 7 December">
+<figcaption><b>Your orders.</b> Every order, newest first, with its photos and the day it arrives.</figcaption></figure>
+<figure><img src="phase-3-pictures/cash.jpg" alt="A phone showing three fitness watches for 7,497 rupees, the words Cash orders go up to 5,000 rupees, and a grey Place order button">
+<figcaption><b>The largest cash order.</b> Above ₹5,000 the button stays grey, and the shop says why.</figcaption></figure>
+</div>
+<p class="note" style="margin-top:10px">Your shop on a phone, with the name Amazoo and the new look you said yes to. The
+products and the address are samples, the order is a test, and the mobile number was made up: the pictures show only
+its last two digits.</p>
+
+<h2>How an order works</h2>
+<div class="flow">
+  <div class="b warm"><span class="e"><img class="emo" src="emoji/1f4cd.png" alt=""></span><b>1. Checkout</b><small>where it goes, and the day it arrives</small></div>
+  <div class="arr">→</div>
+  <div class="b"><span class="e"><img class="emo" src="emoji/1f446.png" alt=""></span><b>2. Place order</b><small>one button; nothing is paid now</small></div>
+  <div class="arr">→</div>
+  <div class="b"><span class="e"><img class="emo" src="emoji/1f4f2.png" alt=""></span><b>3. The code</b><small>a guest types the code from the text</small></div>
+  <div class="arr">→</div>
+  <div class="b warm"><span class="e"><img class="emo" src="emoji/2705.png" alt=""></span><b>4. Thank you</b><small>pay in cash when the parcel comes</small></div>
+</div>
+<p class="note">A customer who signed in with the same number skips step 3: the order is placed at once. During
+step 3, the shop keeps the things aside for 15 minutes.</p>
+
+<h2>What we made for customers</h2>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4cd.png" alt=""></div><div>
+<h3><span class="n">1</span>One checkout page</h3>
+<p>Everything is on one page: where the parcel goes, how it is paid, the mobile number, and one button. The 6-digit
+<b>PIN code</b> fills in the town and the state, and tells the day it arrives, for example "Arrives Monday 7 December
+in Bengaluru". Sundays are not counted. For a PIN code the shop does not serve yet, it says "We do not deliver to …
+yet." A box that misses something says what it needs, and what was typed stays. Next time, the page starts with the
+address of the last order.</p>
+<p class="why"><b>Why it helps:</b> no long row of steps. The customer knows the day before ordering, like asking the
+shopkeeper "When will it come?" before buying.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4b5.png" alt=""></div><div>
+<h3><span class="n">2</span>Cash on delivery</h3>
+<p>For now, this is the only way to pay: "Pay ₹1,148 in cash when the parcel comes. Nothing is paid now." The cart,
+the checkout and the order all say <b>"To pay in cash"</b>, so the customer knows how much cash to keep ready. Online
+payment comes in phase 7.</p>
+<p class="why"><b>Why it helps:</b> customers who do not want to pay online can still order, and they pay only when
+the parcel is in their hands.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4f2.png" alt=""></div><div>
+<h3><span class="n">3</span>Guests order with a code by text<span class="flag">test inbox until phase 5</span></h3>
+<p>No account is needed. After "Place order", the shop texts a <b>6-digit code</b> to the mobile number: "… is your
+Amazoo code to confirm your order. It works for 10 minutes. Nobody from Amazoo will ever ask you for it." A code works
+for 5 tries. A new code can be asked for after 30 seconds, and then a little later each time. A wrong code is said
+at its box, and the right one still works.</p>
+<p class="why"><b>Why it helps:</b> every cash order has a real phone behind it. Nobody can order with somebody
+else's number, so fewer parcels come back unwanted.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/26a1.png" alt=""></div><div>
+<h3><span class="n">4</span>Signed in: one press</h3>
+<p>A customer who is signed in, and orders with the number they signed in with, needs no code. Next to the button it
+says "Your order is placed at once." After a guest's order, the Thank you page offers "Sign in with this number", to
+see the order on any phone or computer.</p>
+<p class="why"><b>Why it helps:</b> regular customers order in seconds, and guests keep their orders without a
+password.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/23f3.png" alt=""></div><div>
+<h3><span class="n">5</span>Kept aside for 15 minutes</h3>
+<p>While the code is typed, the shop keeps the things for this customer: "We keep your things for you for 15:00
+more.", with a clock that counts down. Nobody else can buy them in that time. After 15 minutes they are free again,
+and the page says "The 15 minutes are over. Please place the order again.", with a button that does just that.</p>
+<p class="why"><b>Why it helps:</b> like a shopkeeper who puts your things behind the counter while you fetch your
+wallet. Nothing is lost while the text is on its way.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f446.png" alt=""></div><div>
+<h3><span class="n">6</span>A double tap makes one order</h3>
+<p>A slow network or an impatient double tap does not make two orders. The shop sees that it is the same press, and
+makes one order with one text. Going back, or loading the page again after the order, orders nothing more.</p>
+<p class="why"><b>Why it helps:</b> no double parcels, and no double cash at the door.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f3c1.png" alt=""></div><div>
+<h3><span class="n">7</span>Two shoppers, one last piece</h3>
+<p>When two customers want the last one at the same moment, one gets it. The other is told at once, before anything
+is ordered: "Someone was quicker: Cotton kurta, Yellow, size XL has just sold out. Please look at your cart
+again."</p>
+<p class="why"><b>Why it helps:</b> nothing is sold twice, and nobody waits for a parcel that cannot come.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f9ee.png" alt=""></div><div>
+<h3><span class="n">8</span>The same total everywhere</h3>
+<p>The cart, the checkout and the order page show the same amounts: the things, the delivery and "To pay in cash". If
+a price or the cart changed in the meantime, the shop shows it again before the order is placed: "The total is ₹…
+now. Please look at it again before you place the order."</p>
+<p class="why"><b>Why it helps:</b> the customer pays at the door exactly what they saw, and nobody can trick the page
+into a smaller total.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f6a6.png" alt=""></div><div>
+<h3><span class="n">9</span>The largest cash order<span class="flag">₹5,000 is a sample</span></h3>
+<p>Orders up to <b>₹5,000</b> can be paid in cash. Above that, "Go to checkout" and "Place order" stay grey, with the
+words "Cash orders go up to ₹5,000. Take something out, or save it for later."</p>
+<p class="why"><b>Why it helps:</b> a large cash order that is refused at the door costs the trip there and back, and
+the courier carries less cash.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/2705.png" alt=""></div><div>
+<h3><span class="n">10</span>Thank you, with the drawn tick</h3>
+<p>After the order, a green tick draws itself, with the order number (for example 536-303-638), the day it arrives,
+the address and the amount to pay. For people who ask their phone for less movement, the tick is simply there.</p>
+<p class="why"><b>Why it helps:</b> the customer knows at once that it worked, and has a number to ask about, like the
+slip from a shop counter.</p>
+</div></div>
+
+<div class="item"><div class="icon"><img class="emo" src="emoji/1f4e6.png" alt=""></div><div>
+<h3><span class="n">11</span>Your orders, and a page for each order</h3>
+<p>The <b>Orders</b> button shows every order, newest first, with its photos and the day it arrives. Each order has
+its own page: the day, what was ordered, where it goes, and the amount to pay in cash. A guest sees the orders placed
+on this browser. After signing in with the same number, they are in the account, on every device.</p>
+<p class="why"><b>Why it helps:</b> customers can check their order any time, without calling the shop.</p>
+</div></div>
+
+<h2>How we checked it</h2>
+<div class="box">Robot tests use the shop like a person. One guest orders with cash on delivery and types the code
+from the test inbox. One taps "Place order" twice, and checks that there is one order and one text. Two shoppers try
+to buy the last kurta at the same moment: one gets it, and the other is told at once. One lets the 15 minutes run
+out, and then places the order again. One fills a cart above ₹5,000, and one checks that two mugs cost the same in
+the cart, at the checkout and on the order. Each step is checked on a phone-sized and a laptop-sized screen, with a
+check that blind customers can use it. In all, 312 tests in a real browser passed, and so did the tests of the
+server. GitHub ran all the tests on 3 December 2026, and all of them passed.</div>
+
+<h2>Numbers the shop uses now</h2>
+<div class="box"><ul style="margin-top:0">
+<li>Delivery costs <b>₹49</b>, it is <b>free from ₹499</b>, and one order has at most <b>9 of one thing</b>: your
+answers from phase 2.</li>
+<li>The largest cash order: <b>₹5,000</b>. A sample, until you decide.</li>
+<li>Where it delivers: PIN codes of <b>Delhi, Mumbai, Hyderabad, Bengaluru, Chennai and Kolkata</b>. Delhi and Mumbai
+take one day more, Kolkata two. A sample, until the courier is chosen.</li>
+<li>The things are kept for <b>15 minutes</b>, and a code works for <b>10 minutes</b>.</li>
+</ul>
+<p style="margin:6px 0 0">To change any of them, just tell me.</p></div>
+
+<h2>What is left</h2>
+<div class="box you"><b>Two answers from you <img class="emo" src="emoji/1f4dd.png" alt=""></b>
+<ol>
+<li>A <b>courier</b> that collects cash at the door, and the <b>PIN codes</b> you want to deliver to.</li>
+<li>Your <b>return policy</b>, and the <b>largest order</b> you accept in cash.</li>
+</ol>
+<p style="margin:8px 0 0">Then phase 3 is finished.</p></div>
+<div class="box you"><b>Also waiting for you, when you are ready</b>
+<ul>
+<li>Try an order yourself on your desktop <img class="emo" src="emoji/1f5a5-fe0f.png" alt=""> (see below), and tell me what felt easy and what did not.</li>
+<li>The <b>spoken search</b> from phase 1, tried with your own voice.</li>
+<li>About <b>20 real products</b>, with photos, prices and the label details.</li>
+</ul></div>
+
+<h2>See it yourself</h2>
+<div class="box"><ol style="margin-top:0">
+<li>Double-click <b>start.cmd</b> and keep its window open.</li>
+<li>Open <b>http://localhost:4200</b>. Press + on the <b>chai mug</b>, then "View cart" and "Go to checkout".</li>
+<li>Type the PIN code <b>560001</b>, a name and a house. The day it arrives shows at once.</li>
+<li>Type a made-up 10-digit mobile number that starts with 9, and press "Place order".</li>
+<li>The code appears in the <b>Test inbox</b> box: press "Use this code". The tick draws itself.</li>
+<li>Press "See your order", and then open <b>Orders</b>.</li>
+</ol>
+<p class="small" style="margin:6px 0 0">These addresses work only on this laptop. Nothing is paid, no real text is
+sent, and nothing is delivered: the test inbox shows the code instead.</p></div>
+
+<h2>Words you may hear</h2>
+<table>
+<tr><td>Checkout</td><td>The page where the customer says where the parcel goes, and places the order.</td></tr>
+<tr><td>PIN code</td><td>The 6-digit postal code of India. The shop uses it to know whether it delivers there, and
+when.</td></tr>
+<tr><td>Cash on delivery (COD)</td><td>The customer pays in cash when the parcel arrives.</td></tr>
+<tr><td>Order number</td><td>Like 536-303-638. The customer and the shop use it to talk about one order.</td></tr>
+<tr><td>Code (OTP)</td><td>The 6 digits sent by text. At the checkout, they show that the number really belongs to the
+customer.</td></tr>
+<tr><td>Test inbox</td><td>A box inside the shop, on this laptop, that shows the texts the shop would send. Real texts
+come in phase 5.</td></tr>
+<tr><td>Guest</td><td>A customer who has not signed in.</td></tr>
+<tr><td>Courier</td><td>The delivery company. It brings the parcel and collects the cash.</td></tr>
+</table>
+
+<h2>What comes next</h2>
+<p><b>Phase 4: after the order.</b> The customer follows the parcel step by step: packed, with the courier, on its
+way, delivered. Until it is handed to the courier, an order can be cancelled with one button. The shop sends texts and
+emails about the order (to the test inbox for now), makes the invoice, and takes returns. A help page comes too. In
+the admin website, your team packs, prints the label and hands the parcel over, records returns, and checks the cash
+the courier pays you against the orders. Work on it has already started.</p>
+<p>For phase 4, the shop needs from you: who packs the parcels and where, the address for returns, the details that
+go on the invoice, and a phone number for customers, with the hours it is answered.</p>
+
+</body></html>

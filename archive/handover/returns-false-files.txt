@@ -1,0 +1,5 @@
+M 0610e6136fd48ce450a099f25143d135e6bba84e0cfa0f5d5e185d76f3a70028 frontend/e2e/reviews.spec.ts
+M b35a7a9e92558d46df868e2227525cbdfb74f4cd29a40571c5bc8f8b9bce743b frontend/e2e/search.spec.ts
+M ab31c136d1d9a5d1747bd25229376c30b28f3d82da62ae4ab002685519c4ec4d frontend/projects/shop/src/app/home/home.html
+M ab6533da0a0d00621526b167fe42ff85e9425d179e520c92f0d7bd60473fabd3 frontend/projects/shop/src/app/home/home.ts
+M 19e5163d33659f43397a0b72338126cd3271cc46c529fd233b7dcb7352fb002f frontend/projects/shop/src/app/reviews/product-reviews.ts

@@ -1,0 +1,1659 @@
+From cefc9758c4df9e25a729fe2de252e251e995424e Mon Sep 17 00:00:00 2001
+From: ayushsaha56789-star <ayushsaha56789-star@users.noreply.github.com>
+Date: Sat, 5 Dec 2026 09:27:50 +0530
+Subject: [PATCH] Server: a backup of the whole shop every night at 02:30,
+ locked with the owners' key and kept away from the server (every night for 30
+ days, one a month for a year), and a restore the owners practise once a
+ month, with its guide; after a restore, accounts that customers deleted stay
+ deleted (phase 5D)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ docs/backups.md                           | 274 +++++++++++++
+ infra/server/backup/amazoo-backup.service |  16 +
+ infra/server/backup/amazoo-backup.timer   |  13 +
+ infra/server/backup/backup.env.example    |  40 ++
+ infra/server/backup/backup.sh             | 235 +++++++++++
+ infra/server/backup/install.sh            |  59 +++
+ infra/server/backup/lib.sh                | 138 +++++++
+ infra/server/backup/restore.sh            | 459 ++++++++++++++++++++++
+ infra/server/backup/test.sh               | 337 ++++++++++++++++
+ 9 files changed, 1571 insertions(+)
+ create mode 100644 docs/backups.md
+ create mode 100644 infra/server/backup/amazoo-backup.service
+ create mode 100644 infra/server/backup/amazoo-backup.timer
+ create mode 100644 infra/server/backup/backup.env.example
+ create mode 100755 infra/server/backup/backup.sh
+ create mode 100755 infra/server/backup/install.sh
+ create mode 100644 infra/server/backup/lib.sh
+ create mode 100755 infra/server/backup/restore.sh
+ create mode 100755 infra/server/backup/test.sh
+
+diff --git a/docs/backups.md b/docs/backups.md
+new file mode 100644
+index 0000000..45a64a8
+--- /dev/null
++++ b/docs/backups.md
+@@ -0,0 +1,274 @@
++# Backups
++
++What the server backs up, where the backups go, how long they are kept, and how a backup is brought back. For the
++owners, and for whoever looks after the server.
++
++## In short
++
++- **Every night at 02:30 (India time)** the server backs up the whole shop: the database, the photos and films, and
++  the shop's settings.
++- **Everything is locked with the owners' key** before it is written. Only the owners' secret key opens a backup. The
++  server only has the lock, never the key. If the key is lost, the backups cannot be opened by anyone, so the owners
++  keep it in two safe places.
++- **The backups go to a place away from the server**: storage at another company. A broken, lost or hacked server
++  then does not take the backups with it.
++- **Once a month the owners practise a restore.** It brings the newest backup back next to the shop, checks that
++  everything is in it, and throws it away again. The shop goes on as it is. A backup that was never tried is only a
++  hope.
++
++## What is in a backup
++
++| Part | What it holds |
++| --- | --- |
++| The database | Every product, price and stock count, every order with its steps, returns and invoices, every customer and staff account, the texts and emails, and the shop's own settings made in the admin. |
++| The photos and films | All of them on Sundays. On the other nights only those that came or changed since Sunday, which is much smaller. |
++| The shop's settings | The file `.env` next to `compose.yaml`: the passwords of the database, the key that locks the staff's sign-in secrets, and the logins of the text and email services. Without it the staff could not sign in to a shop brought back on a new server. |
++
++Not in a backup: the website's certificates (the door gets new ones by itself), the server's own system and its logs.
++
++## How long backups are kept
++
++| Where | How long |
++| --- | --- |
++| On the server | 7 days: the database and the settings. The photos and films leave the server's disk once they are safely away. |
++| Away from the server | 30 days: the backup of every night. |
++| Away from the server, one a month | 12 months: the first backup of each month with all photos and films. |
++
++A night's backup of the photos and films that changed needs the full copy of its Sunday, so that copy is kept as long
++as a backup needs it.
++
++## What the owners do once, before the shop opens
++
++1. **Make the key.** On an owner's own computer, never on the server, with the free program
++   [age](https://github.com/FiloSottile/age) (for Windows, Mac and Linux):
++
++   ```
++   age-keygen -o amazoo-backup-key.txt
++   ```
++
++   The file holds the secret key: the line that starts with `AGE-SECRET-KEY-`. Keep the file in two safe places, such
++   as a password manager and a USB stick in a locked drawer, and never send it by email or chat. The line
++   `# public key: age1...` that the program shows is the lock: whoever looks after the server puts it on the server
++   (step 1 of "Setting it up" below). Each owner may have a key of their own; any one of them opens the backups.
++2. **Pick the place away from the server.** Storage at a company other than the server's, such as Backblaze B2 or
++   Cloudflare R2. Whoever looks after the server logs the server in to it. For a shop with 20 GB of photos and films
++   it holds about 350 GB after a year; see the place's own page for what that costs.
++3. **Hear when a backup did not come.** A free check at [healthchecks.io](https://healthchecks.io): every backup tells
++   it that it finished, and when one night's does not, it emails the owners. Make a check with a period of 1 day and
++   a grace time of 3 hours, and give its address to whoever looks after the server.
++4. **Put a reminder in the calendar** for a practice restore on the first of each month.
++5. **Try it once on a new server**, before the shop opens: the steps of "A new server from a backup", with the newest
++   backup, on a small server rented for an hour. Then everyone knows the key, the place and the steps work.
++
++## The practice restore, once a month
++
++About ten minutes. On the server:
++
++```
++sudo /srv/amazoo/infra/server/backup/restore.sh practice
++```
++
++It asks for the secret key: paste the line that starts with `AGE-SECRET-KEY-` and press Enter. It is not shown, and
++it is forgotten when the practice ends. The practice then:
++
++- fetches the newest backup, from the server or from the place away from it, and checks that no file of it changed
++  since it was made;
++- unlocks it, and brings the database and the photos and films back into a copy of their own, next to the shop;
++- checks that every table is there, and every photo and film that the database knows of;
++- shows how many products, orders, customer accounts, photos and films and staff accounts the backup holds, next to
++  the shop now, and the newest order in each;
++- throws the copy away.
++
++Good: `The backup 2026-12-05_023012 works`. Anything else, such as a line with `PROBLEM`: tell whoever looks after the
++server. Each practice is written down in `/var/backups/amazoo/practice.log`, and the nightly backup reminds in its log
++when there was none for a month.
++
++## Bringing the shop back
++
++A restore puts a backup in the place of the shop's database and its photos and films. **Everything that came after
++the backup is lost**: orders, accounts, products, photos and films. When only a few things went wrong, such as a
++product deleted by mistake, putting them right by hand is often better.
++
++1. See which backups there are. Their names are the date and time they were made:
++
++   ```
++   sudo /srv/amazoo/infra/server/backup/restore.sh list
++   ```
++
++2. Bring one back:
++
++   ```
++   sudo /srv/amazoo/infra/server/backup/restore.sh real 2026-12-05_023012
++   ```
++
++   It first checks the backup as a practice does, and shows the backup next to the shop as it is now. Nothing changes
++   until `REPLACE` is typed. Then it makes a safety copy of the shop as it is (it stays on the server), stops the
++   shop's server, puts the database and the photos and films of the backup in place, and starts the server again. The
++   shop is away for a few minutes.
++
++   Accounts that customers deleted stay deleted: the restore adds the shop's list of them (only their numbers) to the
++   backup, and within the hour the shop's server deletes again any that came back with it.
++3. If anything goes wrong, the last lines say how to put the shop back as it was before: with the safety copy, such
++   as `restore.sh real 2026-12-06_101500-safety`.
++4. Open the shop and look: a few products, the newest orders. The orders that came after the backup are not there.
++   The table that the restore showed has the newest order of each.
++
++## A new server from a backup
++
++When the server is lost. Whoever looks after the server:
++
++1. Sets up the new server as in [new-server.md](new-server.md), with the shop's code in `/srv/amazoo`, but does not
++   start the shop yet.
++2. Sets the backups up (see "Setting it up" below): `install.sh`, the owners' public key, the login of the place away
++   from the server, and `BACKUP_REMOTE`. Then `restore.sh list` shows the backups that are there.
++3. Brings the shop's settings back (an owner pastes the key):
++
++   ```
++   cd /srv/amazoo/infra/server
++   sudo backup/restore.sh settings 2026-12-05_023012 | sudo tee .env >/dev/null
++   sudo chmod 600 .env
++   ```
++
++4. Starts the database and the shop's server only, without the door, so that no one visits an empty shop:
++
++   ```
++   sudo docker compose up -d database backend
++   ```
++
++5. Brings the backup back, and then starts the rest:
++
++   ```
++   sudo backup/restore.sh real 2026-12-05_023012
++   sudo docker compose up -d
++   ```
++
++6. Points the shop's domain to the new server, and makes the first backup of the new server:
++   `sudo systemctl start amazoo-backup.service`.
++
++One limit: the lost server's list of the accounts that customers deleted is lost with it, so an account deleted after
++the backup was made comes back with the backup.
++
++## Setting it up
++
++For whoever looks after the server. The server needs `docker`, `age`, `rclone` and `curl`; on Ubuntu
++`sudo apt install age rclone curl`. [new-server.md](new-server.md) puts them on a new server.
++
++```
++sudo /srv/amazoo/infra/server/backup/install.sh
++```
++
++It makes the settings `/etc/amazoo/backup.env` (only root can read them), the folder `/var/backups/amazoo`, and the
++timer that starts the backup every night. It can be run again; settings already there are kept. It ends with what is
++still to do:
++
++1. The owners' public key, one line `age1...` each:
++   `echo 'age1...' | sudo tee -a /etc/amazoo/backup-recipients.txt`
++2. The place away from the server: `sudo rclone config --config /etc/amazoo/rclone.conf` makes its login (for
++   example a remote named `b2`), and `BACKUP_REMOTE=b2:amazoo-backups` in `/etc/amazoo/backup.env` says where.
++3. `BACKUP_PING_URL` in `/etc/amazoo/backup.env`: the address of the check at healthchecks.io.
++4. The first backup now, and what it said:
++
++   ```
++   sudo systemctl start amazoo-backup.service
++   journalctl -u amazoo-backup -n 100
++   ```
++
++5. A practice restore: `sudo /srv/amazoo/infra/server/backup/restore.sh practice`.
++
++The other settings, with what each does, are in `backup.env.example`: how long backups are kept, the day of the full
++copy of the photos and films, and the folders.
++
++### A safer place away from the server
++
++Whoever breaks into the server can use its login to the place away from it. With a login that may only add files,
++they cannot delete the backups:
++
++- At Backblaze B2: an application key for the one bucket with only `listFiles`, `readFiles` and `writeFiles`, and
++  lifecycle rules on the bucket that remove the files of `daily/` after 37 days and of `monthly/` after 400 days. The
++  extra week keeps each full copy as long as the backups that build on it.
++- `BACKUP_PRUNE_REMOTE=no` in `/etc/amazoo/backup.env`, so that the backup does not try to delete old backups there
++  itself.
++
++## How it works
++
++The scripts are in [infra/server/backup](../infra/server/backup):
++
++| File | What it does |
++| --- | --- |
++| `backup.sh` | The nightly backup. `--full` takes all photos and films; `--safety` makes a full copy that stays on the server (the restore uses it). |
++| `restore.sh` | `list`, `practice [NAME]`, `real NAME` and `settings NAME`. `--key FILE` reads the key from a file; `--from FOLDER` takes backups from a folder, such as backups downloaded by hand. |
++| `lib.sh` | What both share: the settings, the names, how the shop's containers are found. |
++| `install.sh` | The settings, the folder and the timer. |
++| `amazoo-backup.service`, `amazoo-backup.timer` | The nightly start by systemd, at 02:30 India time, a few minutes later at random, and at once after the server was off then. |
++| `test.sh` | The test of it all; see below. |
++
++A backup is a folder named after the time it was made, such as `/var/backups/amazoo/sets/2026-12-05_023012/`:
++
++| File | What it is |
++| --- | --- |
++| `database.dump.age` | `pg_dump --format=custom` of the database. Before it is locked, `pg_restore --list` reads it back. |
++| `media-full.tar.age` or `media-changes.tar.age` | The volume of photos and films, by GNU tar with `--listed-incremental`: in full, or what changed since the last copy in full (each night against the full copy, not against the night before). Folders of uploads still being made (`new-*`) are left out. |
++| `settings.env.age` | The shop's `.env`. |
++| `manifest.txt` | When, the version of PostgreSQL and of the tables (Flyway), the tables, what kind of copy of the photos and films and which full copy it builds on, and how many files and bytes they were. |
++| `SHA256SUMS` | The checksums of all the files above. Every restore checks them first. |
++
++- **Locked with [age](https://age-encryption.org)**, for the public keys in `/etc/amazoo/backup-recipients.txt`. The
++  secret key is never on the server. A pasted key is kept in `/dev/shm` while the restore runs and removed after it.
++- **The database first, then the photos and films.** The shop writes a file before the row that names it, so every
++  file named in the database copy is in the copy of the photos and films made after it. Files that came in between
++  are only extra. tar runs in a container of the database's image, which is on the server already.
++- **Away from the server** with `rclone copy` to `BACKUP_REMOTE/daily/NAME/`, then `rclone check` that every file
++  arrived whole. Only then is the backup marked `NAME.sent`, and its photos and films leave the server's disk. A
++  backup that could not be sent is sent the next night. The first backup of a month with the photos and films in full
++  is also copied to `BACKUP_REMOTE/monthly/NAME/`.
++- **Old backups**: on the server after `BACKUP_KEEP_LOCAL_DAYS`, away from it after `BACKUP_KEEP_REMOTE_DAYS`, keeping
++  the full copy each kept backup builds on (the newest in full at or before it), and those of the months after
++  `BACKUP_KEEP_MONTHS` months.
++- **One at a time**: backup and restore take the lock `/var/backups/amazoo/.lock`, so they never run at once.
++- **The check at healthchecks.io**: `BACKUP_PING_URL/start` when a backup starts, `BACKUP_PING_URL` when it is done,
++  `BACKUP_PING_URL/fail` when it fails.
++- **A practice restore** fetches a backup (from `--from FOLDER`, from the server, or from away), checks the checksums,
++  and brings it back into a database container (the image of the shop's database, without network) and a volume of
++  its own. It checks that the tables of `manifest.txt` are there, at the same version of Flyway, and that every file
++  of a photo or film that the database names is there and not empty. It writes the result into `practice.log`, and
++  removes the container and the volume. Ones left behind by a restore that was stopped hard are removed by the next.
++- **A real restore** does the same, then asks, makes the safety copy (`backup.sh --safety`), stops the shop's server,
++  reads the list of the accounts that customers deleted (the table `erased_account`, when there is one), drops and
++  makes the database anew, restores it with `pg_restore`, adds that list to the restored one (`on conflict do
++  nothing`; for a backup older than the table, once the shop's server has made it), empties the volume and unpacks
++  the photos and films (tar takes away the files that had gone), gives them to the user of the shop's server (10001),
++  and starts the server again until `/actuator/health` says `UP`. The next backup then takes the photos and films in
++  full. When the backup's `SHOP_STAFF_KEY` is not the one in the shop's `.env`, it says so: the staff cannot sign in
++  until it is.
++
++## The test
++
++[infra/server/backup/test.sh](../infra/server/backup/test.sh) tries all of the above on a small shop of its own: a
++database with the shop's tables made by its migrations, photos and films, a settings file, and a folder in the place
++of the storage away from the server. It checks a backup without a key, the first backup, the next night's, a practice
++restore, a damaged backup, the wrong key, the list and the settings, a real restore (an account deleted after the
++backup stays deleted), the backup after it, the removal
++of old backups, and that a backup and a restore never run at once. It throws everything away at the end, and does not
++touch the shop. About three minutes.
++
++On a computer with docker, age, rclone and flock: `infra/server/backup/test.sh`. Or in a container, from the top
++folder of the repository:
++
++```
++docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/repo:ro" docker:cli \
++  sh -c 'apk add -q bash age rclone coreutils findutils flock && bash /repo/infra/server/backup/test.sh'
++```
++
++## When something goes wrong
++
++| It says | What to do |
++| --- | --- |
++| `No key to lock the backups with` | The owners' public key is not in `/etc/amazoo/backup-recipients.txt` yet: see "Setting it up". |
++| `No place away from the server is set` | `BACKUP_REMOTE` is empty: the backups are on the server only. |
++| `Not enough room on the disk for the backup` | Make room (old Docker images: `docker image prune`), or move the shop to a larger disk. |
++| `Another backup or restore runs right now` | Wait for it: `systemctl status amazoo-backup`. |
++| healthchecks.io emails that a backup did not come | `journalctl -u amazoo-backup -n 200` shows why. |
++| `The backup ... is damaged` | Its files are not as they were made. Take an older backup, and look at the place away from the server. |
++| `This key is not one of those the new backups are locked with` | The key pasted is another than the one on the server. An old backup may still have an old key. |
++| `SHOP_STAFF_KEY ... is not the one of the backup` | After a restore: put the line `SHOP_STAFF_KEY=` from `restore.sh settings NAME` into the shop's `.env`, then `docker compose up -d`. |
++| `The list of the accounts that customers deleted could not be added` | After a restore: whoever looks after the server copies the rows of the table `erased_account` of the safety copy it names into the shop's database (`insert ... on conflict do nothing`). The shop's server then deletes those accounts again within the hour. |
+diff --git a/infra/server/backup/amazoo-backup.service b/infra/server/backup/amazoo-backup.service
+new file mode 100644
+index 0000000..4d4c89a
+--- /dev/null
++++ b/infra/server/backup/amazoo-backup.service
+@@ -0,0 +1,16 @@
++# The nightly backup of the shop, started by amazoo-backup.timer. install.sh puts it in place. See docs/backups.md.
++#   what it said:   journalctl -u amazoo-backup -n 100
++#   one more now:   sudo systemctl start amazoo-backup.service
++[Unit]
++Description=Backup of the Amazoo shop
++Requires=docker.service
++Wants=network-online.target
++After=docker.service network-online.target
++
++[Service]
++Type=oneshot
++ExecStart=/bin/bash @BACKUP_FOLDER@/backup.sh
++Nice=10
++IOSchedulingClass=best-effort
++IOSchedulingPriority=7
++TimeoutStartSec=6h
+diff --git a/infra/server/backup/amazoo-backup.timer b/infra/server/backup/amazoo-backup.timer
+new file mode 100644
+index 0000000..e821d39
+--- /dev/null
++++ b/infra/server/backup/amazoo-backup.timer
+@@ -0,0 +1,13 @@
++# Starts the backup of the shop every night at 02:30 India time, when few people shop; when the server was off
++# then, as soon as it is on again. install.sh puts it in place. See docs/backups.md.
++#   when the next one is:   systemctl list-timers amazoo-backup.timer
++[Unit]
++Description=Backup of the Amazoo shop, every night
++
++[Timer]
++OnCalendar=*-*-* 02:30:00 Asia/Kolkata
++RandomizedDelaySec=10m
++Persistent=true
++
++[Install]
++WantedBy=timers.target
+diff --git a/infra/server/backup/backup.env.example b/infra/server/backup/backup.env.example
+new file mode 100644
+index 0000000..611934e
+--- /dev/null
++++ b/infra/server/backup/backup.env.example
+@@ -0,0 +1,40 @@
++# The settings of the backups. install.sh copies this file to /etc/amazoo/backup.env, which only root can read;
++# change them there. See docs/backups.md.
++
++# The place away from the server that the backups are sent to: an rclone remote and a folder in it, such as
++# b2:amazoo-backups or r2:amazoo-backups/shop. Its login is in RCLONE_CONFIG. Empty: the backups stay on this
++# server only, and every night says so as a warning.
++BACKUP_REMOTE=
++
++# The owners' public key (the line age1...), one per line: the backups are locked with it. The secret key that
++# opens them is never on this server.
++BACKUP_RECIPIENTS=/etc/amazoo/backup-recipients.txt
++
++# A web address that is called when a backup starts (/start), when it is done, and when it fails (/fail), such as
++# a check of healthchecks.io: it tells the owners when a night's backup did not come. Empty: none.
++BACKUP_PING_URL=
++
++# How long backups are kept: on this server (the database and the settings; the photos and films leave it once
++# they are away and checked), away from the server, and the backup of each month, away from the server.
++BACKUP_KEEP_LOCAL_DAYS=7
++BACKUP_KEEP_REMOTE_DAYS=30
++BACKUP_KEEP_MONTHS=12
++# no: old backups away from the server are left there, such as when the place removes them itself
++BACKUP_PRUNE_REMOTE=yes
++
++# The day of the week when the photos and films are backed up in full: 1 is Monday, 7 is Sunday. On the other
++# days only what changed since then.
++BACKUP_FULL_MEDIA_DAY=7
++
++# Where the backups are made on this server.
++BACKUP_DIR=/var/backups/amazoo
++
++# The docker compose project of the shop: "name:" in compose.yaml.
++BACKUP_PROJECT=shop
++
++# The shop's settings file. Empty: the .env next to the compose.yaml the shop was started with.
++BACKUP_SHOP_ENV=
++
++# rclone's settings, with the login of the place away from the server. Made with:
++#   sudo rclone config --config /etc/amazoo/rclone.conf
++RCLONE_CONFIG=/etc/amazoo/rclone.conf
+diff --git a/infra/server/backup/backup.sh b/infra/server/backup/backup.sh
+new file mode 100755
+index 0000000..749db16
+--- /dev/null
++++ b/infra/server/backup/backup.sh
+@@ -0,0 +1,235 @@
++#!/usr/bin/env bash
++# Backs up the shop: the database, the photos and films, and the shop's settings (the .env file). Everything is
++# locked with the owners' key before it is written, so only the owners can open it, and it is sent to a place away
++# from this server. See docs/backups.md.
++#
++#   sudo ./backup.sh            what the timer runs every night
++#   sudo ./backup.sh --full     with all photos and films, not only those that changed since the last full copy
++#   sudo ./backup.sh --safety   a full copy that stays on this server only, such as before a restore
++set -Eeuo pipefail
++umask 077
++export LC_ALL=C
++here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
++# shellcheck source-path=SCRIPTDIR source=lib.sh
++. "$here/lib.sh"
++
++full=no
++safety=no
++for arg in "$@"; do
++  case $arg in
++    --full) full=yes ;;
++    --safety) safety=yes full=yes ;;
++    *) fail "Unknown: $arg. Use --full or --safety, or nothing." ;;
++  esac
++done
++
++load_settings
++[[ $safety == no ]] || BACKUP_PING_URL=
++need docker age flock sha256sum
++[[ -z $BACKUP_REMOTE || $safety == yes ]] || need rclone
++[[ -z $BACKUP_PING_URL ]] || need curl
++check_recipients
++mkdir -p "$BACKUP_DIR/sets" "$BACKUP_DIR/state" "$BACKUP_DIR/work"
++chmod 700 "$BACKUP_DIR"
++if [[ ${BACKUP_LOCK_HELD:-} != yes ]]; then
++  exec 9>"$BACKUP_DIR/.lock"
++  flock -n 9 || fail "Another backup or restore runs right now."
++fi
++
++cid=
++work=
++partial=
++finish() {
++  local status=$?
++  [[ -z $cid ]] || docker rm -f -v "$cid" >/dev/null 2>&1 || true
++  [[ -z $work ]] || rm -rf "$work"
++  if ((status != 0)); then
++    [[ -z $partial ]] || rm -rf "$partial"
++    ping_url fail
++    say "The backup did not finish." >&2
++  fi
++}
++trap finish EXIT
++trap 'say "Failed: $BASH_COMMAND (line $LINENO)" >&2' ERR
++
++db=$(database_container)
++image=$(docker inspect -f '{{.Image}}' "$db")
++volume=$(media_volume)
++stamp=$(date '+%Y-%m-%d_%H%M%S')
++[[ $safety == no ]] || stamp+=-safety
++set_dir=$BACKUP_DIR/sets/$stamp
++partial=$set_dir.partial
++[[ ! -e $set_dir && ! -e $partial ]] ||
++  { partial=; fail "A backup named $stamp is there already. Try again in a moment."; }
++work=$BACKUP_DIR/work/$stamp
++mkdir -p "$partial" "$work"
++ping_url start
++say "Backing up the shop into $set_dir"
++
++# Photos and films: in full once a week, and on the other days what changed since then. The copy in full that the
++# others build on is the "base"; state/media.snar is tar's list of what it held.
++base=$(cat "$BACKUP_DIR/state/media.base" 2>/dev/null || true)
++kind=changes
++if [[ $full == yes || -z $base || ! -s $BACKUP_DIR/state/media.snar || ! -d $BACKUP_DIR/sets/$base ]] ||
++  (($(date +%u) == BACKUP_FULL_MEDIA_DAY)) || (($(days_ago "$base") >= 7)); then
++  kind=full
++fi
++read -r media_files media_bytes < <(docker run --rm --network none -v "$volume:/media:ro" "$image" sh -c \
++  'find /media -mindepth 1 -path "/media/new-*" -prune -o -type f -printf "%s\n" | awk "{n++; b+=\$1} END {print n+0, b+0}"') || true
++[[ $media_files =~ ^[0-9]+$ && $media_bytes =~ ^[0-9]+$ ]] || fail "Could not look at the photos and films."
++
++# Enough room on the disk, before anything is written: the photos and films in full, and a margin for the database.
++database_bytes=$(sql_in "$db" "select pg_database_size(current_database())")
++needed=$((database_bytes + 1024 * 1024 * 1024))
++[[ $kind == changes ]] || needed=$((needed + media_bytes))
++free=$(df --output=avail -B1 "$BACKUP_DIR" | tail -n 1)
++((free >= needed)) || fail "Not enough room on the disk for the backup: $((needed / 1048576)) MB needed, \
++$((free / 1048576)) MB free in $BACKUP_DIR. Make room, or move the shop to a larger disk."
++
++# 1. The database, first: every photo or film it knows was written in full before, so the copy of the photos and
++# films taken next holds them all.
++say "The database ($((database_bytes / 1048576)) MB in use)..."
++docker exec "$db" pg_dump --username="$DB_USER" --dbname="$DB_NAME" --format=custom >"$work/database.dump"
++tables=$(docker exec -i "$db" pg_restore --list <"$work/database.dump" | grep -c ' TABLE DATA ' || true)
++((tables > 0)) || fail "The copy of the database holds no tables."
++postgres=$(sql_in "$db" "show server_version")
++schema=$(sql_in "$db" "select version from flyway_schema_history where success and version is not null
++  order by installed_rank desc limit 1" 2>/dev/null || true)
++table_names=$(sql_in "$db" "select coalesce(string_agg(tablename, ',' order by tablename), '') from pg_tables
++  where schemaname = 'public'")
++age --encrypt --recipients-file "$BACKUP_RECIPIENTS" --output "$partial/database.dump.age" "$work/database.dump"
++rm -f "$work/database.dump"
++
++# 2. The photos and films, by tar in a container of the database's image, which is on the server already. Without
++# the folders of uploads that are still being made (new-...). tar ends with 1 when a file changed while it was read:
++# it then is in the next backup.
++say "The photos and films ($kind; $media_files files, $((media_bytes / 1048576)) MB in all)..."
++cid=$(docker create --network none -v "$volume:/media:ro" "$image" sh -c \
++  'tar --create --file=- --listed-incremental=/tmp/media.snar --no-check-device --numeric-owner \
++     --exclude="./new-*" --directory=/media . ; s=$?; [ "$s" -le 1 ] || exit "$s"')
++[[ $kind == full ]] || docker cp "$BACKUP_DIR/state/media.snar" "$cid:/tmp/media.snar" >/dev/null
++docker start --attach "$cid" | age --encrypt --recipients-file "$BACKUP_RECIPIENTS" --output "$partial/media-$kind.tar.age"
++docker cp "$cid:/tmp/media.snar" "$work/media.snar" >/dev/null
++docker rm -v "$cid" >/dev/null
++cid=
++
++# 3. The shop's settings: the .env file next to compose.yaml. Without it the staff's phone apps would have to be
++# set up again.
++shop_env=$BACKUP_SHOP_ENV
++[[ -n $shop_env ]] ||
++  shop_env="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$db")/.env"
++if [[ -r $shop_env ]]; then
++  age --encrypt --recipients-file "$BACKUP_RECIPIENTS" --output "$partial/settings.env.age" "$shop_env"
++else
++  warn "No settings file at $shop_env: the backup is without the shop's settings."
++fi
++
++{
++  echo "# A backup of the shop. The files ending in .age are locked with the owners' key: see docs/backups.md."
++  echo "made=$(date --iso-8601=seconds)"
++  echo "postgres=$postgres"
++  echo "schema=$schema"
++  echo "tables=$table_names"
++  echo "media=$kind"
++  echo "media_base=$([[ $kind == full ]] || printf '%s' "$base")"
++  echo "media_files=$media_files"
++  echo "media_bytes=$media_bytes"
++} >"$partial/manifest.txt"
++(cd "$partial" && sha256sum -- *.age manifest.txt >SHA256SUMS)
++mv "$partial" "$set_dir"
++partial=
++if [[ $kind == full && $safety == no ]]; then
++  mv "$work/media.snar" "$BACKUP_DIR/state/media.snar"
++  printf '%s\n' "$stamp" >"$BACKUP_DIR/state/media.base"
++fi
++say "Made: $(du -sh "$set_dir" | cut -f1) in $set_dir"
++[[ $safety == no ]] || exit 0
++
++# 4. Away from the server, with any backups an earlier night could not send. Once there and checked, the photos and
++# films leave this server's disk; the database and the settings stay here for BACKUP_KEEP_LOCAL_DAYS days.
++send() {
++  local name=$1 there
++  there=$(remote_set daily "$name")
++  say "Sending $name away from the server..."
++  rclone copy --retries 5 --low-level-retries 20 "$BACKUP_DIR/sets/$name" "$there"
++  rclone check --one-way --quiet "$BACKUP_DIR/sets/$name" "$there"
++  touch "$BACKUP_DIR/sets/$name.sent"
++  rm -f "$BACKUP_DIR/sets/$name"/media-*.tar.age
++  # the first backup of a month with the photos and films in full is also kept as the month's backup
++  local months
++  months=$(rclone lsf --dirs-only "$BACKUP_REMOTE/monthly/" 2>/dev/null || true)
++  if grep -qx 'media=full' "$BACKUP_DIR/sets/$name/manifest.txt" && ! grep -q "^${name:0:7}" <<<"$months"; then
++    say "Keeping $name as the backup of ${name:0:7}."
++    rclone copy --retries 5 "$there" "$(remote_set monthly "$name")"
++  fi
++}
++
++if [[ -n $BACKUP_REMOTE ]]; then
++  for dir in "$BACKUP_DIR"/sets/*/; do
++    name=$(basename "$dir")
++    [[ $name =~ $SET_NAME && $name != *-safety && ! -e $BACKUP_DIR/sets/$name.sent ]] || continue
++    send "$name"
++  done
++else
++  warn "No place away from the server is set (BACKUP_REMOTE): the backup is on this server only."
++fi
++
++# 5. Old backups go. A backup is kept for its days, and so is the full copy of the photos and films it builds on.
++keep_with_base() {
++  local name=$1 manifest=$2
++  keep[$name]=1
++  local base_of
++  base_of=$(fact "$manifest" media_base)
++  [[ -z $base_of ]] || keep[$base_of]=1
++}
++declare -A keep=()
++current_base=$(cat "$BACKUP_DIR/state/media.base" 2>/dev/null || true)
++[[ -z $current_base ]] || keep[$current_base]=1
++for dir in "$BACKUP_DIR"/sets/*/; do
++  name=$(basename "$dir")
++  [[ $name =~ $SET_NAME ]] || continue
++  (($(days_ago "$name") >= BACKUP_KEEP_LOCAL_DAYS)) || keep_with_base "$name" "$dir/manifest.txt"
++done
++for dir in "$BACKUP_DIR"/sets/*/; do
++  name=$(basename "$dir")
++  [[ $name =~ $SET_NAME && -z ${keep[$name]:-} ]] || continue
++  rm -rf "$BACKUP_DIR/sets/$name" "$BACKUP_DIR/sets/$name.sent"
++  say "Removed the backup $name from this server."
++done
++find "$BACKUP_DIR/sets" -maxdepth 1 -name '*.partial' -mmin +1440 -exec rm -rf {} +
++
++if [[ -n $BACKUP_REMOTE && $BACKUP_PRUNE_REMOTE == yes ]]; then
++  # Away from the server the manifests are not read: a backup of changes builds on the newest full copy before it.
++  mapfile -t names < <(rclone lsf --dirs-only "$BACKUP_REMOTE/daily/" | tr -d / | grep -E "$SET_NAME" | sort)
++  mapfile -t fulls < <(rclone lsf --files-only --recursive --include '*/media-full.tar.age' "$BACKUP_REMOTE/daily/" |
++    cut -d/ -f1 | sort)
++  declare -A keep=()
++  for name in "${names[@]}"; do
++    (($(days_ago "$name") < BACKUP_KEEP_REMOTE_DAYS)) || continue
++    keep[$name]=1
++    for full_name in "${fulls[@]}"; do [[ $full_name > $name ]] || base_of=$full_name; done
++    [[ -z ${base_of:-} ]] || keep[$base_of]=1
++    base_of=
++  done
++  ((${#fulls[@]} == 0)) || keep[${fulls[-1]}]=1
++  for name in "${names[@]}"; do
++    [[ -z ${keep[$name]:-} ]] || continue
++    rclone purge "$(remote_set daily "$name")"
++    say "Removed the backup $name away from the server."
++  done
++  while read -r name; do
++    [[ $name =~ $SET_NAME ]] || continue
++    (($(days_ago "$name") > BACKUP_KEEP_MONTHS * 31)) || continue
++    rclone purge "$(remote_set monthly "$name")"
++    say "Removed the month's backup $name away from the server."
++  done < <(rclone lsf --dirs-only "$BACKUP_REMOTE/monthly/" 2>/dev/null | tr -d /)
++fi
++
++printf '%s\n' "$stamp" >"$BACKUP_DIR/last-backup"
++last_practice=$(awk '$3 == "practice" && $5 == "OK" { day = $1 } END { print day }' "$BACKUP_DIR/practice.log" 2>/dev/null ||
++  true)
++if [[ -z $last_practice ]] || (($(days_ago "$last_practice") > 35)); then
++  warn "No practice restore in the last month. Once a month: sudo $here/restore.sh practice (see docs/backups.md)."
++fi
++ping_url
++say "Done."
+diff --git a/infra/server/backup/install.sh b/infra/server/backup/install.sh
+new file mode 100755
+index 0000000..23a6e86
+--- /dev/null
++++ b/infra/server/backup/install.sh
+@@ -0,0 +1,59 @@
++#!/usr/bin/env bash
++# Sets the backups up on the shop's server: the settings in /etc/amazoo, and the timer that backs the shop up every
++# night at 02:30 India time. It can be run again: settings already there are kept. See docs/backups.md.
++#
++#   sudo ./install.sh
++set -Eeuo pipefail
++umask 077
++here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
++# shellcheck source-path=SCRIPTDIR source=lib.sh
++. "$here/lib.sh"
++trap 'say "Failed: $BASH_COMMAND (line $LINENO)" >&2' ERR
++
++((EUID == 0)) || fail "Run it as root: sudo $0"
++command -v systemctl >/dev/null || fail "This server has no systemd."
++need docker age age-keygen rclone flock sha256sum curl
++[[ $here != *[[:space:]]* ]] || fail "The folder $here has a space in its name: systemd cannot run scripts from it."
++
++install -d -m 700 /etc/amazoo
++if [[ -e $BACKUP_SETTINGS ]]; then
++  say "The settings in $BACKUP_SETTINGS are kept."
++else
++  install -m 600 "$here/backup.env.example" "$BACKUP_SETTINGS"
++  say "Made the settings: $BACKUP_SETTINGS"
++fi
++load_settings
++if [[ ! -e $BACKUP_RECIPIENTS ]]; then
++  printf '%s\n' "# The owners' public key: the line age1... from their own computer. One key per line." >"$BACKUP_RECIPIENTS"
++  chmod 600 "$BACKUP_RECIPIENTS"
++fi
++install -d -m 700 "$BACKUP_DIR"
++
++for unit in amazoo-backup.service amazoo-backup.timer; do
++  sed "s|@BACKUP_FOLDER@|$here|g" "$here/$unit" >"/etc/systemd/system/$unit.new"
++  chmod 644 "/etc/systemd/system/$unit.new"
++  mv "/etc/systemd/system/$unit.new" "/etc/systemd/system/$unit"
++done
++systemctl daemon-reload
++systemctl enable --now amazoo-backup.timer 2>/dev/null
++say "The timer is on. The next backup: $(systemctl show --property=NextElapseUSecRealtime --value amazoo-backup.timer)"
++
++steps=()
++grep -q '^age1' "$BACKUP_RECIPIENTS" || steps+=("The owners make their key pair on their own computer, not on this server:
++       age-keygen -o amazoo-backup-key.txt
++     They keep that file in two safe places: no backup can be opened without it. The line \"# public key: age1...\"
++     it shows goes here:
++       echo 'age1...' | sudo tee -a $BACKUP_RECIPIENTS")
++[[ -n $BACKUP_REMOTE ]] || steps+=("The place away from the server: log in to it with
++       sudo rclone config --config $RCLONE_CONFIG
++     and put its name and a folder into $BACKUP_SETTINGS, such as BACKUP_REMOTE=b2:amazoo-backups")
++[[ -n $BACKUP_PING_URL ]] || steps+=("So that the owners hear when a night's backup did not come: BACKUP_PING_URL in $BACKUP_SETTINGS")
++steps+=("The first backup now:  sudo systemctl start amazoo-backup.service
++     and what it said:      journalctl -u amazoo-backup -n 100")
++steps+=("Then a practice restore:  sudo $here/restore.sh practice")
++
++echo
++echo "Next:"
++for i in "${!steps[@]}"; do
++  printf '  %d. %s\n' $((i + 1)) "${steps[$i]}"
++done
+diff --git a/infra/server/backup/lib.sh b/infra/server/backup/lib.sh
+new file mode 100644
+index 0000000..593a9e1
+--- /dev/null
++++ b/infra/server/backup/lib.sh
+@@ -0,0 +1,138 @@
++# What backup.sh and restore.sh share. They read it; it is not run on its own. See docs/backups.md.
++# shellcheck shell=bash
++
++# The database of the shop, as compose.yaml makes it.
++DB_USER=shop
++DB_NAME=shop
++# The user that runs the shop's server, as backend.Dockerfile makes it: the photos and films belong to it.
++# shellcheck disable=SC2034 # used by restore.sh
++MEDIA_OWNER=10001
++# The names of the backups: the date and time they were made, in the server's time, and "-safety" for the copies made
++# before a restore, which stay on this server only.
++# shellcheck disable=SC2034 # used by backup.sh and restore.sh
++SET_NAME='^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{6}(-safety)?$'
++
++BACKUP_SETTINGS=${BACKUP_SETTINGS:-/etc/amazoo/backup.env}
++
++load_settings() {
++  if [[ -f $BACKUP_SETTINGS ]]; then
++    # shellcheck source=/dev/null
++    . "$BACKUP_SETTINGS"
++  fi
++  : "${BACKUP_PROJECT:=shop}"
++  : "${BACKUP_DIR:=/var/backups/amazoo}"
++  : "${BACKUP_RECIPIENTS:=/etc/amazoo/backup-recipients.txt}"
++  : "${BACKUP_REMOTE:=}"
++  : "${BACKUP_KEEP_LOCAL_DAYS:=7}"
++  : "${BACKUP_KEEP_REMOTE_DAYS:=30}"
++  : "${BACKUP_KEEP_MONTHS:=12}"
++  : "${BACKUP_PRUNE_REMOTE:=yes}"
++  : "${BACKUP_FULL_MEDIA_DAY:=7}"
++  : "${BACKUP_PING_URL:=}"
++  : "${BACKUP_SHOP_ENV:=}"
++  : "${RCLONE_CONFIG:=/etc/amazoo/rclone.conf}"
++  export RCLONE_CONFIG
++  BACKUP_REMOTE=${BACKUP_REMOTE%/}
++  local number
++  for number in BACKUP_KEEP_LOCAL_DAYS BACKUP_KEEP_REMOTE_DAYS BACKUP_KEEP_MONTHS BACKUP_FULL_MEDIA_DAY; do
++    [[ ${!number} =~ ^[0-9]+$ ]] || fail "$number in $BACKUP_SETTINGS must be a number."
++  done
++  ((BACKUP_FULL_MEDIA_DAY >= 1 && BACKUP_FULL_MEDIA_DAY <= 7)) || fail "BACKUP_FULL_MEDIA_DAY is 1 (Monday) to 7 (Sunday)."
++}
++
++say() { printf '%s  %s\n' "$(date '+%H:%M:%S')" "$*"; }
++warn() { say "Warning: $*" >&2; }
++fail() {
++  say "Stopped: $*" >&2
++  exit 1
++}
++
++need() {
++  local command
++  for command in "$@"; do
++    command -v "$command" >/dev/null || fail "$command is missing on this server. See \"Setting it up\" in docs/backups.md."
++  done
++}
++
++# The running container of one service of the shop, found by the labels docker compose gives it. Empty if none runs.
++container_of() {
++  local ids
++  ids=$(docker ps -q --filter "label=com.docker.compose.project=$BACKUP_PROJECT" \
++    --filter "label=com.docker.compose.service=$1")
++  (($(wc -w <<<"$ids") <= 1)) || fail "More than one container of $1 runs in the project $BACKUP_PROJECT."
++  printf '%s' "$ids"
++}
++
++database_container() {
++  local id
++  id=$(container_of database)
++  [[ -n $id ]] || fail "The shop's database does not run. Start it first: docker compose up -d"
++  printf '%s' "$id"
++}
++
++# The volume with the photos and films.
++media_volume() {
++  local names
++  names=$(docker volume ls -q --filter "label=com.docker.compose.project=$BACKUP_PROJECT" \
++    --filter "label=com.docker.compose.volume=media")
++  [[ -n $names ]] || fail "The shop has no volume for photos and films yet. Start the shop first: docker compose up -d"
++  (($(wc -w <<<"$names") == 1)) || fail "The project $BACKUP_PROJECT has more than one volume for photos and films."
++  printf '%s' "$names"
++}
++
++# Runs SQL in a database container and prints the rows, one per line, the columns divided by |.
++sql_in() {
++  local container=$1
++  shift
++  docker exec "$container" psql --username="$DB_USER" --dbname="$DB_NAME" --no-psqlrc --tuples-only --no-align \
++    --quiet --set=ON_ERROR_STOP=1 --command="$*"
++}
++
++# How many rows a table has, or "-" when there is no such table.
++rows_in() {
++  sql_in "$1" "select count(*) from $2" 2>/dev/null || printf -- '-\n'
++}
++
++# The tables of the shop that a person recognises, for the reports.
++# shellcheck disable=SC2034 # used by restore.sh
++REPORTED_TABLES=(product orders customer media staff)
++reported_name() {
++  case $1 in
++    product) printf 'products' ;;
++    orders) printf 'orders' ;;
++    customer) printf 'customer accounts' ;;
++    media) printf 'photos and films' ;;
++    staff) printf 'staff accounts' ;;
++  esac
++}
++
++# How many days ago a backup was made, from its name.
++days_ago() {
++  local made today
++  made=$(date -d "${1:0:10}" +%s) || return 1
++  today=$(date -d "$(date +%F)" +%s)
++  printf '%s' $(((today - made + 43200) / 86400))
++}
++
++# A line of a backup's manifest.txt, such as: fact manifest.txt media_base
++fact() {
++  sed -n "s/^$2=//p" "$1" | head -n 1
++}
++
++check_recipients() {
++  if [[ ! -s $BACKUP_RECIPIENTS ]] || ! grep -q '^age1' "$BACKUP_RECIPIENTS"; then
++    fail "No key to lock the backups with: put the owners' public key (age1...) into $BACKUP_RECIPIENTS. See docs/backups.md."
++  fi
++}
++
++# Where a backup is kept away from the server: the daily ones, and one a month for longer.
++remote_set() {
++  printf '%s/%s/%s' "$BACKUP_REMOTE" "$1" "$2"
++}
++
++ping_url() {
++  [[ -n $BACKUP_PING_URL ]] || return 0
++  local url=$BACKUP_PING_URL
++  [[ -z ${1:-} ]] || url+="/$1"
++  curl -fsS -m 15 --retry 3 -o /dev/null "$url" || warn "Could not tell $BACKUP_PING_URL."
++}
+diff --git a/infra/server/backup/restore.sh b/infra/server/backup/restore.sh
+new file mode 100755
+index 0000000..c0304e3
+--- /dev/null
++++ b/infra/server/backup/restore.sh
+@@ -0,0 +1,459 @@
++#!/usr/bin/env bash
++# Brings a backup of the shop back. See docs/backups.md.
++#
++#   sudo ./restore.sh list                 the backups there are, on this server and away from it
++#   sudo ./restore.sh practice [NAME]      brings a backup (the newest when no NAME is given) back next to the shop,
++#                                          checks it and throws it away again: the shop goes on as it is
++#   sudo ./restore.sh real NAME            puts a backup in the place of the shop's database, photos and films
++#   sudo ./restore.sh settings NAME        prints the shop's settings (.env) of a backup, such as for a new server
++#
++#   --key FILE                the owners' secret key (AGE-SECRET-KEY-...) is in FILE; without it, it is asked for
++#   --from FOLDER             the backups are in FOLDER, such as backups downloaded by hand
++#   --yes-replace-the-shop    with "real": no question before the shop is replaced
++set -Eeuo pipefail
++umask 077
++export LC_ALL=C
++here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
++# shellcheck source-path=SCRIPTDIR source=lib.sh
++. "$here/lib.sh"
++
++action=${1:-}
++[[ $# -eq 0 ]] || shift
++name=
++key_file=
++from=
++yes=no
++while (($#)); do
++  case $1 in
++    --key) key_file=${2:?--key needs a file}; shift 2 ;;
++    --from) from=${2:?--from needs a folder}; shift 2 ;;
++    --yes-replace-the-shop) yes=yes; shift ;;
++    -*) fail "Unknown: $1" ;;
++    *) [[ -z $name ]] || fail "One backup at a time."; name=$1; shift ;;
++  esac
++done
++[[ -z $name || $name =~ $SET_NAME ]] || fail "$name is not the name of a backup. See: sudo $0 list"
++[[ -z $from ]] || from=$(cd "$from" && pwd)
++
++load_settings
++: "${RESTORE_WAIT_SECONDS:=180}"
++[[ $RESTORE_WAIT_SECONDS =~ ^[0-9]+$ ]] || fail "RESTORE_WAIT_SECONDS must be a number."
++need docker age age-keygen sha256sum flock
++[[ -z $BACKUP_REMOTE ]] || need rclone
++
++work=
++secrets=
++scratch_db=
++scratch_media=
++key=
++image=
++live_db=
++throw_away() {
++  [[ -z $scratch_db ]] || docker rm -f -v "$scratch_db" >/dev/null 2>&1 || true
++  [[ -z $scratch_media ]] || docker volume rm -f "$scratch_media" >/dev/null 2>&1 || true
++  scratch_db='' scratch_media=''
++}
++finish() {
++  throw_away
++  [[ -z $work ]] || rm -rf "$work"
++  [[ -z $secrets ]] || rm -rf "$secrets"
++}
++trap finish EXIT
++trap 'say "Failed: $BASH_COMMAND (line $LINENO)" >&2' ERR
++
++# Every backup there is, one line each: its name, a tab, and where it is.
++all_sets() {
++  local dir set_name
++  if [[ -n $from ]]; then
++    for dir in "$from"/*/; do
++      set_name=$(basename "$dir")
++      if [[ $set_name =~ $SET_NAME ]]; then printf '%s\tthe folder %s\n' "$set_name" "$from"; fi
++    done
++  fi
++  for dir in "$BACKUP_DIR"/sets/*/; do
++    set_name=$(basename "$dir")
++    if [[ $set_name =~ $SET_NAME ]]; then printf '%s\tthis server\n' "$set_name"; fi
++  done
++  if [[ -n $BACKUP_REMOTE ]]; then
++    { rclone lsf --dirs-only "$BACKUP_REMOTE/daily/" 2>/dev/null || true; } | tr -d / | { grep -E "$SET_NAME" || true; } |
++      awk '{ print $0 "\taway from the server" }'
++    { rclone lsf --dirs-only "$BACKUP_REMOTE/monthly/" 2>/dev/null || true; } | tr -d / | { grep -E "$SET_NAME" || true; } |
++      awk '{ print $0 "\taway from the server, as the backup of its month" }'
++  fi
++  return 0
++}
++
++# Puts one file of a backup into the folder $work/NAME, from the first place that has it.
++get() {
++  local set_name=$1 file=$2 place kind
++  for place in ${from:+"$from/$set_name"} "$BACKUP_DIR/sets/$set_name"; do
++    if [[ -f $place/$file ]]; then
++      ln -sf "$place/$file" "$work/$set_name/$file"
++      return 0
++    fi
++  done
++  [[ -n $BACKUP_REMOTE ]] || return 1
++  for kind in daily monthly; do
++    if rclone copyto --retries 3 "$(remote_set "$kind" "$set_name")/$file" "$work/$set_name/$file" 2>/dev/null; then
++      return 0
++    fi
++  done
++  return 1
++}
++
++# Puts files of a backup into the folder $work/NAME, the files named or else all of them, and checks that they are as
++# they were made.
++fetch() {
++  local set_name=$1 file
++  shift
++  mkdir -p "$work/$set_name"
++  for file in SHA256SUMS manifest.txt; do
++    [[ -e $work/$set_name/$file ]] || get "$set_name" "$file" ||
++      fail "The backup $set_name was not found, or is not whole."
++  done
++  local files=("$@")
++  ((${#files[@]})) || mapfile -t files < <(awk '{ print $2 }' "$work/$set_name/SHA256SUMS")
++  for file in "${files[@]}"; do
++    if ! [[ $file =~ ^[a-z][a-z.-]*$ ]] ||
++      ! awk -v f="$file" '$2 == f { found = 1 } END { exit !found }' "$work/$set_name/SHA256SUMS"; then
++      fail "The backup $set_name holds no file $file."
++    fi
++    [[ -e $work/$set_name/$file ]] || get "$set_name" "$file" || fail "The backup $set_name lacks its file $file."
++  done
++  (cd "$work/$set_name" && sha256sum --check --quiet --ignore-missing SHA256SUMS) ||
++    fail "The backup $set_name is damaged: its files are not as they were made."
++}
++
++get_key() {
++  if [[ -n $key_file ]]; then
++    [[ -r $key_file ]] || fail "Cannot read the key in $key_file."
++    key=$key_file
++  else
++    [[ -t 0 ]] || fail "Give the owners' secret key with --key FILE."
++    local line
++    read -rsp "Paste the owners' secret key (it starts with AGE-SECRET-KEY-) and press Enter: " line
++    echo >&2
++    line=${line//[[:space:]]/}
++    [[ $line == AGE-SECRET-KEY-* ]] || fail "That is not the secret key: it starts with AGE-SECRET-KEY-."
++    key=$secrets/key.txt
++    printf '%s\n' "$line" >"$key"
++  fi
++  local public
++  public=$(age-keygen -y "$key" 2>/dev/null || true)
++  [[ $public == age1* ]] || fail "The key could not be read."
++  if [[ -s $BACKUP_RECIPIENTS ]] && ! grep -qF -- "$public" "$BACKUP_RECIPIENTS"; then
++    warn "This key is not one of those the new backups are locked with ($BACKUP_RECIPIENTS)."
++  fi
++}
++
++unlock() {
++  age --decrypt --identity "$key" "$1"
++}
++
++wait_ready() {
++  for _ in $(seq 120); do
++    if docker exec "$1" pg_isready -q -h 127.0.0.1 -U "$DB_USER" -d "$DB_NAME" 2>/dev/null; then return 0; fi
++    sleep 1
++  done
++  fail "The database did not start."
++}
++
++restore_database() {
++  unlock "$work/$2/database.dump.age" |
++    docker exec -i "$1" pg_restore --username="$DB_USER" --dbname="$DB_NAME" --exit-on-error --no-owner --no-privileges
++}
++
++# Adds the list of the accounts that customers deleted, as the shop had it before the restore ($erased: their numbers
++# and when), to that list in the database of the container $1. Fails when that database has no such list.
++carry_erased() {
++  [[ $(sql_in "$1" "select to_regclass('public.erased_account') is not null") == t ]] || return 1
++  {
++    printf '%s\n' 'create temp table carried (customer_id bigint, erased_at timestamptz);' \
++      'copy carried from stdin with (format csv);'
++    cat "$erased"
++    printf '%s\n' '\.' 'insert into erased_account (customer_id, erased_at)' \
++      '  select customer_id, erased_at from carried on conflict do nothing;'
++  } | docker exec -i "$1" psql --username="$DB_USER" --dbname="$DB_NAME" --no-psqlrc --quiet --set=ON_ERROR_STOP=1 \
++    --single-transaction --file=- >/dev/null
++}
++
++# Puts one archive of photos and films into a volume; with "wipe", the volume is emptied first. tar takes away the
++# files that had gone when the archive was made.
++unpack() {
++  local wipe=
++  [[ ${3:-} != wipe ]] || wipe='find /media -mindepth 1 -delete && '
++  unlock "$2" | docker run --rm -i --network none -v "$1:/media" "$image" sh -c \
++    "${wipe}tar --extract --file=- --listed-incremental=/dev/null --numeric-owner --directory=/media"
++}
++
++restore_media() {
++  local volume=$1 set_name=$2 base
++  if [[ $(fact "$work/$set_name/manifest.txt" media) == changes ]]; then
++    base=$(fact "$work/$set_name/manifest.txt" media_base)
++    unpack "$volume" "$work/$base/media-full.tar.age" wipe
++    unpack "$volume" "$work/$set_name/media-changes.tar.age"
++  else
++    unpack "$volume" "$work/$set_name/media-full.tar.age" wipe
++  fi
++  docker run --rm --network none -v "$volume:/media" "$image" chown -R "$MEDIA_OWNER:$MEDIA_OWNER" /media
++}
++
++problems=0
++ok() { printf '  OK       %s\n' "$*"; }
++problem() {
++  printf '  PROBLEM  %s\n' "$*"
++  problems=$((problems + 1))
++}
++
++# A backup, with the copy in full of the photos and films it builds on, fetched, checked and brought back into a
++# database and a volume of their own, next to the shop. Says what it finds, and counts the problems.
++bring_back_beside() {
++  local set_name=$1 manifest base expected restored missing schema_then schema_now count line known lost files
++  say "Fetching the backup $set_name..."
++  fetch "$set_name"
++  manifest=$work/$set_name/manifest.txt
++  case $(fact "$manifest" media) in
++    full) ;;
++    changes)
++      base=$(fact "$manifest" media_base)
++      [[ $base =~ $SET_NAME ]] || fail "The backup $set_name is damaged: it does not say which backup it builds on."
++      say "Fetching the photos and films of the backup $base, which $set_name builds on..."
++      fetch "$base" media-full.tar.age
++      ;;
++    *) fail "The backup $set_name is damaged: its manifest.txt does not say what it holds." ;;
++  esac
++  ok "found, and unchanged since it was made ($(du -shL "$work" | cut -f1))"
++  [[ -n $key ]] || get_key
++
++  say "Bringing it back next to the shop..."
++  scratch_db=amazoo-restore-check-$$
++  scratch_media=amazoo-restore-check-$$
++  docker volume create --label "amazoo.restore-check=$BACKUP_DIR" "$scratch_media" >/dev/null
++  docker run -d --name "$scratch_db" --network none --label "amazoo.restore-check=$BACKUP_DIR" \
++    -e POSTGRES_USER="$DB_USER" -e POSTGRES_DB="$DB_NAME" -e POSTGRES_PASSWORD="check-$RANDOM$RANDOM" \
++    "$image" >/dev/null
++  wait_ready "$scratch_db"
++  restore_database "$scratch_db" "$set_name" || fail "The database of the backup could not be brought back."
++  ok "unlocked with the key"
++  restore_media "$scratch_media" "$set_name" || fail "The photos and films of the backup could not be brought back."
++
++  expected=$(fact "$manifest" tables | tr ',' '\n' | sed '/^$/d' | sort)
++  restored=$(sql_in "$scratch_db" "select tablename from pg_tables where schemaname = 'public'" | sort)
++  missing=$(comm -23 <(printf '%s\n' "$expected") <(printf '%s\n' "$restored") | sed '/^$/d' | paste -sd, -)
++  schema_then=$(fact "$manifest" schema)
++  schema_now=$(sql_in "$scratch_db" "select version from flyway_schema_history where success and version is not null
++    order by installed_rank desc limit 1" 2>/dev/null || true)
++  count=$(sed '/^$/d' <<<"$restored" | wc -l)
++  if [[ -n $missing ]]; then
++    problem "the database came back without the tables $missing"
++  elif [[ $schema_then != "$schema_now" ]]; then
++    problem "the database came back at version ${schema_now:-?} of its layout, but was at ${schema_then:-?}"
++  else
++    ok "the database: $((count)) tables, at version ${schema_now:-?} of its layout"
++  fi
++
++  # every file of a photo or film that the database knows of must be there, and not empty
++  line=$(sql_in "$scratch_db" "select id || '/' || w || case kind when 'photo' then '.webp' else '.mp4' end
++      from media, unnest(widths) as w" |
++    docker run --rm -i --network none -v "$scratch_media:/media:ro" "$image" sh -c '
++      known=0 lost=0
++      while read -r p; do
++        known=$((known + 1))
++        [ -s "/media/$p" ] && continue
++        lost=$((lost + 1))
++        [ "$lost" -gt 5 ] || echo "           missing: $p" >&2
++      done
++      echo "$known $lost $(find /media -type f | wc -l)"')
++  read -r known lost files <<<"$line"
++  if ((lost > 0)); then
++    problem "$lost of the $known files of photos and films that the database knows of are not in the backup"
++  else
++    ok "photos and films: $files files, with all $known that the database knows of"
++  fi
++  if [[ $files != "$(fact "$manifest" media_files)" ]]; then
++    printf '           (when the backup was made there were %s files: some came or went while it was made)\n' \
++      "$(fact "$manifest" media_files)"
++  fi
++}
++
++compare_with_shop() {
++  local db=$1 table in_backup in_shop
++  local newest="select coalesce(to_char(max(placed_at) at time zone 'Asia/Kolkata', 'YYYY-MM-DD HH24:MI'), '-')
++    from orders"
++  printf '\n  %-26s %16s %18s\n' "" "in the backup" "in the shop now"
++  for table in "${REPORTED_TABLES[@]}"; do
++    in_backup=$(rows_in "$scratch_db" "$table")
++    in_shop=-
++    [[ -z $db ]] || in_shop=$(rows_in "$db" "$table")
++    printf '  %-26s %16s %18s\n' "$(reported_name "$table")" "$in_backup" "$in_shop"
++  done
++  in_backup=$(sql_in "$scratch_db" "$newest" 2>/dev/null || echo -)
++  in_shop=-
++  [[ -z $db ]] || in_shop=$(sql_in "$db" "$newest" 2>/dev/null || echo -)
++  printf '  %-26s %16s %18s\n\n' "newest order (India time)" "$in_backup" "$in_shop"
++}
++
++log_practice() {
++  printf '%s  %s  %s  %s\n' "$(date '+%Y-%m-%d %H:%M')" "$1" "$2" "$3" >>"$BACKUP_DIR/practice.log"
++}
++
++begin() {
++  mkdir -p "$BACKUP_DIR/work"
++  chmod 700 "$BACKUP_DIR"
++  exec 9>"$BACKUP_DIR/.lock"
++  flock -n 9 || fail "A backup or a restore runs right now. Try again in a few minutes."
++  # what a restore that was stopped hard left behind: none runs now, as this one holds the lock
++  docker ps -aq --filter "label=amazoo.restore-check=$BACKUP_DIR" | xargs -r docker rm -f -v >/dev/null
++  docker volume ls -q --filter "label=amazoo.restore-check=$BACKUP_DIR" | xargs -r docker volume rm -f >/dev/null
++  work=$(mktemp -d "$BACKUP_DIR/work/restore.XXXXXX")
++  secrets=$(mktemp -d /dev/shm/amazoo-restore.XXXXXX 2>/dev/null || mktemp -d)
++  live_db=$(container_of database)
++  if [[ -n $live_db ]]; then
++    image=$(docker inspect -f '{{.Image}}' "$live_db")
++  else
++    image=postgres:18
++  fi
++}
++
++newest() {
++  all_sets | cut -f1 | { grep -v -- '-safety$' || true; } | sort | tail -n 1
++}
++
++case $action in
++  list)
++    rows=$(all_sets)
++    [[ -n $rows ]] || { say "No backups were found."; exit 0; }
++    printf '%-26s %s\n' BACKUP WHERE
++    awk -F'\t' '{ if ($1 in w) w[$1] = w[$1] "; " $2; else w[$1] = $2 } END { for (n in w) printf "%-26s %s\n", n, w[n] }' \
++      <<<"$rows" |
++      sort
++    ;;
++
++  practice)
++    begin
++    [[ -n $name ]] || name=$(newest)
++    [[ -n $name ]] || fail "No backups were found."
++    say "Practice restore of the backup $name. The shop goes on as it is."
++    bring_back_beside "$name"
++    compare_with_shop "$live_db"
++    if ((problems == 0)); then
++      log_practice practice "$name" OK
++      say "The backup $name works: it came back whole. The copy for the practice is thrown away again."
++    else
++      log_practice practice "$name" PROBLEM
++      fail "The backup $name has $problems problem(s): tell whoever looks after the server."
++    fi
++    ;;
++
++  real)
++    [[ -n $name ]] || fail "Say which backup: sudo $0 real NAME. The names: sudo $0 list"
++    begin
++    db=$(database_container)
++    volume=$(media_volume)
++    backend=$(container_of backend)
++    say "Restore of the backup $name in the place of the shop's database, photos and films."
++    bring_back_beside "$name"
++    ((problems == 0)) || fail "The backup $name has $problems problem(s), so the shop was left as it is."
++    compare_with_shop "$db"
++    throw_away
++    printf '%s\n' "Everything in the shop now that is not in the backup is lost: orders, accounts, products, photos" \
++      "and films that came after it. A safety copy of the shop as it is now is made first, on this server."
++    if [[ $yes != yes ]]; then
++      [[ -t 0 ]] || fail "Nothing was changed. To go ahead without a question: --yes-replace-the-shop"
++      read -rp "Type REPLACE to go ahead: " answer
++      [[ $answer == REPLACE ]] || fail "Nothing was changed."
++    fi
++
++    # The safety copy of the shop as it is now; none when its database has no tables yet, such as on a new server.
++    tables_now=$(sql_in "$db" "select count(*) from pg_tables where schemaname = 'public'") ||
++      fail "Could not look into the shop's database, so the shop was left as it is."
++    undo="There is no safety copy: the shop's database was empty."
++    safety=
++    if ((tables_now > 0)); then
++      say "The safety copy of the shop as it is now..."
++      BACKUP_LOCK_HELD=yes bash "$here/backup.sh" --safety || fail "The safety copy failed, so the shop was left as it is."
++      safety=$(cd "$BACKUP_DIR/sets" && printf '%s\n' *-safety | sort | tail -n 1)
++      undo="To put the shop back as it was before: sudo $0 real $safety"
++    fi
++    broken() { fail "$1 The shop's server is stopped. $undo"; }
++
++    if [[ -n $backend ]]; then
++      say "Stopping the shop's server..."
++      docker stop "$backend" >/dev/null
++    fi
++    # Accounts that customers deleted stay deleted. The shop's list of them (erased_account: only their numbers) is
++    # read now that its server is stopped, and added to the list in the backup, which may be older. The shop's server
++    # deletes again, within the hour, any of them that came back with the backup.
++    erased=$work/erased-accounts.csv
++    : >"$erased"
++    if ((tables_now > 0)) &&
++      [[ $(sql_in "$db" "select to_regclass('public.erased_account') is not null" 2>/dev/null) == t ]]; then
++      sql_in "$db" "copy (select customer_id, erased_at from erased_account) to stdout with (format csv)" >"$erased" ||
++        { : >"$erased"; warn "The list of the accounts that customers deleted could not be read: the safety copy has it."; }
++    fi
++    carried=no
++    say "Putting the database of the backup in place..."
++    docker exec "$db" psql --username="$DB_USER" --dbname=postgres --no-psqlrc --quiet --set=ON_ERROR_STOP=1 \
++      --command="drop database if exists $DB_NAME with (force)" --command="create database $DB_NAME owner $DB_USER" ||
++      broken "The shop's database could not be made anew."
++    restore_database "$db" "$name" || broken "The database of the backup could not be put in place."
++    if [[ -s $erased ]] && carry_erased "$db"; then carried=yes; fi
++    say "Putting the photos and films of the backup in place..."
++    restore_media "$volume" "$name" || broken "The photos and films of the backup could not be put in place."
++    # they are other files now, so the next backup takes them all in full again
++    rm -f "$BACKUP_DIR/state/media.snar"
++
++    shop_env=$BACKUP_SHOP_ENV
++    [[ -n $shop_env ]] ||
++      shop_env="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$db")/.env"
++    if [[ -f $work/$name/settings.env.age && -r $shop_env ]]; then
++      key_then=$(unlock "$work/$name/settings.env.age" | grep '^SHOP_STAFF_KEY=' || true)
++      key_now=$(grep '^SHOP_STAFF_KEY=' "$shop_env" || true)
++      if [[ $key_then != "$key_now" ]]; then
++        warn "SHOP_STAFF_KEY in $shop_env is not the one of the backup: the staff cannot sign in until it is." \
++          "The settings of the backup: sudo $0 settings $name"
++      fi
++    fi
++    if [[ -n $backend ]]; then
++      say "Starting the shop's server..."
++      docker start "$backend" >/dev/null
++      well=no
++      for _ in $(seq "$RESTORE_WAIT_SECONDS"); do
++        if docker exec "$backend" bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 &&
++          printf "GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3 && grep -q "\"UP\"" <&3' 2>/dev/null; then
++          well=yes
++          break
++        fi
++        sleep 1
++      done
++      [[ $well == yes ]] || warn "The shop's server did not say it is well. Look: docker compose logs backend"
++      # a backup older than the list: the server makes the list when it starts, and then it can be added
++      if [[ -s $erased && $carried == no && $well == yes ]] && carry_erased "$db"; then carried=yes; fi
++    else
++      say "The shop's server was not running. Start the shop: docker compose up -d"
++    fi
++    if [[ -s $erased && $carried == yes ]]; then
++      say "$(($(wc -l <"$erased"))) account(s) that customers deleted stay deleted: the shop's server deletes again," \
++        "within the hour, any that came back with the backup."
++    elif [[ -s $erased ]]; then
++      warn "The list of the accounts that customers deleted could not be added to the backup, so they may come back." \
++        "The list is in the safety copy $safety (the table erased_account): see docs/backups.md."
++    fi
++    log_practice real "$name" DONE
++    say "The shop is back as it was at $name. Open it and look; the backups go on as before."
++    ;;
++
++  settings)
++    [[ -n $name ]] || fail "Say which backup: sudo $0 settings NAME. The names: sudo $0 list"
++    begin
++    fetch "$name" settings.env.age
++    get_key
++    warn "These are the shop's secrets: put them only into the .env file next to compose.yaml."
++    unlock "$work/$name/settings.env.age"
++    ;;
++
++  *)
++    awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"
++    [[ -z $action ]] || exit 1
++    ;;
++esac
+diff --git a/infra/server/backup/test.sh b/infra/server/backup/test.sh
+new file mode 100755
+index 0000000..6a77cb1
+--- /dev/null
++++ b/infra/server/backup/test.sh
+@@ -0,0 +1,337 @@
++#!/usr/bin/env bash
++# Tests backup.sh and restore.sh from start to end, on a small shop made for the test only: a database with the
++# shop's tables, photos and films, a settings file, and a folder that stands for the place away from the server. All
++# of it is thrown away at the end. The shop itself is not touched. See docs/backups.md.
++#
++#   ./test.sh
++#
++# It needs docker and what the backups need: age, rclone, flock and the GNU tools. Without them, in a container, from
++# the top folder of the repository:
++#
++#   docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/repo:ro" docker:cli \
++#     sh -c 'apk add -q bash age rclone coreutils findutils flock && bash /repo/infra/server/backup/test.sh'
++set -Eeuo pipefail
++export LC_ALL=C
++here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
++migrations=$here/../../../backend/src/main/resources/db/migration
++image=${TEST_IMAGE:-postgres:18}
++owner=10001
++
++for command in docker age age-keygen rclone flock sha256sum; do
++  command -v "$command" >/dev/null || { echo "$command is missing." >&2; exit 1; }
++done
++
++id=amazoo-backup-test-$(date +%s)-$$
++t=$(mktemp -d)
++passed=0
++dangling_before=$(docker volume ls -q --filter dangling=true | wc -l)
++
++cleanup() {
++  local status=$?
++  local label
++  for label in "amazoo.backup-test=$id" "amazoo.restore-check=$t/backups"; do
++    docker ps -aq --filter "label=$label" | xargs -r docker rm -f -v >/dev/null 2>&1 || true
++    docker volume ls -q --filter "label=$label" | xargs -r docker volume rm -f >/dev/null 2>&1 || true
++  done
++  rm -rf "$t"
++  if ((status == 0)); then
++    echo "All $passed checks passed."
++  else
++    echo "The test failed after $passed checks that passed." >&2
++  fi
++}
++trap cleanup EXIT
++trap 'exit 130' INT TERM
++
++# check WHAT COMMAND...: the test goes on only when COMMAND succeeds.
++check() {
++  local what=$1
++  shift
++  if "$@"; then
++    passed=$((passed + 1))
++    printf '  ok    %s\n' "$what"
++  else
++    printf '  FAIL  %s\n' "$what" >&2
++    exit 1
++  fi
++}
++# shellcheck disable=SC2329 # these are called through check
++{
++  not() { ! "$@"; }
++  exists() { compgen -G "$1" >/dev/null; }
++  said() { grep -qF -- "$1" "$t/out"; }
++  locked() { [[ $(head -c 21 "$1") == age-encryption.org/v1 ]]; }
++  no_leftovers() {
++    [[ -z $(docker ps -aq --filter "label=amazoo.restore-check=$t/backups") &&
++      -z $(docker volume ls -q --filter "label=amazoo.restore-check=$t/backups") ]]
++  }
++}
++
++# Runs backup.sh or restore.sh on the test's shop. What it says is shown, and kept in $t/out for said.
++run() {
++  local script=$1 status=0
++  shift
++  echo "  \$ $script $*"
++  BACKUP_SETTINGS=$t/backup.env RESTORE_WAIT_SECONDS=60 bash "$here/$script" "$@" >"$t/out" 2>&1 </dev/null ||
++    status=$?
++  sed 's/^/        /' "$t/out"
++  return "$status"
++}
++
++query() {
++  docker exec "$id-database" psql --username=shop --dbname=shop --no-psqlrc --quiet --tuples-only --no-align \
++    --set=ON_ERROR_STOP=1 --command="$1"
++}
++in_media() {
++  docker run --rm --network none --label "amazoo.backup-test=$id" -v "$id-media:/media" "$image" sh -c "$1"
++}
++media_files() {
++  in_media 'cd /media && find . -type f | LC_ALL=C sort | tr "\n" " "'
++}
++# A photo or film: its row in the database, and its files, of random bytes.
++add_media() {
++  local media=$1 kind=$2 ending=webp widths='320 480'
++  [[ $kind == photo ]] || ending=mp4 widths='360 720'
++  query "insert into media (id, kind, width, height, widths) values ('$media', '$kind', 640, 480,
++    '{${widths// /,}}')" >/dev/null
++  in_media "mkdir /media/$media && for w in $widths; do head -c 3000 /dev/urandom >/media/$media/\$w.$ending; done &&
++    chown -R $owner:$owner /media/$media"
++}
++remove_media() {
++  query "delete from media where id = '$1'" >/dev/null
++  in_media "rm -r /media/$1"
++}
++# What an archive of photos and films holds, one name a line, into $t/listing.
++listing() {
++  age --decrypt --identity "$t/key.txt" "$1" |
++    docker run --rm -i --network none --label "amazoo.backup-test=$id" "$image" tar --list --file=- >"$t/listing"
++}
++day() {
++  date -d "$1 days ago" +%Y-%m-%d_120000
++}
++
++p1=00000000-0000-4000-8000-000000000001
++p2=00000000-0000-4000-8000-000000000002
++p3=00000000-0000-4000-8000-000000000003
++p4=00000000-0000-4000-8000-000000000004
++v1=00000000-0000-4000-8000-000000000011
++
++echo "Making the shop of the test: $id"
++docker volume create --label "amazoo.backup-test=$id" --label "com.docker.compose.project=$id" \
++  --label com.docker.compose.volume=media "$id-media" >/dev/null
++mkdir -p "$t/shop"
++printf 'SHOP_STAFF_KEY=key-one\n' >"$t/shop/.env"
++docker run -d --name "$id-database" --network none --label "amazoo.backup-test=$id" \
++  --label "com.docker.compose.project=$id" --label com.docker.compose.service=database \
++  --label "com.docker.compose.project.working_dir=$t/shop" \
++  -e POSTGRES_USER=shop -e POSTGRES_DB=shop -e POSTGRES_PASSWORD=test "$image" >/dev/null
++# In the place of the shop's server: one that answers its health check, as the shop's does when it is well.
++docker run -d --name "$id-backend" --network none --stop-timeout 1 --label "amazoo.backup-test=$id" \
++  --label "com.docker.compose.project=$id" --label com.docker.compose.service=backend \
++  -v "$id-media:/media" --entrypoint perl "$image" -MIO::Socket::INET -e '
++    $SIG{TERM} = sub { exit 0 };
++    my $server = IO::Socket::INET->new(LocalAddr => "127.0.0.1", LocalPort => 8080, Listen => 5, ReuseAddr => 1)
++      or die "listen: $!";
++    while (my $client = $server->accept) {
++      while (my $line = <$client>) { last if $line =~ /^\r?\n$/ }
++      print $client "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n{\"status\":\"UP\"}\n";
++      close $client;
++    }' >/dev/null
++
++ready=no
++for _ in $(seq 90); do
++  if docker exec "$id-database" pg_isready -q -h 127.0.0.1 -U shop -d shop 2>/dev/null; then
++    ready=yes
++    break
++  fi
++  sleep 1
++done
++[[ $ready == yes ]] || { echo "The database of the test did not start." >&2; exit 1; }
++
++# The shop's tables, as Flyway makes them, with Flyway's own table that says how far it got.
++mapfile -t scripts < <(find "$migrations" -maxdepth 1 -name 'V*__*.sql' | sort -V)
++((${#scripts[@]} > 0)) || { echo "No migrations in $migrations." >&2; exit 1; }
++query "create table flyway_schema_history (installed_rank int primary key, version varchar(50),
++  description varchar(200) not null, type varchar(20) not null, script varchar(1000) not null, checksum int,
++  installed_by varchar(100) not null, installed_on timestamp not null default now(), execution_time int not null,
++  success boolean not null)" >/dev/null
++rank=0
++for script in "${scripts[@]}"; do
++  docker exec -i -e "PGOPTIONS=-c client_min_messages=warning" "$id-database" psql --username=shop --dbname=shop \
++    --no-psqlrc --quiet --set=ON_ERROR_STOP=1 --single-transaction --file=- <"$script" >/dev/null
++  rank=$((rank + 1))
++  file=$(basename "$script")
++  version=${file#V}
++  version=${version%%__*}
++  description=${file#*__}
++  description=${description%.sql}
++  query "insert into flyway_schema_history values ($rank, '$version', '${description//_/ }', 'SQL', '$file', null,
++    'shop', now(), 0, true)" >/dev/null
++done
++echo "  the shop's tables, up to version $version"
++# the shop's list of the accounts that customers deleted, made here while the migrations do not make it yet
++query "create table if not exists erased_account (customer_id bigint primary key, erased_at timestamptz not null)" \
++  >/dev/null
++query "insert into erased_account (customer_id, erased_at) values (9001, now() - interval '2 days')" >/dev/null
++
++add_media "$p1" photo
++add_media "$p2" photo
++add_media "$v1" video
++in_media "mkdir /media/new-upload && head -c 3000 /dev/urandom >/media/new-upload/part &&
++  chown -R $owner:$owner /media/new-upload"
++
++age-keygen -o "$t/key.txt" 2>/dev/null
++: >"$t/recipients.txt"
++printf '[offsite]\ntype = local\n' >"$t/rclone.conf"
++cat >"$t/backup.env" <<EOF
++BACKUP_PROJECT=$id
++BACKUP_DIR=$t/backups
++BACKUP_RECIPIENTS=$t/recipients.txt
++BACKUP_REMOTE=offsite:$t/offsite
++BACKUP_FULL_MEDIA_DAY=$(($(date +%u) % 7 + 1))
++RCLONE_CONFIG=$t/rclone.conf
++EOF
++
++echo "1. Without the owners' key"
++check "no backup is made" not run backup.sh
++check "and it says why" said "No key to lock the backups with"
++age-keygen -y "$t/key.txt" >"$t/recipients.txt"
++
++echo "2. The first backup: everything in full"
++check "it works" run backup.sh
++set1=$(cat "$t/backups/last-backup")
++check "the photos and films are in full" grep -qx media=full "$t/backups/sets/$set1/manifest.txt"
++check "it knows the version of the tables" grep -qx "schema=$version" "$t/backups/sets/$set1/manifest.txt"
++for file in database.dump.age media-full.tar.age settings.env.age manifest.txt SHA256SUMS; do
++  check "$file is away from the server" test -s "$t/offsite/daily/$set1/$file"
++done
++for file in database.dump.age media-full.tar.age settings.env.age; do
++  check "$file is locked" locked "$t/offsite/daily/$set1/$file"
++done
++check "the settings cannot be read without the key" not grep -q key-one "$t/offsite/daily/$set1/settings.env.age"
++check "it is kept as the backup of its month" test -d "$t/offsite/monthly/$set1"
++check "the database and the settings stay on this server" test -s "$t/backups/sets/$set1/database.dump.age"
++check "the photos and films leave it once they are away" not test -e "$t/backups/sets/$set1/media-full.tar.age"
++listing "$t/offsite/daily/$set1/media-full.tar.age"
++check "the archive holds the photos" grep -qx "./$p1/480.webp" "$t/listing"
++check "and the films" grep -qx "./$v1/720.mp4" "$t/listing"
++check "but not the uploads still being made" not grep -q new- "$t/listing"
++check "it asks for a practice restore" said "No practice restore in the last month"
++
++echo "3. The next night: what changed"
++add_media "$p3" photo
++remove_media "$p2"
++check "it works" run backup.sh
++set2=$(cat "$t/backups/last-backup")
++check "it is a backup of its own" test "$set2" != "$set1"
++check "of the photos and films that changed" grep -qx media=changes "$t/backups/sets/$set2/manifest.txt"
++check "since the first backup" grep -qx "media_base=$set1" "$t/backups/sets/$set2/manifest.txt"
++listing "$t/offsite/daily/$set2/media-changes.tar.age"
++check "it holds the new photo" grep -qx "./$p3/480.webp" "$t/listing"
++check "but not the photos backed up already" not grep -qx "./$p1/480.webp" "$t/listing"
++check "it is not the backup of its month" not test -e "$t/offsite/monthly/$set2"
++
++echo "4. A practice restore"
++check "it works" run restore.sh practice --key "$t/key.txt"
++check "with the newest backup" said "The backup $set2 works"
++check "every photo and film is there, and none that went" said "photos and films: 6 files, with all 6 that the database knows of"
++check "nothing came or went while the backup was made" not said "some came or went"
++check "it is written down" grep -q "practice  $set2  OK" "$t/backups/practice.log"
++check "its copy is thrown away" no_leftovers
++check "the shop goes on as it was" test "$(query "select count(*) from media")" = 3
++
++echo "5. A damaged backup"
++mkdir -p "$t/downloaded"
++cp -R "$t/offsite/daily/$set1" "$t/downloaded/"
++dd if=/dev/zero of="$t/downloaded/$set1/database.dump.age" bs=1 seek=200 count=16 conv=notrunc 2>/dev/null
++check "is not brought back" not run restore.sh practice "$set1" --from "$t/downloaded" --key "$t/key.txt"
++check "and it says so" said "The backup $set1 is damaged"
++
++echo "6. The wrong key"
++age-keygen -o "$t/wrong-key.txt" 2>/dev/null
++check "opens nothing" not run restore.sh practice "$set2" --key "$t/wrong-key.txt"
++check "and it says so" said "could not be brought back"
++check "and that it is not the key the backups are locked with" said "This key is not one of those"
++check "its copy is thrown away" no_leftovers
++
++echo "7. The list of the backups, and the settings in one"
++check "the list works" run restore.sh list
++check "it has the newest backup" grep -q "^$set2 " "$t/out"
++check "and the backup of the month" said "as the backup of its month"
++check "each says where it is, one place after the other" \
++  said "$(printf '%-26s %s' "$set1" 'this server; away from the server; away')"
++check "the settings come out" run restore.sh settings "$set1" --key "$t/key.txt"
++check "as they were" grep -qx SHOP_STAFF_KEY=key-one "$t/out"
++
++echo "8. A real restore of the second backup"
++add_media "$p4" photo
++remove_media "$p1"
++printf 'SHOP_STAFF_KEY=key-two\n' >"$t/shop/.env"
++# a customer deletes their account after the backup
++query "insert into erased_account (customer_id, erased_at) values (9002, now())" >/dev/null
++check "without --yes-replace-the-shop and no one to ask, it stops" not run restore.sh real "$set2" --key "$t/key.txt"
++check "and it says that nothing was changed" said "Nothing was changed"
++check "it works" run restore.sh real "$set2" --key "$t/key.txt" --yes-replace-the-shop
++check "the database is as it was" \
++  test "$(query "select string_agg(id::text, ' ' order by id) from media")" = "$p1 $p3 $v1"
++check "and so are the photos and films" test "$(media_files)" = \
++  "./$p1/320.webp ./$p1/480.webp ./$p3/320.webp ./$p3/480.webp ./$v1/360.mp4 ./$v1/720.mp4 "
++check "which belong to the shop's server" test -z "$(in_media "find /media ! -user $owner")"
++check "the account deleted after the backup stays on the list of deleted accounts" \
++  test "$(query "select string_agg(customer_id::text, ' ' order by customer_id) from erased_account")" = "9001 9002"
++check "and it says so" said "2 account(s) that customers deleted stay deleted"
++check "a safety copy of the shop was made first" exists "$t/backups/sets/*-safety/media-full.tar.age"
++check "which stays on this server" not exists "$t/offsite/daily/*-safety"
++check "the shop's server runs again" test "$(docker inspect -f '{{.State.Running}}' "$id-backend")" = true
++check "and is well" not said "did not say it is well"
++check "it warns that the staff's key is another" said "SHOP_STAFF_KEY in $t/shop/.env is not the one of the backup"
++check "the next backup takes the photos and films in full" not test -e "$t/backups/state/media.snar"
++check "it is written down" grep -q "real  $set2  DONE" "$t/backups/practice.log"
++check "its copies are thrown away" no_leftovers
++
++echo "9. The backup after a restore"
++check "it works" run backup.sh
++set3=$(cat "$t/backups/last-backup")
++check "with the photos and films in full" grep -qx media=full "$t/backups/sets/$set3/manifest.txt"
++check "it does not ask for a practice restore: there was one" not said "No practice restore"
++
++echo "10. Old backups go"
++old=$(day 20)
++mkdir -p "$t/backups/sets/$old"
++printf 'media=full\n' >"$t/backups/sets/$old/manifest.txt"
++touch "$t/backups/sets/$old.sent"
++away() {
++  mkdir -p "$t/offsite/$1/$2"
++  printf 'x\n' >"$t/offsite/$1/$2/media-$3.tar.age"
++}
++away daily "$(day 45)" full
++away daily "$(day 40)" full
++away daily "$(day 39)" changes
++away daily "$(day 25)" changes
++away monthly "$(day 400)" full
++away monthly "$(day 300)" full
++check "it works" run backup.sh
++check "a backup of 20 days ago leaves this server" not test -e "$t/backups/sets/$old"
++check "and its mark that it was sent" not test -e "$t/backups/sets/$old.sent"
++check "away from the server, one of 45 days ago goes" not test -e "$t/offsite/daily/$(day 45)"
++check "and one of changes of 39 days ago" not test -e "$t/offsite/daily/$(day 39)"
++check "one of 25 days ago stays" test -d "$t/offsite/daily/$(day 25)"
++check "and so does the one in full of 40 days ago that it builds on" test -d "$t/offsite/daily/$(day 40)"
++for set in "$set1" "$set2" "$set3"; do
++  check "the backup $set stays" test -d "$t/offsite/daily/$set"
++done
++check "the backup of the month of 400 days ago goes" not test -e "$t/offsite/monthly/$(day 400)"
++check "and that of 300 days ago stays" test -d "$t/offsite/monthly/$(day 300)"
++
++echo "11. One at a time"
++exec 8>"$t/backups/.lock"
++flock -n 8
++check "a backup does not start while a restore runs" not run backup.sh
++check "and it says why" said "runs right now"
++check "a restore does not start while a backup runs" not run restore.sh practice --key "$t/key.txt"
++check "and it says why" said "runs right now"
++exec 8>&-
++
++echo "12. Nothing left behind"
++check "no restore copies" no_leftovers
++check "no volumes of finished containers" test "$(docker volume ls -q --filter dangling=true | wc -l)" -le "$dangling_before"
+-- 
+2.51.0.windows.1
+

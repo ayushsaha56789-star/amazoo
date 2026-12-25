@@ -1,0 +1,3086 @@
+From 692e4010053e5c5232b47ba3111b44655d31210b Mon Sep 17 00:00:00 2001
+From: ayushsaha56789-star <ayushsaha56789-star@users.noreply.github.com>
+Date: Sat, 5 Dec 2026 11:11:30 +0530
+Subject: [PATCH] Paying online, its core: an order that waits is paid on the
+ gateway's own page (Razorpay, or a pretend one on a laptop), the money
+ confirms it, money that came late, twice or of another amount goes back by
+ itself, and the shop asks every minute about every payment not settled yet,
+ so nothing is lost; off until Razorpay's keys are set (phase 7A)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../main/java/app/shop/payments/Gateway.java  | 160 ++++
+ .../main/java/app/shop/payments/Gateways.java |  56 ++
+ .../java/app/shop/payments/PaymentSetup.java  |  38 +
+ .../java/app/shop/payments/PaymentSweep.java  |  64 ++
+ .../main/java/app/shop/payments/Payments.java | 719 ++++++++++++++++++
+ .../app/shop/payments/PaymentsSecurity.java   |  49 ++
+ .../main/java/app/shop/payments/Pretend.java  | 139 ++++
+ .../java/app/shop/payments/PretendPage.java   | 140 ++++
+ .../main/java/app/shop/payments/Razorpay.java | 253 ++++++
+ .../java/app/shop/payments/RazorpayHooks.java |  82 ++
+ .../java/app/shop/payments/package-info.java  |  10 +
+ backend/src/main/resources/application.yaml   |  15 +
+ .../db/migration/V29__online_payment.sql      | 121 +++
+ backend/src/test/java/app/shop/ShopTest.java  |   4 +-
+ .../java/app/shop/payments/GatewaysTests.java |  65 ++
+ .../java/app/shop/payments/PaymentTests.java  | 483 ++++++++++++
+ .../app/shop/payments/PretendPageTests.java   |  92 +++
+ .../java/app/shop/payments/RazorpayTests.java | 283 +++++++
+ docs/online-payment.md                        | 126 +++
+ 19 files changed, 2897 insertions(+), 2 deletions(-)
+ create mode 100644 backend/src/main/java/app/shop/payments/Gateway.java
+ create mode 100644 backend/src/main/java/app/shop/payments/Gateways.java
+ create mode 100644 backend/src/main/java/app/shop/payments/PaymentSetup.java
+ create mode 100644 backend/src/main/java/app/shop/payments/PaymentSweep.java
+ create mode 100644 backend/src/main/java/app/shop/payments/Payments.java
+ create mode 100644 backend/src/main/java/app/shop/payments/PaymentsSecurity.java
+ create mode 100644 backend/src/main/java/app/shop/payments/Pretend.java
+ create mode 100644 backend/src/main/java/app/shop/payments/PretendPage.java
+ create mode 100644 backend/src/main/java/app/shop/payments/Razorpay.java
+ create mode 100644 backend/src/main/java/app/shop/payments/RazorpayHooks.java
+ create mode 100644 backend/src/main/java/app/shop/payments/package-info.java
+ create mode 100644 backend/src/main/resources/db/migration/V29__online_payment.sql
+ create mode 100644 backend/src/test/java/app/shop/payments/GatewaysTests.java
+ create mode 100644 backend/src/test/java/app/shop/payments/PaymentTests.java
+ create mode 100644 backend/src/test/java/app/shop/payments/PretendPageTests.java
+ create mode 100644 backend/src/test/java/app/shop/payments/RazorpayTests.java
+ create mode 100644 docs/online-payment.md
+
+diff --git a/backend/src/main/java/app/shop/payments/Gateway.java b/backend/src/main/java/app/shop/payments/Gateway.java
+new file mode 100644
+index 0000000..b5df666
+--- /dev/null
++++ b/backend/src/main/java/app/shop/payments/Gateway.java
+@@ -0,0 +1,160 @@
++package app.shop.payments;
++
++import java.math.BigDecimal;
++import java.math.RoundingMode;
++import java.net.URI;
++import java.time.Instant;
++import java.util.List;
++import java.util.Optional;
++
++/**
++ * A payment gateway: it makes a link for each try to pay an order, which the shopper pays on the gateway's own page,
++ * says what was paid on a link, and sends money back to where it came from. Amounts are in rupees, with paise.
++ */
++interface Gateway {
++
++    /** Its name, as the tables keep it: razorpay or pretend. */
++    String name();
++
++    /** Whether shoppers can pay online at all. */
++    default boolean on() {
++        return true;
++    }
++
++    /** Makes a link to pay. */
++    Made make(NewLink link) throws Trouble;
++
++    /** What became of a link, with the payments made on it. */
++    Asked ask(String link) throws Trouble;
++
++    /** Cancels a link that nobody paid. False when it can no longer be cancelled: it was paid, or it ended. */
++    boolean cancel(String link) throws Trouble;
++
++    /**
++     * Sends money of a payment back to where it came from. "reference" is the shop's own number of the refund: asked
++     * again with it, the gateway sends nothing more and says how the first one stands.
++     */
++    Sent refund(String payment, BigDecimal amount, String reference) throws Trouble;
++
++    /** How a refund the shop asked for stands, by the shop's own number of it; empty when the gateway has none. */
++    Optional<Sent> askRefund(String payment, String reference) throws Trouble;
++
++    /**
++     * A link to make: "reference" is the shop's own number of it, unique; "about" is what the gateway's page shows;
++     * "back" is where the shopper comes back to.
++     */
++    record NewLink(String reference, String order, BigDecimal amount, String about, String name, String phone,
++            Instant expires, URI back) {}
++
++    /** A link the gateway made: its number there, and where the shopper pays. */
++    record Made(String link, URI url) {}
++
++    /** What became of a link. */
++    enum State {
++        /** It can still be paid. */
++        OPEN,
++        /** It was paid. */
++        PAID,
++        /** Its time is over, unpaid. */
++        EXPIRED,
++        /** It was cancelled, unpaid. */
++        CANCELLED
++    }
++
++    /** A link as the gateway has it now. */
++    record Asked(State state, List<Taken> payments) {}
++
++    /**
++     * A payment made on a link, with the gateway's number of it and how it was paid (upi, card, netbanking, wallet,
++     * ...). Only a "captured" one brought money: one that failed or is still on its way did not.
++     */
++    record Taken(String payment, String method, BigDecimal amount, boolean captured, Instant at) {}
++
++    /** How a refund stands. */
++    enum Sending {
++        /** On its way. */
++        PENDING,
++        /** The money went back. */
++        SENT,
++        /** It could not go: a person looks into it. */
++        FAILED
++    }
++
++    /** A refund as the gateway has it: its number there, and how it stands. */
++    record Sent(String refund, Sending sending) {}
++
++    /** Rupees with paise as the gateway counts them: in paise. */
++    static long paise(BigDecimal rupees) {
++        return rupees.movePointRight(2).setScale(0, RoundingMode.UNNECESSARY).longValueExact();
++    }
++
++    /** Paise as rupees. */
++    static BigDecimal rupees(long paise) {
++        return BigDecimal.valueOf(paise, 2);
++    }
++
++    /**
++     * The gateway could not be reached, or said no. "status" is what it answered, or 0 when it did not answer. The
++     * words never hold a key, nor what a shopper typed.
++     */
++    final class Trouble extends Exception {
++
++        private final int status;
++
++        Trouble(String message) {
++            this(0, message);
++        }
++
++        Trouble(int status, String message) {
++            super(message, null, false, false);
++            this.status = status;
++        }
++
++        int status() {
++            return status;
++        }
++    }
++
++    /** No gateway: shoppers pay in cash at the door. */
++    final class Off implements Gateway {
++
++        private static Trouble off() {
++            return new Trouble("Paying online is not set up.");
++        }
++
++        @Override
++        public String name() {
++            return "none";
++        }
++
++        @Override
++        public boolean on() {
++            return false;
++        }
++
++        @Override
++        public Made make(NewLink link) throws Trouble {
++            throw off();
++        }
++
++        @Override
++        public Asked ask(String link) throws Trouble {
++            throw off();
++        }
++
++        @Override
++        public boolean cancel(String link) throws Trouble {
++            throw off();
++        }
++
++        @Override
++        public Sent refund(String payment, BigDecimal amount, String reference) throws Trouble {
++            throw off();
++        }
++
++        @Override
++        public Optional<Sent> askRefund(String payment, String reference) throws Trouble {
++            throw off();
++        }
++    }
++}
+diff --git a/backend/src/main/java/app/shop/payments/Gateways.java b/backend/src/main/java/app/shop/payments/Gateways.java
+new file mode 100644
+index 0000000..9124067
+--- /dev/null
++++ b/backend/src/main/java/app/shop/payments/Gateways.java
+@@ -0,0 +1,56 @@
++package app.shop.payments;
++
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import org.springframework.beans.factory.annotation.Value;
++import org.springframework.context.annotation.Bean;
++import org.springframework.context.annotation.Configuration;
++import org.springframework.core.env.Environment;
++import org.springframework.core.env.Profiles;
++import tools.jackson.databind.json.JsonMapper;
++
++/**
++ * Which gateway shoppers pay with: Razorpay once its keys are set; the pretend one, when asked for, on a laptop or
++ * with the sample shop; else none, and shoppers pay in cash at the door.
++ */
++@Configuration(proxyBeanMethods = false)
++class Gateways {
++
++    private static final Logger log = LoggerFactory.getLogger(Gateways.class);
++
++    @Bean
++    Gateway gateway(PaymentSetup setup, JsonMapper json, Environment environment,
++            @Value("${shop.payments.pretend:false}") boolean pretend) {
++        return choose(setup, json, environment, pretend);
++    }
++
++    /**
++     * The gateway for these settings. The shop does not start when they do not go together: the pretend gateway with
++     * Razorpay's keys, or anywhere but on a laptop or the test website, where it would take orders as paid without any
++     * money.
++     */
++    static Gateway choose(PaymentSetup setup, JsonMapper json, Environment environment, boolean pretend) {
++        if (pretend) {
++            if (setup.set()) {
++                throw new IllegalStateException("SHOP_PRETEND_PAYMENTS is on while Razorpay's keys are set. Set"
++                        + " SHOP_PRETEND_PAYMENTS=false to use Razorpay, or take the keys away to pretend.");
++            }
++            if (!environment.acceptsProfiles(Profiles.of("local", "samples"))) {
++                throw new IllegalStateException("SHOP_PRETEND_PAYMENTS is on, but this is neither a laptop nor the"
++                        + " test website (the profiles local and samples): the live shop never takes an order as paid"
++                        + " without money. Set SHOP_PRETEND_PAYMENTS=false.");
++            }
++            log.warn("Payments: the pretend gateway: shoppers \"pay\" on a page of this server, and no money moves");
++            return new Pretend();
++        }
++        if (setup.set()) {
++            log.info("Payments: Razorpay, with its {} keys", setup.keyId().strip().startsWith("rzp_live_") ? "live" : "test");
++            if (setup.webhookSecret().isBlank()) {
++                log.warn("Payments: no secret of Razorpay's webhook (SHOP_RAZORPAY_WEBHOOK_SECRET): the shop learns of"
++                        + " a payment when it asks, within a minute, and not at once");
++            }
++            return new Razorpay(setup, json);
++        }
++        return new Gateway.Off();
++    }
++}
+diff --git a/backend/src/main/java/app/shop/payments/PaymentSetup.java b/backend/src/main/java/app/shop/payments/PaymentSetup.java
+new file mode 100644
+index 0000000..b191d4b
+--- /dev/null
++++ b/backend/src/main/java/app/shop/payments/PaymentSetup.java
+@@ -0,0 +1,38 @@
++package app.shop.payments;
++
++import org.springframework.boot.context.properties.ConfigurationProperties;
++import org.springframework.boot.context.properties.bind.DefaultValue;
++
++/**
++ * The payment gateway the owner signed up with: Razorpay, with the two keys of its dashboard (Account and settings, API
++ * keys) and the secret of its webhook. Only ever set on the server (SHOP_RAZORPAY_KEY_ID and the others), never in the
++ * admin. Without keys, shoppers pay in cash at the door, as before. See docs/online-payment.md.
++ *
++ * @param keyId         the key id, rzp_test_... while trying it out, rzp_live_... for real money
++ * @param keySecret     its secret
++ * @param webhookSecret the secret written at the webhook in the dashboard, which signs what Razorpay tells the shop by
++ *                      itself; without it, the shop learns of a payment only when it asks, once a minute
++ * @param api           where Razorpay's web API is; another only in the tests
++ */
++@ConfigurationProperties("shop.razorpay")
++record PaymentSetup(@DefaultValue("") String keyId, @DefaultValue("") String keySecret,
++        @DefaultValue("") String webhookSecret, @DefaultValue("https://api.razorpay.com") String api) {
++
++    PaymentSetup {
++        if (keyId.isBlank() != keySecret.isBlank()) {
++            throw new IllegalArgumentException("SHOP_RAZORPAY_KEY_ID and SHOP_RAZORPAY_KEY_SECRET go together: both or"
++                    + " neither.");
++        }
++    }
++
++    /** Whether Razorpay is set up at all. */
++    boolean set() {
++        return !keyId.isBlank();
++    }
++
++    /** Nothing of the keys. */
++    @Override
++    public String toString() {
++        return set() ? "PaymentSetup[set]" : "PaymentSetup[not set]";
++    }
++}
+diff --git a/backend/src/main/java/app/shop/payments/PaymentSweep.java b/backend/src/main/java/app/shop/payments/PaymentSweep.java
+new file mode 100644
+index 0000000..032fae6
+--- /dev/null
++++ b/backend/src/main/java/app/shop/payments/PaymentSweep.java
+@@ -0,0 +1,64 @@
++package app.shop.payments;
++
++import java.time.Duration;
++import java.time.Instant;
++import java.util.concurrent.ExecutorService;
++import java.util.concurrent.Executors;
++import java.util.concurrent.RejectedExecutionException;
++import java.util.concurrent.atomic.AtomicBoolean;
++
++import jakarta.annotation.PreDestroy;
++
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import org.springframework.scheduling.annotation.Scheduled;
++import org.springframework.stereotype.Component;
++
++/**
++ * Every minute: asks the gateway about the payments that are not settled yet, and sends the money that is to go back.
++ * On a thread of its own, since the gateway may take seconds to answer, and the shop's other work of the minute does
++ * not wait for it; one sweep at a time.
++ */
++@Component
++class PaymentSweep {
++
++    /** How long one sweep starts new questions: the next minute's finds the rest. */
++    private static final Duration AT_MOST = Duration.ofSeconds(20);
++
++    private static final Logger log = LoggerFactory.getLogger(PaymentSweep.class);
++
++    private final Payments payments;
++    private final AtomicBoolean busy = new AtomicBoolean();
++    private final ExecutorService worker = Executors.newSingleThreadExecutor(
++            Thread.ofPlatform().name("payments").daemon().factory());
++
++    PaymentSweep(Payments payments) {
++        this.payments = payments;
++    }
++
++    @Scheduled(cron = "${shop.payments.cron:0 * * * * *}")
++    void sweep() {
++        if (!busy.compareAndSet(false, true)) {
++            return;
++        }
++        try {
++            worker.execute(() -> {
++                try {
++                    payments.sweep(Instant.now().plus(AT_MOST));
++                } catch (RuntimeException e) {
++                    log.error("Payments: the sweep stopped; the next one is in a minute", e);
++                } finally {
++                    busy.set(false);
++                }
++            });
++        } catch (RejectedExecutionException e) {
++            // the server stops
++            busy.set(false);
++        }
++    }
++
++    @PreDestroy
++    void stop() {
++        worker.shutdownNow();
++    }
++}
+diff --git a/backend/src/main/java/app/shop/payments/Payments.java b/backend/src/main/java/app/shop/payments/Payments.java
+new file mode 100644
+index 0000000..45da189
+--- /dev/null
++++ b/backend/src/main/java/app/shop/payments/Payments.java
+@@ -0,0 +1,719 @@
++package app.shop.payments;
++
++import java.math.BigDecimal;
++import java.net.URI;
++import java.security.SecureRandom;
++import java.sql.ResultSet;
++import java.sql.SQLException;
++import java.time.Duration;
++import java.time.Instant;
++import java.time.OffsetDateTime;
++import java.util.List;
++import java.util.Map;
++import java.util.Objects;
++import java.util.Optional;
++import java.util.UUID;
++
++import app.shop.orders.Orders;
++import app.shop.platform.NotFound;
++import app.shop.platform.Refused;
++
++import org.jspecify.annotations.Nullable;
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import org.springframework.dao.DuplicateKeyException;
++import org.springframework.jdbc.core.simple.JdbcClient;
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.PlatformTransactionManager;
++import org.springframework.transaction.support.TransactionSynchronizationManager;
++import org.springframework.transaction.support.TransactionTemplate;
++
++/**
++ * Paying orders online. Each try to pay an order is a link at the gateway, which the shopper pays on the gateway's own
++ * page; a new try cancels the one before. Whatever tells the shop of a payment (the shopper's page, the gateway's own
++ * message, or the shop asking every minute) only makes the shop ask the gateway, and what the gateway says is taken
++ * once: the first money for an order that waits confirms it. Money for an order that no longer waits, or a second time,
++ * goes back by itself, to where it came from. No call to the gateway is made while the database waits, so the methods
++ * that call it are called outside a transaction.
++ */
++@Service
++public class Payments {
++
++    /** How long a shopper has to pay on the gateway's page: Razorpay wants at least 15 minutes. */
++    public static final Duration PAY_WITHIN = Duration.ofMinutes(20);
++
++    /** How much longer than its link an order keeps its things: for a payment on its way when the link ended. */
++    public static final Duration GRACE = Duration.ofMinutes(5);
++
++    public static final String NOT_WAITING = "This order no longer waits for its payment.";
++    public static final String PAID = "This order is paid.";
++    public static final String NOT_NOW = "Paying online does not work just now. Please try again in a minute.";
++    public static final String TOO_OFTEN = "This order was tried too often. Please place it again.";
++    public static final String NOT_ONLINE = "This order was not paid online.";
++    public static final String TOO_MUCH = "That is more than was paid online and not sent back yet.";
++
++    /** At most this many tries to pay one order. */
++    static final int TRIES = 50;
++
++    /** An open link with less time left than this is not given again: a new one is made. */
++    private static final Duration ENOUGH_LEFT = Duration.ofMinutes(2);
++
++    /** How many links or refunds are taken up at once. */
++    private static final int AT_ONCE = 10;
++
++    private static final Logger log = LoggerFactory.getLogger(Payments.class);
++    private static final String DIGITS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
++
++    /** Where the shopper pays, and until when. */
++    public record Started(URI url, Instant until) {}
++
++    /** How paying an order stands, as its shopper sees it. */
++    public enum Standing {
++        /** No try yet, or the last one ended unpaid: the shopper may try again while the order waits. */
++        NOT_PAID,
++        /** A link is open: the shopper may be paying right now. */
++        PAYING,
++        /** Paid: the order is confirmed. */
++        PAID,
++        /** Money came, but too late or a second time: it goes back by itself, to where it came from. */
++        GOING_BACK
++    }
++
++    /** How paying an order stands, with the link while one is open. */
++    public record Paying(Standing standing, @Nullable URI url, @Nullable Instant until) {}
++
++    /**
++     * A try to pay an order, as the table keeps it. "askAt" is when the shop asks the gateway about it next; for a
++     * link the shop took up to ask about, it says that it is still the one asking.
++     */
++    record Try(long id, long order, long number, UUID owner, int attempt, String gateway, @Nullable String link,
++            @Nullable String url, BigDecimal amount, String status, Instant expires, @Nullable OffsetDateTime askAt) {}
++
++    /** A new try, before the gateway has its link. */
++    private record Attempt(long id, int attempt, Instant expires) {}
++
++    /** Money of an order that was paid online, and how much of it was not sent back yet. */
++    private record PaidIn(long id, String method, BigDecimal rest) {}
++
++    /**
++     * A refund to where the money came from, as the table keeps it: "refund" is the gateway's number of it once it
++     * has one, "before" when the shop last took it up before now.
++     */
++    private record Back(long id, String reference, BigDecimal amount, String payment, @Nullable String refund,
++            @Nullable OffsetDateTime before) {}
++
++    private final Gateway gateway;
++    private final Orders orders;
++    private final JdbcClient jdbc;
++    private final TransactionTemplate tx;
++    private final SecureRandom random = new SecureRandom();
++
++    Payments(Gateway gateway, Orders orders, JdbcClient jdbc, PlatformTransactionManager transactions) {
++        this.gateway = gateway;
++        this.orders = orders;
++        this.jdbc = jdbc;
++        this.tx = new TransactionTemplate(transactions);
++    }
++
++    /** Whether shoppers can pay online. */
++    public boolean on() {
++        return gateway.on();
++    }
++
++    /**
++     * Where the shopper pays an order that waits: the open link again when it has time left, else a new one, and the
++     * one before is cancelled first. "back" is the page of the shop the gateway sends the shopper back to.
++     */
++    public Started start(long number, URI back) {
++        outside();
++        if (!gateway.on()) {
++            throw new Refused("pay", NOT_NOW);
++        }
++        var order = orders.withNumber(number).orElseThrow(() -> none(number));
++        waits(order);
++        for (var open : tries(order.id(), "open")) {
++            if (open.gateway().equals(gateway.name()) && open.url() != null
++                    && open.expires().isAfter(Instant.now().plus(ENOUGH_LEFT))) {
++                return new Started(URI.create(open.url()), open.expires());
++            }
++            end(open);
++        }
++        var attempt = tx.execute(status -> {
++            orders.lock(order.owner());
++            // again with the lock: a payment, or another tap on "Pay", may have come in the meantime
++            waits(orders.withNumber(number).orElseThrow(() -> none(number)));
++            jdbc.sql("""
++                    update pay_link set status = 'failed'
++                     where order_id = :order and status = 'new' and made_at < now() - interval '2 minutes'
++                    """)
++                    .param("order", order.id()).update();
++            boolean busy = jdbc.sql("""
++                    select exists (select from pay_link where order_id = :order and status in ('new', 'open'))
++                    """)
++                    .param("order", order.id()).query(Boolean.class).single();
++            if (busy) {
++                throw new Refused("pay", NOT_NOW);
++            }
++            return jdbc.sql("""
++                    insert into pay_link (order_id, try, gateway, amount, expires_at)
++                    select :order, coalesce(max(try), 0) + 1, :gateway, :amount, now() + make_interval(mins => :minutes)
++                      from pay_link where order_id = :order
++                    having coalesce(max(try), 0) < :tries
++                    returning id, try, expires_at
++                    """)
++                    .param("order", order.id())
++                    .param("gateway", gateway.name())
++                    .param("amount", order.total())
++                    .param("minutes", (int) PAY_WITHIN.toMinutes())
++                    .param("tries", TRIES)
++                    .query((rs, n) -> new Attempt(rs.getLong("id"), rs.getInt("try"), instant(rs, "expires_at")))
++                    .optional();
++        });
++        var made = Objects.requireNonNull(attempt).orElseThrow(() -> new Refused("pay", TOO_OFTEN));
++        Gateway.Made link;
++        try {
++            link = gateway.make(new Gateway.NewLink(number + "-" + made.attempt() + "-" + fresh(6), order.shown(),
++                    order.total(), "Order " + order.shown(), order.address().name(), order.phone(), made.expires(),
++                    back));
++        } catch (Gateway.Trouble e) {
++            log.warn("Payments: no link for order {}: {}", order.shown(), e.getMessage());
++            jdbc.sql("update pay_link set status = 'failed' where id = :id and status = 'new'")
++                    .param("id", made.id()).update();
++            throw new Refused("pay", NOT_NOW);
++        }
++        int opened = jdbc.sql("""
++                update pay_link set link = :link, url = :url, status = 'open', ask_at = now() + interval '1 minute'
++                 where id = :id and status = 'new'
++                """)
++                .param("link", link.link()).param("url", link.url().toString()).param("id", made.id())
++                .update();
++        if (opened == 0) {
++            // the gateway took so long that the try was given up: nobody may pay this link
++            try {
++                gateway.cancel(link.link());
++            } catch (Gateway.Trouble e) {
++                log.warn("Payments: link {} of order {} could not be cancelled: {}", link.link(), order.shown(),
++                        e.getMessage());
++            }
++            throw new Refused("pay", NOT_NOW);
++        }
++        return new Started(link.url(), made.expires());
++    }
++
++    /**
++     * How paying an order stands. An open link is asked about first, but not more than once in a few seconds: the
++     * shopper's page asks while it waits.
++     */
++    public Paying standing(long number) {
++        outside();
++        var order = orders.withNumber(number).orElseThrow(() -> none(number));
++        for (var open : tries(order.id(), "open")) {
++            if (open.gateway().equals(gateway.name())) {
++                claim("""
++                        select id from pay_link
++                         where id = :id and status = 'open' and (asked_at is null or asked_at < now() - interval '3 seconds')
++                           for update skip locked
++                        """, Map.of("id", open.id())).forEach(this::refresh);
++            }
++        }
++        if (paid(order.id())) {
++            return new Paying(Standing.PAID, null, null);
++        }
++        boolean back = jdbc.sql("select exists (select from pay_in where order_id = :order and not kept)")
++                .param("order", order.id()).query(Boolean.class).single();
++        if (back) {
++            return new Paying(Standing.GOING_BACK, null, null);
++        }
++        return tries(order.id(), "open").stream().filter(t -> t.url() != null).findFirst()
++                .map(t -> new Paying(Standing.PAYING, URI.create(Objects.requireNonNull(t.url())), t.expires()))
++                .orElse(new Paying(Standing.NOT_PAID, null, null));
++    }
++
++    /**
++     * Writes down money of an order paid online to go back to where it came from, such as for things sent back: at
++     * most what was paid and not sent back yet. The shop sends it within a minute, and asks how it went until it went.
++     * "returnId" is the return it is for, if any: asked again for the same return, it does nothing more. "staff" is who
++     * asked for it, if anyone. It joins the caller's transaction, if there is one.
++     */
++    public void giveBack(long number, BigDecimal amount, @Nullable Long returnId, @Nullable Long staff) {
++        if (amount.signum() <= 0 || amount.scale() > 2) {
++            throw new IllegalArgumentException("An amount as the shop does not send it");
++        }
++        tx.executeWithoutResult(status -> {
++            var order = orders.withNumber(number).orElseThrow(() -> none(number));
++            // one at a time for a payment, so that two together cannot send back more than came
++            var paidIn = jdbc.sql("""
++                    select i.id, i.method,
++                           i.amount - coalesce((select sum(r.amount) from refund r
++                                                 where r.pay_in_id = i.id and r.status <> 'failed'), 0) as rest
++                      from pay_in i
++                     where i.order_id = :order and i.kept
++                       for update of i
++                    """)
++                    .param("order", order.id())
++                    .query((rs, n) -> new PaidIn(rs.getLong("id"), rs.getString("method"), rs.getBigDecimal("rest")))
++                    .optional()
++                    .orElseThrow(() -> new Refused("amount", NOT_ONLINE));
++            if (returnId != null && jdbc.sql("select exists (select from refund where return_id = :return)")
++                    .param("return", returnId).query(Boolean.class).single()) {
++                return;
++            }
++            if (amount.compareTo(paidIn.rest()) > 0) {
++                throw new Refused("amount", TOO_MUCH);
++            }
++            back(order.id(), paidIn.id(), paidIn.method(), amount, returnId, staff);
++        });
++    }
++
++    /** The gateway's name, as the tables keep it. */
++    String gateway() {
++        return gateway.name();
++    }
++
++    /**
++     * The gateway said by itself that something happened to a link: it is asked about it at the next sweep, within a
++     * minute. "event" is the gateway's number of what it said: the same said again is taken once.
++     */
++    void heard(@Nullable String event, String kind, String link) {
++        once(event, kind, () -> jdbc.sql("""
++                update pay_link set ask_at = now()
++                 where link = :link and gateway = :gateway and made_at > now() - interval '7 days'
++                """)
++                .param("link", link).param("gateway", gateway.name())
++                .update());
++    }
++
++    /** The gateway said by itself how a refund stands. */
++    void heard(@Nullable String event, String kind, String refund, Gateway.Sending sending) {
++        once(event, kind, () -> {
++            if (sending != Gateway.Sending.PENDING) {
++                jdbc.sql("""
++                        update refund set status = :status, sent_at = case when :status = 'sent' then now() end,
++                                          trouble = case when :status = 'failed' then 'The gateway said it failed.' end
++                         where gateway_refund = :refund and status = 'pending'
++                        """)
++                        .param("status", status(sending)).param("refund", refund)
++                        .update();
++            }
++        });
++    }
++
++    /**
++     * What the shop does every minute, for at most until "until": a try that never reached the gateway ends, every
++     * link that is due is asked about, and money to go back is sent, or asked about.
++     */
++    void sweep(Instant until) {
++        outside();
++        jdbc.sql("update pay_link set status = 'failed' where status = 'new' and made_at < now() - interval '2 minutes'")
++                .update();
++        jdbc.sql("delete from pay_event where came_at < now() - interval '30 days'").update();
++        if (!gateway.on()) {
++            return;
++        }
++        asking:
++        while (Instant.now().isBefore(until)) {
++            var due = claim("""
++                    select id from pay_link
++                     where ask_at <= now() and gateway = :gateway and link is not null
++                     order by ask_at
++                     limit :most
++                       for update skip locked
++                    """, Map.of("gateway", gateway.name(), "most", AT_ONCE));
++            for (var link : due) {
++                boolean reached;
++                try {
++                    reached = refresh(link);
++                } catch (RuntimeException e) {
++                    // asked again in a minute, when the shop's hold on it ends
++                    log.error("Payments: link {} of order {} could not be settled", link.link(),
++                            Orders.shown(link.number()), e);
++                    reached = true;
++                }
++                if (!reached || !Instant.now().isBefore(until)) {
++                    // the others are asked again in a minute, when the shop's hold on them ends
++                    break asking;
++                }
++            }
++            if (due.size() < AT_ONCE) {
++                break;
++            }
++        }
++        sendBack(until);
++    }
++
++    /**
++     * Ends an open link before a new one is made, so that an order is never paid on two: it is cancelled at the
++     * gateway, and one that was paid in the meantime is taken.
++     */
++    private void end(Try open) {
++        if (!open.gateway().equals(gateway.name()) || open.link() == null) {
++            // a link of a gateway the shop no longer uses: nobody pays it through this shop any more
++            jdbc.sql("update pay_link set status = 'cancelled', ask_at = null where id = :id and status = 'open'")
++                    .param("id", open.id()).update();
++            return;
++        }
++        boolean cancelled;
++        try {
++            cancelled = gateway.cancel(open.link());
++        } catch (Gateway.Trouble e) {
++            log.warn("Payments: link {} of order {} could not be cancelled: {}", open.link(),
++                    Orders.shown(open.number()), e.getMessage());
++            throw new Refused("pay", NOT_NOW);
++        }
++        if (cancelled) {
++            // asked once more when it would have ended: a payment may have been on its way
++            jdbc.sql("""
++                    update pay_link set status = 'cancelled', ask_at = expires_at + make_interval(mins => :grace)
++                     where id = :id and status = 'open'
++                    """)
++                    .param("grace", (int) GRACE.toMinutes()).param("id", open.id())
++                    .update();
++            return;
++        }
++        // it was paid, or it ended, or another tap cancelled it: what the gateway says decides
++        claim("select id from pay_link where id = :id for update", Map.of("id", open.id())).forEach(this::refresh);
++        var now = jdbc.sql("select status from pay_link where id = :id").param("id", open.id())
++                .query(String.class).single();
++        if (now.equals("open")) {
++            throw new Refused("pay", NOT_NOW);
++        }
++    }
++
++    /**
++     * Takes up links to ask the gateway about, as "due" picks them (by their ids, locked): for a minute, so that no
++     * one else asks at the same moment, and what the gateway says by itself in the meantime is not lost. A link the
++     * shop could not finish asking about is asked again once the minute is over.
++     */
++    private List<Try> claim(String due, Map<String, ?> params) {
++        return jdbc.sql("""
++                with due as (%s)
++                update pay_link l set asked_at = now(), ask_at = now() + interval '1 minute'
++                  from due, orders o
++                 where l.id = due.id and o.id = l.order_id
++                returning l.id, l.order_id, o.number, o.owner, l.try, l.gateway, l.link, l.url, l.amount, l.status,
++                          l.expires_at, l.ask_at
++                """.formatted(due))
++                .params(params)
++                .query(Payments::attempt)
++                .list();
++    }
++
++    /**
++     * Asks the gateway about a link the shop took up, takes what was paid on it, and says when to ask again: in a
++     * minute while it is open, or something could not be taken yet; once more when it would have ended, for a payment
++     * that was on its way; never once it is paid; and never after a week, when it is for a person. False when the
++     * gateway could not be reached at all.
++     */
++    private boolean refresh(Try link) {
++        if (link.link() == null || !link.gateway().equals(gateway.name())) {
++            return true;
++        }
++        Gateway.Asked asked;
++        try {
++            asked = gateway.ask(link.link());
++        } catch (Gateway.Trouble e) {
++            log.warn("Payments: could not ask about link {} of order {}: {}", link.link(),
++                    Orders.shown(link.number()), e.getMessage());
++            asked(link, null, "soon");
++            return !down(e);
++        }
++        int captured = 0;
++        boolean all = true;
++        for (var payment : asked.payments()) {
++            if (payment.captured()) {
++                captured++;
++                all &= take(link, payment);
++            }
++        }
++        // "paid" only once its money is taken: a payment that is still on its way is asked about again
++        var state = switch (asked.state()) {
++            case OPEN -> "open";
++            case PAID -> captured > 0 && all ? "paid" : "open";
++            case EXPIRED -> "expired";
++            case CANCELLED -> "cancelled";
++        };
++        String next;
++        if (!all || state.equals("open")) {
++            next = "soon";
++        } else if (state.equals("paid")) {
++            next = "never";
++        } else {
++            next = "last";
++        }
++        asked(link, state, next);
++        return true;
++    }
++
++    /**
++     * Writes down what the gateway said of a link the shop took up ("state", or null when it could not be asked) and
++     * when to ask again: "soon", once more when it would have ended ("last"), or "never". When the gateway said
++     * something by itself in the meantime, or someone else took the link up, the next ask stays as it is now.
++     */
++    private void asked(Try link, @Nullable String state, String next) {
++        jdbc.sql("""
++                update pay_link
++                   set status = case when cast(:state as text) is null then status
++                                     when status = 'open' or :state = 'paid' then :state
++                                     else status end,
++                       ask_at = case when ask_at is distinct from cast(:held as timestamptz) then ask_at
++                                     when made_at < now() - interval '7 days' then null
++                                     when :next = 'soon' then now() + interval '1 minute'
++                                     when :next = 'last' and now() < expires_at + make_interval(mins => :grace)
++                                          then expires_at + make_interval(mins => :grace)
++                                     else null end
++                 where id = :id
++                """)
++                .param("state", state)
++                .param("held", link.askAt())
++                .param("next", next)
++                .param("grace", (int) GRACE.toMinutes())
++                .param("id", link.id())
++                .update();
++    }
++
++    /**
++     * Takes money the gateway has for an order, once: the first money for an order that waits, of its whole amount,
++     * confirms it; any other goes back whole. False when it could not be taken just now: it is taken when the link is
++     * asked about again.
++     */
++    private boolean take(Try link, Gateway.Taken payment) {
++        try {
++            tx.executeWithoutResult(status -> {
++                // one at a time for an order: the shopper's page, the gateway's message and the sweep may come at once
++                orders.lock(link.owner());
++                boolean known = jdbc.sql("select exists (select from pay_in where payment = :payment)")
++                        .param("payment", payment.payment()).query(Boolean.class).single();
++                if (known) {
++                    return;
++                }
++                var order = orders.withNumber(link.number()).orElseThrow(() -> none(link.number()));
++                boolean keep = !paid(link.order()) && order.status() == Orders.Status.WAITING && order.open()
++                        && payment.amount().compareTo(order.total()) == 0;
++                long paidIn = jdbc.sql("""
++                        insert into pay_in (order_id, link_id, gateway, payment, method, amount, paid_at, kept)
++                        values (:order, :link, :gateway, :payment, :method, :amount, :at, :kept)
++                        returning id
++                        """)
++                        .param("order", link.order())
++                        .param("link", link.id())
++                        .param("gateway", link.gateway())
++                        .param("payment", payment.payment())
++                        .param("method", payment.method())
++                        .param("amount", payment.amount())
++                        .param("at", OffsetDateTime.ofInstant(payment.at(), java.time.ZoneOffset.UTC))
++                        .param("kept", keep)
++                        .query(Long.class).single();
++                if (keep) {
++                    orders.confirm(link.number());
++                    // paid: nothing is due at the door
++                    jdbc.sql("""
++                            update payment set method = 'online', status = 'paid', changed_at = now()
++                             where order_id = :order
++                            """)
++                            .param("order", link.order()).update();
++                } else {
++                    log.info("Payments: money for order {} goes back: the order no longer waited, or was paid already",
++                            order.shown());
++                    back(link.order(), paidIn, payment.method(), payment.amount(), null, null);
++                }
++            });
++            return true;
++        } catch (Refused | DuplicateKeyException e) {
++            // the order's time ended at that very moment, or another server took the same payment: asked again
++            log.info("Payments: a payment for order {} is taken on the next ask: {}", Orders.shown(link.number()),
++                    e.getMessage());
++            return false;
++        }
++    }
++
++    /** Writes down money to go back to where it came from: it is sent by the next sweep. */
++    private void back(long order, long paidIn, String method, BigDecimal amount, @Nullable Long returnId,
++            @Nullable Long staff) {
++        jdbc.sql("""
++                insert into refund (order_id, return_id, amount, method, sent_to, reference, made_by, status, pay_in_id)
++                values (:order, :return, :amount, 'source', :to, :reference, :staff, 'pending', :paidIn)
++                """)
++                .param("order", order)
++                .param("return", returnId)
++                .param("amount", amount)
++                .param("to", method)
++                .param("reference", "R" + fresh(15))
++                .param("staff", staff)
++                .param("paidIn", paidIn)
++                .update();
++    }
++
++    /**
++     * Sends money that is to go back, or asks how it stands: at once at first, then once an hour until it went. Each
++     * refund is taken up by one only, so that no two send it at the same moment; and the gateway sends nothing twice
++     * for the shop's own number of a refund.
++     */
++    private void sendBack(Instant until) {
++        while (Instant.now().isBefore(until)) {
++            var due = jdbc.sql("""
++                    with due as (
++                      select r.id, r.asked_at
++                        from refund r join pay_in i on i.id = r.pay_in_id
++                       where r.status = 'pending' and i.gateway = :gateway
++                         and (r.asked_at is null
++                              or r.asked_at < now() - case when r.gateway_refund is null then interval '1 minute'
++                                                           else interval '1 hour' end)
++                       order by r.id
++                       limit :most
++                         for update of r skip locked
++                    )
++                    update refund r set asked_at = now()
++                      from due, pay_in i
++                     where r.id = due.id and i.id = r.pay_in_id
++                    returning r.id, r.reference, r.amount, i.payment, r.gateway_refund, due.asked_at as before
++                    """)
++                    .param("gateway", gateway.name())
++                    .param("most", AT_ONCE)
++                    .query((rs, n) -> new Back(rs.getLong("id"), rs.getString("reference"), rs.getBigDecimal("amount"),
++                            rs.getString("payment"), rs.getString("gateway_refund"),
++                            rs.getObject("before", OffsetDateTime.class)))
++                    .list();
++            for (var refund : due) {
++                boolean reached;
++                try {
++                    reached = send(refund);
++                } catch (RuntimeException e) {
++                    // taken up again in a minute
++                    log.error("Payments: refund {} could not be sent", refund.reference(), e);
++                    reached = true;
++                }
++                if (!reached) {
++                    return;
++                }
++            }
++            if (due.size() < AT_ONCE) {
++                return;
++            }
++        }
++    }
++
++    /** Sends one refund, or asks how it stands. False when the gateway could not be reached: the rest wait. */
++    private boolean send(Back refund) {
++        Optional<Gateway.Sent> sent;
++        try {
++            if (refund.refund() == null && refund.before() == null) {
++                sent = Optional.of(gateway.refund(refund.payment(), refund.amount(), refund.reference()));
++            } else {
++                sent = gateway.askRefund(refund.payment(), refund.reference());
++                if (sent.isEmpty() && refund.refund() == null) {
++                    // the answer to the first try never came, and the gateway has no such refund: it is sent now
++                    sent = Optional.of(gateway.refund(refund.payment(), refund.amount(), refund.reference()));
++                }
++            }
++        } catch (Gateway.Trouble e) {
++            log.warn("Payments: refund {} could not go: {}", refund.reference(), e.getMessage());
++            if (e.status() == 400 || e.status() == 404) {
++                // the gateway said no for good, such as for money that went back whole already: a person looks
++                var why = e.getMessage() == null || e.getMessage().isBlank() ? "The gateway said no." : e.getMessage();
++                jdbc.sql("update refund set status = 'failed', trouble = :why where id = :id and status = 'pending'")
++                        .param("why", why).param("id", refund.id()).update();
++                return true;
++            }
++            return !down(e);
++        }
++        if (sent.isEmpty()) {
++            // the gateway gave a number for it, but cannot find it now: asked again in an hour
++            return true;
++        }
++        var status = status(sent.get().sending());
++        jdbc.sql("""
++                update refund set gateway_refund = coalesce(gateway_refund, :refund), status = :status,
++                                  sent_at = case when :status = 'sent' then now() end,
++                                  trouble = case when :status = 'failed' then 'The gateway said it failed.' end
++                 where id = :id and status = 'pending'
++                """)
++                .param("refund", sent.get().refund())
++                .param("status", status)
++                .param("id", refund.id())
++                .update();
++        return true;
++    }
++
++    /** Does what the gateway said, together with writing down its number: once, also when it is said again. */
++    private void once(@Nullable String event, String kind, Runnable what) {
++        tx.executeWithoutResult(status -> {
++            boolean first = event == null
++                    || jdbc.sql("insert into pay_event (id, kind) values (:id, :kind) on conflict do nothing")
++                            .param("id", event).param("kind", kind).update() == 1;
++            if (first) {
++                what.run();
++            }
++        });
++    }
++
++    /** Refused unless the order waits for its payment. */
++    private void waits(Orders.Order order) {
++        if (paid(order.id())) {
++            throw new Refused("pay", PAID);
++        }
++        if (order.status() != Orders.Status.WAITING || !order.open()) {
++            throw new Refused("pay", NOT_WAITING);
++        }
++    }
++
++    private boolean paid(long order) {
++        return jdbc.sql("select exists (select from pay_in where order_id = :order and kept)")
++                .param("order", order).query(Boolean.class).single();
++    }
++
++    private List<Try> tries(long order, String status) {
++        return jdbc.sql("""
++                select l.id, l.order_id, o.number, o.owner, l.try, l.gateway, l.link, l.url, l.amount, l.status,
++                       l.expires_at, l.ask_at
++                  from pay_link l join orders o on o.id = l.order_id
++                 where l.order_id = :order and l.status = :status
++                 order by l.try desc
++                """)
++                .param("order", order).param("status", status)
++                .query(Payments::attempt).list();
++    }
++
++    private static Try attempt(ResultSet rs, int n) throws SQLException {
++        return new Try(rs.getLong("id"), rs.getLong("order_id"), rs.getLong("number"),
++                rs.getObject("owner", UUID.class), rs.getInt("try"), rs.getString("gateway"), rs.getString("link"),
++                rs.getString("url"), rs.getBigDecimal("amount"), rs.getString("status"), instant(rs, "expires_at"),
++                rs.getObject("ask_at", OffsetDateTime.class));
++    }
++
++    private static Instant instant(ResultSet rs, String column) throws SQLException {
++        return rs.getObject(column, OffsetDateTime.class).toInstant();
++    }
++
++    /** As the table keeps how a refund stands. */
++    private static String status(Gateway.Sending sending) {
++        return switch (sending) {
++            case PENDING -> "pending";
++            case SENT -> "sent";
++            case FAILED -> "failed";
++        };
++    }
++
++    /** Whether the gateway as a whole does not work just now, rather than saying no to one thing. */
++    private static boolean down(Gateway.Trouble e) {
++        return e.status() == 0 || e.status() == 401 || e.status() == 429 || e.status() >= 500;
++    }
++
++    private static NotFound none(long number) {
++        return new NotFound("There is no order " + Orders.shown(number) + ".");
++    }
++
++    /** The gateway may take seconds to answer: the database never waits for it in a transaction. */
++    private static void outside() {
++        if (TransactionSynchronizationManager.isActualTransactionActive()) {
++            throw new IllegalStateException("Payments calls the gateway, so it is called outside a transaction");
++        }
++    }
++
++    private String fresh(int length) {
++        var out = new StringBuilder(length);
++        for (int i = 0; i < length; i++) {
++            out.append(DIGITS.charAt(random.nextInt(DIGITS.length())));
++        }
++        return out.toString();
++    }
++}
+diff --git a/backend/src/main/java/app/shop/payments/PaymentsSecurity.java b/backend/src/main/java/app/shop/payments/PaymentsSecurity.java
+new file mode 100644
+index 0000000..90a4b12
+--- /dev/null
++++ b/backend/src/main/java/app/shop/payments/PaymentsSecurity.java
+@@ -0,0 +1,49 @@
++package app.shop.payments;
++
++import jakarta.servlet.DispatcherType;
++
++import org.springframework.context.annotation.Bean;
++import org.springframework.context.annotation.Configuration;
++import org.springframework.core.annotation.Order;
++import org.springframework.http.HttpMethod;
++import org.springframework.security.config.annotation.web.builders.HttpSecurity;
++import org.springframework.security.config.http.SessionCreationPolicy;
++import org.springframework.security.web.SecurityFilterChain;
++import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
++import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
++
++/**
++ * The safety rules of what comes to the shop from a payment gateway: Razorpay's webhook, which is signed with a secret
++ * of its own, and the pretend gateway's page, which is there only while the shop pretends and moves no money. Neither
++ * knows a shopper's cookies, so neither has the shop's token against other websites; nothing else is allowed here.
++ */
++@Configuration(proxyBeanMethods = false)
++class PaymentsSecurity {
++
++    /** The pretend page's own style and its forms to itself; nothing else, and never in a frame. */
++    static final String POLICY = "default-src 'none'; style-src " + PretendPage.STYLE_HASH
++            + "; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
++
++    @Bean
++    @Order(2)
++    SecurityFilterChain payments(HttpSecurity http) {
++        return http
++                .securityMatcher("/api/shop/payments/**")
++                .authorizeHttpRequests(a -> a
++                        .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.ASYNC).permitAll()
++                        .requestMatchers(HttpMethod.POST, "/api/shop/payments/razorpay").permitAll()
++                        .requestMatchers(HttpMethod.GET, "/api/shop/payments/pretend/*").permitAll()
++                        .requestMatchers(HttpMethod.POST, "/api/shop/payments/pretend/*").permitAll()
++                        .anyRequest().denyAll())
++                // the webhook proves itself with its signature; the pretend page's links are numbers nobody can guess,
++                // and it moves no money
++                .csrf(c -> c.disable())
++                .securityContext(c -> c.securityContextRepository(new RequestAttributeSecurityContextRepository()))
++                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
++                .headers(h -> h
++                        .contentSecurityPolicy(c -> c.policyDirectives(POLICY))
++                        .referrerPolicy(r -> r.policy(ReferrerPolicy.NO_REFERRER)))
++                .requestCache(c -> c.disable())
++                .build();
++    }
++}
+diff --git a/backend/src/main/java/app/shop/payments/Pretend.java b/backend/src/main/java/app/shop/payments/Pretend.java
+new file mode 100644
+index 0000000..ecece2c
+--- /dev/null
++++ b/backend/src/main/java/app/shop/payments/Pretend.java
+@@ -0,0 +1,139 @@
++package app.shop.payments;
++
++import java.math.BigDecimal;
++import java.net.URI;
++import java.security.SecureRandom;
++import java.time.Instant;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Map;
++import java.util.Optional;
++import java.util.concurrent.ConcurrentHashMap;
++
++/**
++ * A gateway that only pretends, for a laptop and the test website: its page is on this server, and a button there
++ * "pays". No money moves. It forgets everything when the server stops. The shop does not start with it while
++ * Razorpay's keys are set, nor anywhere but on a laptop or with the sample shop (the profiles local and samples).
++ */
++final class Pretend implements Gateway {
++
++    private static final String DIGITS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
++
++    /** A link of the pretend gateway, with the payments made on it. */
++    record Link(String id, NewLink asked, URI url, State state, List<Taken> payments) {
++
++        boolean over() {
++            return state == State.OPEN && Instant.now().isAfter(asked.expires());
++        }
++
++        Link with(State now, List<Taken> paid) {
++            return new Link(id, asked, url, now, List.copyOf(paid));
++        }
++    }
++
++    private final Map<String, Link> links = new ConcurrentHashMap<>();
++    private final Map<String, Sent> refunds = new ConcurrentHashMap<>();
++    private final SecureRandom random = new SecureRandom();
++    private volatile boolean down;
++
++    @Override
++    public String name() {
++        return "pretend";
++    }
++
++    @Override
++    public Made make(NewLink link) throws Trouble {
++        unlessDown();
++        var id = "plink_pretend" + fresh(14);
++        var url = link.back().resolve("/api/shop/payments/pretend/" + id);
++        links.put(id, new Link(id, link, url, State.OPEN, List.of()));
++        return new Made(id, url);
++    }
++
++    @Override
++    public Asked ask(String id) throws Trouble {
++        unlessDown();
++        var link = links.computeIfPresent(id, (key, now) -> now.over() ? now.with(State.EXPIRED, now.payments()) : now);
++        if (link == null) {
++            // it forgets its links when the server stops: such a link was never paid here, and is over
++            return new Asked(State.EXPIRED, List.of());
++        }
++        return new Asked(link.state(), link.payments());
++    }
++
++    @Override
++    public boolean cancel(String id) throws Trouble {
++        unlessDown();
++        var link = links.computeIfPresent(id,
++                (key, now) -> now.state() == State.OPEN && !now.over() ? now.with(State.CANCELLED, now.payments()) : now);
++        return link != null && link.state() == State.CANCELLED;
++    }
++
++    @Override
++    public Sent refund(String payment, BigDecimal amount, String reference) throws Trouble {
++        unlessDown();
++        return refunds.computeIfAbsent(reference, key -> new Sent("rfnd_pretend" + fresh(14), Sending.SENT));
++    }
++
++    @Override
++    public Optional<Sent> askRefund(String payment, String reference) throws Trouble {
++        unlessDown();
++        return Optional.ofNullable(refunds.get(reference));
++    }
++
++    /** A link, as its page shows it. */
++    Optional<Link> link(String id) {
++        return Optional.ofNullable(links.get(id));
++    }
++
++    /** "Pays" a link that can still be paid; false when it cannot. */
++    boolean pay(String id) {
++        return take(id, true, false);
++    }
++
++    /** A try to pay that fails, as when a bank says no: the link can still be paid. */
++    boolean fail(String id) {
++        return take(id, false, false);
++    }
++
++    /**
++     * Pays a link even when it was cancelled or its time is over: as when a shopper was in the middle of paying on
++     * Razorpay's page while the shop cancelled the link. Only for the tests.
++     */
++    boolean payAnyway(String id) {
++        return take(id, true, true);
++    }
++
++    /** Whether the gateway cannot be reached: only for the tests. */
++    void down(boolean down) {
++        this.down = down;
++    }
++
++    private boolean take(String id, boolean captured, boolean anyway) {
++        var done = new boolean[1];
++        links.computeIfPresent(id, (key, now) -> {
++            if (!anyway && (now.state() != State.OPEN || now.over())) {
++                return now;
++            }
++            done[0] = true;
++            var paid = new ArrayList<>(now.payments());
++            paid.add(new Taken("pay_pretend" + fresh(14), "upi", now.asked().amount(), captured, Instant.now()));
++            return now.with(captured ? State.PAID : now.state(), paid);
++        });
++        return done[0];
++    }
++
++    private void unlessDown() throws Trouble {
++        if (down) {
++            throw new Trouble("The pretend gateway is down, as the test asked.");
++        }
++    }
++
++    private String fresh(int length) {
++        var out = new StringBuilder(length);
++        for (int i = 0; i < length; i++) {
++            out.append(DIGITS.charAt(random.nextInt(DIGITS.length())));
++        }
++        return out.toString();
++    }
++}
+diff --git a/backend/src/main/java/app/shop/payments/PretendPage.java b/backend/src/main/java/app/shop/payments/PretendPage.java
+new file mode 100644
+index 0000000..3bb381b
+--- /dev/null
++++ b/backend/src/main/java/app/shop/payments/PretendPage.java
+@@ -0,0 +1,140 @@
++package app.shop.payments;
++
++import static java.nio.charset.StandardCharsets.UTF_8;
++
++import java.security.MessageDigest;
++import java.security.NoSuchAlgorithmException;
++import java.util.Base64;
++import java.util.Locale;
++import java.util.regex.Pattern;
++
++import app.shop.platform.Rupees;
++
++import io.swagger.v3.oas.annotations.Hidden;
++import org.springframework.http.HttpStatus;
++import org.springframework.http.MediaType;
++import org.springframework.http.ResponseEntity;
++import org.springframework.stereotype.Controller;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.PathVariable;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RequestParam;
++import org.springframework.web.util.HtmlUtils;
++
++/**
++ * The pay page of the pretend gateway, on this server: the order and its amount, a button that "pays" and one that
++ * fails, as when a bank says no. No money moves. It is there only while the shop pretends; else nothing is.
++ */
++@Hidden
++@Controller
++class PretendPage {
++
++    /** How the page looks: its only style, allowed by its hash and nothing else. */
++    static final String STYLE = "body{font:16px/1.5 system-ui,sans-serif;max-width:30rem;margin:3rem auto;padding:0 1rem;"
++            + "color:#1d1d1f}h1{font-size:1.4rem}.note{background:#fff4d6;border-radius:.5rem;padding:.6rem .8rem}"
++            + "button{font:inherit;padding:.6rem 1rem;margin:.4rem .4rem 0 0;border-radius:.5rem;border:1px solid #888;"
++            + "background:#fff;cursor:pointer}button[value=pay]{background:#1a7f37;border-color:#1a7f37;color:#fff}"
++            + "a{color:#0b57d0}";
++
++    /** The hash of the style, for the page's Content-Security-Policy. */
++    static final String STYLE_HASH = "'sha256-" + Base64.getEncoder().encodeToString(sha256(STYLE)) + "'";
++
++    private static final Pattern LINK = Pattern.compile("[A-Za-z0-9_]{1,64}");
++    private static final MediaType HTML = new MediaType(MediaType.TEXT_HTML, UTF_8);
++
++    private final Gateway gateway;
++
++    PretendPage(Gateway gateway) {
++        this.gateway = gateway;
++    }
++
++    @GetMapping("/api/shop/payments/pretend/{id}")
++    ResponseEntity<String> show(@PathVariable String id) {
++        if (!(gateway instanceof Pretend pretend) || !LINK.matcher(id).matches()) {
++            return ResponseEntity.notFound().build();
++        }
++        var found = pretend.link(id);
++        if (found.isEmpty()) {
++            return gone();
++        }
++        var link = found.get();
++        var amount = Rupees.of(link.asked().amount());
++        var body = new StringBuilder()
++                .append("<h1>Pretend payment</h1>")
++                .append("<p class=\"note\">No money moves: this page only pretends to be a payment gateway, on a laptop")
++                .append(" or the test website.</p>")
++                .append("<p>").append(escape(link.asked().about())).append(": <strong>").append(escape(amount))
++                .append("</strong></p>");
++        if (link.state() == Gateway.State.OPEN && !link.over()) {
++            body.append("<form method=\"post\">")
++                    .append("<button name=\"do\" value=\"pay\">Pay ").append(escape(amount)).append("</button>")
++                    .append("<button name=\"do\" value=\"fail\">The bank says no</button>")
++                    .append("</form>");
++        } else if (link.state() == Gateway.State.PAID) {
++            body.append("<p>This was paid.</p>").append(back(link));
++        } else {
++            body.append("<p>This link has ended: nothing can be paid on it.</p>").append(back(link));
++        }
++        return page(HttpStatus.OK, "Pretend payment", body.toString());
++    }
++
++    @PostMapping("/api/shop/payments/pretend/{id}")
++    ResponseEntity<String> act(@PathVariable String id, @RequestParam(name = "do", defaultValue = "") String what) {
++        if (!(gateway instanceof Pretend pretend) || !LINK.matcher(id).matches()) {
++            return ResponseEntity.notFound().build();
++        }
++        var found = pretend.link(id);
++        if (found.isEmpty()) {
++            return gone();
++        }
++        var link = found.get();
++        return switch (what) {
++            case "pay" -> pretend.pay(id)
++                    ? page(HttpStatus.OK, "Paid", "<h1>Paid</h1><p>The pretend gateway took the payment. No money"
++                            + " moved.</p>" + back(link))
++                    : page(HttpStatus.OK, "Not paid", "<h1>Not paid</h1><p>This link can no longer be paid.</p>"
++                            + back(link));
++            case "fail" -> pretend.fail(id)
++                    ? page(HttpStatus.OK, "Not paid", "<h1>The bank said no</h1><p>Nothing was paid. The link can be"
++                            + " paid again: <a href=\"\">try again</a>.</p>" + back(link))
++                    : page(HttpStatus.OK, "Not paid", "<h1>Not paid</h1><p>This link can no longer be paid.</p>"
++                            + back(link));
++            default -> page(HttpStatus.BAD_REQUEST, "Not understood", "<h1>Not understood</h1><p>Pay, or say no.</p>");
++        };
++    }
++
++    /** The way back to the shop, as a link: never sent on by itself. */
++    private static String back(Pretend.Link link) {
++        var back = link.asked().back();
++        var scheme = back.getScheme() == null ? "" : back.getScheme().toLowerCase(Locale.ROOT);
++        if (!scheme.equals("http") && !scheme.equals("https")) {
++            return "";
++        }
++        return "<p><a href=\"" + escape(back.toString()) + "\">Back to the shop</a></p>";
++    }
++
++    private static ResponseEntity<String> gone() {
++        return page(HttpStatus.NOT_FOUND, "No such payment", "<h1>No such payment</h1><p>The pretend gateway forgets"
++                + " its links when the server stops. Please go back to the shop and pay again.</p>");
++    }
++
++    private static ResponseEntity<String> page(HttpStatus status, String title, String body) {
++        var html = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
++                + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
++                + "<meta name=\"robots\" content=\"noindex\"><title>" + escape(title) + "</title>"
++                + "<style>" + STYLE + "</style></head><body>" + body + "</body></html>";
++        return ResponseEntity.status(status).contentType(HTML).body(html);
++    }
++
++    private static String escape(String text) {
++        return HtmlUtils.htmlEscape(text, UTF_8.name());
++    }
++
++    private static byte[] sha256(String text) {
++        try {
++            return MessageDigest.getInstance("SHA-256").digest(text.getBytes(UTF_8));
++        } catch (NoSuchAlgorithmException e) {
++            throw new IllegalStateException(e);
++        }
++    }
++}
+diff --git a/backend/src/main/java/app/shop/payments/Razorpay.java b/backend/src/main/java/app/shop/payments/Razorpay.java
+new file mode 100644
+index 0000000..4a67714
+--- /dev/null
++++ b/backend/src/main/java/app/shop/payments/Razorpay.java
+@@ -0,0 +1,253 @@
++package app.shop.payments;
++
++import static java.nio.charset.StandardCharsets.UTF_8;
++
++import java.io.IOException;
++import java.math.BigDecimal;
++import java.net.URI;
++import java.net.http.HttpClient;
++import java.net.http.HttpConnectTimeoutException;
++import java.net.http.HttpRequest;
++import java.net.http.HttpResponse;
++import java.net.http.HttpTimeoutException;
++import java.security.InvalidKeyException;
++import java.security.MessageDigest;
++import java.security.NoSuchAlgorithmException;
++import java.time.Duration;
++import java.time.Instant;
++import java.util.ArrayList;
++import java.util.Base64;
++import java.util.HexFormat;
++import java.util.LinkedHashMap;
++import java.util.Locale;
++import java.util.Map;
++import java.util.Optional;
++import java.util.regex.Pattern;
++
++import javax.crypto.Mac;
++import javax.crypto.spec.SecretKeySpec;
++
++import org.jspecify.annotations.Nullable;
++
++import tools.jackson.core.JacksonException;
++import tools.jackson.databind.JsonNode;
++import tools.jackson.databind.json.JsonMapper;
++
++/**
++ * Razorpay, through its web API: a payment link for each try to pay an order, paid on Razorpay's own page, and refunds
++ * to where the money came from. Razorpay sends no text nor email about a link: the shopper goes to it from the checkout.
++ * The keys go in a header and never in the log, and neither does what Razorpay says about a shopper. Only https carries
++ * the keys, but to a Razorpay on this very computer, as in the tests.
++ */
++final class Razorpay implements Gateway {
++
++    /** How long Razorpay may take to answer. */
++    static final Duration ANSWER_WITHIN = Duration.ofSeconds(20);
++
++    /** A number Razorpay gives: plink_..., pay_..., rfnd_... */
++    private static final Pattern NUMBER = Pattern.compile("[A-Za-z0-9_]{1,64}");
++    private static final Pattern THIS_COMPUTER = Pattern.compile("https?://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:\\d+)?",
++            Pattern.CASE_INSENSITIVE);
++
++    private final HttpClient http;
++    private final URI api;
++    private final String auth;
++    private final JsonMapper json;
++
++    Razorpay(PaymentSetup setup, JsonMapper json) {
++        var address = setup.api().strip().replaceAll("/+$", "");
++        if (!address.toLowerCase(Locale.ROOT).startsWith("https://") && !THIS_COMPUTER.matcher(address).matches()) {
++            throw new IllegalArgumentException("Razorpay's web API is only ever reached over https.");
++        }
++        this.api = URI.create(address + "/");
++        this.auth = "Basic " + Base64.getEncoder()
++                .encodeToString((setup.keyId().strip() + ":" + setup.keySecret().strip()).getBytes(UTF_8));
++        this.json = json;
++        this.http = HttpClient.newBuilder()
++                .connectTimeout(Duration.ofSeconds(10))
++                .followRedirects(HttpClient.Redirect.NEVER)
++                .build();
++    }
++
++    @Override
++    public String name() {
++        return "razorpay";
++    }
++
++    @Override
++    public Made make(NewLink link) throws Trouble {
++        var body = new LinkedHashMap<String, Object>();
++        body.put("amount", Gateway.paise(link.amount()));
++        body.put("currency", "INR");
++        body.put("accept_partial", false);
++        body.put("reference_id", link.reference());
++        body.put("description", link.about());
++        body.put("customer", Map.of("name", link.name(), "contact", link.phone()));
++        body.put("notify", Map.of("sms", false, "email", false));
++        body.put("reminder_enable", false);
++        body.put("expire_by", link.expires().getEpochSecond());
++        body.put("callback_url", link.back().toString());
++        body.put("callback_method", "get");
++        body.put("notes", Map.of("order", link.order()));
++        var answer = send("POST", "v1/payment_links", body, null);
++        var id = text(answer, "id");
++        var url = text(answer, "short_url");
++        if (id == null || !NUMBER.matcher(id).matches() || url == null || !url.startsWith("https://")) {
++            throw new Trouble("Razorpay made the link, but did not say where it is.");
++        }
++        return new Made(id, URI.create(url));
++    }
++
++    @Override
++    public Asked ask(String link) throws Trouble {
++        var answer = send("GET", "v1/payment_links/" + number(link), null, null);
++        var state = switch (String.valueOf(text(answer, "status"))) {
++            case "paid" -> State.PAID;
++            case "expired" -> State.EXPIRED;
++            case "cancelled" -> State.CANCELLED;
++            default -> State.OPEN;
++        };
++        var taken = new ArrayList<Taken>();
++        for (var payment : answer.path("payments")) {
++            var id = text(payment, "payment_id");
++            if (id == null || !NUMBER.matcher(id).matches()) {
++                continue;
++            }
++            var method = text(payment, "method");
++            var at = payment.path("created_at").asLong(0);
++            taken.add(new Taken(id, method == null || method.isBlank() ? "online" : method,
++                    Gateway.rupees(payment.path("amount").asLong(0)), "captured".equals(text(payment, "status")),
++                    at > 0 ? Instant.ofEpochSecond(at) : Instant.now()));
++        }
++        return new Asked(state, taken);
++    }
++
++    @Override
++    public boolean cancel(String link) throws Trouble {
++        try {
++            send("POST", "v1/payment_links/" + number(link) + "/cancel", null, null);
++            return true;
++        } catch (Trouble e) {
++            if (e.status() == 400) {
++                // paid, ended or cancelled already
++                return false;
++            }
++            throw e;
++        }
++    }
++
++    @Override
++    public Sent refund(String payment, BigDecimal amount, String reference) throws Trouble {
++        var body = new LinkedHashMap<String, Object>();
++        body.put("amount", Gateway.paise(amount));
++        body.put("speed", "normal");
++        body.put("receipt", reference);
++        body.put("notes", Map.of("reference", reference));
++        return sent(send("POST", "v1/payments/" + number(payment) + "/refund", body, reference));
++    }
++
++    @Override
++    public Optional<Sent> askRefund(String payment, String reference) throws Trouble {
++        var answer = send("GET", "v1/payments/" + number(payment) + "/refunds?count=100", null, null);
++        for (var refund : answer.path("items")) {
++            if (reference.equals(text(refund, "receipt"))) {
++                return Optional.of(sent(refund));
++            }
++        }
++        return Optional.empty();
++    }
++
++    /** Whether Razorpay signed what it sent: the HMAC-SHA256 of the body with the webhook's secret, in hex. */
++    static boolean signed(byte[] body, String signature, String secret) {
++        try {
++            var mac = Mac.getInstance("HmacSHA256");
++            mac.init(new SecretKeySpec(secret.getBytes(UTF_8), "HmacSHA256"));
++            var expected = HexFormat.of().formatHex(mac.doFinal(body)).getBytes(UTF_8);
++            return MessageDigest.isEqual(expected, signature.strip().toLowerCase(Locale.ROOT).getBytes(UTF_8));
++        } catch (NoSuchAlgorithmException | InvalidKeyException e) {
++            throw new IllegalStateException(e);
++        }
++    }
++
++    private Sent sent(JsonNode refund) throws Trouble {
++        var id = text(refund, "id");
++        if (id == null || !NUMBER.matcher(id).matches()) {
++            throw new Trouble("Razorpay took the refund, but did not say its number.");
++        }
++        var sending = switch (String.valueOf(text(refund, "status"))) {
++            case "processed" -> Sending.SENT;
++            case "failed" -> Sending.FAILED;
++            default -> Sending.PENDING;
++        };
++        return new Sent(id, sending);
++    }
++
++    private JsonNode send(String method, String path, @Nullable Object body, @Nullable String idempotency)
++            throws Trouble {
++        var request = HttpRequest.newBuilder(api.resolve(path))
++                .timeout(ANSWER_WITHIN)
++                .header("Authorization", auth)
++                .header("Accept", "application/json");
++        if (body != null) {
++            request.header("Content-Type", "application/json")
++                    .method(method, HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body), UTF_8));
++        } else {
++            request.method(method, HttpRequest.BodyPublishers.noBody());
++        }
++        if (idempotency != null) {
++            request.header("X-Refund-Idempotency", idempotency);
++        }
++        HttpResponse<String> answer;
++        try {
++            answer = http.send(request.build(), HttpResponse.BodyHandlers.ofString(UTF_8));
++        } catch (HttpConnectTimeoutException e) {
++            throw new Trouble("Razorpay could not be reached.");
++        } catch (HttpTimeoutException e) {
++            throw new Trouble("Razorpay did not answer in time.");
++        } catch (IOException e) {
++            throw new Trouble("Razorpay could not be reached.");
++        } catch (InterruptedException e) {
++            Thread.currentThread().interrupt();
++            throw new Trouble("The server stopped while it asked Razorpay.");
++        }
++        int status = answer.statusCode();
++        if (status == 401) {
++            throw new Trouble(status, "Razorpay did not take the keys: SHOP_RAZORPAY_KEY_ID and"
++                    + " SHOP_RAZORPAY_KEY_SECRET may not be right, or be the keys of the other mode (test or live).");
++        }
++        if (status < 200 || status > 299) {
++            throw new Trouble(status, "Razorpay said no (" + status + ")" + said(answer.body()));
++        }
++        try {
++            return json.readTree(answer.body());
++        } catch (JacksonException e) {
++            throw new Trouble(status, "Razorpay answered in a way the shop cannot read.");
++        }
++    }
++
++    /** What Razorpay said was wrong, in its words, kept short: never what the shopper typed, which it does not repeat. */
++    private String said(String body) {
++        try {
++            var words = text(json.readTree(body).path("error"), "description");
++            if (words == null || words.isBlank()) {
++                return ".";
++            }
++            words = words.replaceAll("\\s+", " ").strip();
++            return ": " + (words.length() > 200 ? words.substring(0, 200) + "..." : words);
++        } catch (JacksonException e) {
++            return ".";
++        }
++    }
++
++    private static String number(String id) throws Trouble {
++        if (!NUMBER.matcher(id).matches()) {
++            throw new Trouble("Not a number Razorpay gives.");
++        }
++        return id;
++    }
++
++    private static @Nullable String text(JsonNode node, String name) {
++        var value = node.path(name);
++        return value.isString() || value.isNumber() ? value.asString() : null;
++    }
++}
+diff --git a/backend/src/main/java/app/shop/payments/RazorpayHooks.java b/backend/src/main/java/app/shop/payments/RazorpayHooks.java
+new file mode 100644
+index 0000000..f847d2f
+--- /dev/null
++++ b/backend/src/main/java/app/shop/payments/RazorpayHooks.java
+@@ -0,0 +1,82 @@
++package app.shop.payments;
++
++import java.util.regex.Pattern;
++
++import io.swagger.v3.oas.annotations.Hidden;
++import org.jspecify.annotations.Nullable;
++import org.springframework.http.ResponseEntity;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RequestBody;
++import org.springframework.web.bind.annotation.RequestHeader;
++import org.springframework.web.bind.annotation.RestController;
++import tools.jackson.core.JacksonException;
++import tools.jackson.databind.JsonNode;
++import tools.jackson.databind.json.JsonMapper;
++
++/**
++ * What Razorpay tells the shop by itself, its webhook: that a link was paid or ended, or how a refund went. Believed
++ * only when signed with the webhook's secret, and even then it only makes the shop ask Razorpay at once: what Razorpay
++ * answers decides. The same message again is taken once. Nothing of what came is written down in the log.
++ */
++@Hidden
++@RestController
++class RazorpayHooks {
++
++    /** A number Razorpay gives: plink_..., rfnd_..., and those of its messages. */
++    private static final Pattern NUMBER = Pattern.compile("[A-Za-z0-9_]{1,64}");
++
++    private final Gateway gateway;
++    private final PaymentSetup setup;
++    private final Payments payments;
++    private final JsonMapper json;
++
++    RazorpayHooks(Gateway gateway, PaymentSetup setup, Payments payments, JsonMapper json) {
++        this.gateway = gateway;
++        this.setup = setup;
++        this.payments = payments;
++        this.json = json;
++    }
++
++    @PostMapping("/api/shop/payments/razorpay")
++    ResponseEntity<Void> heard(@RequestBody(required = false) byte @Nullable [] body,
++            @RequestHeader(name = "X-Razorpay-Signature", required = false) @Nullable String signature,
++            @RequestHeader(name = "X-Razorpay-Event-Id", required = false) @Nullable String event) {
++        var secret = setup.webhookSecret().strip();
++        if (!(gateway instanceof Razorpay) || secret.isEmpty()) {
++            return ResponseEntity.notFound().build();
++        }
++        if (body == null || signature == null || !Razorpay.signed(body, signature, secret)) {
++            return ResponseEntity.badRequest().build();
++        }
++        @Nullable JsonNode said;
++        try {
++            said = json.readTree(body);
++        } catch (JacksonException e) {
++            return ResponseEntity.badRequest().build();
++        }
++        if (said == null || !said.isObject()) {
++            return ResponseEntity.badRequest().build();
++        }
++        var kind = text(said.path("event"));
++        var once = event != null && NUMBER.matcher(event).matches() ? event : null;
++        var payload = said.path("payload");
++        if (kind.startsWith("payment_link.")) {
++            var link = text(payload.path("payment_link").path("entity").path("id"));
++            if (NUMBER.matcher(link).matches()) {
++                payments.heard(once, kind, link);
++            }
++        } else if (kind.equals("refund.processed") || kind.equals("refund.failed")) {
++            var refund = text(payload.path("refund").path("entity").path("id"));
++            if (NUMBER.matcher(refund).matches()) {
++                payments.heard(once, kind, refund,
++                        kind.equals("refund.processed") ? Gateway.Sending.SENT : Gateway.Sending.FAILED);
++            }
++        }
++        // anything else it tells is not needed here, and answered all the same: else Razorpay would send it again
++        return ResponseEntity.ok().build();
++    }
++
++    private static String text(JsonNode node) {
++        return node.isString() ? node.asString() : "";
++    }
++}
+diff --git a/backend/src/main/java/app/shop/payments/package-info.java b/backend/src/main/java/app/shop/payments/package-info.java
+new file mode 100644
+index 0000000..2c79bf0
+--- /dev/null
++++ b/backend/src/main/java/app/shop/payments/package-info.java
+@@ -0,0 +1,10 @@
++/**
++ * Paying online: UPI, cards, net banking and wallets, on the own page of a payment gateway (Razorpay), so that no
++ * number of a card ever comes to this shop. An order paid online waits for its money and is confirmed when the gateway
++ * has it. The gateway tells the shop by itself, and the shop asks it again about every payment that is not settled
++ * yet: so neither an order nor its money is lost, not even when a phone dies in the middle. Money that comes for an
++ * order that ended, or a second time, goes back by itself, and so do refunds of orders paid online: to the same card,
++ * UPI or bank account. Cash on delivery stays as it is.
++ */
++@org.jspecify.annotations.NullMarked
++package app.shop.payments;
+diff --git a/backend/src/main/resources/application.yaml b/backend/src/main/resources/application.yaml
+index 693be5a..0896ee3 100644
+--- a/backend/src/main/resources/application.yaml
++++ b/backend/src/main/resources/application.yaml
+@@ -89,6 +89,18 @@ shop:
+     from: ${SHOP_MAIL_FROM:}
+     # starttls (port 587) or ssl (port 465)
+     security: ${SHOP_MAIL_SECURITY:starttls}
++  # Paying online, on the page of Razorpay: its keys are only ever set here, on the server, never in the admin. Without
++  # them shoppers pay in cash at the door. See docs/online-payment.md.
++  razorpay:
++    key-id: ${SHOP_RAZORPAY_KEY_ID:}
++    key-secret: ${SHOP_RAZORPAY_KEY_SECRET:}
++    # the secret written at the webhook in Razorpay's dashboard
++    webhook-secret: ${SHOP_RAZORPAY_WEBHOOK_SECRET:}
++  payments:
++    # A gateway that only pretends: its page is on this server, and a button there "pays", without money. Only on a
++    # laptop and the test website (the profiles local and samples); the shop does not start with it anywhere else, nor
++    # while Razorpay's keys are set.
++    pretend: ${SHOP_PRETEND_PAYMENTS:false}
+ 
+ ---
+ # The laptop: a PostgreSQL of its own, sample products, nothing to install.
+@@ -130,6 +142,9 @@ shop:
+     lifeline: false
+   staff:
+     key-file: ${shop.local.folder}/staff.key
++  payments:
++    # the laptop pays with the pretend gateway (SHOP_PRETEND_PAYMENTS=false to try Razorpay's test keys)
++    pretend: ${SHOP_PRETEND_PAYMENTS:true}
+ 
+ ---
+ # The private test website: a real database, filled with the sample products while it is empty. Its test inbox is a
+diff --git a/backend/src/main/resources/db/migration/V29__online_payment.sql b/backend/src/main/resources/db/migration/V29__online_payment.sql
+new file mode 100644
+index 0000000..5b65628
+--- /dev/null
++++ b/backend/src/main/resources/db/migration/V29__online_payment.sql
+@@ -0,0 +1,121 @@
++-- Paying online (phase 7): UPI, cards, net banking and wallets, on the own page of a payment gateway (Razorpay). The
++-- shopper goes there from the checkout and comes back. The gateway also tells the shop by itself, and the shop asks it
++-- again about every payment that is not settled yet: so an order or its money is never lost, not even when a phone dies
++-- in the middle. Cash on delivery stays as it is.
++
++-- An order paid online: "waiting" until the gateway has the money, then "paid"; "void" when it lapsed unpaid or was
++-- cancelled (the money that went back is in refund).
++alter table payment drop constraint payment_method_check;
++alter table payment add constraint payment_method_check check (method in ('cash', 'online'));
++alter table payment drop constraint payment_status_check;
++alter table payment add constraint payment_status_check
++  check (status in ('waiting', 'due', 'void', 'collected', 'paid'));
++
++-- One try to pay an order: a link at the gateway, paid on the gateway's own page. A new try cancels the one before, so
++-- an order is paid once; money that comes all the same goes back by itself.
++create table pay_link (
++  id         bigint generated always as identity primary key,
++  order_id   bigint not null references orders on delete cascade,
++  try        int    not null check (try between 1 and 50),
++  gateway    text   not null check (gateway in ('razorpay', 'pretend')),
++  link       text   unique check (link <> ''),               -- the gateway's number for it, once it is made
++  url        text   check (url ~ '^https?://'),              -- where the shopper pays
++  amount     numeric(12, 2) not null check (amount > 0),
++  status     text   not null default 'new'
++             check (status in ('new', 'open', 'paid', 'expired', 'cancelled', 'failed')),
++  expires_at timestamptz not null,
++  made_at    timestamptz not null default now(),
++  asked_at   timestamptz,                                    -- when the shop last asked the gateway about it
++  ask_at     timestamptz,                                    -- when it asks next; none once nothing can change
++  unique (order_id, try),
++  check ((status in ('new', 'failed')) = (link is null))
++);
++
++create index on pay_link (status, made_at) where status in ('new', 'open');
++create index pay_link_ask on pay_link (ask_at) where ask_at is not null;
++
++-- Money the gateway took for an order. "kept": for the order. Not kept: it came for an order that had ended, or a
++-- second time, and goes back whole.
++create table pay_in (
++  id       bigint generated always as identity primary key,
++  order_id bigint not null references orders,
++  link_id  bigint references pay_link on delete set null,
++  gateway  text   not null check (gateway in ('razorpay', 'pretend')),
++  payment  text   not null unique check (payment <> ''),     -- the gateway's number, such as pay_...
++  method   text   not null check (method <> ''),             -- upi, card, netbanking, wallet, emi, ...
++  amount   numeric(12, 2) not null check (amount > 0),
++  paid_at  timestamptz not null,
++  kept     boolean not null,
++  seen_at  timestamptz not null default now()
++);
++
++create index on pay_in (order_id);
++create index on pay_in (paid_at);
++-- An order keeps one payment at most: any other goes back.
++create unique index pay_in_kept on pay_in (order_id) where kept;
++
++-- Money back to the same card, UPI or bank account it was paid with, through the gateway: "pending" until the gateway
++-- says it went, "sent" then, "failed" when it could not go and a person looks into it. "reference" is the shop's own
++-- number of it, which the gateway also keeps, so that the same refund is never made twice.
++alter table refund drop constraint refund_method_check;
++alter table refund add constraint refund_method_check check (method in ('upi', 'bank', 'source'));
++alter table refund add column status text not null default 'sent' check (status in ('pending', 'sent', 'failed'));
++alter table refund add column pay_in_id bigint references pay_in;
++alter table refund add column gateway_refund text unique check (gateway_refund <> '');
++alter table refund add column sent_at timestamptz;
++alter table refund add column asked_at timestamptz;              -- when the shop last sent it, or asked how it stands
++alter table refund add column trouble text check (trouble <> '');  -- why it failed, for the person who looks into it
++-- a failed refund that a person sent again: the new one, which counts in its place
++alter table refund add column replaced_by bigint unique references refund;
++alter table refund add constraint refund_source_check
++  check ((method = 'source') = (pay_in_id is not null) and (method = 'source' or status = 'sent'));
++alter table refund add constraint refund_replaced_check
++  check (replaced_by is null or (status = 'failed' and replaced_by <> id));
++
++create index on refund (status) where status <> 'sent';
++create index on refund (pay_in_id) where pay_in_id is not null;
++
++-- What the gateway told the shop by itself, by its own number: each is handled once, also when it comes again.
++create table pay_event (
++  id      text primary key check (id <> ''),
++  kind    text not null,
++  came_at timestamptz not null default now()
++);
++
++create index on pay_event (came_at);
++
++-- The daily match with the gateway: what it took, gave back and paid into the bank on a day, next to what the shop has.
++create table pay_day (
++  day        date not null,
++  gateway    text not null check (gateway in ('razorpay', 'pretend')),
++  matched_at timestamptz not null default now(),
++  payments   int  not null,
++  paid       numeric(12, 2) not null,       -- taken by the gateway that day
++  refunds    int  not null,
++  refunded   numeric(12, 2) not null,       -- given back that day
++  fees       numeric(12, 2) not null,       -- the gateway's fees with their tax, of what it paid into the bank that day
++  settled    numeric(12, 2) not null,       -- paid into the bank that day
++  open       int  not null,                 -- differences found, and not closed when the day was matched
++  primary key (day, gateway)
++);
++
++-- A difference of the daily match: a payment or refund the gateway has and the shop not ("not_here"), or the other
++-- way round ("not_there"), or of another amount. It stays open until a person closes it, with the reason.
++create table pay_difference (
++  id        bigint generated always as identity primary key,
++  day       date not null,
++  gateway   text not null check (gateway in ('razorpay', 'pretend')),
++  what      text not null check (what <> ''),             -- the number of the payment or refund
++  kind      text not null check (kind in ('not_here', 'not_there', 'amount')),
++  order_id  bigint references orders on delete set null,
++  shop      numeric(12, 2),
++  theirs    numeric(12, 2),
++  found_at  timestamptz not null default now(),
++  closed_by bigint references staff,
++  closed_at timestamptz,
++  reason    text check (reason <> ''),
++  unique (gateway, what, kind),
++  check ((closed_at is null) = (reason is null))
++);
++
++create index on pay_difference (day) where closed_at is null;
+diff --git a/backend/src/test/java/app/shop/ShopTest.java b/backend/src/test/java/app/shop/ShopTest.java
+index 0fca211..3d3105f 100644
+--- a/backend/src/test/java/app/shop/ShopTest.java
++++ b/backend/src/test/java/app/shop/ShopTest.java
+@@ -11,12 +11,12 @@ import org.springframework.test.context.ActiveProfiles;
+ 
+ /**
+  * The whole shop with a real PostgreSQL of its own and the sample products, in throw-away folders. The watch over the
+- * server looks, and the shop tidies, only when a test asks it to.
++ * server looks, the shop tidies and asks about payments, only when a test asks it to.
+  */
+ @Target(ElementType.TYPE)
+ @Retention(RetentionPolicy.RUNTIME)
+ @SpringBootTest(properties = {"shop.local.database-port=0", "shop.local.folder=target/local",
+-        "shop.media.folder=target/media", "shop.watch.cron=-", "shop.tidy.cron=-"})
++        "shop.media.folder=target/media", "shop.watch.cron=-", "shop.tidy.cron=-", "shop.payments.cron=-"})
+ @AutoConfigureMockMvc
+ @ActiveProfiles("local")
+ public @interface ShopTest {}
+diff --git a/backend/src/test/java/app/shop/payments/GatewaysTests.java b/backend/src/test/java/app/shop/payments/GatewaysTests.java
+new file mode 100644
+index 0000000..d3db0e4
+--- /dev/null
++++ b/backend/src/test/java/app/shop/payments/GatewaysTests.java
+@@ -0,0 +1,65 @@
++package app.shop.payments;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++
++import org.junit.jupiter.api.Test;
++import org.springframework.mock.env.MockEnvironment;
++import tools.jackson.databind.json.JsonMapper;
++
++/**
++ * Which gateway the shop pays with, and that it does not start with the pretend one where it would take orders as
++ * paid without money: next to Razorpay's keys, or on the live shop.
++ */
++class GatewaysTests {
++
++    private static final PaymentSetup NONE = new PaymentSetup("", "", "", "https://api.razorpay.com");
++    private static final PaymentSetup KEYS = new PaymentSetup("rzp_test_EXAMPLE000001", "not-a-real-secret", "",
++            "https://api.razorpay.com");
++
++    private final JsonMapper json = JsonMapper.builder().build();
++
++    @Test
++    void razorpayWithItsKeysAndCashAloneWithout() {
++        assertThat(Gateways.choose(KEYS, json, profiles(), false)).isInstanceOf(Razorpay.class);
++        var none = Gateways.choose(NONE, json, profiles(), false);
++        assertThat(none.on()).isFalse();
++        assertThat(none.name()).isEqualTo("none");
++    }
++
++    @Test
++    void pretendsOnALaptopAndTheTestWebsite() {
++        assertThat(Gateways.choose(NONE, json, profiles("local"), true)).isInstanceOf(Pretend.class);
++        assertThat(Gateways.choose(NONE, json, profiles("samples"), true)).isInstanceOf(Pretend.class);
++    }
++
++    @Test
++    void neverPretendsNextToRazorpaysKeys() {
++        assertThatThrownBy(() -> Gateways.choose(KEYS, json, profiles("local"), true))
++                .isInstanceOf(IllegalStateException.class)
++                .hasMessageContaining("SHOP_PRETEND_PAYMENTS=false");
++    }
++
++    @Test
++    void neverPretendsOnTheLiveShop() {
++        // the live shop runs without profiles
++        assertThatThrownBy(() -> Gateways.choose(NONE, json, profiles(), true))
++                .isInstanceOf(IllegalStateException.class)
++                .hasMessageContaining("SHOP_PRETEND_PAYMENTS=false");
++        assertThatThrownBy(() -> Gateways.choose(NONE, json, profiles("server"), true))
++                .isInstanceOf(IllegalStateException.class);
++    }
++
++    @Test
++    void theKeysGoTogether() {
++        assertThatThrownBy(() -> new PaymentSetup("rzp_test_EXAMPLE000001", "", "", "https://api.razorpay.com"))
++                .isInstanceOf(IllegalArgumentException.class);
++        assertThat(KEYS.toString()).doesNotContain("EXAMPLE", "secret");
++    }
++
++    private static MockEnvironment profiles(String... active) {
++        var environment = new MockEnvironment();
++        environment.setActiveProfiles(active);
++        return environment;
++    }
++}
+diff --git a/backend/src/test/java/app/shop/payments/PaymentTests.java b/backend/src/test/java/app/shop/payments/PaymentTests.java
+new file mode 100644
+index 0000000..2b8867d
+--- /dev/null
++++ b/backend/src/test/java/app/shop/payments/PaymentTests.java
+@@ -0,0 +1,483 @@
++package app.shop.payments;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++
++import java.math.BigDecimal;
++import java.net.URI;
++import java.time.Instant;
++import java.util.Collections;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.UUID;
++import java.util.concurrent.ThreadLocalRandom;
++
++import jakarta.servlet.http.Cookie;
++
++import app.shop.ShopTest;
++import app.shop.orders.Orders;
++import app.shop.platform.NotFound;
++import app.shop.platform.Refused;
++import app.shop.stock.Stock;
++
++import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
++import org.jspecify.annotations.Nullable;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.http.HttpStatus;
++import org.springframework.http.MediaType;
++import org.springframework.jdbc.core.simple.JdbcClient;
++import org.springframework.test.web.servlet.assertj.MockMvcTester;
++import org.springframework.test.web.servlet.assertj.MvcTestResult;
++import org.springframework.transaction.PlatformTransactionManager;
++import org.springframework.transaction.support.TransactionTemplate;
++import tools.jackson.databind.JsonNode;
++import tools.jackson.databind.json.JsonMapper;
++
++/**
++ * Paying orders online, with the pretend gateway, as on a laptop: the money confirms the order that waits; money that
++ * comes too late, or a second time, goes back by itself; no more goes back than came; and nothing is lost while the
++ * gateway cannot be reached. Every test uses numbers of its own and puts back the stock it changed.
++ */
++@ShopTest
++class PaymentTests {
++
++    private static final String MUG = "chai-mug-320-ml";
++    private static final Map<String, String> ADDRESS = Map.of("name", "Asha Rao", "house", "Flat 12, Lake View",
++            "area", "Near the post office, MG Road", "city", "Bengaluru", "state", "Karnataka", "pin", "560001");
++
++    @Autowired
++    MockMvcTester mvc;
++
++    @Autowired
++    JsonMapper json;
++
++    @Autowired
++    JdbcClient jdbc;
++
++    @Autowired
++    Stock stock;
++
++    @Autowired
++    Orders orders;
++
++    @Autowired
++    Payments payments;
++
++    @Autowired
++    Gateway gateway;
++
++    @Autowired
++    PlatformTransactionManager transactions;
++
++    @Test
++    void moneyOnlineConfirmsTheOrderThatWaits() {
++        long mug = variant(MUG);
++        keeping(List.of(mug), () -> {
++            int before = left(mug);
++            long number = place(mug, 2);
++            var back = back(number);
++            assertThat(payments.on()).isTrue();
++            assertThat(payments.standing(number).standing()).isEqualTo(Payments.Standing.NOT_PAID);
++
++            var asked = Instant.now();
++            var started = payments.start(number, back);
++            assertThat(started.url().toString())
++                    .startsWith("http://localhost:4200/api/shop/payments/pretend/plink_pretend");
++            assertThat(started.until()).isBetween(asked.plus(Payments.PAY_WITHIN).minusSeconds(30),
++                    Instant.now().plus(Payments.PAY_WITHIN).plusSeconds(5));
++            // a second tap on "Pay": the same link
++            assertThat(payments.start(number, back)).isEqualTo(started);
++            var paying = payments.standing(number);
++            assertThat(paying.standing()).isEqualTo(Payments.Standing.PAYING);
++            assertThat(paying.url()).isEqualTo(started.url());
++            assertThat(orders.withNumber(number).orElseThrow().status()).isEqualTo(Orders.Status.WAITING);
++
++            // the gateway's page, through the whole shop and its safety rules
++            var path = started.url().getPath();
++            var page = mvc.get().uri(path).exchange();
++            assertThat(page).hasStatusOk();
++            assertThat(page.getResponse().getHeader("Content-Security-Policy")).isEqualTo(PaymentsSecurity.POLICY);
++            assertThat(page.getResponse().getHeader("Referrer-Policy")).isEqualTo("no-referrer");
++            assertThat(text(page)).contains("Pretend payment", "Order " + Orders.shown(number));
++            var paid = mvc.post().uri(path).param("do", "pay").exchange();
++            assertThat(paid).hasStatusOk();
++            assertThat(text(paid)).contains("No money moved");
++
++            // the shopper's page asks again a few seconds later
++            later(number);
++            assertThat(payments.standing(number).standing()).isEqualTo(Payments.Standing.PAID);
++            var order = orders.withNumber(number).orElseThrow();
++            assertThat(order.status()).isEqualTo(Orders.Status.CONFIRMED);
++            // sold: the two stay off the shelf
++            assertThat(left(mug)).isEqualTo(before - 2);
++            assertThat(payment(order.id())).isEqualTo("online paid");
++            assertThat(jdbc.sql("select amount from pay_in where order_id = :order and kept")
++                    .param("order", order.id()).query(BigDecimal.class).single()).isEqualByComparingTo(order.total());
++            // once paid, the shop no longer asks about it, and nothing goes back
++            assertThat(jdbc.sql("select status || ' ' || coalesce(ask_at::text, 'never') from pay_link where order_id = :order")
++                    .param("order", order.id()).query(String.class).single()).isEqualTo("paid never");
++            assertThat(refunds(order.id())).isEmpty();
++            refused(() -> payments.start(number, back), Payments.PAID);
++        });
++    }
++
++    @Test
++    void moneyForAnOrderThatEndedGoesBackByItself() {
++        long mug = variant(MUG);
++        keeping(List.of(mug), () -> {
++            int before = left(mug);
++            long number = place(mug, 1);
++            var link = link(payments.start(number, back(number)));
++            // its 15 minutes end while the shopper is still on the gateway's page
++            jdbc.sql("update orders set until = now() - interval '1 second' where number = :n")
++                    .param("n", number).update();
++            orders.lapse();
++            assertThat(left(mug)).isEqualTo(before);
++            refused(() -> payments.start(number, back(number)), Payments.NOT_WAITING);
++            assertThat(pretend().pay(link)).isTrue();
++
++            assertThat(payments.standing(number).standing()).isEqualTo(Payments.Standing.GOING_BACK);
++            var order = orders.withNumber(number).orElseThrow();
++            assertThat(order.status()).isEqualTo(Orders.Status.LAPSED);
++            assertThat(left(mug)).isEqualTo(before);
++            assertThat(payment(order.id())).isEqualTo("cash void");
++            assertThat(refunds(order.id())).containsExactly("pending");
++
++            payments.sweep(soon());
++            assertThat(refunds(order.id())).containsExactly("sent");
++            var refund = jdbc.sql("select * from refund where order_id = :order").param("order", order.id())
++                    .query().singleRow();
++            assertThat((BigDecimal) refund.get("amount")).isEqualByComparingTo(order.total());
++            assertThat(refund.get("method")).isEqualTo("source");
++            assertThat(refund.get("sent_to")).isEqualTo("upi");
++            assertThat((String) refund.get("reference")).matches("R[A-Z2-9]{15}");
++            assertThat((String) refund.get("gateway_refund")).startsWith("rfnd_pretend");
++            assertThat(refund.get("sent_at")).isNotNull();
++            assertThat(refund.get("trouble")).isNull();
++            // the next sweep sends nothing more
++            payments.sweep(soon());
++            assertThat(refunds(order.id())).containsExactly("sent");
++            assertThat(payments.standing(number).standing()).isEqualTo(Payments.Standing.GOING_BACK);
++        });
++    }
++
++    @Test
++    void anOrderIsPaidOnceAndMoneyOnALinkThatWasCancelledGoesBack() {
++        long mug = variant(MUG);
++        keeping(List.of(mug), () -> {
++            long number = place(mug, 1);
++            var back = back(number);
++            var first = link(payments.start(number, back));
++            // under two minutes left on the first link: a tap on "Pay" cancels it, and makes a new one
++            jdbc.sql("update pay_link set expires_at = now() + interval '1 minute' where link = :link")
++                    .param("link", first).update();
++            var second = link(payments.start(number, back));
++            assertThat(second).isNotEqualTo(first);
++            assertThat(status(first)).isEqualTo("cancelled");
++            assertThat(pretend().pay(first)).isFalse();
++            // the shopper was paying on the first link's page at that very moment: its money comes all the same
++            assertThat(pretend().payAnyway(first)).isTrue();
++            assertThat(pretend().pay(second)).isTrue();
++
++            assertThat(payments.standing(number).standing()).isEqualTo(Payments.Standing.PAID);
++            var order = orders.withNumber(number).orElseThrow();
++            assertThat(order.status()).isEqualTo(Orders.Status.CONFIRMED);
++            assertThat(refunds(order.id())).isEmpty();
++
++            // the gateway says by itself that the first link was paid: the next sweep asks, and sends that money back
++            var event = "evt_" + UUID.randomUUID().toString().replace("-", "");
++            payments.heard(event, "payment_link.paid", first);
++            payments.sweep(soon());
++            assertThat(status(first)).isEqualTo("paid");
++            assertThat(jdbc.sql("select kept from pay_in where order_id = :order order by id")
++                    .param("order", order.id()).query(Boolean.class).list()).containsExactlyInAnyOrder(true, false);
++            assertThat(refunds(order.id())).containsExactly("sent");
++            assertThat(payments.standing(number).standing()).isEqualTo(Payments.Standing.PAID);
++            assertThat(payment(order.id())).isEqualTo("online paid");
++
++            // the same message again is taken once: the link is not asked about again
++            payments.heard(event, "payment_link.paid", first);
++            assertThat(jdbc.sql("select ask_at is null from pay_link where link = :link").param("link", first)
++                    .query(Boolean.class).single()).isTrue();
++            assertThat(jdbc.sql("select count(*) from pay_event where id = :event").param("event", event)
++                    .query(Integer.class).single()).isOne();
++        });
++    }
++
++    @Test
++    void noMoreGoesBackThanCameAndOnlyWhatWasPaidOnline() {
++        long mug = variant(MUG);
++        keeping(List.of(mug), () -> {
++            long number = place(mug, 2);
++            payOnline(number);
++            var order = orders.withNumber(number).orElseThrow();
++            var total = order.total();
++            var some = new BigDecimal("100.00");
++            var rest = total.subtract(some);
++
++            payments.giveBack(number, some, null, null);
++            refused(() -> payments.giveBack(number, rest.add(new BigDecimal("0.01")), null, null), Payments.TOO_MUCH);
++            payments.giveBack(number, rest, null, null);
++            refused(() -> payments.giveBack(number, new BigDecimal("0.01"), null, null), Payments.TOO_MUCH);
++            assertThatThrownBy(() -> payments.giveBack(number, BigDecimal.ZERO, null, null))
++                    .isInstanceOf(IllegalArgumentException.class);
++            assertThatThrownBy(() -> payments.giveBack(number, new BigDecimal("1.005"), null, null))
++                    .isInstanceOf(IllegalArgumentException.class);
++
++            payments.sweep(soon());
++            assertThat(refunds(order.id())).containsExactly("sent", "sent");
++            assertThat(jdbc.sql("select sum(amount) from refund where order_id = :order").param("order", order.id())
++                    .query(BigDecimal.class).single()).isEqualByComparingTo(total);
++            assertThat(jdbc.sql("select count(distinct gateway_refund) from refund where order_id = :order")
++                    .param("order", order.id()).query(Integer.class).single()).isEqualTo(2);
++
++            // an order to pay at the door: nothing of it goes back through the gateway
++            long cash = place(mug, 1);
++            refused(() -> payments.giveBack(cash, new BigDecimal("10.00"), null, null), Payments.NOT_ONLINE);
++            assertThatThrownBy(() -> payments.giveBack(1, new BigDecimal("10.00"), null, null))
++                    .isInstanceOf(NotFound.class);
++        });
++    }
++
++    @Test
++    void nothingIsLostWhileTheGatewayCannotBeReached() {
++        long mug = variant(MUG);
++        keeping(List.of(mug), () -> {
++            long number = place(mug, 1);
++            var back = back(number);
++            var order = orders.withNumber(number).orElseThrow();
++            try {
++                pretend().down(true);
++                refused(() -> payments.start(number, back), Payments.NOT_NOW);
++                assertThat(statuses(order.id())).containsExactly("failed");
++
++                pretend().down(false);
++                var link = link(payments.start(number, back));
++                assertThat(statuses(order.id())).containsExactly("open", "failed");
++                assertThat(pretend().pay(link)).isTrue();
++
++                // the gateway took the money, and then cannot be reached: the order waits for the next ask
++                pretend().down(true);
++                assertThat(payments.standing(number).standing()).isEqualTo(Payments.Standing.PAYING);
++                payments.sweep(soon());
++                assertThat(orders.withNumber(number).orElseThrow().status()).isEqualTo(Orders.Status.WAITING);
++
++                // a minute later it can be reached again, and the sweep asks
++                pretend().down(false);
++                jdbc.sql("update pay_link set ask_at = now() where link = :link").param("link", link).update();
++                payments.sweep(soon());
++                assertThat(orders.withNumber(number).orElseThrow().status()).isEqualTo(Orders.Status.CONFIRMED);
++                assertThat(payments.standing(number).standing()).isEqualTo(Payments.Standing.PAID);
++                assertThat(refunds(order.id())).isEmpty();
++            } finally {
++                pretend().down(false);
++            }
++        });
++    }
++
++    @Test
++    void onlyAnOrderThatWaitsIsPaidAndNotTooOften() {
++        long mug = variant(MUG);
++        keeping(List.of(mug), () -> {
++            assertThatThrownBy(() -> payments.start(1, back(1))).isInstanceOf(NotFound.class);
++            assertThatThrownBy(() -> payments.standing(1)).isInstanceOf(NotFound.class);
++
++            long number = place(mug, 1);
++            payments.start(number, back(number));
++            var order = orders.withNumber(number).orElseThrow();
++            jdbc.sql("update pay_link set try = :tries, status = 'cancelled', ask_at = null where order_id = :order")
++                    .param("tries", Payments.TRIES).param("order", order.id()).update();
++            refused(() -> payments.start(number, back(number)), Payments.TOO_OFTEN);
++            assertThat(statuses(order.id())).containsExactly("cancelled");
++
++            // the database never waits for the gateway
++            var tx = new TransactionTemplate(transactions);
++            assertThatThrownBy(() -> tx.executeWithoutResult(s -> payments.start(number, back(number))))
++                    .isInstanceOf(IllegalStateException.class);
++            assertThatThrownBy(() -> tx.executeWithoutResult(s -> payments.sweep(soon())))
++                    .isInstanceOf(IllegalStateException.class);
++        });
++    }
++
++    @Test
++    void theGatewaysDoorsAreTheirOwn() throws Exception {
++        // Razorpay's door is shut while the shop pretends
++        var hook = mvc.post().uri("/api/shop/payments/razorpay").contentType(MediaType.APPLICATION_JSON)
++                .content("{\"event\":\"payment_link.paid\"}").exchange();
++        assertThat(hook).hasStatus(HttpStatus.NOT_FOUND);
++        // and nothing else is open here
++        assertThat(mvc.get().uri("/api/shop/payments/razorpay").exchange().getResponse().getStatus()).isIn(401, 403);
++        assertThat(mvc.get().uri("/api/shop/payments/links").exchange().getResponse().getStatus()).isIn(401, 403);
++        assertThat(mvc.delete().uri("/api/shop/payments/pretend/plink_pretendABCDEFGHJKLMNP").exchange()
++                .getResponse().getStatus()).isIn(401, 403);
++        // a link the pretend gateway does not know
++        var gone = mvc.get().uri("/api/shop/payments/pretend/plink_pretendNOSUCHLINK00").exchange();
++        assertThat(gone).hasStatus(HttpStatus.NOT_FOUND);
++        assertThat(gone.getResponse().getContentAsString()).contains("No such payment");
++    }
++
++    /**
++     * Runs a test and puts the stock of these things back as it was: the orders that still wait lapse first, so that
++     * what they hold is given back before the stock is set.
++     */
++    private void keeping(List<Long> variants, Runnable test) {
++        var before = stock.left(variants);
++        try {
++            test.run();
++        } finally {
++            jdbc.sql("update orders set until = now() - interval '1 second' where status = 'waiting'").update();
++            while (orders.lapse() > 0) {
++                // until none waits
++            }
++            before.forEach(stock::set);
++        }
++    }
++
++    private Pretend pretend() {
++        return (Pretend) gateway;
++    }
++
++    /** Places an order of a thing from a browser of its own, as a guest, and gives its number. */
++    private long place(long variant, int quantity) {
++        var browser = new Browser();
++        browser.put(variant, quantity);
++        var placed = read(browser.place(form(browser.cart(), phone())));
++        assertThat(placed.get("status").asString()).isEqualTo("WAITING");
++        return Long.parseLong(placed.get("number").asString().replace("-", ""));
++    }
++
++    /** Pays an order on the pretend gateway, as its shopper does, and sees it paid. */
++    private void payOnline(long number) {
++        var link = link(payments.start(number, back(number)));
++        assertThat(pretend().pay(link)).isTrue();
++        assertThat(payments.standing(number).standing()).isEqualTo(Payments.Standing.PAID);
++    }
++
++    /** The shop's page the gateway sends the shopper back to. */
++    private static URI back(long number) {
++        return URI.create("http://localhost:4200/pay/" + Orders.shown(number));
++    }
++
++    /** The gateway's number of the link a shopper pays on. */
++    private static String link(Payments.Started started) {
++        var path = started.url().getPath();
++        return path.substring(path.lastIndexOf('/') + 1);
++    }
++
++    /** As if a few seconds went by since the shop last asked about the order's links: the shopper's page asks again. */
++    private void later(long number) {
++        jdbc.sql("""
++                update pay_link set asked_at = asked_at - interval '5 seconds'
++                 where asked_at is not null and order_id = (select id from orders where number = :n)
++                """)
++                .param("n", number).update();
++    }
++
++    private static Instant soon() {
++        return Instant.now().plusSeconds(20);
++    }
++
++    private String status(String link) {
++        return jdbc.sql("select status from pay_link where link = :link").param("link", link)
++                .query(String.class).single();
++    }
++
++    /** How the tries to pay an order stand, the newest first. */
++    private List<String> statuses(long order) {
++        return jdbc.sql("select status from pay_link where order_id = :order order by try desc")
++                .param("order", order).query(String.class).list();
++    }
++
++    private List<String> refunds(long order) {
++        return jdbc.sql("select status from refund where order_id = :order order by id")
++                .param("order", order).query(String.class).list();
++    }
++
++    /** How the order is paid, and how that stands: "cash due", "online paid", ... */
++    private String payment(long order) {
++        return jdbc.sql("select method || ' ' || status from payment where order_id = :order")
++                .param("order", order).query(String.class).single();
++    }
++
++    private int left(long variant) {
++        return stock.left(List.of(variant)).getOrDefault(variant, 0);
++    }
++
++    /** "Place order" for a cart as the page showed it: its version and total, a new key, a phone and the address. */
++    private static Map<String, @Nullable Object> form(JsonNode cart, String phone) {
++        var form = new LinkedHashMap<String, @Nullable Object>();
++        form.put("key", UUID.randomUUID().toString());
++        form.put("version", cart.get("version").asInt());
++        form.put("total", cart.get("total").get("door").asString());
++        form.put("phone", phone);
++        form.putAll(ADDRESS);
++        return form;
++    }
++
++    /** A number of its own for each order: ten digits, from 9. */
++    private static String phone() {
++        return "9%09d".formatted(ThreadLocalRandom.current().nextInt(1_000_000_000));
++    }
++
++    /** The first kind of a product. */
++    private long variant(String slug) {
++        return read(mvc.get().uri("/api/shop/products/" + slug).exchange()).get("choices").get(0).get("id").asLong();
++    }
++
++    private JsonNode read(MvcTestResult answer) {
++        assertThat(answer).hasStatusOk();
++        return json.readTree(answer.getResponse().getContentAsByteArray());
++    }
++
++    private static String text(MvcTestResult answer) {
++        try {
++            return answer.getResponse().getContentAsString();
++        } catch (java.io.UnsupportedEncodingException e) {
++            throw new AssertionError(e);
++        }
++    }
++
++    private static void refused(ThrowingCallable call, String message) {
++        assertThatThrownBy(call).isInstanceOf(Refused.class).hasMessage(message);
++    }
++
++    /** A browser of its own on the laptop: it sends the cookies it was given, and keeps those it gets. */
++    private final class Browser {
++
++        private final Map<String, Cookie> cookies = Collections.synchronizedMap(new LinkedHashMap<>());
++
++        MvcTestResult send(MockMvcTester.MockMvcRequestBuilder request) {
++            for (var cookie : List.copyOf(cookies.values())) {
++                request = request.cookie(cookie);
++            }
++            var answer = request.with(r -> {
++                r.setRemoteAddr("127.0.0.1");
++                return r;
++            }).exchange();
++            for (var cookie : answer.getResponse().getCookies()) {
++                if (cookie.getMaxAge() == 0) {
++                    cookies.remove(cookie.getName());
++                } else {
++                    cookies.put(cookie.getName(), cookie);
++                }
++            }
++            return answer;
++        }
++
++        JsonNode put(long variant, int quantity) {
++            return read(send(mvc.put().uri("/api/shop/cart/" + variant).contentType(MediaType.APPLICATION_JSON)
++                    .content(json.writeValueAsString(Map.of("quantity", quantity, "key", UUID.randomUUID())))));
++        }
++
++        JsonNode cart() {
++            return read(send(mvc.get().uri("/api/shop/cart")));
++        }
++
++        MvcTestResult place(Map<String, @Nullable Object> form) {
++            return send(mvc.post().uri("/api/shop/orders").contentType(MediaType.APPLICATION_JSON)
++                    .content(json.writeValueAsString(form)));
++        }
++    }
++}
+diff --git a/backend/src/test/java/app/shop/payments/PretendPageTests.java b/backend/src/test/java/app/shop/payments/PretendPageTests.java
+new file mode 100644
+index 0000000..f8273bd
+--- /dev/null
++++ b/backend/src/test/java/app/shop/payments/PretendPageTests.java
+@@ -0,0 +1,92 @@
++package app.shop.payments;
++
++import static org.assertj.core.api.Assertions.assertThat;
++
++import java.math.BigDecimal;
++import java.net.URI;
++import java.time.Duration;
++import java.time.Instant;
++import java.util.List;
++
++import org.junit.jupiter.api.Test;
++import org.springframework.http.HttpStatus;
++import org.springframework.test.web.servlet.assertj.MockMvcTester;
++import org.springframework.test.web.servlet.assertj.MvcTestResult;
++import tools.jackson.databind.json.JsonMapper;
++
++/**
++ * The pretend gateway's page: there only while the shop pretends, and then it "pays", or says no as a bank does.
++ */
++class PretendPageTests {
++
++    @Test
++    void nothingIsThereWhenTheShopDoesNotPretend() {
++        var razorpay = new Razorpay(new PaymentSetup("rzp_test_EXAMPLE000001", "not-a-real-secret", "",
++                "https://api.razorpay.com"), JsonMapper.builder().build());
++        for (Gateway gateway : List.of(new Gateway.Off(), razorpay)) {
++            var mvc = MockMvcTester.of(new PretendPage(gateway));
++            assertThat(mvc.get().uri("/api/shop/payments/pretend/plink_pretendABCDEFGHJKLMNP").exchange())
++                    .hasStatus(HttpStatus.NOT_FOUND);
++            assertThat(mvc.post().uri("/api/shop/payments/pretend/plink_pretendABCDEFGHJKLMNP").param("do", "pay")
++                    .exchange()).hasStatus(HttpStatus.NOT_FOUND);
++        }
++    }
++
++    @Test
++    void paysOnlyWhatCanBePaid() throws Exception {
++        var pretend = new Pretend();
++        var mvc = MockMvcTester.of(new PretendPage(pretend));
++        var made = pretend.make(new Gateway.NewLink("123456789-1-ABCDEF", "123-456-789", new BigDecimal("125000.00"),
++                "Order 123-456-789", "Asha Rao", "9800000001", Instant.now().plus(Duration.ofMinutes(20)),
++                URI.create("http://localhost:4200/pay/123-456-789")));
++        var path = made.url().getPath();
++        assertThat(path).startsWith("/api/shop/payments/pretend/plink_pretend");
++
++        var page = text(mvc.get().uri(path).exchange());
++        assertThat(page).contains("No money moves", "Order 123-456-789", "Pay ₹1,25,000", "The bank says no")
++                .doesNotContain("Asha", "9800000001");
++
++        assertThat(text(mvc.post().uri(path).param("do", "fail").exchange())).contains("The bank said no");
++        assertThat(pretend.ask(made.link()).state()).isEqualTo(Gateway.State.OPEN);
++        assertThat(pretend.ask(made.link()).payments()).singleElement()
++                .satisfies(p -> assertThat(p.captured()).isFalse());
++
++        assertThat(text(mvc.post().uri(path).param("do", "pay").exchange())).contains("Paid", "No money moved",
++                "href=\"http://localhost:4200/pay/123-456-789\"");
++        var asked = pretend.ask(made.link());
++        assertThat(asked.state()).isEqualTo(Gateway.State.PAID);
++        assertThat(asked.payments()).filteredOn(Gateway.Taken::captured).singleElement()
++                .satisfies(p -> assertThat(p.amount()).isEqualByComparingTo("125000"));
++
++        // paid once only
++        assertThat(text(mvc.post().uri(path).param("do", "pay").exchange())).contains("can no longer be paid");
++        assertThat(text(mvc.get().uri(path).exchange())).contains("This was paid").doesNotContain("<form");
++        assertThat(mvc.post().uri(path).param("do", "steal").exchange()).hasStatus(HttpStatus.BAD_REQUEST);
++    }
++
++    @Test
++    void aLinkItForgotIsOverAndItsPageSaysSo() throws Exception {
++        var pretend = new Pretend();
++        var mvc = MockMvcTester.of(new PretendPage(pretend));
++        assertThat(mvc.get().uri("/api/shop/payments/pretend/plink_pretendFORGOTTEN00").exchange())
++                .hasStatus(HttpStatus.NOT_FOUND);
++        assertThat(pretend.ask("plink_pretendFORGOTTEN00").state()).isEqualTo(Gateway.State.EXPIRED);
++        assertThat(pretend.ask("plink_pretendFORGOTTEN00").payments()).isEmpty();
++    }
++
++    @Test
++    void aWayBackOnlyToAWebsite() throws Exception {
++        var pretend = new Pretend();
++        var mvc = MockMvcTester.of(new PretendPage(pretend));
++        var made = pretend.make(new Gateway.NewLink("1-1-ABCDEF", "000-000-001", new BigDecimal("49.50"), "Order",
++                "A", "9800000001", Instant.now().plus(Duration.ofMinutes(20)), URI.create("javascript:alert(1)")));
++        var page = text(mvc.post().uri("/api/shop/payments/pretend/" + made.link()).param("do", "pay").exchange());
++        assertThat(page).contains("Paid").doesNotContain("javascript", "Back to the shop");
++    }
++
++    private static String text(MvcTestResult answer) throws Exception {
++        assertThat(answer).hasStatusOk();
++        assertThat(answer.getResponse().getContentType()).isEqualTo("text/html;charset=UTF-8");
++        return answer.getResponse().getContentAsString();
++    }
++}
+diff --git a/backend/src/test/java/app/shop/payments/RazorpayTests.java b/backend/src/test/java/app/shop/payments/RazorpayTests.java
+new file mode 100644
+index 0000000..a78bd60
+--- /dev/null
++++ b/backend/src/test/java/app/shop/payments/RazorpayTests.java
+@@ -0,0 +1,283 @@
++package app.shop.payments;
++
++import static java.nio.charset.StandardCharsets.UTF_8;
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++import static org.mockito.Mockito.mock;
++import static org.mockito.Mockito.verify;
++import static org.mockito.Mockito.verifyNoInteractions;
++import static org.mockito.Mockito.verifyNoMoreInteractions;
++
++import java.io.IOException;
++import java.math.BigDecimal;
++import java.net.InetAddress;
++import java.net.InetSocketAddress;
++import java.net.ServerSocket;
++import java.net.URI;
++import java.time.Instant;
++import java.util.Base64;
++import java.util.HexFormat;
++import java.util.List;
++import java.util.Map;
++import java.util.concurrent.ConcurrentHashMap;
++import java.util.concurrent.CopyOnWriteArrayList;
++
++import javax.crypto.Mac;
++import javax.crypto.spec.SecretKeySpec;
++
++import com.sun.net.httpserver.Headers;
++import com.sun.net.httpserver.HttpServer;
++import org.jspecify.annotations.Nullable;
++import org.junit.jupiter.api.AfterEach;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.springframework.http.HttpStatus;
++import org.springframework.http.MediaType;
++import org.springframework.test.web.servlet.assertj.MockMvcTester;
++import org.springframework.test.web.servlet.assertj.MvcTestResult;
++import tools.jackson.databind.json.JsonMapper;
++
++/**
++ * The shop and Razorpay: what the shop asks, as Razorpay's web API wants it, and what it makes of the answers; and
++ * what Razorpay tells the shop by itself, believed only when signed. A Razorpay of its own on this computer answers,
++ * with made-up numbers; no key here is real.
++ */
++class RazorpayTests {
++
++    private static final String KEY = "rzp_test_EXAMPLE000001";
++    private static final String SECRET = "not-a-real-secret";
++    private static final String HOOK_SECRET = "not-a-real-webhook-secret";
++
++    private final JsonMapper json = JsonMapper.builder().build();
++    private final Map<String, Answer> answers = new ConcurrentHashMap<>();
++    private final List<Came> came = new CopyOnWriteArrayList<>();
++    private HttpServer server;
++    private Razorpay razorpay;
++
++    /** What the Razorpay of this test answers to a request. */
++    private record Answer(int status, String body) {}
++
++    /** A request that came to it. */
++    private record Came(String request, Headers headers, String body) {}
++
++    @BeforeEach
++    void start() throws IOException {
++        server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
++        server.createContext("/", exchange -> {
++            var uri = exchange.getRequestURI();
++            var request = exchange.getRequestMethod() + " " + uri.getRawPath()
++                    + (uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery());
++            came.add(new Came(request, exchange.getRequestHeaders(),
++                    new String(exchange.getRequestBody().readAllBytes(), UTF_8)));
++            var answer = answers.getOrDefault(request,
++                    new Answer(404, "{\"error\":{\"description\":\"The requested URL was not found on the server.\"}}"));
++            var bytes = answer.body().getBytes(UTF_8);
++            exchange.getResponseHeaders().add("Content-Type", "application/json");
++            exchange.sendResponseHeaders(answer.status(), bytes.length);
++            exchange.getResponseBody().write(bytes);
++            exchange.close();
++        });
++        server.start();
++        razorpay = new Razorpay(new PaymentSetup(KEY, SECRET, "", "http://127.0.0.1:" + server.getAddress().getPort()),
++                json);
++    }
++
++    @AfterEach
++    void stop() {
++        server.stop(0);
++    }
++
++    @Test
++    void aLinkToPayAndWhatWasPaidOnIt() throws Exception {
++        answers.put("POST /v1/payment_links", new Answer(200,
++                "{\"id\":\"plink_EXAMPLE0001\",\"short_url\":\"https://rzp.io/i/example\",\"status\":\"created\"}"));
++        var expires = Instant.parse("2026-12-05T10:20:00Z");
++        var made = razorpay.make(new Gateway.NewLink("123456789-1-ABCDEF", "123-456-789", new BigDecimal("547.00"),
++                "Order 123-456-789", "Asha Rao", "+919800000001", expires,
++                URI.create("https://shop.example/pay/123-456-789")));
++        assertThat(made.link()).isEqualTo("plink_EXAMPLE0001");
++        assertThat(made.url()).hasToString("https://rzp.io/i/example");
++
++        var request = came.getLast();
++        assertThat(request.headers().getFirst("Authorization"))
++                .isEqualTo("Basic " + Base64.getEncoder().encodeToString((KEY + ":" + SECRET).getBytes(UTF_8)));
++        var body = json.readTree(request.body());
++        // in paise, once, and for this order alone
++        assertThat(body.get("amount").asLong()).isEqualTo(54700);
++        assertThat(body.get("currency").asString()).isEqualTo("INR");
++        assertThat(body.get("accept_partial").asBoolean()).isFalse();
++        assertThat(body.get("reference_id").asString()).isEqualTo("123456789-1-ABCDEF");
++        assertThat(body.get("expire_by").asLong()).isEqualTo(expires.getEpochSecond());
++        assertThat(body.get("callback_url").asString()).isEqualTo("https://shop.example/pay/123-456-789");
++        assertThat(body.get("callback_method").asString()).isEqualTo("get");
++        // the shop sends its own texts: Razorpay sends none
++        assertThat(body.get("notify").get("sms").asBoolean()).isFalse();
++        assertThat(body.get("notify").get("email").asBoolean()).isFalse();
++
++        answers.put("GET /v1/payment_links/plink_EXAMPLE0001", new Answer(200, """
++                {"id":"plink_EXAMPLE0001","status":"paid","payments":[
++                  {"payment_id":"pay_EXAMPLE0001","method":"upi","amount":54700,"status":"captured","created_at":1764930000},
++                  {"payment_id":"pay_EXAMPLE0002","method":"card","amount":54700,"status":"failed","created_at":1764929000},
++                  {"payment_id":"../../v1/x","method":"upi","amount":54700,"status":"captured","created_at":1764930000}
++                ]}"""));
++        var asked = razorpay.ask("plink_EXAMPLE0001");
++        assertThat(asked.state()).isEqualTo(Gateway.State.PAID);
++        // a number that is not one of Razorpay's is left out
++        assertThat(asked.payments()).hasSize(2);
++        var paid = asked.payments().getFirst();
++        assertThat(paid.payment()).isEqualTo("pay_EXAMPLE0001");
++        assertThat(paid.method()).isEqualTo("upi");
++        assertThat(paid.amount()).isEqualByComparingTo("547.00");
++        assertThat(paid.captured()).isTrue();
++        assertThat(paid.at()).isEqualTo(Instant.ofEpochSecond(1764930000));
++        assertThat(asked.payments().get(1).captured()).isFalse();
++
++        answers.put("GET /v1/payment_links/plink_EXAMPLE0002", new Answer(200,
++                "{\"id\":\"plink_EXAMPLE0002\",\"status\":\"expired\",\"payments\":null}"));
++        assertThat(razorpay.ask("plink_EXAMPLE0002").state()).isEqualTo(Gateway.State.EXPIRED);
++        assertThat(razorpay.ask("plink_EXAMPLE0002").payments()).isEmpty();
++    }
++
++    @Test
++    void aLinkIsCancelledOnlyWhileItIsOpen() throws Exception {
++        answers.put("POST /v1/payment_links/plink_EXAMPLE0001/cancel", new Answer(200, "{\"status\":\"cancelled\"}"));
++        assertThat(razorpay.cancel("plink_EXAMPLE0001")).isTrue();
++        // paid, ended or cancelled before
++        answers.put("POST /v1/payment_links/plink_EXAMPLE0002/cancel", new Answer(400,
++                "{\"error\":{\"description\":\"Payment link cannot be cancelled as it is already paid\"}}"));
++        assertThat(razorpay.cancel("plink_EXAMPLE0002")).isFalse();
++        answers.put("POST /v1/payment_links/plink_EXAMPLE0003/cancel", new Answer(502, "{}"));
++        assertThatThrownBy(() -> razorpay.cancel("plink_EXAMPLE0003")).isInstanceOf(Gateway.Trouble.class)
++                .satisfies(e -> assertThat(((Gateway.Trouble) e).status()).isEqualTo(502));
++        // never a path of its own
++        assertThatThrownBy(() -> razorpay.cancel("../orders")).isInstanceOf(Gateway.Trouble.class);
++    }
++
++    @Test
++    void moneyGoesBackOnceAndIsFoundAgainByTheShopsNumber() throws Exception {
++        answers.put("POST /v1/payments/pay_EXAMPLE0001/refund", new Answer(200,
++                "{\"id\":\"rfnd_EXAMPLE0001\",\"amount\":10050,\"receipt\":\"RABCDEFGHJKLMNPQ\",\"status\":\"pending\"}"));
++        var sent = razorpay.refund("pay_EXAMPLE0001", new BigDecimal("100.50"), "RABCDEFGHJKLMNPQ");
++        assertThat(sent).isEqualTo(new Gateway.Sent("rfnd_EXAMPLE0001", Gateway.Sending.PENDING));
++        var request = came.getLast();
++        // Razorpay makes no second refund for the same number
++        assertThat(request.headers().getFirst("X-Refund-Idempotency")).isEqualTo("RABCDEFGHJKLMNPQ");
++        var body = json.readTree(request.body());
++        assertThat(body.get("amount").asLong()).isEqualTo(10050);
++        assertThat(body.get("receipt").asString()).isEqualTo("RABCDEFGHJKLMNPQ");
++
++        answers.put("GET /v1/payments/pay_EXAMPLE0001/refunds?count=100", new Answer(200, """
++                {"count":2,"items":[
++                  {"id":"rfnd_EXAMPLE0002","receipt":"ROTHER0000000001","status":"failed"},
++                  {"id":"rfnd_EXAMPLE0001","receipt":"RABCDEFGHJKLMNPQ","status":"processed"}
++                ]}"""));
++        assertThat(razorpay.askRefund("pay_EXAMPLE0001", "RABCDEFGHJKLMNPQ"))
++                .contains(new Gateway.Sent("rfnd_EXAMPLE0001", Gateway.Sending.SENT));
++        assertThat(razorpay.askRefund("pay_EXAMPLE0001", "ROTHER0000000001"))
++                .contains(new Gateway.Sent("rfnd_EXAMPLE0002", Gateway.Sending.FAILED));
++        assertThat(razorpay.askRefund("pay_EXAMPLE0001", "RNEVERSENT000001")).isEmpty();
++    }
++
++    @Test
++    void wrongKeysAndAnythingButHttpsAreTold() throws IOException {
++        answers.put("GET /v1/payment_links/plink_EXAMPLE0001", new Answer(401,
++                "{\"error\":{\"description\":\"Authentication failed\"}}"));
++        assertThatThrownBy(() -> razorpay.ask("plink_EXAMPLE0001")).isInstanceOf(Gateway.Trouble.class)
++                .hasMessageContaining("SHOP_RAZORPAY_KEY_ID")
++                .satisfies(e -> assertThat(((Gateway.Trouble) e).status()).isEqualTo(401));
++        assertThatThrownBy(() -> new Razorpay(new PaymentSetup(KEY, SECRET, "", "http://api.razorpay.com"), json))
++                .isInstanceOf(IllegalArgumentException.class);
++        int free;
++        try (var socket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
++            free = socket.getLocalPort();
++        }
++        var nowhere = new Razorpay(new PaymentSetup(KEY, SECRET, "", "http://127.0.0.1:" + free), json);
++        assertThatThrownBy(() -> nowhere.ask("plink_EXAMPLE0001")).isInstanceOf(Gateway.Trouble.class)
++                .satisfies(e -> assertThat(((Gateway.Trouble) e).status()).isZero());
++    }
++
++    @Test
++    void whatRazorpayTellsIsBelievedOnlyWhenSigned() {
++        var payments = mock(Payments.class);
++        var mvc = hooks(razorpay(HOOK_SECRET), HOOK_SECRET, payments);
++        var paid = """
++                {"entity":"event","event":"payment_link.paid","payload":{"payment_link":{"entity":{"id":"plink_EXAMPLE0001","status":"paid"}}}}""";
++
++        assertThat(tell(mvc, paid, sign(paid, "another-secret"), "evt_EXAMPLE0001")).hasStatus(HttpStatus.BAD_REQUEST);
++        assertThat(tell(mvc, paid, null, "evt_EXAMPLE0001")).hasStatus(HttpStatus.BAD_REQUEST);
++        assertThat(tell(mvc, paid + " ", sign(paid, HOOK_SECRET), "evt_EXAMPLE0001")).hasStatus(HttpStatus.BAD_REQUEST);
++        verifyNoInteractions(payments);
++
++        assertThat(tell(mvc, paid, sign(paid, HOOK_SECRET), "evt_EXAMPLE0001")).hasStatusOk();
++        verify(payments).heard("evt_EXAMPLE0001", "payment_link.paid", "plink_EXAMPLE0001");
++
++        var refunded = """
++                {"event":"refund.processed","payload":{"refund":{"entity":{"id":"rfnd_EXAMPLE0001"}}}}""";
++        // a number of a message that is not one of Razorpay's is not kept
++        assertThat(tell(mvc, refunded, sign(refunded, HOOK_SECRET), "evt EXAMPLE")).hasStatusOk();
++        verify(payments).heard(null, "refund.processed", "rfnd_EXAMPLE0001", Gateway.Sending.SENT);
++
++        var failed = """
++                {"event":"refund.failed","payload":{"refund":{"entity":{"id":"rfnd_EXAMPLE0002"}}}}""";
++        assertThat(tell(mvc, failed, sign(failed, HOOK_SECRET), "evt_EXAMPLE0003")).hasStatusOk();
++        verify(payments).heard("evt_EXAMPLE0003", "refund.failed", "rfnd_EXAMPLE0002", Gateway.Sending.FAILED);
++
++        // what the shop does not need is answered all the same
++        var other = """
++                {"event":"payment.captured","payload":{"payment":{"entity":{"id":"pay_EXAMPLE0001"}}}}""";
++        assertThat(tell(mvc, other, sign(other, HOOK_SECRET), "evt_EXAMPLE0004")).hasStatusOk();
++        var odd = """
++                {"event":"payment_link.paid","payload":{"payment_link":{"entity":{"id":"../../admin"}}}}""";
++        assertThat(tell(mvc, odd, sign(odd, HOOK_SECRET), "evt_EXAMPLE0005")).hasStatusOk();
++        verifyNoMoreInteractions(payments);
++    }
++
++    @Test
++    void nothingIsThereWithoutRazorpayAndItsSecret() {
++        var paid = """
++                {"event":"payment_link.paid","payload":{"payment_link":{"entity":{"id":"plink_EXAMPLE0001"}}}}""";
++        var payments = mock(Payments.class);
++        assertThat(tell(hooks(new Pretend(), HOOK_SECRET, payments), paid, sign(paid, HOOK_SECRET), "evt_1"))
++                .hasStatus(HttpStatus.NOT_FOUND);
++        assertThat(tell(hooks(new Gateway.Off(), HOOK_SECRET, payments), paid, sign(paid, HOOK_SECRET), "evt_1"))
++                .hasStatus(HttpStatus.NOT_FOUND);
++        assertThat(tell(hooks(razorpay(""), "", payments), paid, sign(paid, ""), "evt_1"))
++                .hasStatus(HttpStatus.NOT_FOUND);
++        verifyNoInteractions(payments);
++    }
++
++    @Test
++    void aSignatureIsTheHmacOfTheWholeBody() {
++        var body = "{\"event\":\"payment_link.paid\"}".getBytes(UTF_8);
++        assertThat(Razorpay.signed(body, sign(new String(body, UTF_8), HOOK_SECRET), HOOK_SECRET)).isTrue();
++        assertThat(Razorpay.signed(body, sign(new String(body, UTF_8), HOOK_SECRET).toUpperCase(), HOOK_SECRET))
++                .isTrue();
++        assertThat(Razorpay.signed(body, sign(new String(body, UTF_8) + " ", HOOK_SECRET), HOOK_SECRET)).isFalse();
++        assertThat(Razorpay.signed(body, "", HOOK_SECRET)).isFalse();
++    }
++
++    private Razorpay razorpay(String hookSecret) {
++        return new Razorpay(new PaymentSetup(KEY, SECRET, hookSecret, "https://api.razorpay.com"), json);
++    }
++
++    private MockMvcTester hooks(Gateway gateway, String hookSecret, Payments payments) {
++        var setup = new PaymentSetup(KEY, SECRET, hookSecret, "https://api.razorpay.com");
++        return MockMvcTester.of(new RazorpayHooks(gateway, setup, payments, json));
++    }
++
++    private static MvcTestResult tell(MockMvcTester mvc, String body, @Nullable String signature, String event) {
++        var request = mvc.post().uri("/api/shop/payments/razorpay").contentType(MediaType.APPLICATION_JSON)
++                .content(body.getBytes(UTF_8)).header("X-Razorpay-Event-Id", event);
++        return (signature == null ? request : request.header("X-Razorpay-Signature", signature)).exchange();
++    }
++
++    private static String sign(String body, String secret) {
++        try {
++            var mac = Mac.getInstance("HmacSHA256");
++            mac.init(new SecretKeySpec(secret.isEmpty() ? new byte[1] : secret.getBytes(UTF_8), "HmacSHA256"));
++            return HexFormat.of().formatHex(mac.doFinal(body.getBytes(UTF_8)));
++        } catch (Exception e) {
++            throw new IllegalStateException(e);
++        }
++    }
++}
+diff --git a/docs/online-payment.md b/docs/online-payment.md
+new file mode 100644
+index 0000000..4f5c41a
+--- /dev/null
++++ b/docs/online-payment.md
+@@ -0,0 +1,126 @@
++# Paying online
++
++How shoppers pay online, what happens to their money, what the shop keeps, and what is set up once before paying
++online is turned on. For the owners, and for whoever looks after the server.
++
++## In short
++
++- **Shoppers pay on the payment company's own page**, Razorpay's: with UPI, a card, net banking or a wallet. The
++  shop never sees a card number, a UPI id or a bank account. Cash on delivery stays as it is.
++- **The money confirms the order.** An order that waits for its payment is confirmed the moment Razorpay has the
++  money for it, of its whole amount.
++- **Money that should not have come goes back by itself**, to the same card, UPI or bank account: money for an order
++  whose time ran out, money that came a second time, and money of another amount. Nobody has to do anything.
++- **Nothing is lost.** The shop asks Razorpay about every payment that is not settled yet, every minute. So an order
++  or its money is never lost, not even when a phone dies in the middle of paying, or the shopper closes the page.
++- **It is off until Razorpay's keys are set.** Without them shoppers pay in cash at the door, as before.
++
++## How a shopper pays
++
++1. The shop makes a link at Razorpay for the order's total. It works for 20 minutes.
++2. The shopper pays on Razorpay's page, and Razorpay sends them back to the shop's page, which says "paid" as soon as
++   Razorpay has the money.
++3. A shopper who taps "Pay" again gets the same link while it has more than 2 minutes left. Otherwise the shop
++   cancels the old link at Razorpay first, and makes a new one. So an order can be paid on one link only.
++4. An order can be tried 50 times at most. After that the shopper places it again.
++
++A payment that fails, such as when the bank says no, moves no money: the shopper can try again on the same link.
++
++## Money that goes back by itself
++
++| What happened | What the shop does |
++| --- | --- |
++| The money came after the order's time ran out | All of it goes back. The order stays ended, and its things can be bought again. |
++| The money came a second time, such as on an old link that was cancelled while the shopper was still paying on it | The second payment goes back, all of it. The order is paid once. |
++| The money is of another amount than the order | All of it goes back. |
++
++The shop sends a refund within a minute, and then asks once an hour how it stands, until Razorpay says it went. The
++bank takes some working days to show it to the shopper. When Razorpay says no for good, the refund is marked
++**failed**, with Razorpay's reason, and a person looks into it.
++
++Money can also be sent back on purpose, such as for things sent back: at most what was paid and not sent back yet.
++The shop counts what went back of every payment, so two refunds at the same moment cannot send back more than came.
++
++## What the shop keeps, and what it never keeps
++
++Kept, for every payment and refund: Razorpay's numbers of the link, the payment and the refund, the amount, the time,
++how it stands, and one word for how it was paid (upi, card, netbanking, wallet, emi). That is enough to match every
++rupee with Razorpay, and to answer a shopper who asks.
++
++Never kept: card numbers, UPI ids, bank account numbers, names on cards, or anything else the shopper typed on
++Razorpay's page. Those stay at Razorpay. The shop's logs name the order number only.
++
++Razorpay's own messages are kept by their number for 30 days, so that a message that comes twice is acted on once.
++
++## What the owners do once, before paying online is turned on
++
++1. **Sign up at [Razorpay](https://razorpay.com) as a business.** Razorpay asks for the business's PAN, a bank account
++   in its name, its address, and the shop's website, and it checks that the website shows its prices and its pages on
++   returns, privacy, terms and contact. Its own sign-up page says what it asks today.
++2. **Make the test keys.** In Razorpay's dashboard, in Test Mode, find **API Keys** in the account's settings and make
++   a key. Its id starts with `rzp_test_`. The secret is shown only once: keep it in the password manager, never in an
++   email or a chat, and give both to whoever looks after the server, in person or through the password manager.
++3. **Make the webhook**, so that Razorpay tells the shop at once when something happens. Also in the account's
++   settings, under **Webhooks**, add one with:
++   - the address `https://` + the shop's address + `/api/shop/payments/razorpay`;
++   - a secret of its own: a long random text from the password manager, not the key's secret;
++   - these events: `payment_link.paid`, `payment_link.expired`, `payment_link.cancelled`, `refund.processed` and
++     `refund.failed`.
++
++   Test Mode and Live Mode have webhooks of their own: make it in both.
++4. **Try it on the test website**, with the test keys and Razorpay's test cards and UPI ids. No money moves in Test
++   Mode.
++5. **Then the live keys.** Once Razorpay has checked the business, make keys in Live Mode (their id starts with
++   `rzp_live_`) and the webhook in Live Mode, and give them to whoever looks after the server for the live shop.
++
++## What whoever looks after the server sets
++
++In the file `.env` next to `compose.yaml`:
++
++```
++SHOP_RAZORPAY_KEY_ID=rzp_test_...
++SHOP_RAZORPAY_KEY_SECRET=...
++SHOP_RAZORPAY_WEBHOOK_SECRET=...
++SHOP_PRETEND_PAYMENTS=false
++```
++
++Then start the shop again with `docker compose up -d`. When it starts, its log says whether it pays with Razorpay in
++test mode or in live mode. Without the webhook's secret it warns, and still works: it then only learns of a payment
++by asking, within a minute.
++
++- The key's id and secret go together: the shop does not start with one of them only.
++- On the test website, which has a password, the server lets Razorpay's messages through to that one address without
++  the password. Every message must carry Razorpay's signature, made with the webhook's secret; the shop turns away
++  every other one, and believes no message by itself: a message only makes the shop ask Razorpay at once.
++- To turn paying online off, take the three lines out and start the shop again. Payments that were on their way are
++  still asked about, and money still goes back, once the keys are back.
++
++## The pretend gateway: on a laptop and the test website
++
++With `SHOP_PRETEND_PAYMENTS=true` the shop pays with a pretend gateway instead of Razorpay: its page is on the shop's
++own server, and has two buttons, "Pay" and "The bank says no". **No money moves.** It forgets everything when the
++server stops. On a laptop it is on by itself; on the test website it is on only when set.
++
++The shop does not start with it while Razorpay's keys are set, nor anywhere but on a laptop or the test website (the
++profiles `local` and `samples`; the live shop runs without a profile). So a live shop can never take an order as
++paid without money.
++
++## How the shop keeps up
++
++- **Every minute** it asks Razorpay about the links that are due, and sends or asks about the refunds that are due,
++  for at most 20 seconds at a time; what is left waits for the next minute.
++- **A link is asked about** every minute while it is open; once more 5 minutes after it would have ended, for a
++  payment that was on its way at that moment; never again once it is paid; and not at all after a week.
++- **The shopper's page** asks too while it waits, at most once every few seconds.
++- **When Razorpay cannot be reached**, nothing is lost: the shop asks again a minute later, and a shopper who taps
++  "Pay" is told that paying online does not work just now, and can try again or pay in cash.
++- Each link and each refund is taken up by one at a time, also when the shop runs on several servers, so that
++  nothing is sent twice.
++
++## What comes next
++
++- The daily match with Razorpay: what it took, gave back and paid into the bank on each day, next to what the shop
++  has, with any difference for a person to look into; and a page on the admin website for payments and refunds, with
++  a button to send a failed refund again.
++- Paying online at the checkout and on the order's page, the texts for orders paid online, and refunds by themselves
++  for orders paid online that are cancelled, not delivered or sent back.
+-- 
+2.51.0.windows.1
+

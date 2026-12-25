@@ -1,0 +1,2935 @@
+From f4249a3b852b6017ddd1e032f73a9558ee38508e Mon Sep 17 00:00:00 2001
+From: ayushsaha56789-star <ayushsaha56789-star@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 13:27:26 +0530
+Subject: [PATCH] Price alerts: on the page of a product, "Tell me when the
+ price comes down" asks a shopper who signed in for the price they would pay,
+ in whole rupees and without delivery, shows the very words they agree to, and
+ texts them once, with an email too if their account has an address, when that
+ kind costs that price or less and can be bought; a new price takes the place
+ of the one that waits, and they stop it on the page or in Texts you asked for
+ in their account, which lists it with the price now (phase 8, line 3)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ backend/openapi.json                          | 178 ++++++-
+ .../src/main/java/app/shop/alerts/Alerts.java |   6 +-
+ .../java/app/shop/alerts/PriceAlerts.java     | 293 +++++++++++
+ .../java/app/shop/alerts/package-info.java    |   3 +-
+ .../java/app/shop/backoffice/TextsDesk.java   |   2 +-
+ .../main/java/app/shop/messages/SmsText.java  |   4 +-
+ .../main/java/app/shop/platform/Security.java |   3 +-
+ .../shop/storefront/AccountController.java    |  21 +-
+ .../shop/storefront/PriceAlertController.java |  99 ++++
+ .../db/migration/V36__price_alerts.sql        |  24 +
+ .../src/test/java/app/shop/AccountTests.java  |   1 +
+ .../test/java/app/shop/PriceAlertTests.java   | 471 ++++++++++++++++++
+ .../java/app/shop/backoffice/TextsTests.java  |   1 +
+ .../java/app/shop/messages/SmsTextTests.java  |   2 +-
+ docs/personal-data.md                         |  13 +-
+ docs/texts-and-emails.md                      |   7 +-
+ frontend/e2e/price-alerts.spec.ts             | 219 ++++++++
+ .../admin/src/app/complaints/words.ts         |   1 +
+ frontend/projects/shop/src/app/alerts/list.ts | 100 +++-
+ .../shop/src/app/alerts/price-sheet.ts        | 358 +++++++++++++
+ .../shop/src/app/alerts/price-watch.ts        |  99 ++++
+ frontend/projects/shop/src/app/app.html       |   4 +
+ frontend/projects/shop/src/app/app.ts         |   5 +-
+ .../shop/src/app/core/price-alerts.spec.ts    |  37 ++
+ .../shop/src/app/core/price-alerts.ts         | 161 ++++++
+ .../projects/shop/src/app/pages/privacy.ts    |   6 +-
+ .../shop/src/app/product/product.html         |   6 +
+ .../projects/shop/src/app/product/product.ts  |   3 +-
+ frontend/projects/ui/src/lib/api.types.ts     | 161 +++++-
+ 29 files changed, 2218 insertions(+), 70 deletions(-)
+ create mode 100644 backend/src/main/java/app/shop/alerts/PriceAlerts.java
+ create mode 100644 backend/src/main/java/app/shop/storefront/PriceAlertController.java
+ create mode 100644 backend/src/main/resources/db/migration/V36__price_alerts.sql
+ create mode 100644 backend/src/test/java/app/shop/PriceAlertTests.java
+ create mode 100644 frontend/e2e/price-alerts.spec.ts
+ create mode 100644 frontend/projects/shop/src/app/alerts/price-sheet.ts
+ create mode 100644 frontend/projects/shop/src/app/alerts/price-watch.ts
+ create mode 100644 frontend/projects/shop/src/app/core/price-alerts.spec.ts
+ create mode 100644 frontend/projects/shop/src/app/core/price-alerts.ts
+
+diff --git a/backend/openapi.json b/backend/openapi.json
+index 3c7b2b3..0f87cf2 100644
+--- a/backend/openapi.json
++++ b/backend/openapi.json
+@@ -2725,6 +2725,83 @@
+         "required" : [ "again", "arrival", "checked", "number", "pay", "phone", "status", "total", "until" ],
+         "type" : "object"
+       },
++      "PriceAlertChange" : {
++        "properties" : {
++          "atMost" : {
++            "type" : "number"
++          },
++          "wanted" : {
++            "type" : "boolean"
++          },
++          "words" : {
++            "type" : "string"
++          }
++        },
++        "type" : "object"
++      },
++      "PriceAlertOffer" : {
++        "properties" : {
++          "atMost" : {
++            "type" : "string"
++          },
++          "variant" : {
++            "format" : "int64",
++            "type" : "integer"
++          },
++          "words" : {
++            "type" : "string"
++          }
++        },
++        "required" : [ "atMost", "variant", "words" ],
++        "type" : "object"
++      },
++      "PriceAlertRow" : {
++        "properties" : {
++          "asked" : {
++            "format" : "date-time",
++            "type" : "string"
++          },
++          "atMost" : {
++            "type" : "string"
++          },
++          "colour" : {
++            "type" : "string"
++          },
++          "name" : {
++            "type" : "string"
++          },
++          "now" : {
++            "type" : "string"
++          },
++          "onSale" : {
++            "type" : "boolean"
++          },
++          "size" : {
++            "type" : "string"
++          },
++          "slug" : {
++            "type" : "string"
++          },
++          "variant" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        },
++        "required" : [ "asked", "atMost", "colour", "name", "onSale", "size", "slug", "variant" ],
++        "type" : "object"
++      },
++      "PriceAlertsPage" : {
++        "properties" : {
++          "rows" : {
++            "items" : {
++              "$ref" : "#/components/schemas/PriceAlertRow"
++            },
++            "type" : "array"
++          }
++        },
++        "required" : [ "rows" ],
++        "type" : "object"
++      },
+       "PricePoint" : {
+         "properties" : {
+           "amount" : {
+@@ -6051,7 +6128,7 @@
+         "tags" : [ "product-controller" ]
+       },
+       "put" : {
+-        "operationId" : "change_4",
++        "operationId" : "change_5",
+         "parameters" : [ {
+           "in" : "path",
+           "name" : "id",
+@@ -6997,7 +7074,7 @@
+         "tags" : [ "shop-details-controller" ]
+       },
+       "put" : {
+-        "operationId" : "change_3",
++        "operationId" : "change_4",
+         "requestBody" : {
+           "content" : {
+             "application/json" : {
+@@ -7157,7 +7234,7 @@
+     },
+     "/api/admin/staff/{id}" : {
+       "put" : {
+-        "operationId" : "change_2",
++        "operationId" : "change_3",
+         "parameters" : [ {
+           "in" : "path",
+           "name" : "id",
+@@ -7441,7 +7518,7 @@
+         "tags" : [ "word-controller" ]
+       },
+       "put" : {
+-        "operationId" : "change_1",
++        "operationId" : "change_2",
+         "parameters" : [ {
+           "in" : "path",
+           "name" : "id",
+@@ -7585,7 +7662,7 @@
+     },
+     "/api/shop/alerts" : {
+       "get" : {
+-        "operationId" : "alerts",
++        "operationId" : "alerts_1",
+         "responses" : {
+           "200" : {
+             "content" : {
+@@ -7603,7 +7680,7 @@
+     },
+     "/api/shop/alerts/{variant}" : {
+       "get" : {
+-        "operationId" : "offer",
++        "operationId" : "offer_1",
+         "parameters" : [ {
+           "in" : "path",
+           "name" : "variant",
+@@ -7628,7 +7705,7 @@
+         "tags" : [ "alert-controller" ]
+       },
+       "put" : {
+-        "operationId" : "change",
++        "operationId" : "change_1",
+         "parameters" : [ {
+           "in" : "path",
+           "name" : "variant",
+@@ -8426,6 +8503,93 @@
+         "tags" : [ "storefront-controller" ]
+       }
+     },
++    "/api/shop/price-alerts" : {
++      "get" : {
++        "operationId" : "alerts",
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/PriceAlertsPage"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "price-alert-controller" ]
++      }
++    },
++    "/api/shop/price-alerts/{variant}" : {
++      "get" : {
++        "operationId" : "offer",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "variant",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        }, {
++          "in" : "query",
++          "name" : "atMost",
++          "required" : false,
++          "schema" : {
++            "type" : [ "number", "null" ]
++          }
++        } ],
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/PriceAlertOffer"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "price-alert-controller" ]
++      },
++      "put" : {
++        "operationId" : "change",
++        "parameters" : [ {
++          "in" : "path",
++          "name" : "variant",
++          "required" : true,
++          "schema" : {
++            "format" : "int64",
++            "type" : "integer"
++          }
++        } ],
++        "requestBody" : {
++          "content" : {
++            "application/json" : {
++              "schema" : {
++                "$ref" : "#/components/schemas/PriceAlertChange"
++              }
++            }
++          },
++          "required" : true
++        },
++        "responses" : {
++          "200" : {
++            "content" : {
++              "*/*" : {
++                "schema" : {
++                  "$ref" : "#/components/schemas/PriceAlertsPage"
++                }
++              }
++            },
++            "description" : "OK"
++          }
++        },
++        "tags" : [ "price-alert-controller" ]
++      }
++    },
+     "/api/shop/products" : {
+       "get" : {
+         "operationId" : "products",
+diff --git a/backend/src/main/java/app/shop/alerts/Alerts.java b/backend/src/main/java/app/shop/alerts/Alerts.java
+index 53db8cc..1629174 100644
+--- a/backend/src/main/java/app/shop/alerts/Alerts.java
++++ b/backend/src/main/java/app/shop/alerts/Alerts.java
+@@ -238,9 +238,9 @@ public class Alerts {
+ 
+     /**
+      * A thing on sale as a text names it: the product, then its colour when it comes in several, then its size, such
+-     * as "Everyday shoes, Green, size 8,".
++     * as "Everyday shoes, Green, size 8,". Price alerts name it the same way.
+      */
+-    private Optional<String> named(long variant) {
++    Optional<String> named(long variant) {
+         var product = catalogue.productsOf(List.of(variant)).stream().findFirst().flatMap(catalogue::product);
+         var kind = product.flatMap(p -> p.variants().stream().filter(v -> v.id() == variant).findFirst());
+         if (product.isEmpty() || kind.isEmpty()
+@@ -260,7 +260,7 @@ public class Alerts {
+     }
+ 
+     /** A variant without a price cannot be sold, as in the shop. */
+-    private static boolean onSale(Product product, Product.Variant kind, boolean priced) {
++    static boolean onSale(Product product, Product.Variant kind, boolean priced) {
+         return product.state() == Product.State.LIVE && kind.active() && priced;
+     }
+ }
+diff --git a/backend/src/main/java/app/shop/alerts/PriceAlerts.java b/backend/src/main/java/app/shop/alerts/PriceAlerts.java
+new file mode 100644
+index 0000000..15d4774
+--- /dev/null
++++ b/backend/src/main/java/app/shop/alerts/PriceAlerts.java
+@@ -0,0 +1,293 @@
++package app.shop.alerts;
++
++import java.math.BigDecimal;
++import java.math.RoundingMode;
++import java.time.Instant;
++import java.util.ArrayList;
++import java.util.HashMap;
++import java.util.List;
++
++import app.shop.catalogue.Catalogue;
++import app.shop.catalogue.Product;
++import app.shop.catalogue.ProductChanged;
++import app.shop.customer.Phone;
++import app.shop.messages.Outbox;
++import app.shop.messages.SmsText;
++import app.shop.platform.Refused;
++import app.shop.platform.Rupees;
++import app.shop.price.PriceChanged;
++import app.shop.price.Prices;
++import app.shop.stock.Stock;
++import app.shop.stock.StockChanged;
++
++import org.jspecify.annotations.Nullable;
++import org.springframework.context.ApplicationEventPublisher;
++import org.springframework.jdbc.core.simple.JdbcClient;
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Propagation;
++import org.springframework.transaction.annotation.Transactional;
++import org.springframework.transaction.event.TransactionalEventListener;
++
++/**
++ * "Tell me when the price comes down": a shopper who signed in says what they would pay for one thing, in whole rupees
++ * and without delivery, and agrees to one text about it, and one email when their account has an email address. The
++ * message goes out once, as soon as the thing costs that or less and can be bought. Every new price of the thing tries,
++ * and so does every change of its stock and of its product, so a message that could not go out with one change goes out
++ * with the next.
++ */
++@Service
++public class PriceAlerts {
++
++    /** How many price alerts of one account can wait at the same time. */
++    public static final int MOST = 50;
++
++    /**
++     * A price alert that waits for its thing: "kind" is the product in one colour and one size, "atMost" what the
++     * shopper would pay for it, without delivery, and "now" what it costs now, if the shop gives it a price. "onSale"
++     * is false while the shop does not sell it; the alert waits on, in case it comes back.
++     */
++    public record PriceAlert(Product product, Product.Variant kind, BigDecimal atMost, @Nullable BigDecimal now,
++            boolean onSale, Instant asked) {}
++
++    /** A price alert was asked for. If the price came down in the moment between, the text goes now. */
++    record Asked(long variant) {}
++
++    private final JdbcClient jdbc;
++    private final Catalogue catalogue;
++    private final Prices prices;
++    private final Stock stock;
++    private final Outbox outbox;
++    private final Alerts alerts;
++    private final ApplicationEventPublisher events;
++
++    PriceAlerts(JdbcClient jdbc, Catalogue catalogue, Prices prices, Stock stock, Outbox outbox, Alerts alerts,
++            ApplicationEventPublisher events) {
++        this.jdbc = jdbc;
++        this.catalogue = catalogue;
++        this.prices = prices;
++        this.stock = stock;
++        this.outbox = outbox;
++        this.alerts = alerts;
++        this.events = events;
++    }
++
++    /** The price alerts of an account that wait, newest first. */
++    public List<PriceAlert> waiting(long customer) {
++        record Row(long variant, BigDecimal atMost, Instant asked) {}
++        var rows = jdbc.sql("""
++                select variant_id, at_most, asked_at from price_alert
++                where customer_id = :customer and sent_at is null and stopped_at is null
++                order by asked_at desc, id desc
++                """)
++                .param("customer", customer)
++                .query((rs, n) -> new Row(rs.getLong("variant_id"), rs.getBigDecimal("at_most"),
++                        rs.getTimestamp("asked_at").toInstant()))
++                .list();
++        if (rows.isEmpty()) {
++            return List.of();
++        }
++        var variants = rows.stream().map(Row::variant).toList();
++        var kinds = new HashMap<Long, Product>();
++        catalogue.products(List.copyOf(catalogue.productsOf(variants)))
++                .forEach(p -> p.variants().forEach(v -> kinds.put(v.id(), p)));
++        var priced = prices.now(variants);
++        var waiting = new ArrayList<PriceAlert>();
++        for (var row : rows) {
++            var product = kinds.get(row.variant());
++            if (product != null) {
++                var kind = product.variants().stream().filter(v -> v.id() == row.variant()).findFirst().orElseThrow();
++                var now = priced.get(row.variant());
++                waiting.add(new PriceAlert(product, kind, row.atMost(), now,
++                        Alerts.onSale(product, kind, now != null), row.asked()));
++            }
++        }
++        return waiting;
++    }
++
++    /**
++     * A price alert as the shop keeps it, for the copy of a shopper's data: what it is about ("name" is empty for a
++     * product the shop took away), the price asked for and the price then, the words they agreed to, and when it was
++     * asked for, sent or stopped.
++     */
++    public record KeptPriceAlert(String name, String colour, String size, BigDecimal atMost, BigDecimal priceThen,
++            String wording, Instant asked, @Nullable Instant sent, @Nullable Instant stopped) {}
++
++    /** Every price alert of an account, oldest first, also those that were sent or stopped. */
++    public List<KeptPriceAlert> everyOf(long customer) {
++        record Row(long variant, BigDecimal atMost, BigDecimal priceThen, String wording, Instant asked,
++                @Nullable Instant sent, @Nullable Instant stopped) {}
++        var rows = jdbc.sql("""
++                select variant_id, at_most, price_then, wording, asked_at, sent_at, stopped_at from price_alert
++                where customer_id = :customer
++                order by asked_at, id
++                """)
++                .param("customer", customer)
++                .query((rs, n) -> {
++                    var sent = rs.getTimestamp("sent_at");
++                    var stopped = rs.getTimestamp("stopped_at");
++                    return new Row(rs.getLong("variant_id"), rs.getBigDecimal("at_most"),
++                            rs.getBigDecimal("price_then"), rs.getString("wording"),
++                            rs.getTimestamp("asked_at").toInstant(), sent == null ? null : sent.toInstant(),
++                            stopped == null ? null : stopped.toInstant());
++                })
++                .list();
++        if (rows.isEmpty()) {
++            return List.of();
++        }
++        var kinds = new HashMap<Long, Product>();
++        catalogue.products(List.copyOf(catalogue.productsOf(rows.stream().map(Row::variant).distinct().toList())))
++                .forEach(p -> p.variants().forEach(v -> kinds.put(v.id(), p)));
++        return rows.stream().map(r -> {
++            var product = kinds.get(r.variant());
++            var kind = product == null ? null
++                    : product.variants().stream().filter(v -> v.id() == r.variant()).findFirst().orElse(null);
++            return new KeptPriceAlert(product == null ? "" : product.name(), kind == null ? "" : kind.colour(),
++                    kind == null ? "" : kind.size(), r.atMost(), r.priceThen(), r.wording(), r.asked(), r.sent(),
++                    r.stopped());
++        }).toList();
++    }
++
++    /**
++     * What a shopper agrees to, word for word: one text to the number of the account, about one thing on sale, when it
++     * costs "atMost" or less without delivery, and one email when the account has an email address. The price asked
++     * for is in whole rupees and less than the price now. The address itself is not in the words.
++     */
++    public String offer(Phone phone, long variant, @Nullable BigDecimal atMost) {
++        var thing = alerts.named(variant).orElseThrow(() -> new Refused("variant", "This is not sold any more."));
++        var price = checked(variant, atMost);
++        var number = phone.number();
++        var email = outbox.emails(number) ? ", and one email to the address on your account," : "";
++        return "We will send one text to the number ending " + number.substring(number.length() - 2) + email + " when "
++                + thing + " costs " + Rupees.of(price) + " or less, without delivery. Nothing else will be sent.";
++    }
++
++    /**
++     * The shopper agreed to the "words" of the offer, which are kept with the alert. Asking again for the same price
++     * changes nothing; another price for a thing whose alert waits stops that alert and starts a new one, with the new
++     * words.
++     */
++    @Transactional
++    public List<PriceAlert> ask(long customer, Phone phone, long variant, @Nullable BigDecimal atMost,
++            @Nullable String words) {
++        var offer = offer(phone, variant, atMost);
++        if (!offer.equals(words)) {
++            throw new Refused("words", "What we would send has changed. Please read it again.");
++        }
++        var price = checked(variant, atMost);
++        var waiting = waiting(customer);
++        var before = waiting.stream().filter(a -> a.kind().id() == variant).findFirst();
++        if (before.isPresent() && before.get().atMost().compareTo(price) == 0) {
++            return waiting;
++        }
++        if (before.isEmpty() && waiting.size() >= MOST) {
++            throw new Refused("variant",
++                    MOST + " price alerts are waiting, the most there can be. Please stop one in your account first.");
++        }
++        stopWaiting(customer, variant);
++        jdbc.sql("""
++                insert into price_alert (customer_id, variant_id, phone, at_most, price_then, wording)
++                select :customer, :variant, :phone, :atMost, amount, :wording from price where variant_id = :variant
++                on conflict (customer_id, variant_id) where sent_at is null and stopped_at is null do nothing
++                """)
++                .param("customer", customer)
++                .param("variant", variant)
++                .param("phone", phone.number())
++                .param("atMost", price)
++                .param("wording", offer)
++                .update();
++        events.publishEvent(new Asked(variant));
++        return waiting(customer);
++    }
++
++    /** No text goes for this thing. What was agreed stays on record. */
++    @Transactional
++    public List<PriceAlert> stop(long customer, long variant) {
++        stopWaiting(customer, variant);
++        return waiting(customer);
++    }
++
++    @TransactionalEventListener(fallbackExecution = true)
++    @Transactional(propagation = Propagation.REQUIRES_NEW)
++    void on(PriceChanged event) {
++        send(event.variantId());
++    }
++
++    @TransactionalEventListener(fallbackExecution = true)
++    @Transactional(propagation = Propagation.REQUIRES_NEW)
++    void on(StockChanged event) {
++        send(event.variantId());
++    }
++
++    /** A product that is sold again, or a colour or size of it. */
++    @TransactionalEventListener(fallbackExecution = true)
++    @Transactional(propagation = Propagation.REQUIRES_NEW)
++    void on(ProductChanged event) {
++        jdbc.sql("""
++                select distinct a.variant_id from price_alert a join product_variant v on v.id = a.variant_id
++                where v.product_id = :product and a.sent_at is null and a.stopped_at is null
++                """)
++                .param("product", event.productId()).query(Long.class).list()
++                .forEach(this::send);
++    }
++
++    @TransactionalEventListener(fallbackExecution = true)
++    @Transactional(propagation = Propagation.REQUIRES_NEW)
++    void on(Asked event) {
++        send(event.variant());
++    }
++
++    /** Each price alert of a thing that costs what it waits for, or less, gets its one message. */
++    private void send(long variant) {
++        var price = prices.now(List.of(variant)).get(variant);
++        if (price == null) {
++            return;
++        }
++        boolean waits = jdbc.sql("""
++                select exists (select 1 from price_alert where variant_id = :variant and sent_at is null
++                and stopped_at is null and at_most >= :price)
++                """)
++                .param("variant", variant).param("price", price).query(Boolean.class).single();
++        if (!waits || stock.left(List.of(variant)).getOrDefault(variant, 0) == 0) {
++            return;
++        }
++        var thing = alerts.named(variant);
++        if (thing.isEmpty()) {
++            return;
++        }
++        // a message that is on its way is marked first, so that no other change sends it again
++        var phones = jdbc.sql("""
++                update price_alert set sent_at = now()
++                where variant_id = :variant and sent_at is null and stopped_at is null and at_most >= :price
++                returning phone
++                """)
++                .param("variant", variant).param("price", price).query(String.class).list();
++        var text = SmsText.PRICE_DOWN.with("thing", thing.get(), "amount", Rupees.of(price));
++        var subject = "Price down: " + thing.get().replaceFirst(",$", "");
++        phones.forEach(phone -> outbox.tell(phone, subject, text, null));
++    }
++
++    private void stopWaiting(long customer, long variant) {
++        jdbc.sql("""
++                update price_alert set stopped_at = now()
++                where customer_id = :customer and variant_id = :variant and sent_at is null and stopped_at is null
++                """)
++                .param("customer", customer)
++                .param("variant", variant)
++                .update();
++    }
++
++    /** The price asked for: whole rupees, more than nothing, and less than the price now. */
++    private BigDecimal checked(long variant, @Nullable BigDecimal atMost) {
++        if (atMost == null || atMost.signum() <= 0 || atMost.stripTrailingZeros().scale() > 0) {
++            throw new Refused("atMost", "Please say a price in whole rupees, such as 499.");
++        }
++        var now = prices.now(List.of(variant)).get(variant);
++        if (now == null) {
++            throw new Refused("variant", "This is not sold any more.");
++        }
++        if (atMost.compareTo(now) >= 0) {
++            throw new Refused("atMost", "It costs " + Rupees.of(now) + " now. Please say a lower price.");
++        }
++        return atMost.setScale(2, RoundingMode.UNNECESSARY);
++    }
++}
+diff --git a/backend/src/main/java/app/shop/alerts/package-info.java b/backend/src/main/java/app/shop/alerts/package-info.java
+index c3bb4c1..beb6d8d 100644
+--- a/backend/src/main/java/app/shop/alerts/package-info.java
++++ b/backend/src/main/java/app/shop/alerts/package-info.java
+@@ -1,6 +1,7 @@
+ /**
+  * "Tell me when it is back": one text, once, when a thing that is sold out can be bought again, and one email when the
+- * account has an email address. Only to the number of an account, which was confirmed with a code, and only after the
++ * account has an email address. "Tell me when the price comes down": the same, once a thing costs the price the shopper
++ * said or less, without delivery. Only to the number of an account, which was confirmed with a code, and only after the
+  * shopper agreed to the words.
+  */
+ @org.jspecify.annotations.NullMarked
+diff --git a/backend/src/main/java/app/shop/backoffice/TextsDesk.java b/backend/src/main/java/app/shop/backoffice/TextsDesk.java
+index a488c23..f5f6f7d 100644
+--- a/backend/src/main/java/app/shop/backoffice/TextsDesk.java
++++ b/backend/src/main/java/app/shop/backoffice/TextsDesk.java
+@@ -148,7 +148,7 @@ class TextsDesk {
+ 
+     /** The kind of template on the DLT platform: a text a shopper asked for, or one they agreed to get. */
+     private static String type(SmsText text) {
+-        return text == SmsText.BACK_IN_STOCK ? "Service Explicit" : "Service Implicit";
++        return text == SmsText.BACK_IN_STOCK || text == SmsText.PRICE_DOWN ? "Service Explicit" : "Service Implicit";
+     }
+ 
+     /** An ID of the DLT platform, without its spaces; empty stays empty. */
+diff --git a/backend/src/main/java/app/shop/messages/SmsText.java b/backend/src/main/java/app/shop/messages/SmsText.java
+index 5b5b0fb..9e40d05 100644
+--- a/backend/src/main/java/app/shop/messages/SmsText.java
++++ b/backend/src/main/java/app/shop/messages/SmsText.java
+@@ -83,6 +83,8 @@ public enum SmsText {
+             + " goes back to how you paid, within 5 to 7 working days. The page of your order says why."),
+     BACK_IN_STOCK("back-in-stock", "Back in stock", "Good news from {shop}: {thing} can be bought again. This is the one"
+             + " message you asked for."),
++    PRICE_DOWN("price-alert", "Price came down", "Good news from {shop}: {thing} costs {amount} now, without delivery."
++            + " This is the one message you asked for."),
+     COMPLAINT_MADE("complaint", "Complaint made", "{shop}: we have your complaint {complaint}. A person answers you"
+             + " within 48 hours, and we resolve it by {day}. You find it, with what you wrote, in Help and contact."),
+     COMPLAINT_ANSWERED("complaint", "Complaint answered", "{shop}: we answered your complaint {complaint}. You find our"
+@@ -123,7 +125,7 @@ public enum SmsText {
+         this.words = words;
+     }
+ 
+-    /** Why it is sent, as the outbox keeps it: "sign-in", "order", "back-in-stock" or "complaint". */
++    /** Why it is sent, as the outbox keeps it: "sign-in", "order", "back-in-stock", "price-alert" or "complaint". */
+     public String purpose() {
+         return purpose;
+     }
+diff --git a/backend/src/main/java/app/shop/platform/Security.java b/backend/src/main/java/app/shop/platform/Security.java
+index e59c6b9..ff9daa1 100644
+--- a/backend/src/main/java/app/shop/platform/Security.java
++++ b/backend/src/main/java/app/shop/platform/Security.java
+@@ -46,6 +46,7 @@ class Security {
+                         .requestMatchers(HttpMethod.POST, "/api/shop/reviews/*/photos").permitAll()
+                         .requestMatchers(HttpMethod.DELETE, "/api/shop/reviews/*", "/api/shop/reviews/*/photos/*")
+                         .permitAll()
++                        .requestMatchers(HttpMethod.PUT, "/api/shop/price-alerts/*").permitAll()
+                         .anyRequest().denyAll())
+                 // A missed search, and a failure a page tells of, belong to no account. A change of the cart, the
+                 // wishlist or the alerts, signing in or out, placing, confirming, paying for or cancelling an order,
+@@ -63,7 +64,7 @@ class Security {
+                         "/api/shop/complaints", "/api/shop/complaints/*/messages", "/api/shop/email/code",
+                         "/api/shop/email", "/api/shop/email/remove", "/api/shop/account/delete/code",
+                         "/api/shop/account/delete", "/api/shop/page-error", "/api/shop/reviews/*",
+-                        "/api/shop/reviews/*/photos", "/api/shop/reviews/*/photos/*"))
++                        "/api/shop/reviews/*/photos", "/api/shop/reviews/*/photos/*", "/api/shop/price-alerts/*"))
+                 .headers(h -> h.contentSecurityPolicy(c -> c.policyDirectives("default-src 'none'; frame-ancestors 'none'")))
+                 .requestCache(c -> c.disable())
+                 .build();
+diff --git a/backend/src/main/java/app/shop/storefront/AccountController.java b/backend/src/main/java/app/shop/storefront/AccountController.java
+index f675220..f70443a 100644
+--- a/backend/src/main/java/app/shop/storefront/AccountController.java
++++ b/backend/src/main/java/app/shop/storefront/AccountController.java
+@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletRequest;
+ import jakarta.servlet.http.HttpServletResponse;
+ 
+ import app.shop.alerts.Alerts;
++import app.shop.alerts.PriceAlerts;
+ import app.shop.complaints.Complaints;
+ import app.shop.customer.Codes;
+ import app.shop.customer.Customers;
+@@ -51,14 +52,14 @@ class AccountController {
+ 
+     /**
+      * Everything the shop keeps about a shopper, as a file for them: their account with what they agreed to, the
+-     * browsers signed in to it, their orders, complaints, alerts, reviews, wishlist and cart, and the texts and emails
+-     * of the last week, with the codes in them hidden. "alsoKept" says what else the shop keeps, which is not in the
+-     * file.
++     * browsers signed in to it, their orders, complaints, alerts, price alerts, reviews, wishlist and cart, and the
++     * texts and emails of the last week, with the codes in them hidden. "alsoKept" says what else the shop keeps,
++     * which is not in the file.
+      */
+     record YourData(String shop, Instant madeAt, Customers.About account, List<Sessions.Device> signedIn,
+             List<OrderPage> orders, List<ComplaintPage> complaints, List<Alerts.Kept> alerts,
+-            List<Reviews.KeptReview> reviews, WishlistPage wishlist, CartPage cart, List<Message> messages,
+-            List<String> alsoKept) {}
++            List<PriceAlerts.KeptPriceAlert> priceAlerts, List<Reviews.KeptReview> reviews, WishlistPage wishlist,
++            CartPage cart, List<Message> messages, List<String> alsoKept) {}
+ 
+     /** A text or an email to the shopper. "channel" is "text" or "email"; "email" is the address an email went to. */
+     record Message(String channel, @Nullable String email, String purpose, String body, Instant at,
+@@ -102,6 +103,7 @@ class AccountController {
+     private final Checkout checkout;
+     private final Complaints complaints;
+     private final Alerts alerts;
++    private final PriceAlerts priceAlerts;
+     private final Reviews reviews;
+     private final Storefront storefront;
+     private final Outbox outbox;
+@@ -110,8 +112,8 @@ class AccountController {
+     private final Clock clock;
+ 
+     AccountController(Shoppers shoppers, Guests guests, Codes codes, Leaving leaving, Customers customers,
+-            Sessions sessions, Checkout checkout, Complaints complaints, Alerts alerts, Reviews reviews,
+-            Storefront storefront, Outbox outbox, Settings settings, JsonMapper json, Clock clock) {
++            Sessions sessions, Checkout checkout, Complaints complaints, Alerts alerts, PriceAlerts priceAlerts,
++            Reviews reviews, Storefront storefront, Outbox outbox, Settings settings, JsonMapper json, Clock clock) {
+         this.shoppers = shoppers;
+         this.guests = guests;
+         this.codes = codes;
+@@ -121,6 +123,7 @@ class AccountController {
+         this.checkout = checkout;
+         this.complaints = complaints;
+         this.alerts = alerts;
++        this.priceAlerts = priceAlerts;
+         this.reviews = reviews;
+         this.storefront = storefront;
+         this.outbox = outbox;
+@@ -184,8 +187,8 @@ class AccountController {
+                 .toList();
+         return new YourData(settings.shopName(), clock.instant(), customers.about(customer), sessions.of(customer),
+                 checkout.every(session), complaints.everyOf(customer).stream().map(ComplaintController::page).toList(),
+-                alerts.everyOf(customer), reviews.everyOf(customer), storefront.wishlist(session.owner()),
+-                storefront.cart(session.owner(), null), messages, ALSO_KEPT);
++                alerts.everyOf(customer), priceAlerts.everyOf(customer), reviews.everyOf(customer),
++                storefront.wishlist(session.owner()), storefront.cart(session.owner(), null), messages, ALSO_KEPT);
+     }
+ 
+     static String fileName(String shop, LocalDate day) {
+diff --git a/backend/src/main/java/app/shop/storefront/PriceAlertController.java b/backend/src/main/java/app/shop/storefront/PriceAlertController.java
+new file mode 100644
+index 0000000..e09c6b5
+--- /dev/null
++++ b/backend/src/main/java/app/shop/storefront/PriceAlertController.java
+@@ -0,0 +1,99 @@
++package app.shop.storefront;
++
++import java.math.BigDecimal;
++import java.math.RoundingMode;
++import java.time.Instant;
++import java.util.List;
++import java.util.Objects;
++
++import jakarta.servlet.http.HttpServletRequest;
++
++import app.shop.alerts.PriceAlerts;
++import app.shop.customer.Sessions.Session;
++import app.shop.platform.Refused;
++
++import org.jspecify.annotations.Nullable;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.PathVariable;
++import org.springframework.web.bind.annotation.PutMapping;
++import org.springframework.web.bind.annotation.RequestBody;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RequestParam;
++import org.springframework.web.bind.annotation.RestController;
++
++/**
++ * "Tell me when the price comes down": one text, once, to the number of the account, when a thing costs no more than
++ * the shopper said, without delivery, and can be bought. The text goes to a number that was confirmed with a code, so a
++ * guest signs in first. A thing is a variant: a product in one colour and one size.
++ */
++@RestController
++@RequestMapping("/api/shop/price-alerts")
++class PriceAlertController {
++
++    /** The price alerts of the account that wait, newest first. A guest has none. */
++    record PriceAlertsPage(List<PriceAlertRow> rows) {}
++
++    /**
++     * A price alert that waits for its thing: a product, by its web name, in one colour and size. "atMost" is the price
++     * asked for and "now" the price now, if it has one, both in rupees without delivery, such as "599.00". "onSale" is
++     * false while the shop does not sell it; the alert waits on, in case it comes back.
++     */
++    record PriceAlertRow(long variant, String slug, String name, String colour, String size, String atMost,
++            @Nullable String now, boolean onSale, Instant asked) {}
++
++    /** What the shopper agrees to before a price alert waits for "atMost", word for word. */
++    record PriceAlertOffer(long variant, String atMost, String words) {}
++
++    /** "wanted": the alert is to wait for "atMost", with the words of the offer that were shown, or to stop. */
++    record PriceAlertChange(@Nullable Boolean wanted, @Nullable BigDecimal atMost, @Nullable String words) {}
++
++    private final PriceAlerts alerts;
++    private final Shoppers shoppers;
++
++    PriceAlertController(PriceAlerts alerts, Shoppers shoppers) {
++        this.alerts = alerts;
++        this.shoppers = shoppers;
++    }
++
++    @GetMapping
++    PriceAlertsPage alerts(HttpServletRequest request) {
++        return page(shoppers.session(request).map(s -> alerts.waiting(s.customer())).orElse(List.of()));
++    }
++
++    /** The words for a price in whole rupees, less than the price now, such as /api/shop/price-alerts/12?atMost=499. */
++    @GetMapping("/{variant}")
++    PriceAlertOffer offer(@PathVariable long variant, @RequestParam(required = false) @Nullable BigDecimal atMost,
++            HttpServletRequest request) {
++        var session = signedIn(request);
++        var words = alerts.offer(session.phone(), variant, atMost);
++        // the offer turned away a price that is missing or not in whole rupees
++        return new PriceAlertOffer(variant, text(Objects.requireNonNull(atMost)), words);
++    }
++
++    @PutMapping("/{variant}")
++    PriceAlertsPage change(@PathVariable long variant, @RequestBody PriceAlertChange change,
++            HttpServletRequest request) {
++        var wanted = change.wanted();
++        if (wanted == null) {
++            throw new Refused("wanted", "A change says whether the alert is wanted.");
++        }
++        var session = signedIn(request);
++        return page(wanted ? alerts.ask(session.customer(), session.phone(), variant, change.atMost(), change.words())
++                : alerts.stop(session.customer(), variant));
++    }
++
++    private Session signedIn(HttpServletRequest request) {
++        return shoppers.session(request).orElseThrow(
++                () -> new Refused("phone", "Please sign in first, so that we know where to send the text."));
++    }
++
++    private static PriceAlertsPage page(List<PriceAlerts.PriceAlert> waiting) {
++        return new PriceAlertsPage(waiting.stream().map(a -> new PriceAlertRow(a.kind().id(), a.product().slug(),
++                a.product().name(), a.kind().colour(), a.kind().size(), text(a.atMost()),
++                a.now() == null ? null : text(a.now()), a.onSale(), a.asked())).toList());
++    }
++
++    private static String text(BigDecimal amount) {
++        return amount.setScale(2, RoundingMode.UNNECESSARY).toPlainString();
++    }
++}
+diff --git a/backend/src/main/resources/db/migration/V36__price_alerts.sql b/backend/src/main/resources/db/migration/V36__price_alerts.sql
+new file mode 100644
+index 0000000..e86716d
+--- /dev/null
++++ b/backend/src/main/resources/db/migration/V36__price_alerts.sql
+@@ -0,0 +1,24 @@
++-- "Tell me when the price comes down": one text, once, to the number of an account, when a thing costs no more than the
++-- shopper said, without delivery, and can be bought. As with "Tell me when it is back" (V8), each row keeps what the
++-- shopper agreed to, word for word, to which number and when. A new price for the same thing stops the old row and
++-- starts a new one, so that every yes stays on record as it was given.
++
++create table price_alert (
++  id          bigint generated always as identity primary key,
++  customer_id bigint not null references customer on delete cascade,
++  variant_id  bigint not null references product_variant on delete cascade,
++  phone       text   not null check (phone ~ '^\+91[6-9][0-9]{9}$'), -- where the text goes: the number of the account
++  at_most     numeric(12, 2) not null check (at_most > 0),            -- the price waited for, without delivery
++  price_then  numeric(12, 2) not null check (price_then > at_most),   -- what it cost when they asked
++  wording     text   not null check (wording <> ''),                  -- what the shopper agreed to, word for word
++  asked_at    timestamptz not null default now(),
++  sent_at     timestamptz,                                             -- the one text is in the outbox
++  stopped_at  timestamptz                                              -- stopped, or another price asked for
++);
++
++-- one waiting alert of one account for one thing
++create unique index price_alert_waiting on price_alert (customer_id, variant_id)
++  where sent_at is null and stopped_at is null;
++create index on price_alert (customer_id);
++-- every new price looks for the alerts that wait for its thing
++create index price_alert_waiting_for on price_alert (variant_id) where sent_at is null and stopped_at is null;
+diff --git a/backend/src/test/java/app/shop/AccountTests.java b/backend/src/test/java/app/shop/AccountTests.java
+index a79e0b3..414955c 100644
+--- a/backend/src/test/java/app/shop/AccountTests.java
++++ b/backend/src/test/java/app/shop/AccountTests.java
+@@ -100,6 +100,7 @@ class AccountTests {
+             assertThat(data.get("wishlist").get("count").asInt()).isOne();
+             assertThat(data.get("complaints")).isEmpty();
+             assertThat(data.get("alerts")).isEmpty();
++            assertThat(data.get("priceAlerts")).isEmpty();
+             assertThat(data.get("reviews")).isEmpty();
+             assertThat(data.get("alsoKept")).hasSize(3);
+             // the texts are there, but never a code in them: the codes work for a while still
+diff --git a/backend/src/test/java/app/shop/PriceAlertTests.java b/backend/src/test/java/app/shop/PriceAlertTests.java
+new file mode 100644
+index 0000000..c5de236
+--- /dev/null
++++ b/backend/src/test/java/app/shop/PriceAlertTests.java
+@@ -0,0 +1,471 @@
++package app.shop;
++
++import static org.assertj.core.api.Assertions.assertThat;
++
++import java.math.BigDecimal;
++import java.nio.charset.StandardCharsets;
++import java.util.Arrays;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.concurrent.ThreadLocalRandom;
++import java.util.regex.Matcher;
++import java.util.regex.Pattern;
++
++import jakarta.servlet.http.Cookie;
++
++import app.shop.alerts.PriceAlerts;
++import app.shop.price.Prices;
++import app.shop.settings.Settings;
++import app.shop.stock.Stock;
++
++import org.jspecify.annotations.Nullable;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.http.HttpStatus;
++import org.springframework.http.MediaType;
++import org.springframework.jdbc.core.simple.JdbcClient;
++import org.springframework.test.web.servlet.assertj.MockMvcTester;
++import org.springframework.test.web.servlet.assertj.MvcTestResult;
++import tools.jackson.databind.JsonNode;
++import tools.jackson.databind.json.JsonMapper;
++
++/**
++ * "Tell me when the price comes down", as the shop website does it: a shopper who signed in says what they would pay
++ * for a thing, in whole rupees, agrees to one message about it, word for word, and the message goes once, as soon as
++ * the thing costs that or less and can be bought. Every test uses numbers of its own and puts back the prices and the
++ * stock it changed: the wooden toy train costs ₹649, and 25 of each colour are left.
++ */
++@ShopTest
++class PriceAlertTests {
++
++    private static final String TRAIN = "wooden-toy-train";
++    private static final BigDecimal PRICE = new BigDecimal("649.00");
++    private static final int LEFT = 25;
++    private static final Pattern CODE = Pattern.compile("(\\d{6}) is your .+ sign-in code\\. It works for 10 minutes\\."
++            + " Nobody from .+ will ever ask you for it\\.");
++    private static final Pattern EMAIL_CODE =
++            Pattern.compile("(\\d{6}) is your .+ code to confirm your email address\\..*", Pattern.DOTALL);
++    private static final String SIGN_IN = "Please sign in first, so that we know where to send the text.";
++    private static final String READ_AGAIN = "What we would send has changed. Please read it again.";
++    private static final String WHOLE_RUPEES = "Please say a price in whole rupees, such as 499.";
++    private static final String NOT_SOLD = "This is not sold any more.";
++
++    @Autowired
++    MockMvcTester mvc;
++
++    @Autowired
++    JsonMapper json;
++
++    @Autowired
++    JdbcClient jdbc;
++
++    @Autowired
++    Prices prices;
++
++    @Autowired
++    Stock stock;
++
++    @Autowired
++    Settings settings;
++
++    @Test
++    void oneMessageGoesOnceWhenThePriceComesDown() {
++        long red = variant("Red");
++        var phone = phone();
++        var browser = new Browser();
++        browser.signIn(phone);
++
++        var offer = read(browser.offer(red, "599"));
++        var words = "We will send one text to the number ending " + phone.substring(8)
++                + " when Wooden toy train, Red, costs ₹599 or less, without delivery. Nothing else will be sent.";
++        assertThat(offer.get("variant").asLong()).isEqualTo(red);
++        assertThat(offer.get("atMost").asString()).isEqualTo("599.00");
++        assertThat(offer.get("words").asString()).isEqualTo(words);
++
++        var row = read(browser.want(red, "599", words)).get("rows").get(0);
++        assertThat(row.get("variant").asLong()).isEqualTo(red);
++        assertThat(row.get("slug").asString()).isEqualTo(TRAIN);
++        assertThat(row.get("name").asString()).isEqualTo("Wooden toy train");
++        assertThat(row.get("colour").asString()).isEqualTo("Red");
++        assertThat(row.get("size").asString()).isEmpty();
++        assertThat(row.get("atMost").asString()).isEqualTo("599.00");
++        assertThat(row.get("now").asString()).isEqualTo("649.00");
++        assertThat(row.get("onSale").asBoolean()).isTrue();
++        assertThat(row.get("asked").asString()).isNotBlank();
++
++        // asking again changes nothing
++        var alerts = browser.alerts();
++        assertThat(alerts.get("rows")).hasSize(1);
++        assertThat(read(browser.want(red, "599", words))).isEqualTo(alerts);
++
++        // the account keeps what the shopper agreed to, word for word, the number it goes to and the price then
++        assertThat(jdbc.sql("""
++                select a.phone || ' ' || a.at_most || ' ' || a.price_then || ' ' || a.wording
++                from price_alert a join customer c on c.id = a.customer_id
++                where c.phone = :phone
++                """).param("phone", "+91" + phone).query(String.class).list())
++                .containsExactly("+91" + phone + " 599.00 649.00 " + words);
++
++        // someone else would pay less
++        var other = phone();
++        var second = new Browser();
++        second.signIn(other);
++        read(second.want(red, "549", second.words(red, "549")));
++
++        try {
++            prices.set(red, new BigDecimal("629.00"));
++            assertThat(news(phone)).isEmpty();
++
++            prices.set(red, new BigDecimal("599.00"));
++            assertThat(news(phone)).containsExactly(down("Red", "Rs. 599"));
++            assertThat(news(other)).isEmpty();
++            assertThat(browser.alerts().get("rows")).isEmpty();
++            assertThat(second.alerts().get("rows")).hasSize(1);
++
++            prices.set(red, new BigDecimal("549.00"));
++            assertThat(news(other)).containsExactly(down("Red", "Rs. 549"));
++            assertThat(second.alerts().get("rows")).isEmpty();
++
++            // the next prices send nothing more
++            prices.set(red, PRICE);
++            prices.set(red, new BigDecimal("399.00"));
++            assertThat(news(phone)).hasSize(1);
++            assertThat(news(other)).hasSize(1);
++            assertThat(jdbc.sql("select count(*) from price_alert where phone = :phone and sent_at is not null")
++                    .param("phone", "+91" + phone).query(Integer.class).single()).isEqualTo(1);
++        } finally {
++            prices.set(red, PRICE);
++        }
++    }
++
++    @Test
++    void theMessageWaitsWhileTheThingIsSoldOut() {
++        long blue = variant("Blue");
++        var phone = phone();
++        var browser = new Browser();
++        browser.signIn(phone);
++        read(browser.want(blue, "599", browser.words(blue, "599")));
++        try {
++            stock.set(blue, 0);
++            prices.set(blue, new BigDecimal("579.00"));
++            assertThat(news(phone)).isEmpty();
++            assertThat(browser.alerts().get("rows")).singleElement()
++                    .satisfies(row -> assertThat(row.get("now").asString()).isEqualTo("579.00"));
++
++            // it goes as soon as the thing can be bought, with the price it has then
++            stock.set(blue, 4);
++            assertThat(news(phone)).containsExactly(down("Blue", "Rs. 579"));
++            assertThat(browser.alerts().get("rows")).isEmpty();
++        } finally {
++            stock.set(blue, LEFT);
++            prices.set(blue, PRICE);
++        }
++    }
++
++    @Test
++    void aStoppedOrChangedAlertStaysOnRecord() {
++        long green = variant("Green");
++        var phone = phone();
++        var browser = new Browser();
++        browser.signIn(phone);
++        read(browser.want(green, "599", browser.words(green, "599")));
++
++        // another price stops the alert and starts a new one, with its own words
++        assertThat(read(browser.want(green, "549", browser.words(green, "549"))).get("rows")).singleElement()
++                .satisfies(row -> assertThat(row.get("atMost").asString()).isEqualTo("549.00"));
++
++        assertThat(read(browser.stop(green)).get("rows")).isEmpty();
++        // stopping again is fine
++        assertThat(read(browser.stop(green)).get("rows")).isEmpty();
++        try {
++            prices.set(green, new BigDecimal("499.00"));
++            assertThat(news(phone)).isEmpty();
++        } finally {
++            prices.set(green, PRICE);
++        }
++        // what was agreed, and when it was stopped, is kept
++        assertThat(jdbc.sql("""
++                select at_most from price_alert where phone = :phone and stopped_at is not null and sent_at is null
++                order by id
++                """).param("phone", "+91" + phone).query(String.class).list()).containsExactly("599.00", "549.00");
++
++        // the shopper can ask again
++        assertThat(read(browser.want(green, "599", browser.words(green, "599"))).get("rows")).hasSize(1);
++        assertThat(read(browser.stop(green)).get("rows")).isEmpty();
++    }
++
++    @Test
++    void aGuestSignsInFirstAndTheAlertsStayWithTheAccount() {
++        long red = variant("Red");
++        var browser = new Browser();
++        assertThat(browser.alerts().get("rows")).isEmpty();
++        refused(browser.offer(red, "599"), SIGN_IN);
++        refused(browser.want(red, "599", "We will send one text."), SIGN_IN);
++        refused(browser.stop(red), SIGN_IN);
++
++        var phone = phone();
++        browser.signIn(phone);
++        assertThat(browser.alerts().get("rows")).isEmpty();
++        read(browser.want(red, "599", browser.words(red, "599")));
++
++        browser.signOut();
++        assertThat(browser.alerts().get("rows")).isEmpty();
++        refused(browser.offer(red, "599"), SIGN_IN);
++
++        // another browser of the same account has it, and someone else does not
++        var laptop = new Browser();
++        laptop.signIn(phone);
++        assertThat(laptop.alerts().get("rows")).singleElement()
++                .satisfies(row -> assertThat(row.get("variant").asLong()).isEqualTo(red));
++        var someoneElse = new Browser();
++        someoneElse.signIn(phone());
++        assertThat(someoneElse.alerts().get("rows")).isEmpty();
++        assertThat(read(someoneElse.stop(red)).get("rows")).isEmpty();
++        assertThat(laptop.alerts().get("rows")).hasSize(1);
++
++        // the copy of the account's data has it, with the words that were agreed to
++        assertThat(read(laptop.send(mvc.get().uri("/api/shop/account/data"))).get("priceAlerts")).singleElement()
++                .satisfies(kept -> {
++                    assertThat(kept.get("name").asString()).isEqualTo("Wooden toy train");
++                    assertThat(kept.get("colour").asString()).isEqualTo("Red");
++                    assertThat(new BigDecimal(kept.get("atMost").asString())).isEqualByComparingTo("599");
++                    assertThat(kept.get("wording").asString()).startsWith("We will send one text to the number ending");
++                    assertThat(kept.hasNonNull("stopped")).isFalse();
++                });
++
++        assertThat(read(laptop.stop(red)).get("rows")).isEmpty();
++    }
++
++    @Test
++    void onlyALowerPriceInWholeRupeesAndOnlyWithTheWordsThatWereShown() {
++        var phone = phone();
++        var browser = new Browser();
++        browser.signIn(phone);
++        long red = variant("Red");
++
++        refused(browser.offer(red, null), WHOLE_RUPEES);
++        for (var price : List.of("599.50", "0", "-1")) {
++            refused(browser.offer(red, price), WHOLE_RUPEES);
++            refused(browser.want(red, price, "We will send one text."), WHOLE_RUPEES);
++        }
++        refused(browser.offer(red, "649"), "It costs ₹649 now. Please say a lower price.");
++        refused(browser.offer(red, "700"), "It costs ₹649 now. Please say a lower price.");
++        refused(browser.offer(999_999_999L, "599"), NOT_SOLD);
++        refused(browser.want(999_999_999L, "599", "We will send one text."), NOT_SOLD);
++
++        // the words name the thing, the price and only the end of the number
++        var words = browser.words(red, "599");
++        assertThat(words).contains("ending " + phone.substring(8) + " ", "Wooden toy train, Red,", "₹599 or less")
++                .doesNotContain(phone.substring(0, 8));
++        assertThat(read(browser.offer(red, "599.00")).get("words").asString()).isEqualTo(words);
++        refused(browser.want(red, "599", words.replace("one text", "texts")), READ_AGAIN);
++        refused(browser.want(red, "599", words + " "), READ_AGAIN);
++        refused(browser.want(red, "599", null), READ_AGAIN);
++        // the words of one price do not do for another
++        refused(browser.want(red, "549", words), READ_AGAIN);
++        var wanted = "A change says whether the alert is wanted.";
++        refused(browser.put(red, json.writeValueAsString(Map.of("atMost", 599, "words", words))), wanted);
++        refused(browser.put(red, "{}"), wanted);
++
++        // whatever is not JSON is turned away unread
++        var body = json.writeValueAsString(Map.of("wanted", true, "atMost", 599, "words", words));
++        for (var type : Arrays.asList(MediaType.TEXT_PLAIN_VALUE, MediaType.APPLICATION_FORM_URLENCODED_VALUE, null)) {
++            var request = mvc.put().uri("/api/shop/price-alerts/" + red).content(body);
++            var answer = browser.send(type == null ? request : request.contentType(type));
++            assertThat(answer).hasStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
++        }
++        assertThat(browser.alerts().get("rows")).isEmpty();
++        assertThat(news(phone)).isEmpty();
++    }
++
++    @Test
++    void anEmailGoesTooWhenTheAccountHasAnAddress() {
++        long red = variant("Red");
++        var phone = phone();
++        var email = "shopper" + ThreadLocalRandom.current().nextInt(1_000_000_000) + "@example.com";
++        var browser = new Browser();
++        browser.signIn(phone);
++        browser.addEmail(email);
++
++        var words = browser.words(red, "599");
++        assertThat(words).isEqualTo("We will send one text to the number ending " + phone.substring(8)
++                + ", and one email to the address on your account, when Wooden toy train, Red, costs ₹599 or less,"
++                + " without delivery. Nothing else will be sent.");
++        read(browser.want(red, "599", words));
++        try {
++            prices.set(red, new BigDecimal("589.00"));
++            assertThat(news(phone)).containsExactly(down("Red", "Rs. 589"));
++            assertThat(mails(email)).filteredOn(mail -> mail.get("subject").asString().startsWith("Price down"))
++                    .singleElement().satisfies(mail -> {
++                        assertThat(mail.get("subject").asString()).isEqualTo("Price down: Wooden toy train, Red");
++                        assertThat(mail.get("body").asString()).startsWith(down("Red", "₹589"));
++                    });
++        } finally {
++            prices.set(red, PRICE);
++        }
++    }
++
++    @Test
++    void anAccountHasAtMostFiftyPriceAlertsWaiting() {
++        var phone = phone();
++        var browser = new Browser();
++        browser.signIn(phone);
++        long red = variant("Red");
++        var words = browser.words(red, "599");
++        jdbc.sql("""
++                insert into price_alert (customer_id, variant_id, phone, at_most, price_then, wording)
++                select c.id, v.id, c.phone, 1, 2, 'Fifty others.'
++                from customer c cross join (select id from product_variant where id <> :red order by id limit :most) v
++                where c.phone = :phone
++                """).param("red", red).param("most", PriceAlerts.MOST).param("phone", "+91" + phone).update();
++        try {
++            var waiting = browser.alerts().get("rows");
++            assertThat(waiting).hasSize(PriceAlerts.MOST);
++            refused(browser.want(red, "599", words),
++                    PriceAlerts.MOST + " price alerts are waiting, the most there can be.");
++
++            // stopping one makes room
++            read(browser.stop(waiting.get(0).get("variant").asLong()));
++            var rows = read(browser.want(red, "599", words)).get("rows");
++            assertThat(rows).hasSize(PriceAlerts.MOST);
++            assertThat(rows.get(0).get("variant").asLong()).isEqualTo(red);
++        } finally {
++            jdbc.sql("delete from price_alert where phone = :phone").param("phone", "+91" + phone).update();
++        }
++    }
++
++    /** The message about a colour of the toy train, as a phone gets it ("Rs. 599") or an email ("₹599"). */
++    private String down(String colour, String amount) {
++        return "Good news from " + settings.shopName() + ": Wooden toy train, " + colour + ", costs " + amount
++                + " now, without delivery. This is the one message you asked for.";
++    }
++
++    /**
++     * A browser of its own: it sends the cookies it was given, keeps those it gets, and drops those it is told to
++     * forget.
++     */
++    private final class Browser {
++
++        private final Map<String, Cookie> cookies = new LinkedHashMap<>();
++
++        MvcTestResult send(MockMvcTester.MockMvcRequestBuilder request) {
++            for (var cookie : cookies.values()) {
++                request = request.cookie(cookie);
++            }
++            var answer = request.exchange();
++            for (var cookie : answer.getResponse().getCookies()) {
++                if (cookie.getMaxAge() == 0) {
++                    cookies.remove(cookie.getName());
++                } else {
++                    cookies.put(cookie.getName(), cookie);
++                }
++            }
++            return answer;
++        }
++
++        /** Asks for a code, reads it from the test inbox and signs in with it. */
++        void signIn(String phone) {
++            read(post("/api/shop/sign-in/code", Map.of("phone", phone)));
++            read(post("/api/shop/sign-in", Map.of("phone", phone, "code", code(phone))));
++        }
++
++        void signOut() {
++            read(post("/api/shop/sign-out", Map.of("everywhere", false)));
++        }
++
++        /** Adds an email address to the account, with the code that comes to it. */
++        void addEmail(String email) {
++            read(post("/api/shop/email/code", Map.of("email", email)));
++            var code = mails(email).stream().map(mail -> EMAIL_CODE.matcher(mail.get("body").asString()))
++                    .filter(Matcher::matches).findFirst().map(m -> m.group(1))
++                    .orElseThrow(() -> new AssertionError("No code came to " + email + "."));
++            read(post("/api/shop/email", Map.of("email", email, "code", code)));
++        }
++
++        JsonNode alerts() {
++            return read(send(mvc.get().uri("/api/shop/price-alerts")));
++        }
++
++        MvcTestResult offer(long variant, @Nullable String atMost) {
++            var request = mvc.get().uri("/api/shop/price-alerts/" + variant);
++            return send(atMost == null ? request : request.param("atMost", atMost));
++        }
++
++        /** The words the shopper is shown before agreeing. */
++        String words(long variant, String atMost) {
++            return read(offer(variant, atMost)).get("words").asString();
++        }
++
++        MvcTestResult want(long variant, String atMost, @Nullable String words) {
++            var change = new LinkedHashMap<String, Object>();
++            change.put("wanted", true);
++            change.put("atMost", new BigDecimal(atMost));
++            if (words != null) {
++                change.put("words", words);
++            }
++            return put(variant, json.writeValueAsString(change));
++        }
++
++        MvcTestResult stop(long variant) {
++            return put(variant, json.writeValueAsString(Map.of("wanted", false)));
++        }
++
++        MvcTestResult put(long variant, String body) {
++            return send(mvc.put().uri("/api/shop/price-alerts/" + variant).contentType(MediaType.APPLICATION_JSON)
++                    .content(body));
++        }
++
++        private MvcTestResult post(String path, Map<String, ?> body) {
++            return send(mvc.post().uri(path).contentType(MediaType.APPLICATION_JSON)
++                    .content(json.writeValueAsString(body)));
++        }
++    }
++
++    /** The newest sign-in code in the test inbox of a phone. */
++    private String code(String phone) {
++        return inbox(phone).stream().map(CODE::matcher).filter(Matcher::matches).findFirst().map(m -> m.group(1))
++                .orElseThrow(() -> new AssertionError("No code came to " + phone + "."));
++    }
++
++    /** The texts of a phone that are not sign-in codes, newest first. */
++    private List<String> news(String phone) {
++        return inbox(phone).stream().filter(body -> !CODE.matcher(body).matches()).toList();
++    }
++
++    private List<String> inbox(String phone) {
++        var texts = read(mvc.get().uri("/api/shop/test-inbox").param("phone", phone).exchange()).get("texts");
++        return texts.valueStream().map(text -> text.get("body").asString()).toList();
++    }
++
++    /** The emails that came to an address, newest first. */
++    private List<JsonNode> mails(String email) {
++        return read(mvc.get().uri("/api/shop/test-mailbox").param("email", email).exchange()).get("mails")
++                .valueStream().toList();
++    }
++
++    /** A number of its own for each test: ten digits, from 9. */
++    private static String phone() {
++        return "9%09d".formatted(ThreadLocalRandom.current().nextInt(1_000_000_000));
++    }
++
++    /** The toy train in a colour. */
++    private long variant(String colour) {
++        for (var choice : read(mvc.get().uri("/api/shop/products/" + TRAIN).exchange()).get("choices")) {
++            if (choice.get("colour").asString().equals(colour)) {
++                return choice.get("id").asLong();
++            }
++        }
++        throw new AssertionError("There is no " + colour + " toy train.");
++    }
++
++    private JsonNode read(MvcTestResult answer) {
++        assertThat(answer).hasStatusOk();
++        return json.readTree(answer.getResponse().getContentAsByteArray());
++    }
++
++    private static void refused(MvcTestResult answer, String message) {
++        assertThat(answer).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
++        assertThat(new String(answer.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8)).contains(message);
++    }
++}
+diff --git a/backend/src/test/java/app/shop/backoffice/TextsTests.java b/backend/src/test/java/app/shop/backoffice/TextsTests.java
+index 8275a29..bb3ca18 100644
+--- a/backend/src/test/java/app/shop/backoffice/TextsTests.java
++++ b/backend/src/test/java/app/shop/backoffice/TextsTests.java
+@@ -90,6 +90,7 @@ class TextsTests {
+         assertThat(placed.get("state").asString()).isEqualTo("REGISTERED");
+         assertThat(placed.has("registeredAt")).isTrue();
+         assertThat(text(saved, "BACK_IN_STOCK").get("type").asString()).isEqualTo("Service Explicit");
++        assertThat(text(saved, "PRICE_DOWN").get("type").asString()).isEqualTo("Service Explicit");
+         var notYet = text(saved, "SIGN_IN_CODE");
+         assertThat(notYet.get("templateId").asString()).isEmpty();
+         assertThat(notYet.get("state").asString()).isEqualTo("NOT_REGISTERED");
+diff --git a/backend/src/test/java/app/shop/messages/SmsTextTests.java b/backend/src/test/java/app/shop/messages/SmsTextTests.java
+index c2cc159..31c420f 100644
+--- a/backend/src/test/java/app/shop/messages/SmsTextTests.java
++++ b/backend/src/test/java/app/shop/messages/SmsTextTests.java
+@@ -24,7 +24,7 @@ class SmsTextTests {
+     void everyTextIsInPlainCharactersAndFitsItsTemplate(SmsText text) {
+         assertThat(text.words()).matches(PLAIN).doesNotContain("`").doesNotContain("#var#").contains("{shop}");
+         assertThat(text.title()).isNotBlank();
+-        assertThat(text.purpose()).isIn("sign-in", "order", "back-in-stock", "complaint");
++        assertThat(text.purpose()).isIn("sign-in", "order", "back-in-stock", "price-alert", "complaint");
+ 
+         var template = text.template("Amazoo");
+         assertThat(template).matches(PLAIN).doesNotContain("{shop}").contains("Amazoo");
+diff --git a/docs/personal-data.md b/docs/personal-data.md
+index eedd76e..f721555 100644
+--- a/docs/personal-data.md
++++ b/docs/personal-data.md
+@@ -18,7 +18,9 @@ Points marked **to check with the lawyer** are the shop's best reading of it, no
+ | Name, address and number of each order | `orders`, with `order_item`, `shipment`, `payment`, `cash_collection`, `invoice`, `credit_note`, `parcel_back`, `order_call` | Delivering (with the call before packing, once parcels to the number were refused at the door), the invoice and the credit note of a return, the tax law | About 8 years: 6 years after the yearly tax return of its year is due. An order never confirmed with its code: 30 days |
+ | UPI ID or bank account, for a return | `return_request.upi`, `account`, `ifsc`, `holder` | Sending the money back | Until the return is closed. Then only a hidden form stays, such as "bank account ending 1234", in `return_request.sent_to` and `refund.sent_to` |
+ | Complaints and their messages | `complaint`, `complaint_message` | Putting things right | While the account lives |
++| Reviews, if they write one | `review`, `review_photo`: the name they chose, the stars, the words and the photos, without what the camera wrote into a photo | Showing them to everybody, once a person of the shop let them show | Until they delete it, or the account |
+ | "Tell me when it is back" | `alert_request`, with the number | The text when it is back | While the account lives |
++| "Tell me when the price comes down" | `price_alert`, with the number, the price asked for and the price then | The text when the price comes down | While the account lives |
+ | Cart and wishlist | `cart`, `cart_line`, `wishlist`, `wish`: under the random number of the browser, not the person | Keeping them | Of a guest: 30 days after the last change. Of an account: while it lives |
+ | The texts and emails sent | `outbox_message`: number or address, and the words | Sending them, and showing staff that they went | 7 days |
+ | The codes texted | `phone_code`: only a hash of the code | Signing in, adding an email address, deleting an account | 1 day |
+@@ -58,10 +60,10 @@ since then come back too, for a moment: the server deletes them again within the
+ 
+ On their account page, under "What we keep about you", a shopper downloads a file such as
+ `amazoo-your-data-2026-12-05.json`. It holds what the shop shows them: their account and what they agreed to, the
+-browsers signed in, their orders, their complaints with the answers, their alerts, wishlist and cart, and
+-the texts and emails of the last 7 days (with the codes in them hidden). Its "alsoKept" lines say what else the shop
+-keeps, which is not in the file: the activity log, the codes for a day, and the backups. Hashes and the browser's random
+-number are never in it.
++browsers signed in, their orders, their complaints with the answers, their reviews, their alerts (when a thing is back
++and when its price comes down), wishlist and cart, and the texts and emails of the last 7 days (with the codes in them
++hidden). Its "alsoKept" lines say what else the shop keeps, which is not in the file: the activity log, the codes for a
++day, and the backups. Hashes and the browser's random number are never in it.
+ 
+ ## Deleting an account
+ 
+@@ -74,7 +76,8 @@ account page and the privacy page. Staff cannot do it for them: if somebody asks
+    can delete the account, not somebody who only has a browser that is signed in.
+ 3. When the code is right, at once:
+    - **Goes**: the account with the number and the email address, what they agreed to, every browser signed in (they
+-     are all signed out), complaints, alerts, cart, wishlist, and the texts and emails to the number.
++     are all signed out), complaints, reviews, alerts, price alerts, cart, wishlist, and the texts and emails to the
++     number.
+    - **Stays, for the law only**: the orders, with their invoices, returns, refunds, credit notes and cash. They are set apart: no
+      longer tied to the account or to any browser, and the shop shows them to nobody any more, not even to somebody who
+      gets the same number later. Staff can still look them up, for the law. The words the shopper wrote in a return go.
+diff --git a/docs/texts-and-emails.md b/docs/texts-and-emails.md
+index 00a2e26..ff877e3 100644
+--- a/docs/texts-and-emails.md
++++ b/docs/texts-and-emails.md
+@@ -6,7 +6,8 @@ the owner, and for whoever sets up the live server.
+ ## What the shop sends
+ 
+ - **Texts** go to a shopper's mobile number: the sign-in code, the code to confirm an order, each step of an order, a
+-  return, a refund and a complaint, and the one message a shopper asks for when something is back in stock.
++  return, a refund and a complaint, and the one message a shopper asks for when something is back in stock, or when
++  its price comes down to what they said.
+ - **Emails** go to shoppers who added an email address to their account and confirmed it with a code. They get the same
+   news as their texts, and the full words of their complaints.
+ 
+@@ -73,8 +74,8 @@ The SMS service you sign up with shows you the way to its DLT platform. There:
+ 3. **Register each text as a content template.** In the admin, open **Texts and emails**: each text is listed with its
+    words, ready to copy with the button "Copy the words", and the kind of template it needs:
+    - **Service Implicit** for the texts about a shopper's own sign-in, orders, returns and complaints.
+-   - **Service Explicit** for "Back in stock": a message the shopper asked for. For each request the shop keeps when
+-     the shopper asked and the words they agreed to, as the platform may ask to see that agreement.
++   - **Service Explicit** for "Back in stock" and "Price came down": messages the shopper asked for. For each request
++     the shop keeps when the shopper asked and the words they agreed to, as the platform may ask to see that agreement.
+ 
+    Copy the words exactly, `{#var#}` and all: `{#var#}` marks what changes from one text to the next, such as a code or
+    an order number. Each template gets a template ID.
+diff --git a/frontend/e2e/price-alerts.spec.ts b/frontend/e2e/price-alerts.spec.ts
+new file mode 100644
+index 0000000..764695b
+--- /dev/null
++++ b/frontend/e2e/price-alerts.spec.ts
+@@ -0,0 +1,219 @@
++import type { Page } from '@playwright/test';
++
++import {
++  bigEnoughToPress,
++  expect,
++  fitsTheScreen,
++  heading,
++  open,
++  stillness,
++  test,
++  usableByEverybody,
++  wideLetters,
++} from './test';
++
++/** The sample train costs ₹649 in every colour, and Red is the colour it opens with. */
++const TRAIN = '/p/wooden-toy-train';
++const THING = 'Wooden toy train, Red';
++
++/** The words a shopper agrees to, which the server keeps with the price alert: it names a thing as its texts do. */
++const words = (number: string, price: string) =>
++  `We will send one text to the number ending ${number.slice(-2)} when ${THING}, costs ${price} or less, ` +
++  'without delivery. Nothing else will be sent.';
++
++// a price that is not lower, or not in whole rupees, is refused by the server, and the browser says so
++test.use({ expected: /\b422\b/ });
++
++const sheet = (page: Page) => page.getByRole('dialog', { name: 'Tell me when the price comes down' });
++const tellMe = (page: Page) => page.getByRole('button', { name: 'Tell me when the price comes down' });
++/** The price box of the sheet: "Your price, in rupees", or "A new price, in rupees" while one waits. */
++const price = (page: Page) => sheet(page).getByRole('textbox', { name: /price, in rupees$/ });
++const yes = (page: Page) => sheet(page).getByRole('button', { name: 'Yes, text me once' });
++/** On the product page, while a price alert waits; the sheet says it with a full stop. */
++const waits = (page: Page, price: string) =>
++  page.getByText(`We tell you once when it costs ${price} or less`, { exact: true });
++/** The texts asked for, on the account page. */
++const texts = (page: Page) => page.getByRole('region', { name: 'Texts you asked for' });
++
++// signing in, as in sign-in.spec.ts
++const me = (page: Page) => page.getByRole('link', { name: /^(Sign in|Account)$/ });
++const phoneBox = (page: Page) => page.getByRole('textbox', { name: 'Mobile number' });
++const inbox = (page: Page) => page.getByRole('complementary', { name: 'Test inbox' });
++const useCode = (page: Page) => inbox(page).getByRole('button', { name: 'Use this code' });
++const newNumber = () => `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
++const shown = (number: string) => `+91 ${number.slice(0, 5)} ${number.slice(5)}`;
++
++async function askForCode(page: Page, number: string): Promise<void> {
++  await phoneBox(page).fill(number);
++  await page.getByRole('button', { name: 'Send code' }).click();
++  await expect(page.getByText(shown(number), { exact: true })).toBeVisible();
++  await expect(useCode(page)).toBeVisible();
++}
++
++async function signIn(page: Page, number: string): Promise<void> {
++  await open(page, '/account');
++  await askForCode(page, number);
++  await useCode(page).click();
++  await expect(heading(page)).toHaveText('Your account');
++}
++
++test('a guest signs in for it, says a price, agrees to the words, and can stop it in the account', async ({ page }) => {
++  const number = newNumber();
++  await open(page, TRAIN);
++  await tellMe(page).click();
++
++  // the text goes to the phone of the account, so a guest signs in first
++  await expect(sheet(page).getByText(THING, { exact: true })).toBeVisible();
++  await expect(sheet(page).getByText('It costs ₹649 now, without delivery.')).toBeVisible();
++  // on a phone the sheet slides up from the bottom, and a tap while it still moves may land beside the button
++  await stillness(page);
++  await sheet(page).getByRole('button', { name: 'Sign in with your phone' }).click();
++  await expect(heading(page)).toHaveText('Sign in');
++  await askForCode(page, number);
++  await useCode(page).click();
++
++  // back on the train, the sheet comes again, with a price about a tenth lower and the very words to agree to
++  await expect(page).toHaveURL(/\/p\/wooden-toy-train(\?|$)/);
++  await expect(price(page)).toHaveValue('580');
++  await expect(sheet(page).getByText(words(number, '₹580'), { exact: true })).toBeVisible();
++
++  // a price that is not lower, or not in whole rupees, is explained under the box, and there is nothing to agree to
++  await price(page).fill('649');
++  await expect(sheet(page).getByText('It costs ₹649 now. Please say a lower price.')).toBeVisible();
++  await expect(price(page)).toHaveAttribute('aria-invalid', 'true');
++  await expect(yes(page)).toBeDisabled();
++  await price(page).fill('499.50');
++  await expect(sheet(page).getByText('Please say a price in whole rupees, such as 499.')).toBeVisible();
++  await expect(yes(page)).toBeDisabled();
++
++  // the shopper's own price
++  await price(page).fill('500');
++  await expect(sheet(page).getByText(words(number, '₹500'), { exact: true })).toBeVisible();
++  await expect(price(page)).not.toHaveAttribute('aria-invalid');
++  await yes(page).click();
++  await expect(sheet(page)).toBeHidden();
++  await expect(page.getByText('We will text you once when it costs ₹500 or less.')).toBeVisible();
++  await expect(waits(page, '₹500')).toBeVisible();
++  await expect(tellMe(page)).toHaveCount(0);
++
++  // another price takes its place; a screen reader tells this "Change" from the one of the PIN code
++  await expect(page.getByRole('button', { name: 'Stop the price alert' })).toBeVisible();
++  await page.getByRole('button', { name: 'Change the price' }).click();
++  await expect(sheet(page).getByText('We tell you once when it costs ₹500 or less.', { exact: true })).toBeVisible();
++  await expect(sheet(page).getByRole('textbox', { name: 'A new price, in rupees' })).toHaveValue('500');
++  await price(page).fill('450');
++  await expect(sheet(page).getByText(words(number, '₹450'), { exact: true })).toBeVisible();
++  await yes(page).click();
++  await expect(page.getByText('We will text you once when it costs ₹450 or less.')).toBeVisible();
++  await expect(waits(page, '₹450')).toBeVisible();
++
++  // the account lists it, with the price now, and it can be stopped there
++  await me(page).click();
++  await expect(heading(page)).toHaveText('Your account');
++  await expect(texts(page).getByRole('heading', { name: 'When the price comes down' })).toBeVisible();
++  // the commas that only a screen reader says may come with a space before them in the name, as in the wishlist
++  await expect(
++    texts(page).getByRole('link', { name: /^Wooden toy train ?, ?Red ?, ?₹450 or less, now ₹649$/ }),
++  ).toBeVisible();
++  await texts(page).getByRole('button', { name: 'Stop' }).click();
++  await expect(page.getByText('Stopped. No text will come for it.')).toBeVisible();
++  await expect(texts(page)).toHaveCount(0);
++
++  // and the train offers it again
++  await page.goBack();
++  await expect(tellMe(page)).toBeVisible();
++  await expect(waits(page, '₹450')).toHaveCount(0);
++});
++
++test('a size comes first, a key says yes, and right after, it can be undone', async ({ page }) => {
++  await signIn(page, newNumber());
++  await open(page, '/p/everyday-shoes');
++
++  // the price is the same in every size, but the text is about one of them
++  await tellMe(page).click();
++  await expect(page.getByText('Choose a size first.')).toBeVisible();
++  await expect(sheet(page)).toBeHidden();
++  await page.getByRole('group', { name: 'Size' }).getByRole('button', { name: '8', exact: true }).click();
++  await tellMe(page).click();
++  await expect(sheet(page).getByText('Everyday shoes, Green, size 8', { exact: true })).toBeVisible();
++  await expect(sheet(page).getByText('It costs ₹1,599 now, without delivery.')).toBeVisible();
++  await expect(price(page)).toHaveValue('1430');
++  await expect(price(page)).toBeFocused();
++  await expect(yes(page)).toBeEnabled();
++  await page.keyboard.press('Enter');
++  await expect(sheet(page)).toBeHidden();
++  await expect(page.getByText('We will text you once when it costs ₹1,430 or less.')).toBeVisible();
++  await expect(waits(page, '₹1,430')).toBeVisible();
++
++  await page.getByRole('button', { name: 'Undo' }).click();
++  await expect(tellMe(page)).toBeVisible();
++  await expect(waits(page, '₹1,430')).toHaveCount(0);
++});
++
++/** The widths of the other tests that everything fits, with the edges of every layout. */
++const WIDTHS = [320, 360, 414, 600, 640, 641, 768, 820, 821, 1000, 1001, 1100, 1101, 1280, 1920];
++
++/** Each step: the link, the sheet for a guest, the words, a price too high, the alert that waits, the account. */
++async function eachStep(page: Page, check: () => Promise<void>): Promise<void> {
++  await open(page, TRAIN);
++  await expect(tellMe(page)).toBeVisible();
++  await check();
++
++  await tellMe(page).click();
++  const signInFirst = sheet(page).getByRole('button', { name: 'Sign in with your phone' });
++  await expect(signInFirst).toBeVisible();
++  await check();
++
++  await signInFirst.click();
++  await askForCode(page, newNumber());
++  await useCode(page).click();
++  await expect(yes(page)).toBeEnabled();
++  await check();
++
++  await price(page).fill('700');
++  await expect(sheet(page).getByText('It costs ₹649 now. Please say a lower price.')).toBeVisible();
++  await check();
++
++  await price(page).fill('500');
++  await expect(yes(page)).toBeEnabled();
++  await yes(page).click();
++  await expect(waits(page, '₹500')).toBeVisible();
++  await check();
++
++  await me(page).click();
++  await expect(texts(page)).toBeVisible();
++  await check();
++}
++
++test.describe('every step', () => {
++  for (const scheme of ['light', 'dark'] as const) {
++    test.describe(scheme, () => {
++      test.use({ colorScheme: scheme });
++
++      test('"Tell me when the price comes down" can be used by everybody', async ({ page }) => {
++        await eachStep(page, async () => {
++          await usableByEverybody(page);
++          await bigEnoughToPress(page);
++          await fitsTheScreen(page);
++        });
++      });
++    });
++  }
++
++  for (const wide of [false, true]) {
++    const letters = wide ? 'much wider letters' : 'its own letters';
++    test(`"Tell me when the price comes down" fits every screen with ${letters}`, async ({ page, isMobile }) => {
++      test.skip(isMobile, 'the widths are set here');
++      await eachStep(page, async () => {
++        if (wide) await wideLetters(page);
++        // a sheet that still slides in would stick out of the screen for a moment
++        await stillness(page);
++        for (const width of WIDTHS) {
++          await page.setViewportSize({ width, height: 800 });
++          await fitsTheScreen(page);
++        }
++        await page.setViewportSize({ width: 1280, height: 800 });
++      });
++    });
++  }
++});
+diff --git a/frontend/projects/admin/src/app/complaints/words.ts b/frontend/projects/admin/src/app/complaints/words.ts
+index 46352f9..9f030cc 100644
+--- a/frontend/projects/admin/src/app/complaints/words.ts
++++ b/frontend/projects/admin/src/app/complaints/words.ts
+@@ -25,6 +25,7 @@ const TEXT_NAMES: Readonly<Record<string, string>> = {
+   order: 'Order',
+   complaint: 'Complaint',
+   'back-in-stock': 'Back in stock',
++  'price-alert': 'Price came down',
+   email: 'Email address code',
+ };
+ 
+diff --git a/frontend/projects/shop/src/app/alerts/list.ts b/frontend/projects/shop/src/app/alerts/list.ts
+index f995b9b..d6e84da 100644
+--- a/frontend/projects/shop/src/app/alerts/list.ts
++++ b/frontend/projects/shop/src/app/alerts/list.ts
+@@ -1,36 +1,64 @@
+ import { Component, inject, signal } from '@angular/core';
+ import { RouterLink } from '@angular/router';
+-import { type AlertRow, Messages } from 'ui';
++import { type AlertRow, Messages, type PriceAlertRow, rupees } from 'ui';
+ 
+ import { Account } from '../core/account';
+ import { Alerts, stopped, why } from '../core/alerts';
++import { PriceAlerts } from '../core/price-alerts';
+ 
+-/** On the account page: the texts the shopper asked for that have not gone yet, each with "Stop". An account with an
+- * email address gets an email with each text. */
++/** On the account page: the texts the shopper asked for that have not gone yet, when a thing is back and when its price
++ * comes down, each with "Stop". An account with an email address gets an email with each text. */
+ @Component({
+   selector: 'shop-alert-list',
+   imports: [RouterLink],
+   template: `
+-    @if (alerts.rows().length) {
++    @let by = account.me()?.email ? 'One text and one email' : 'One text';
++    @if (alerts.rows().length || prices.rows().length) {
+       <section class="panel" aria-labelledby="texts" animate.enter="rise">
+         <h2 id="texts" class="h">Texts you asked for</h2>
+-        <p class="m">
+-          {{ account.me()?.email ? 'One text and one email' : 'One text' }} for each, as soon as it can be bought again.
+-        </p>
+-        <ul>
+-          @for (row of alerts.rows(); track row.variant) {
+-            <li animate.leave="going">
+-              <a [routerLink]="['/p', row.slug]" [queryParams]="kind(row)">
+-                <span class="t">{{ row.name }}<span class="unseen">,</span></span>
+-                <span class="m">{{ row.colour }}@if (row.colour && row.size) {<!---->, }@if (row.size) {<!---->size {{ row.size }}}</span>
+-              </a>
+-              <button class="lk" type="button" [disabled]="stopping() === row.variant" (click)="stop(row)">Stop</button>
+-              @if (!row.onSale) {
+-                <p class="m note">Not sold at the moment. If it comes back, we tell you.</p>
+-              }
+-            </li>
++        @if (alerts.rows().length) {
++          @if (prices.rows().length) {
++            <h3 class="l">When it is back</h3>
+           }
+-        </ul>
++          <p class="m">{{ by }} for each, as soon as it can be bought again.</p>
++          <ul>
++            @for (row of alerts.rows(); track row.variant) {
++              <li animate.leave="going">
++                <a [routerLink]="['/p', row.slug]" [queryParams]="kind(row)">
++                  <span class="t">{{ row.name }}<span class="unseen">,</span></span>
++                  <span class="m">{{ kindName(row) }}</span>
++                </a>
++                <button class="lk" type="button" [disabled]="stopping() === row.variant" (click)="stop(row)">
++                  Stop
++                </button>
++                @if (!row.onSale) {
++                  <p class="m note">Not sold at the moment. If it comes back, we tell you.</p>
++                }
++              </li>
++            }
++          </ul>
++        }
++        @if (prices.rows().length) {
++          <h3 class="l">When the price comes down</h3>
++          <p class="m">{{ by }} for each, once it costs your price or less, without delivery.</p>
++          <ul>
++            @for (row of prices.rows(); track row.variant) {
++              <li animate.leave="going">
++                <a [routerLink]="['/p', row.slug]" [queryParams]="kind(row)">
++                  <span class="t">{{ row.name }}<span class="unseen">,</span></span>
++                  <span class="m">{{ kindName(row) }}</span>
++                  <span class="m"><span class="unseen">, </span>{{ asked(row) }}</span>
++                </a>
++                <button class="lk" type="button" [disabled]="stoppingPrice() === row.variant" (click)="stopPrice(row)">
++                  Stop
++                </button>
++                @if (!row.onSale) {
++                  <p class="m note">Not sold at the moment. If it comes back at your price, we tell you.</p>
++                }
++              </li>
++            }
++          </ul>
++        }
+       </section>
+     }
+   `,
+@@ -41,6 +69,9 @@ import { Alerts, stopped, why } from '../core/alerts';
+     .h {
+       margin: 0 0 4px;
+     }
++    h3 {
++      margin: 16px 0 2px;
++    }
+     ul {
+       list-style: none;
+       margin: 12px 0 0;
+@@ -95,13 +126,27 @@ import { Alerts, stopped, why } from '../core/alerts';
+ })
+ export class AlertList {
+   protected readonly alerts = inject(Alerts);
++  protected readonly prices = inject(PriceAlerts);
+   protected readonly account = inject(Account);
+   private readonly messages = inject(Messages);
+ 
+   /** The alert being stopped, so that its "Stop" is not pressed twice. */
+   protected readonly stopping = signal<number | null>(null);
+ 
+-  protected kind(row: AlertRow): Record<string, string> {
++  /** The price alert being stopped. */
++  protected readonly stoppingPrice = signal<number | null>(null);
++
++  /** "Green, size 6": the colour and size of a kind, as people say them. */
++  protected kindName(row: { colour: string; size: string }): string {
++    return [row.colour, row.size && `size ${row.size}`].filter(Boolean).join(', ');
++  }
++
++  /** "₹599 or less, now ₹649". */
++  protected asked(row: PriceAlertRow): string {
++    return `${rupees(row.atMost)} or less${row.now ? `, now ${rupees(row.now)}` : ''}`;
++  }
++
++  protected kind(row: { colour: string; size: string }): Record<string, string> {
+     return Object.fromEntries(Object.entries({ colour: row.colour, size: row.size }).filter(([, v]) => v));
+   }
+ 
+@@ -117,4 +162,17 @@ export class AlertList {
+       this.stopping.set(null);
+     }
+   }
++
++  protected async stopPrice(row: PriceAlertRow): Promise<void> {
++    if (this.stoppingPrice() !== null) return;
++    this.stoppingPrice.set(row.variant);
++    try {
++      await this.prices.stop(row.variant);
++      this.messages.say(stopped(this.account.me()?.email));
++    } catch (e) {
++      this.messages.say(why(e));
++    } finally {
++      this.stoppingPrice.set(null);
++    }
++  }
+ }
+diff --git a/frontend/projects/shop/src/app/alerts/price-sheet.ts b/frontend/projects/shop/src/app/alerts/price-sheet.ts
+new file mode 100644
+index 0000000..5b445fb
+--- /dev/null
++++ b/frontend/projects/shop/src/app/alerts/price-sheet.ts
+@@ -0,0 +1,358 @@
++import {
++  afterRenderEffect,
++  Component,
++  computed,
++  effect,
++  type ElementRef,
++  inject,
++  linkedSignal,
++  signal,
++  untracked,
++  viewChild,
++} from '@angular/core';
++import { NavigationEnd, NavigationStart, Router } from '@angular/router';
++import { Icon, Messages, type PriceAlertOffer, rupees, Rupees, Sheet } from 'ui';
++
++import { Account } from '../core/account';
++import { why } from '../core/alerts';
++import { Wrong } from '../core/orders';
++import { PriceAlerts, type PriceAsking, suggested, wholeRupees } from '../core/price-alerts';
++import { pick } from '../core/typed';
++
++/** A guest who went to sign in comes back to the sheet when that was soon: a code works 10 minutes. */
++const SOON = 15 * 60_000;
++
++/** The words for a price that is being typed come after this pause, not at each key. */
++const PAUSE = 400;
++
++/** As the server says it. */
++const WHOLE_RUPEES = 'Please say a price in whole rupees, such as 499.';
++
++/** A web address without what follows "?" or "#": the same page, whatever was chosen on it. */
++const page = (url: string) => url.split(/[?#]/)[0];
++
++/**
++ * "Tell me when the price comes down": the shopper says what they would pay, in whole rupees and without delivery, and
++ * reads the very words the server keeps with the price alert before it waits. The text goes to the number of the
++ * account, so a guest signs in first and then comes back here; an account with an email address gets the same by email.
++ */
++@Component({
++  selector: 'shop-price-sheet',
++  imports: [Sheet, Icon, Rupees],
++  template: `
++    @let me = account.me();
++    <ui-sheet #sheet name="Tell me when the price comes down" (closed)="prices.asking.set(null)">
++      @if (shown(); as thing) {
++        <p class="for">{{ thing.name }}</p>
++        <p class="m now">It costs {{ thing.price | rupees }} now, without delivery.</p>
++        @if (!me) {
++          <p class="m wait">One moment…</p>
++        } @else if (!me.phone) {
++          <p>
++            We send one text to the phone you sign in with, once, when it costs your price or less, and the same by
++            email if your account has an email address. Nothing else.
++          </p>
++          <p class="m">To sign in, we text you a code. There is no password.</p>
++        } @else if (trouble()) {
++          <p class="trouble">{{ trouble() }}</p>
++        } @else {
++          @if (before(); as b) {
++            <p class="said"><ui-icon name="tick" />We tell you once when it costs {{ b.atMost | rupees }} or less.</p>
++          }
++          <div class="field">
++            <label class="l" for="price-at-most">{{ label() }}</label>
++            <div class="box">
++              <span class="sign" aria-hidden="true">₹</span>
++              <input
++                #box
++                id="price-at-most"
++                class="field-in"
++                inputmode="numeric"
++                autocomplete="off"
++                maxlength="12"
++                [value]="amount()"
++                (input)="typed(box.value)"
++                (keydown.enter)="yes()"
++                [attr.aria-invalid]="wrong() ? true : null"
++                aria-describedby="price-at-most-hint price-at-most-error"
++              />
++            </div>
++            <p class="m hint" id="price-at-most-hint">We tell you when it costs this or less, without delivery.</p>
++            <p class="err" id="price-at-most-error" role="status">{{ wrong() }}</p>
++          </div>
++          <div aria-live="polite">
++            @if (offer(); as o) {
++              <p class="m">Please read what you agree to:</p>
++              <blockquote class="words">{{ o.words }}</blockquote>
++              <p class="m">You can stop it any time, on its page or in your account.</p>
++            } @else if (loading()) {
++              <p class="m wait">One moment…</p>
++            }
++          </div>
++        }
++      }
++      <div class="acts" foot>
++        @if (shown(); as thing) {
++          @if (me && !me.phone) {
++            <button class="btn p" type="button" (click)="signIn(thing)">Sign in with your phone</button>
++            <button class="lk" type="button" (click)="close()">No, thank you</button>
++          } @else if (me && trouble()) {
++            <button class="btn" type="button" (click)="close()">Close</button>
++          } @else if (me) {
++            <button class="btn p" type="button" [disabled]="busy() || !offer()" (click)="yes()">
++              {{ me.email ? 'Yes, tell me once' : 'Yes, text me once' }}
++            </button>
++            <button class="lk" type="button" (click)="close()">No, thank you</button>
++          }
++          <p class="err" role="status">{{ error() }}</p>
++        }
++      </div>
++    </ui-sheet>
++  `,
++  styles: `
++    .for {
++      margin: 16px 0 4px;
++      font-weight: 500;
++    }
++    .now {
++      margin: 0 0 12px;
++    }
++    .said {
++      display: flex;
++      align-items: center;
++      gap: 8px;
++      margin: 0 0 12px;
++      font-weight: 600;
++    }
++    .field {
++      display: grid;
++      gap: 6px;
++    }
++    .box {
++      position: relative;
++      max-width: 220px;
++    }
++    .sign {
++      position: absolute;
++      inset: 0 auto 0 14px;
++      display: grid;
++      place-items: center;
++      font-size: 16px;
++      pointer-events: none;
++    }
++    .box .field-in {
++      padding-left: 32px;
++      font-variant-numeric: tabular-nums;
++    }
++    .hint,
++    .field .err {
++      margin: 0;
++      font-size: 14px;
++      line-height: 20px;
++    }
++    .words {
++      margin: 8px 0 12px;
++      padding: 12px 16px;
++      border: 1px solid var(--line);
++      border-radius: var(--radius);
++      background: var(--s1);
++    }
++    .trouble {
++      padding-bottom: 12px;
++      font-weight: 500;
++    }
++    .wait {
++      padding: 8px 0 24px;
++      animation: wait 0.6s 0.3s ease-in-out infinite alternate both;
++    }
++    .acts {
++      display: flex;
++      flex-wrap: wrap;
++      align-items: center;
++      gap: 8px 20px;
++    }
++    .acts > .err {
++      flex-basis: 100%;
++      margin: 0;
++    }
++  `,
++})
++export class PriceSheet {
++  protected readonly prices = inject(PriceAlerts);
++  protected readonly account = inject(Account);
++  private readonly messages = inject(Messages);
++  private readonly router = inject(Router);
++  private readonly sheet = viewChild.required(Sheet);
++  private readonly box = viewChild<ElementRef<HTMLInputElement>>('box');
++
++  /** The thing asked about, kept while the sheet slides away so it does not empty itself on the way out. */
++  protected readonly shown = linkedSignal<PriceAsking | null, PriceAsking | null>({
++    source: this.prices.asking,
++    computation: (now, before) => now ?? before?.value ?? null,
++  });
++
++  /** The price alert that waits for this thing already, if one does: a new price takes its place. */
++  protected readonly before = computed(() => {
++    const thing = this.shown();
++    return thing ? this.prices.waiting(thing.variant) : undefined;
++  });
++
++  /** The name of the field, which says that a new price takes the place of the one that waits. */
++  protected readonly label = computed(() => (this.before() ? 'A new price, in rupees' : 'Your price, in rupees'));
++
++  /** The price as typed, such as "499". */
++  protected readonly amount = signal('');
++
++  /** The words to agree to for the price typed, from the server. Null while there are none for it. */
++  protected readonly offer = signal<PriceAlertOffer | null>(null);
++
++  /** The words for the price typed are on their way. */
++  protected readonly loading = signal(false);
++
++  /** What is wrong with the price typed, such as "It costs ₹649 now. Please say a lower price." */
++  protected readonly wrong = signal('');
++
++  /** Why there is nothing to agree to, such as "This is not sold any more." */
++  protected readonly trouble = signal('');
++
++  /** Why "Yes" did not work. */
++  protected readonly error = signal('');
++
++  protected readonly busy = signal(false);
++
++  /** The number of the account, '' for a guest, null until the server has said. */
++  private readonly phone = computed(() => {
++    const me = this.account.me();
++    return me ? (me.phone ?? '') : null;
++  });
++
++  /** A guest went to sign in for this thing, from this page. */
++  private pending: { thing: PriceAsking; from: string; at: number } | null = null;
++
++  /** Counts the prices asked about, so that an answer that was overtaken changes nothing. */
++  private turn = 0;
++
++  private timer: ReturnType<typeof setTimeout> | undefined;
++
++  constructor() {
++    afterRenderEffect(() => {
++      if (this.prices.asking()) {
++        this.sheet().open();
++        // the price is what there is to say: it is chosen, so that a price typed takes its place
++        pick(untracked(this.box));
++      } else {
++        this.sheet().close();
++      }
++    });
++    // it starts anew each time it opens, and when someone signs in or out meanwhile: from the price that waits, or
++    // from a tenth less than the price now
++    effect(() => {
++      const thing = this.prices.asking();
++      this.phone();
++      untracked(() => {
++        // while it slides away it keeps what it showed
++        if (!thing) return;
++        const before = this.prices.waiting(thing.variant);
++        this.start(before ? before.atMost.split('.')[0] : suggested(thing.price));
++      });
++    });
++    this.router.events.subscribe((e) => {
++      if (e instanceof NavigationStart) this.prices.asking.set(null);
++      else if (e instanceof NavigationEnd) this.cameBack(e.urlAfterRedirects);
++    });
++  }
++
++  protected typed(text: string): void {
++    this.start(text, PAUSE);
++  }
++
++  protected close(): void {
++    // the sheet goes first, so that a message that follows shows on the page, once
++    this.sheet().close();
++    this.prices.asking.set(null);
++  }
++
++  /** The sign-in page goes back where it came from, and the sheet opens there again. */
++  protected signIn(thing: PriceAsking): void {
++    this.pending = { thing, from: page(this.router.url), at: Date.now() };
++    this.close();
++    void this.router.navigateByUrl('/account');
++  }
++
++  protected async yes(): Promise<void> {
++    const offer = this.offer();
++    if (this.busy() || !offer) return;
++    this.busy.set(true);
++    this.error.set('');
++    const before = this.before();
++    try {
++      await this.prices.want(offer);
++      this.close();
++      const by = this.account.me()?.email ? 'text and email' : 'text';
++      const said = `We will ${by} you once when it costs ${rupees(offer.atMost)} or less.`;
++      // a price that took the place of another cannot be undone by stopping it
++      this.messages.say(
++        said,
++        before
++          ? undefined
++          : { label: 'Undo', run: () => void this.prices.stop(offer.variant).catch((e) => this.messages.say(why(e))) },
++      );
++    } catch (e) {
++      const about = e instanceof Wrong && e.status === 422 ? e.fields : {};
++      if (about['words'] || about['atMost']) {
++        // the price now or the words changed meanwhile: what there is to agree to is read again
++        this.start(this.amount());
++        if (about['words']) this.error.set(about['words']);
++      } else {
++        this.error.set(why(e));
++      }
++    } finally {
++      this.busy.set(false);
++    }
++  }
++
++  /** A new price to ask the words for, after a pause while it is being typed. */
++  private start(text: string, pause = 0): void {
++    clearTimeout(this.timer);
++    const turn = ++this.turn;
++    const price = wholeRupees(text);
++    this.amount.set(text);
++    this.offer.set(null);
++    this.loading.set(false);
++    this.wrong.set('');
++    this.trouble.set('');
++    this.error.set('');
++    if (!this.phone() || !text.trim()) return;
++    if (!price) {
++      this.wrong.set(WHOLE_RUPEES);
++      return;
++    }
++    this.loading.set(true);
++    this.timer = setTimeout(() => void this.words(turn, price), pause);
++  }
++
++  private async words(turn: number, price: string): Promise<void> {
++    const thing = this.prices.asking();
++    if (!thing || turn !== this.turn) return;
++    try {
++      const offer = await this.prices.offer(thing.variant, price);
++      if (turn === this.turn) this.offer.set(offer);
++    } catch (e) {
++      if (turn !== this.turn) return;
++      const about = e instanceof Wrong ? e.fields : {};
++      if (about['atMost']) this.wrong.set(about['atMost']);
++      else this.trouble.set(why(e));
++    } finally {
++      if (turn === this.turn) this.loading.set(false);
++    }
++  }
++
++  /** Signed in and back on the page where the guest was, soon after: the sheet opens again. */
++  private cameBack(url: string): void {
++    const pending = this.pending;
++    // still a guest: the sign-in may come yet
++    if (!pending || !this.phone()) return;
++    this.pending = null;
++    if (page(url) === pending.from && Date.now() - pending.at < SOON) this.prices.open(pending.thing);
++  }
++}
+diff --git a/frontend/projects/shop/src/app/alerts/price-watch.ts b/frontend/projects/shop/src/app/alerts/price-watch.ts
+new file mode 100644
+index 0000000..ae4cce3
+--- /dev/null
++++ b/frontend/projects/shop/src/app/alerts/price-watch.ts
+@@ -0,0 +1,99 @@
++import { Component, computed, inject, input, output, signal } from '@angular/core';
++import { Icon, Messages, Rupees } from 'ui';
++
++import { Account } from '../core/account';
++import { stopped, why } from '../core/alerts';
++import { PriceAlerts } from '../core/price-alerts';
++
++/**
++ * "Tell me when the price comes down", under the prices of the last 30 days on a product page. Once a price alert waits
++ * it says for which price, with "Change" and "Stop" beside it. A screen reader says what they change and stop, as the
++ * page has another "Change", for the PIN code, and may have another "Stop", for "Tell me when it is back".
++ */
++@Component({
++  selector: 'shop-price-watch',
++  imports: [Icon, Rupees],
++  template: `
++    @if (row(); as r) {
++      <span class="said"><ui-icon name="tick" />We tell you once when it costs {{ r.atMost | rupees }} or less</span>
++      <span class="also">
++        <button class="lk" type="button" (click)="open()">Change<span class="unseen"> the price</span></button>
++        <button class="lk" type="button" [disabled]="busy()" (click)="stop()">
++          Stop<span class="unseen"> the price alert</span>
++        </button>
++      </span>
++    } @else {
++      <button class="lk" type="button" (click)="open()">Tell me when the price comes down</button>
++    }
++  `,
++  styles: `
++    :host {
++      display: flex;
++      flex-wrap: wrap;
++      align-items: center;
++      gap: 0 16px;
++      margin-top: 8px;
++    }
++    .said {
++      display: inline-flex;
++      align-items: center;
++      gap: 6px;
++      min-height: var(--tap);
++      font-weight: 500;
++    }
++    .also {
++      display: inline-flex;
++      gap: 16px;
++    }
++    .lk {
++      /* a short word, still big enough to press */
++      min-width: var(--tap);
++      min-height: var(--tap);
++      justify-content: center;
++    }
++  `,
++})
++export class PriceWatch {
++  /** The kind on the page, or null while a size is still to be chosen. */
++  readonly variant = input.required<number | null>();
++
++  /** As people say it, such as "Everyday shoes, Green, size 6". */
++  readonly name = input.required<string>();
++
++  /** What it costs now, without delivery, such as "649.00". */
++  readonly price = input.required<string>();
++
++  /** Pressed while a size is still to be chosen. */
++  readonly ask = output();
++
++  private readonly prices = inject(PriceAlerts);
++  private readonly account = inject(Account);
++  private readonly messages = inject(Messages);
++
++  protected readonly row = computed(() => {
++    const variant = this.variant();
++    return variant === null ? undefined : this.prices.waiting(variant);
++  });
++
++  protected readonly busy = signal(false);
++
++  protected open(): void {
++    const variant = this.variant();
++    if (variant === null) this.ask.emit();
++    else this.prices.open({ variant, name: this.name(), price: this.price() });
++  }
++
++  protected async stop(): Promise<void> {
++    const row = this.row();
++    if (this.busy() || !row) return;
++    this.busy.set(true);
++    try {
++      await this.prices.stop(row.variant);
++      this.messages.say(stopped(this.account.me()?.email));
++    } catch (e) {
++      this.messages.say(why(e));
++    } finally {
++      this.busy.set(false);
++    }
++  }
++}
+diff --git a/frontend/projects/shop/src/app/app.html b/frontend/projects/shop/src/app/app.html
+index fb2c5e2..4824ce4 100644
+--- a/frontend/projects/shop/src/app/app.html
++++ b/frontend/projects/shop/src/app/app.html
+@@ -77,4 +77,8 @@
+ @defer (when alerts.asking(); prefetch on idle) {
+   <shop-alert-sheet />
+ }
++<!-- and so does "Tell me when the price comes down" -->
++@defer (when prices.asking(); prefetch on idle) {
++  <shop-price-sheet />
++}
+ <ui-message-bar />
+diff --git a/frontend/projects/shop/src/app/app.ts b/frontend/projects/shop/src/app/app.ts
+index c0c2acb..258734f 100644
+--- a/frontend/projects/shop/src/app/app.ts
++++ b/frontend/projects/shop/src/app/app.ts
+@@ -6,6 +6,7 @@ import { Icon, MessageBar } from 'ui';
+ import { Theme } from 'ui/theme';
+ import { filter, map } from 'rxjs';
+ 
++import { PriceSheet } from './alerts/price-sheet';
+ import { AlertSheet } from './alerts/sheet';
+ import { Ambient } from './ambient';
+ import { Drawer } from './cart/drawer';
+@@ -15,6 +16,7 @@ import { Alerts } from './core/alerts';
+ import { Cart } from './core/cart';
+ import { Pages } from './core/pages';
+ import { takes } from './core/press';
++import { PriceAlerts } from './core/price-alerts';
+ import { Shop } from './core/shop';
+ import { Wishlist } from './core/wishlist';
+ import { placesFor } from './menu';
+@@ -27,7 +29,7 @@ function within(url: string, place: string): boolean {
+ /** The frame around every page: the places at the top, on the phone at the bottom, and signing in at the top. */
+ @Component({
+   selector: 'shop-root',
+-  imports: [RouterOutlet, RouterLink, Icon, MessageBar, Theme, Ambient, Drawer, Sizes, AlertSheet],
++  imports: [RouterOutlet, RouterLink, Icon, MessageBar, Theme, Ambient, Drawer, Sizes, AlertSheet, PriceSheet],
+   templateUrl: './app.html',
+   styleUrl: './app.css',
+ })
+@@ -70,6 +72,7 @@ export class App {
+ 
+   protected readonly account = inject(Account);
+   protected readonly alerts = inject(Alerts);
++  protected readonly prices = inject(PriceAlerts);
+ 
+   protected readonly wishlist = inject(Wishlist);
+   protected readonly wishlistName = computed(() => {
+diff --git a/frontend/projects/shop/src/app/core/price-alerts.spec.ts b/frontend/projects/shop/src/app/core/price-alerts.spec.ts
+new file mode 100644
+index 0000000..5c2f252
+--- /dev/null
++++ b/frontend/projects/shop/src/app/core/price-alerts.spec.ts
+@@ -0,0 +1,37 @@
++import { suggested, wholeRupees } from './price-alerts';
++
++describe('a price alert', () => {
++  it('starts from about a tenth less, in whole tens from ₹100 up', () => {
++    expect(suggested('649.00')).toBe('580');
++    expect(suggested('1599.00')).toBe('1430');
++    expect(suggested('112.00')).toBe('100');
++    expect(suggested('111.00')).toBe('99');
++    expect(suggested('49.50')).toBe('45');
++    expect(suggested('2.00')).toBe('1');
++  });
++
++  it('starts from nothing when there is no lower price in whole rupees', () => {
++    expect(suggested('1.00')).toBe('');
++    expect(suggested('0.50')).toBe('');
++  });
++
++  it('reads a price in whole rupees as people type it', () => {
++    expect(wholeRupees('499')).toBe('499');
++    expect(wholeRupees(' 1,499 ')).toBe('1499');
++    expect(wholeRupees('1,00,000')).toBe('100000');
++    expect(wholeRupees('₹ 499')).toBe('499');
++    expect(wholeRupees('499.00')).toBe('499');
++    expect(wholeRupees('१४९९')).toBe('1499');
++    expect(wholeRupees('0499')).toBe('499');
++  });
++
++  it('reads nothing that is not a price in whole rupees', () => {
++    expect(wholeRupees('')).toBe('');
++    expect(wholeRupees('0')).toBe('');
++    expect(wholeRupees('499.50')).toBe('');
++    expect(wholeRupees('-499')).toBe('');
++    expect(wholeRupees('4e2')).toBe('');
++    expect(wholeRupees('five hundred')).toBe('');
++    expect(wholeRupees('12345678')).toBe('');
++  });
++});
+diff --git a/frontend/projects/shop/src/app/core/price-alerts.ts b/frontend/projects/shop/src/app/core/price-alerts.ts
+new file mode 100644
+index 0000000..d6e0368
+--- /dev/null
++++ b/frontend/projects/shop/src/app/core/price-alerts.ts
+@@ -0,0 +1,161 @@
++import { isPlatformBrowser } from '@angular/common';
++import { computed, DOCUMENT, effect, inject, PLATFORM_ID, Service, signal, untracked } from '@angular/core';
++import type { PriceAlertChange, PriceAlertOffer, PriceAlertRow, PriceAlertsPage } from 'ui';
++
++import { Account } from './account';
++import { API_BASE, Refused } from './api';
++import { Wrong } from './orders';
++import { digits } from './typed';
++
++const PATIENCE = 10_000;
++
++/** What "Tell me when the price comes down" asks about: one kind of a product, and what it costs now. */
++export interface PriceAsking {
++  readonly variant: number;
++  /** As people say it, such as "Everyday shoes, Green, size 6". */
++  readonly name: string;
++  /** What it costs now, without delivery, such as "649.00". */
++  readonly price: string;
++}
++
++/**
++ * A price to start from: about a tenth less than the price now, in whole tens from ₹100 up, such as 580 for "649.00".
++ * Empty when there is no lower price in whole rupees.
++ */
++export function suggested(price: string): string {
++  const now = Number(price);
++  const tenth = Math.floor(Math.ceil(now) * 0.9);
++  const round = tenth >= 100 ? tenth - (tenth % 10) : tenth;
++  return round >= 1 && round < now ? String(round) : '';
++}
++
++/**
++ * A price in whole rupees as it was typed, with commas, spaces, "₹" or ".00", and in the digits of any script, as plain
++ * digits: "1,499" and "१४९९" are "1499". Empty when it is not one, such as for "499.50" or "0".
++ */
++export function wholeRupees(typed: string): string {
++  const bare = typed.replace(/[\s,₹]/g, '').replace(/\.0{1,2}$/, '');
++  if (!/^\p{Nd}{1,7}$/u.test(bare)) return '';
++  const price = Number(digits(bare));
++  return price >= 1 ? String(price) : '';
++}
++
++/**
++ * "Tell me when the price comes down": one text, once, to the phone of the account, when a thing costs what the shopper
++ * said or less, without delivery, and can be bought; one email with it when the account has an email address. Only
++ * someone who signed in has them, as the text goes to the number of the account. Only the browser asks.
++ */
++@Service()
++export class PriceAlerts {
++  private readonly base = inject(API_BASE);
++  private readonly account = inject(Account);
++  private readonly document = inject(DOCUMENT);
++  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
++  private readonly tabs =
++    this.browser && 'BroadcastChannel' in globalThis ? new BroadcastChannel('price-alerts') : null;
++
++  /** What the server said last for this account. Null until it was asked, and for a guest. */
++  readonly page = signal<PriceAlertsPage | null>(null);
++
++  /** The price alerts that wait, newest first. */
++  readonly rows = computed(() => this.page()?.rows ?? []);
++
++  private readonly byKind = computed(() => new Map(this.rows().map((row) => [row.variant, row])));
++
++  /** The thing the sheet asks about. Null while it is closed. */
++  readonly asking = signal<PriceAsking | null>(null);
++
++  /** The number of the account, '' for a guest, null until the server has said. */
++  private readonly phone = computed(() => {
++    const me = this.account.me();
++    return me ? (me.phone ?? '') : null;
++  });
++
++  /** Counts the questions to the server, so that an answer that was overtaken changes nothing. */
++  private turn = 0;
++
++  constructor() {
++    if (!this.browser) return;
++    // signed in or out, here or in another tab
++    effect(() => {
++      const phone = this.phone();
++      untracked(() => {
++        if (phone === null) return;
++        this.turn++;
++        this.page.set(null);
++        if (phone) this.load();
++      });
++    });
++    // a price alert asked for or stopped in another tab, or a text that went out meanwhile
++    this.tabs?.addEventListener('message', () => this.load());
++    this.document.addEventListener('visibilitychange', () => {
++      if (this.document.visibilityState === 'visible') this.load();
++    });
++  }
++
++  /** The price alert that waits for this kind, as far as is known. */
++  waiting(variant: number): PriceAlertRow | undefined {
++    return this.byKind().get(variant);
++  }
++
++  /** "Tell me when the price comes down": opens the sheet, where a guest is asked to sign in first. */
++  open(thing: PriceAsking): void {
++    this.asking.set(thing);
++  }
++
++  /** The words the shopper agrees to for a price in whole rupees, such as "499", from the server. */
++  offer(variant: number, atMost: string): Promise<PriceAlertOffer> {
++    return this.ask<PriceAlertOffer>('GET', `/api/shop/price-alerts/${variant}?atMost=${encodeURIComponent(atMost)}`);
++  }
++
++  /** The shopper agreed to the words of the offer; the server keeps them with the price alert. */
++  want(offer: PriceAlertOffer): Promise<void> {
++    return this.change(offer.variant, { wanted: true, atMost: Number(offer.atMost), words: offer.words });
++  }
++
++  /** No text for this thing. Stopping one that does not wait is fine. */
++  stop(variant: number): Promise<void> {
++    return this.change(variant, { wanted: false });
++  }
++
++  /** Asks the server which price alerts wait. */
++  async load(): Promise<void> {
++    const phone = this.phone();
++    if (!this.browser || !phone) return;
++    const turn = ++this.turn;
++    try {
++      const page = await this.ask<PriceAlertsPage>('GET', '/api/shop/price-alerts');
++      if (turn === this.turn && phone === this.phone()) this.page.set(page);
++    } catch {
++      // it stays as it was; the next visit asks again
++    }
++  }
++
++  private async change(variant: number, change: PriceAlertChange): Promise<void> {
++    const phone = this.phone();
++    const page = await this.ask<PriceAlertsPage>('PUT', `/api/shop/price-alerts/${variant}`, change);
++    if (phone !== this.phone()) return;
++    // a list asked for before this answer came is older than it
++    this.turn++;
++    this.page.set(page);
++    this.tabs?.postMessage('changed');
++  }
++
++  private async ask<T>(method: 'GET' | 'PUT', path: string, body?: unknown): Promise<T> {
++    let response: Response;
++    try {
++      response = await fetch(this.base + path, {
++        method,
++        headers: { accept: 'application/json', ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
++        body: body === undefined ? undefined : JSON.stringify(body),
++        cache: 'no-store',
++        signal: AbortSignal.timeout(PATIENCE),
++      });
++    } catch {
++      throw new Refused(0, 'We cannot reach the shop. Check your connection and try again.');
++    }
++    if (response.ok) return response.json();
++    const problem: { detail?: string; fields?: Record<string, string> } = await response.json().catch(() => ({}));
++    throw new Wrong(response.status, problem.detail ?? 'That did not work. Please try again.', problem.fields ?? {});
++  }
++}
+diff --git a/frontend/projects/shop/src/app/pages/privacy.ts b/frontend/projects/shop/src/app/pages/privacy.ts
+index 0b9c1d3..3c993a0 100644
+--- a/frontend/projects/shop/src/app/pages/privacy.ts
++++ b/frontend/projects/shop/src/app/pages/privacy.ts
+@@ -66,6 +66,10 @@ import { call } from './words';
+             <strong>Your cart, your wishlist, and "tell me when it is back"</strong>: to keep them for you, also before you
+             sign in.
+           </li>
++          <li>
++            <strong>"Tell me when the price comes down"</strong>, only if you ask: the price you said, what it cost
++            then, and the words you agreed to, to send you one text once it costs that or less.
++          </li>
+           <li>
+             <strong>Your yes</strong>: when you agree to something, we keep what you agreed to, and the day.
+           </li>
+@@ -255,7 +259,7 @@ export class PrivacyScreen {
+   readonly help = input.required<Help>();
+ 
+   /** The day these words last changed, as the page says it. */
+-  protected readonly CHANGED = '5 December 2026';
++  protected readonly CHANGED = '6 December 2026';
+ 
+   protected readonly call = call;
+ }
+diff --git a/frontend/projects/shop/src/app/product/product.html b/frontend/projects/shop/src/app/product/product.html
+index 15b8faf..7fd057d 100644
+--- a/frontend/projects/shop/src/app/product/product.html
++++ b/frontend/projects/shop/src/app/product/product.html
+@@ -101,6 +101,12 @@
+           <div class="panel">
+             <h2 class="l">Price in the last 30 days (without delivery)</h2>
+             <shop-chart [history]="c.history" [today]="today" />
++            <shop-price-watch
++              [variant]="p.sizes.length && !picked() ? null : c.id"
++              [name]="named(p.name, c.colour, c.size)"
++              [price]="c.price.items"
++              (ask)="sizeFirst()"
++            />
+           </div>
+           <div class="panel">
+             <h2 class="l">On the label</h2>
+diff --git a/frontend/projects/shop/src/app/product/product.ts b/frontend/projects/shop/src/app/product/product.ts
+index c9dc70a..a3eb4ef 100644
+--- a/frontend/projects/shop/src/app/product/product.ts
++++ b/frontend/projects/shop/src/app/product/product.ts
+@@ -15,6 +15,7 @@ import { Meta } from '@angular/platform-browser';
+ import { Router } from '@angular/router';
+ import { type Colour, Icon, isZero, Messages, type ProductPage, Rupees } from 'ui';
+ 
++import { PriceWatch } from '../alerts/price-watch';
+ import { TellMe } from '../alerts/tell-me';
+ import { Counter } from '../cart/counter';
+ import { named } from '../core/alerts';
+@@ -34,7 +35,7 @@ const TODAY = makeStateKey<string>('today');
+ 
+ @Component({
+   selector: 'shop-product',
+-  imports: [Icon, Rupees, Missing, Chart, Gallery, Moving, PinBox, Counter, Heart, TellMe, ProductReviews],
++  imports: [Icon, Rupees, Missing, Chart, Gallery, Moving, PinBox, Counter, Heart, TellMe, PriceWatch, ProductReviews],
+   templateUrl: './product.html',
+   styleUrl: './product.css',
+ })
+diff --git a/frontend/projects/ui/src/lib/api.types.ts b/frontend/projects/ui/src/lib/api.types.ts
+index 13db8bd..81778ce 100644
+--- a/frontend/projects/ui/src/lib/api.types.ts
++++ b/frontend/projects/ui/src/lib/api.types.ts
+@@ -540,7 +540,7 @@ export interface paths {
+             cookie?: never;
+         };
+         get: operations["form"];
+-        put: operations["change_4"];
++        put: operations["change_5"];
+         post?: never;
+         delete?: never;
+         options?: never;
+@@ -908,7 +908,7 @@ export interface paths {
+             cookie?: never;
+         };
+         get: operations["details"];
+-        put: operations["change_3"];
++        put: operations["change_4"];
+         post?: never;
+         delete?: never;
+         options?: never;
+@@ -972,7 +972,7 @@ export interface paths {
+             cookie?: never;
+         };
+         get?: never;
+-        put: operations["change_2"];
++        put: operations["change_3"];
+         post?: never;
+         delete?: never;
+         options?: never;
+@@ -1084,7 +1084,7 @@ export interface paths {
+             cookie?: never;
+         };
+         get?: never;
+-        put: operations["change_1"];
++        put: operations["change_2"];
+         post?: never;
+         delete: operations["remove"];
+         options?: never;
+@@ -1179,7 +1179,7 @@ export interface paths {
+             path?: never;
+             cookie?: never;
+         };
+-        get: operations["alerts"];
++        get: operations["alerts_1"];
+         put?: never;
+         post?: never;
+         delete?: never;
+@@ -1195,8 +1195,8 @@ export interface paths {
+             path?: never;
+             cookie?: never;
+         };
+-        get: operations["offer"];
+-        put: operations["change"];
++        get: operations["offer_1"];
++        put: operations["change_1"];
+         post?: never;
+         delete?: never;
+         options?: never;
+@@ -1620,6 +1620,38 @@ export interface paths {
+         patch?: never;
+         trace?: never;
+     };
++    "/api/shop/price-alerts": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get: operations["alerts"];
++        put?: never;
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/api/shop/price-alerts/{variant}": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get: operations["offer"];
++        put: operations["change"];
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
+     "/api/shop/products": {
+         parameters: {
+             query?: never;
+@@ -3026,6 +3058,33 @@ export interface components {
+             /** Format: int32 */
+             version?: number;
+         };
++        PriceAlertChange: {
++            atMost?: number;
++            wanted?: boolean;
++            words?: string;
++        };
++        PriceAlertOffer: {
++            atMost: string;
++            /** Format: int64 */
++            variant: number;
++            words: string;
++        };
++        PriceAlertRow: {
++            /** Format: date-time */
++            asked: string;
++            atMost: string;
++            colour: string;
++            name: string;
++            now?: string;
++            onSale: boolean;
++            size: string;
++            slug: string;
++            /** Format: int64 */
++            variant: number;
++        };
++        PriceAlertsPage: {
++            rows: components["schemas"]["PriceAlertRow"][];
++        };
+         PricePoint: {
+             amount: string;
+             /** Format: date */
+@@ -3844,6 +3903,10 @@ export type Picture = components['schemas']['Picture'];
+ export type Place = components['schemas']['Place'];
+ export type Placed = components['schemas']['Placed'];
+ export type PlaceOrder = components['schemas']['PlaceOrder'];
++export type PriceAlertChange = components['schemas']['PriceAlertChange'];
++export type PriceAlertOffer = components['schemas']['PriceAlertOffer'];
++export type PriceAlertRow = components['schemas']['PriceAlertRow'];
++export type PriceAlertsPage = components['schemas']['PriceAlertsPage'];
+ export type PricePoint = components['schemas']['PricePoint'];
+ export type PriceText = components['schemas']['PriceText'];
+ export type Problem = components['schemas']['Problem'];
+@@ -4841,7 +4904,7 @@ export interface operations {
+             };
+         };
+     };
+-    change_4: {
++    change_5: {
+         parameters: {
+             query?: never;
+             header?: never;
+@@ -5533,7 +5596,7 @@ export interface operations {
+             };
+         };
+     };
+-    change_3: {
++    change_4: {
+         parameters: {
+             query?: never;
+             header?: never;
+@@ -5689,7 +5752,7 @@ export interface operations {
+             };
+         };
+     };
+-    change_2: {
++    change_3: {
+         parameters: {
+             query?: never;
+             header?: never;
+@@ -5873,7 +5936,7 @@ export interface operations {
+             };
+         };
+     };
+-    change_1: {
++    change_2: {
+         parameters: {
+             query?: never;
+             header?: never;
+@@ -6049,7 +6112,7 @@ export interface operations {
+             };
+         };
+     };
+-    alerts: {
++    alerts_1: {
+         parameters: {
+             query?: never;
+             header?: never;
+@@ -6069,7 +6132,7 @@ export interface operations {
+             };
+         };
+     };
+-    offer: {
++    offer_1: {
+         parameters: {
+             query?: never;
+             header?: never;
+@@ -6091,7 +6154,7 @@ export interface operations {
+             };
+         };
+     };
+-    change: {
++    change_1: {
+         parameters: {
+             query?: never;
+             header?: never;
+@@ -6759,6 +6822,76 @@ export interface operations {
+             };
+         };
+     };
++    alerts: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["PriceAlertsPage"];
++                };
++            };
++        };
++    };
++    offer: {
++        parameters: {
++            query?: {
++                atMost?: number | null;
++            };
++            header?: never;
++            path: {
++                variant: number;
++            };
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["PriceAlertOffer"];
++                };
++            };
++        };
++    };
++    change: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                variant: number;
++            };
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["PriceAlertChange"];
++            };
++        };
++        responses: {
++            /** @description OK */
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "*/*": components["schemas"]["PriceAlertsPage"];
++                };
++            };
++        };
++    };
+     products: {
+         parameters: {
+             query?: {
+-- 
+2.51.0.windows.1
+

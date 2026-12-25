@@ -1,0 +1,14 @@
+M	backend/openapi.json
+M	backend/src/main/java/app/shop/backoffice/SellerPanelController.java
+M	backend/src/main/java/app/shop/orders/Orders.java
+M	backend/src/test/java/app/shop/backoffice/SellerPanelTests.java
+M	docs/personal-data.md
+M	docs/sellers.md
+M	frontend/e2e/sellers.spec.ts
+M	frontend/projects/admin/src/app/app.routes.ts
+M	frontend/projects/admin/src/app/app.ts
+M	frontend/projects/admin/src/app/core/guards.spec.ts
+A	frontend/projects/admin/src/app/seller/seller-orders-page.spec.ts
+A	frontend/projects/admin/src/app/seller/seller-orders-page.ts
+M	frontend/projects/admin/src/app/seller/seller-page.ts
+M	frontend/projects/ui/src/lib/api.types.ts
