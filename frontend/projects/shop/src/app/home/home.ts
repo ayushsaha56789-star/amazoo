@@ -67,6 +67,10 @@ export class Home {
   protected readonly departments = computed(() => this.shop.info()?.departments ?? []);
   protected readonly examples = computed(() => this.shop.info()?.examples ?? []);
   protected readonly place = computed(() => (this.department() ? `/c/${this.department()}` : '/'));
+  /** The name of the department that is open, as a heading over its goods. */
+  protected readonly departmentName = computed(
+    () => this.departments().find((d) => d.slug === this.department())?.name ?? '',
+  );
   protected readonly narrowed = computed(() => narrowed(this.asked()));
   protected readonly searched = computed(() => searching(this.asked()));
   protected readonly idle = computed(() => !this.searched() && !this.department());

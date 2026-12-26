@@ -1387,6 +1387,8 @@ export const HI = {
   'Approved on {day}.': '{day} को मंज़ूर हुआ।',
   'Not approved on {day}.': '{day} को मंज़ूर नहीं हुआ।',
   'Stopped on {day}.': '{day} को बंद किया गया।',
+  // wall/card
+  'Free delivery by {day}': 'फ़्री डिलीवरी, {day} तक आएगा',
   // videos/reel
   'by {day}': '{day} तक आएगा',
   ', with {delivery} delivery': ', डिलीवरी चार्ज {delivery}',

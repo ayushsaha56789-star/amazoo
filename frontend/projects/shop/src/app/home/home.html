@@ -75,7 +75,7 @@
         }
       }
     }
-    <div class="row">
+    <div class="row" [class.titled]="departmentName()">
       @if (idle()) {
         <h2 class="h">{{ 'All products' | t }}</h2>
       } @else {
@@ -91,6 +91,9 @@
             >
           }
         </nav>
+      }
+      @if (departmentName(); as name) {
+        <h2 class="dept">{{ name }}</h2>
       }
       <div class="say">
         <p class="m">

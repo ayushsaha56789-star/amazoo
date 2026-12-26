@@ -26,9 +26,13 @@ import { T } from '../words/t';
       <b>{{ c.name }}</b>
       <span class="pr"
         >{{ c.price.door | rupees }}
-        <span
-          ><ui-icon name="van" />{{ 'by {day}' | t: { day: c.arrival.day } }}@if (!isZero(c.price.delivery)) {<!---->{{ ', with {delivery} delivery' | t: { delivery: (c.price.delivery | rupees) } }}}</span
-        ></span
+        @if (isZero(c.price.delivery)) {
+          <span class="free"><ui-icon name="van" />{{ 'Free delivery by {day}' | t: { day: c.arrival.day } }}</span>
+        } @else {
+          <span
+            ><ui-icon name="van" />{{ 'by {day}' | t: { day: c.arrival.day } }}{{ ', with {delivery} delivery' | t: { delivery: (c.price.delivery | rupees) } }}</span
+          >
+        }</span
       >
     </a>
     <div class="pic">
@@ -116,10 +120,23 @@ import { T } from '../words/t';
     .pic ui-photo {
       border-radius: 0;
     }
+    /* the words fill the card down to its foot, and the price stands at the bottom: in a row of cards the prices are on
+       one line, also beside a name on two lines */
     .nm {
-      display: block;
+      flex: 1 0 auto;
+      display: flex;
+      flex-direction: column;
       text-decoration: none;
       padding: 12px 4px 0;
+    }
+    /* the large card of the front page grows its photo instead */
+    :host(.big) .nm {
+      flex-grow: 0;
+    }
+    @media (min-width: 821px) and (max-width: 1000px) {
+      :host(.wide) .nm {
+        flex-grow: 0;
+      }
     }
     .nm::after {
       content: '';
@@ -135,31 +152,45 @@ import { T } from '../words/t';
       outline: 2px solid var(--acc);
       outline-offset: 2px;
     }
+    /* the name on two lines at most */
     b {
-      display: block;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
       font-weight: 400;
       font-size: 15px;
       line-height: 20px;
     }
     .pr {
       display: block;
-      margin-top: 4px;
+      margin-top: auto;
+      padding-top: 6px;
+      font-family: var(--display);
       font-weight: 600;
-      font-size: 18px;
-      line-height: 24px;
+      font-size: 20px;
+      line-height: 28px;
+      letter-spacing: -0.01em;
       font-variant-numeric: tabular-nums;
     }
     /* when it comes and what delivery costs: a line under the price, with the van */
     .pr span {
       display: block;
-      margin-top: 4px;
+      margin-top: 2px;
       padding-left: 22px;
       text-indent: -22px;
       color: var(--good);
+      font-family: var(--body);
       font-weight: 500;
       font-size: 13px;
       line-height: 18px;
+      letter-spacing: 0;
       text-wrap: balance;
+    }
+    /* nothing to pay for delivery: said in so many words */
+    .pr .free {
+      font-weight: 600;
     }
     .pr span ui-icon {
       display: inline-block;
@@ -229,7 +260,22 @@ import { T } from '../words/t';
       line-height: 18px;
       font-weight: 500;
     }
+    /* sold out: the photo goes quiet and the price steps back, so the eye goes to what can be bought */
+    :host(.out) ui-photo {
+      opacity: 0.55;
+      filter: grayscale(1);
+    }
+    :host(.out) .pr {
+      color: var(--mut);
+    }
+    @media (max-width: 640px) {
+      .pr {
+        font-size: 18px;
+        line-height: 24px;
+      }
+    }
   `,
+  host: { '[class.out]': 'card().soldOut' },
 })
 export class Card {
   readonly card = input.required<CardView>();
