@@ -2282,6 +2282,63 @@
         "required" : [ "last", "leftOut", "times", "words" ],
         "type" : "object"
       },
+      "Model" : {
+        "properties" : {
+          "alt" : {
+            "type" : "string"
+          },
+          "bytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "colours" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "alt", "bytes", "colours", "id" ],
+        "type" : "object"
+      },
+      "ModelRow" : {
+        "properties" : {
+          "alt" : {
+            "type" : "string"
+          },
+          "bytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "media" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "variants" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "alt", "bytes", "media", "variants" ],
+        "type" : "object"
+      },
+      "ModelText" : {
+        "properties" : {
+          "alt" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "alt" ],
+        "type" : "object"
+      },
       "Money" : {
         "properties" : {
           "delivery" : {
@@ -3619,6 +3676,9 @@
             },
             "type" : "array"
           },
+          "model" : {
+            "$ref" : "#/components/schemas/ModelRow"
+          },
           "notOnSale" : {
             "type" : "string"
           },
@@ -3717,6 +3777,9 @@
               "$ref" : "#/components/schemas/LabelLine"
             },
             "type" : "array"
+          },
+          "model" : {
+            "$ref" : "#/components/schemas/Model"
           },
           "name" : {
             "type" : "string"
@@ -8009,6 +8072,117 @@
         "tags" : [ "goes-with-controller" ]
       }
     },
+    "/api/admin/products/{id}/model" : {
+      "delete" : {
+        "operationId" : "removeModel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductForm"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "product-controller" ]
+      },
+      "post" : {
+        "operationId" : "setModel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "alt",
+          "required" : false,
+          "schema" : {
+            "default" : "",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "properties" : {
+                  "file" : {
+                    "format" : "binary",
+                    "type" : "string"
+                  }
+                },
+                "required" : [ "file" ],
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductForm"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "product-controller" ]
+      },
+      "put" : {
+        "operationId" : "changeModel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ModelText"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductForm"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "product-controller" ]
+      }
+    },
     "/api/admin/products/{id}/photos" : {
       "post" : {
         "operationId" : "addPhoto",
@@ -9964,6 +10138,117 @@
             "application/json" : {
               "schema" : {
                 "$ref" : "#/components/schemas/ProductText"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductForm"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-panel-controller" ]
+      }
+    },
+    "/api/seller/products/{id}/model" : {
+      "delete" : {
+        "operationId" : "sellerRemoveModel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductForm"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-panel-controller" ]
+      },
+      "post" : {
+        "operationId" : "sellerSetModel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "alt",
+          "required" : false,
+          "schema" : {
+            "default" : "",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "properties" : {
+                  "file" : {
+                    "format" : "binary",
+                    "type" : "string"
+                  }
+                },
+                "required" : [ "file" ],
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProductForm"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seller-panel-controller" ]
+      },
+      "put" : {
+        "operationId" : "sellerChangeModel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ModelText"
               }
             }
           },

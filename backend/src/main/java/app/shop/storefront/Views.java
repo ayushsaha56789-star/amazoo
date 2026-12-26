@@ -80,7 +80,7 @@ final class Views {
     /** "seller" says who sells it, as the e-commerce rules ask every product page to say. */
     record ProductPage(String slug, String name, String summary, Department department, List<Colour> colours,
             List<String> sizes, List<Choice> choices, List<String> facts, int returnDays, List<LabelLine> label,
-            Arrival arrival, Place place, List<Clip> videos, SoldBy seller) {}
+            Arrival arrival, Place place, List<Clip> videos, @Nullable Model model, SoldBy seller) {}
 
     /**
      * Who sells a product. The shop itself has no "id": how to reach it is on the help page. Another seller has the
@@ -105,6 +105,13 @@ final class Views {
 
     /** A short video without sound. The caption says what it shows. */
     record Clip(UUID id, String caption, int seconds, int width, int height, List<Integer> widths, Picture poster) {}
+
+    /**
+     * A 3D model of the product, at /media/{id}/model.glb, to turn and look at from every side, and on a phone to
+     * stand in one's room. "bytes" says how much a phone fetches to show it; "colours" are those of the product's
+     * colours it can be shown in (by the same names), the others look as the model does at first.
+     */
+    record Model(UUID id, String alt, long bytes, List<String> colours) {}
 
     /** A product as it moves. */
     record Reel(Clip clip, Card card) {}

@@ -139,14 +139,28 @@ final class Admin {
     }
 
     JsonNode upload(String path, byte[] file, Map<String, String> fields) {
+        var answer = sendFile(path, file, fields);
+        assertThat(answer).hasStatusOk();
+        return read(answer);
+    }
+
+    /** A file sent as the admin website sends it, in a form with these fields; the answer as it came. */
+    MvcTestResult sendFile(String path, byte[] file, Map<String, String> fields) {
         var request = mvc.post().uri(api + path).multipart().file("file", file);
         fields.forEach((name, value) -> request.param(name, value));
         if (session != null) {
             request.session(session);
         }
-        var answer = request.with(csrf()).exchange();
-        assertThat(answer).hasStatusOk();
-        return read(answer);
+        return request.with(csrf()).exchange();
+    }
+
+    /** The message of a field of a file that the server refused, after making sure it was refused. */
+    String refusedFile(String path, byte[] file, Map<String, String> fields, String field) {
+        var answer = sendFile(path, file, fields);
+        assertThat(answer).hasStatus(HttpStatus.UNPROCESSABLE_CONTENT);
+        var message = read(answer).path("fields").path(field);
+        assertThat(message.isMissingNode()).as("a message for %s", field).isFalse();
+        return message.asString();
     }
 
     JsonNode read(MvcTestResult answer) {

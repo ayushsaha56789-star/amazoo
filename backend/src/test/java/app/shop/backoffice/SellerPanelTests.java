@@ -3,6 +3,7 @@ package app.shop.backoffice;
 import static app.shop.backoffice.Admin.each;
 import static app.shop.backoffice.Admin.strings;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.http.HttpMethod.DELETE;
 import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.PUT;
 
@@ -35,6 +36,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -152,8 +154,9 @@ class SellerPanelTests {
     }
 
     @Test
-    void aSellerSeesAndChangesOnlyTheirOwnProducts() {
+    void aSellerSeesAndChangesOnlyTheirOwnProducts() throws Exception {
         long mine = seller.post("/products", text("Zqs brass lota", 0)).get("id").asLong();
+        var bottle = new ClassPathResource("sample/models/bottle.glb").getContentAsByteArray();
         long shops = jdbc.sql("select id from product where slug = 'chai-mug-320-ml'").query(Long.class).single();
         long shopsVariant = jdbc.sql("select id from product_variant where product_id = :p order by id limit 1")
                 .param("p", shops).query(Long.class).single();
@@ -171,12 +174,25 @@ class SellerPanelTests {
                 seller.send(PUT, "/products/" + shops + "/variants", orange()),
                 seller.send(PUT, "/products/" + shops + "/state", new StateText("stopped")),
                 seller.send(PUT, "/products/" + shops + "/photos", Map.of("ids", List.of())),
+                seller.sendFile("/products/" + shops + "/model", bottle, Map.of()),
+                seller.send(PUT, "/products/" + shops + "/model", Map.of("alt", "Taken")),
+                seller.send(DELETE, "/products/" + shops + "/model", null),
                 seller.send(PUT, "/prices/" + shopsVariant, new PriceText(BigDecimal.ONE)),
                 seller.send(PUT, "/stock/" + shopsVariant, new StockText(0)));
         for (var answer : gone) {
             assertThat(answer).hasStatus(HttpStatus.NOT_FOUND);
         }
         assertThat(mvc.get().uri("/api/shop/products/chai-mug-320-ml")).hasStatusOk();
+
+        // a 3D model of their own product they add, describe and take away
+        var model = seller.upload("/products/" + mine + "/model", bottle, Map.of()).get("model");
+        assertThat(model.get("alt").asString()).isEqualTo("3D model of Zqs brass lota");
+        assertThat(model.get("bytes").asLong()).isEqualTo(bottle.length);
+        assertThat(seller.put("/products/" + mine + "/model", Map.of("alt", "The lota from every side")).get("model")
+                .get("alt").asString()).isEqualTo("The lota from every side");
+        assertThat(seller.delete("/products/" + mine + "/model").has("model")).isFalse();
+        assertThat(log.read(seller.account(), "product", mine, null)).extracting(e -> e.sentence())
+                .contains("Added a 3D model to “Zqs brass lota”.", "Removed the 3D model from “Zqs brass lota”.");
 
         // the departments are the shop's, with the seller's own products counted, and a seller adds none
         var departments = seller.get("/departments");

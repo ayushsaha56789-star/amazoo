@@ -92,10 +92,13 @@ final class Forms {
 
     record VideoRow(long id, String caption, UUID media, double seconds, List<Integer> widths, Image poster) {}
 
+    /** The product's 3D model: what it shows, its size in bytes and the colours (variants) it can be shown in. */
+    record ModelRow(UUID media, String alt, long bytes, List<String> variants) {}
+
     /** A product as the admin website shows it. "canFilm" says whether this server can take videos. */
     record ProductForm(long id, String slug, String state, ProductText text, List<VariantRow> variants,
-            List<PhotoRow> photos, List<VideoRow> videos, List<String> missing, boolean canFilm, String seller,
-            @Nullable String notOnSale) {}
+            List<PhotoRow> photos, List<VideoRow> videos, @Nullable ModelRow model, List<String> missing,
+            boolean canFilm, String seller, @Nullable String notOnSale) {}
 
     /** An id of 0 is a new one. The price and stock of a size are kept, also when its name changes. */
     record VariantText(
@@ -119,6 +122,9 @@ final class Forms {
 
     record VideoText(
             @NotBlank(message = "Please say what the video shows.") @Size(max = 200, message = "At most 200 letters.") String caption) {}
+
+    record ModelText(
+            @NotBlank(message = "Please say what the 3D model shows.") @Size(max = 200, message = "At most 200 letters.") String alt) {}
 
     /** All ids of a list, in their new order. */
     record Sequence(@NotNull List<@NotNull Long> ids) {}

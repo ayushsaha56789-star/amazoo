@@ -60,17 +60,29 @@ class SampleShop implements ApplicationRunner {
 
     record Sample(String name, String department, String commonName, String netQuantity, String summary, List<String> facts,
             int dispatchDays, BigDecimal mrp, List<Past> prices, List<Colour> colours, List<String> sizes,
-            List<String> soldOutSizes, List<Tag> tags, @Nullable Film video, @Nullable Tax tax,
+            List<String> soldOutSizes, List<Tag> tags, @Nullable Film video, @Nullable Model model, @Nullable Tax tax,
             @Nullable List<String> goesWith) {}
 
-    record Film(String file, String caption) {}
+    /** "was": how the earlier sample film was written. */
+    record Film(String file, String caption, @Nullable Was was) {}
+
+    /** A 3D model of the product (.glb), and what it shows. */
+    record Model(String file, String alt) {}
 
     record Past(int daysAgo, BigDecimal price) {}
 
-    /** The first photo of a colour, and maybe more of it, like close-ups. */
-    record Colour(String name, String hex, int left, String photo, String alt, @Nullable List<Shot> more) {}
+    /** The first photo of a colour, and maybe more of it, like close-ups. "was": how the earlier first photo was written. */
+    record Colour(String name, String hex, int left, String photo, String alt, @Nullable List<Shot> more,
+            @Nullable Was was) {}
 
     record Shot(String photo, String alt) {}
+
+    /**
+     * How an earlier sample photo or film was written: its alt or caption, and the tone of its picture. One that a shop
+     * still shows just so was not changed by anybody, and it is changed for the new one, once: the new one has other
+     * words.
+     */
+    record Was(String text, String tone) {}
 
     SampleShop(JsonMapper json, Catalogue catalogue, CatalogueEditor editor, Prices prices, Stock stock, MediaStore media,
             Delivery delivery, GoesWith goesWith, Clock clock) {
@@ -105,8 +117,12 @@ class SampleShop implements ApplicationRunner {
                 if (p.name().equals(s.name) && p.label().makerName().equals(samples.label.makerName())) {
                     addTax(p.id(), s);
                     addColours(p, s);
+                    renewPhotos(p.id(), s);
                     addPhotos(p.id(), s);
-                    addVideo(p, s);
+                    renewVideo(p.id(), s);
+                    var now = catalogue.product(p.id()).orElseThrow();
+                    addVideo(now, s);
+                    addModel(now, s);
                 }
             }
         }
@@ -195,7 +211,8 @@ class SampleShop implements ApplicationRunner {
 
     /**
      * A colour that still has only its first photo gets the other photos of the samples, after it. A colour whose photos
-     * somebody has changed in the admin is left as it is.
+     * somebody has changed in the admin is left as it is, and so is one that still has an earlier first photo (see
+     * renewPhotos), as the others show the new one.
      */
     private void addPhotos(long id, Sample s) throws IOException {
         if (s.colours.stream().allMatch(c -> c.more == null || c.more.isEmpty())) {
@@ -203,10 +220,64 @@ class SampleShop implements ApplicationRunner {
         }
         var photos = catalogue.product(id).orElseThrow().photos();
         for (var c : s.colours) {
-            if (c.more != null && photos.stream().filter(x -> x.colour().equals(c.name)).count() == 1) {
+            var own = photos.stream().filter(x -> x.colour().equals(c.name)).toList();
+            if (c.more != null && own.size() == 1 && (c.was == null || own.getFirst().alt().equals(c.alt))) {
                 for (var shot : c.more) {
                     editor.addPhoto(id, media.addPhoto(file(shot.photo)).id(), c.name, shot.alt);
                 }
+            }
+        }
+    }
+
+    /**
+     * The first photo of a colour that is still the earlier sample photo becomes the new one, in the same place. A
+     * colour with more photos, or whose photo somebody changed, is left as it is. The old file stays, as old orders may
+     * show it.
+     */
+    private void renewPhotos(long id, Sample s) throws IOException {
+        for (var c : s.colours) {
+            var photos = catalogue.product(id).orElseThrow().photos();
+            var own = photos.stream().filter(x -> x.colour().equals(c.name)).toList();
+            if (c.was == null || own.size() != 1 || !own.getFirst().alt().equals(c.was.text)) {
+                continue;
+            }
+            var old = own.getFirst();
+            var stored = media.photos(List.of(old.media())).get(old.media());
+            if (stored == null || !stored.tone().equals(c.was.tone)) {
+                continue;
+            }
+            editor.addPhoto(id, media.addPhoto(file(c.photo)).id(), c.name, c.alt);
+            var before = photos.stream().map(Product.Photo::id).collect(Collectors.toSet());
+            var added = catalogue.product(id).orElseThrow().photos().stream().filter(x -> !before.contains(x.id()))
+                    .findFirst().orElseThrow();
+            editor.removePhoto(id, old.id());
+            editor.orderPhotos(id, photos.stream().map(x -> x.id() == old.id() ? added.id() : x.id()).toList());
+            log.info("The sample photo of {} in {} is the new one", s.name, c.name);
+        }
+    }
+
+    /** The video that is still the earlier sample film goes, and the new one comes in its place (in addVideo). */
+    private void renewVideo(long id, Sample s) {
+        var was = s.video == null ? null : s.video.was;
+        if (was == null || !media.canFilm()) {
+            return;
+        }
+        var videos = catalogue.product(id).orElseThrow().videos();
+        if (videos.size() != 1 || !videos.getFirst().caption().equals(was.text)) {
+            return;
+        }
+        var poster = media.photos(List.of(videos.getFirst().poster())).get(videos.getFirst().poster());
+        if (poster != null && poster.tone().equals(was.tone)) {
+            editor.removeVideo(id, videos.getFirst().id());
+            log.info("The sample film of {} is the new one", s.name);
+        }
+    }
+
+    /** A sample product without a 3D model gets the one of the samples, as a video comes back. */
+    private void addModel(Product p, Sample s) throws IOException {
+        if (s.model != null && p.model() == null) {
+            try (var in = new ClassPathResource("sample/" + s.model.file).getInputStream()) {
+                editor.setModel(p.id(), media.addModel(in).id(), s.model.alt);
             }
         }
     }

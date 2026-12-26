@@ -20,6 +20,9 @@ export default defineConfig({
   reporter: onServer ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     channel: 'chrome',
+    // a computer without a graphics card, as on GitHub, draws the 3D models with the processor, which Chrome allows only
+    // when asked
+    launchOptions: { args: ['--enable-unsafe-swiftshader'] },
     baseURL: 'http://localhost:4250',
     locale: 'en-IN',
     timezoneId: 'Asia/Kolkata',

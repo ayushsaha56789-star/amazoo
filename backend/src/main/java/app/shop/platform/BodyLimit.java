@@ -30,8 +30,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Takes in what a person sends before anything else looks at it, and refuses more than the shop takes at once: 64 KB
- * from shoppers, who only send a few words, 4 MB for the photo of a review, and 1 MB from the staff. The photos and
- * films the staff send for products keep the server's own limit (spring.servlet.multipart). The server reads forms
+ * from shoppers, who only send a few words, 4 MB for the photo of a review, and 1 MB from the staff and the sellers on
+ * the admin website. The photos, films and 3D models they send for products keep the server's own limit
+ * (spring.servlet.multipart). The server reads forms
  * and files itself while it answers, so they must say their length first, as browsers do; everything else is read
  * here and handed on whole. So the clock of the watch module starts once all of it has arrived, and a slow line does
  * not count as a slow shop. The server in front of the shop has limits of its own (infra/server/Caddyfile).
@@ -67,12 +68,13 @@ class BodyLimit extends OncePerRequestFilter {
         var path = request.getRequestURI();
         var type = Objects.requireNonNullElse(request.getContentType(), "").toLowerCase(Locale.ROOT);
         var files = type.startsWith("multipart/");
-        if (files && path.startsWith("/api/admin/")) {
-            // photos and films for the products
+        var products = path.startsWith("/api/admin/") || path.startsWith("/api/seller/");
+        if (files && products) {
+            // photos, films and 3D models for the products
             chain.doFilter(request, response);
             return;
         }
-        var most = path.startsWith("/api/admin/") || path.startsWith("/api/staff/") ? FROM_STAFF
+        var most = products || path.startsWith("/api/staff/") ? FROM_STAFF
                 : type.startsWith("image/") && REVIEW_PHOTOS.matcher(path).matches() ? REVIEW_PHOTO : FROM_SHOPPERS;
         var length = request.getContentLengthLong();
         if (length > most) {

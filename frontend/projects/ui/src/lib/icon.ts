@@ -29,6 +29,10 @@ const ICONS = {
   down: 'M6 9l6 6 6-6',
   next: 'M9 5l7 7-7 7',
   undo: 'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+  /* a cube with a turn round it: the thing in 3D */
+  turn: 'M12 2.5l6.5 3.25v7.5L12 16.5l-6.5-3.25v-7.5zM5.5 5.75L12 9l6.5-3.25M12 9v7.5M3.5 15.5c1 2.6 4.4 4.5 8.5 4.5s7.5-1.9 8.5-4.5M18.2 15.9l2.3-.4.4 2.3',
+  /* the corners of a room around a cube: the thing where you are */
+  room: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M12 7.5l4 2v5l-4 2-4-2v-5zM8 9.5l4 2 4-2M12 11.5v5',
 } as const;
 
 export type IconName = keyof typeof ICONS;

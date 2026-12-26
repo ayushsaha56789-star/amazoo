@@ -1159,6 +1159,19 @@ export const HI = {
   Photos: 'फ़ोटो',
   'Choose a photo': 'फ़ोटो चुनें',
   'Photo {n} of {count}': 'फ़ोटो {n} ({count} में से)',
+  'Turn it in 3D': '3D में घुमाकर देखें',
+  'Back to the photos': 'फ़ोटो पर वापस जाएँ',
+  'See it in 3D': '3D में देखें',
+  'Drag to turn it. Ctrl and the wheel bring it closer.': 'घुमाने के लिए खींचें। Ctrl दबाकर व्हील घुमाने से यह पास आता है।',
+  'Drag sideways to turn it. Pinch to bring it closer.': 'घुमाने के लिए बगल में खींचें। पास लाने के लिए दो उँगलियों से फैलाएँ।',
+  'The 3D model does not come in {name}.': '3D मॉडल {name} रंग में नहीं है।',
+  // product/model-view
+  'This device cannot show things in 3D. The photos show it from every side.':
+    'यह डिवाइस 3D नहीं दिखा सकता। फ़ोटो में इसे हर तरफ़ से देखें।',
+  'The 3D model cannot be shown just now. Please try again later.':
+    '3D मॉडल अभी नहीं दिख पा रहा। कृपया थोड़ी देर बाद फिर से कोशिश करें।',
+  'View in your room': 'अपने कमरे में देखें',
+  'Loading the 3D model': '3D मॉडल लोड हो रहा है',
   // product/moving
   'Play the video of ': 'वीडियो चलाएँ: ',
   'Stop the video of ': 'वीडियो रोकें: ',

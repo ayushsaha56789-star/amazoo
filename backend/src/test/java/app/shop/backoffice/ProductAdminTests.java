@@ -10,12 +10,14 @@ import static org.springframework.http.HttpMethod.PUT;
 
 import java.awt.Color;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
 import app.shop.ShopTest;
 import app.shop.backoffice.Forms.DepartmentText;
 import app.shop.backoffice.Forms.LabelText;
+import app.shop.backoffice.Forms.ModelText;
 import app.shop.backoffice.Forms.PhotoText;
 import app.shop.backoffice.Forms.PriceText;
 import app.shop.backoffice.Forms.ProductText;
@@ -33,6 +35,7 @@ import app.shop.staff.Role;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -40,7 +43,10 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Products, their sizes, prices, stock and photos, as the admin website changes them. Every test is undone after it. */
+/**
+ * Products, their sizes, prices, stock, photos and 3D models, as the admin website changes them. Every test is undone
+ * after it.
+ */
 @ShopTest
 @Transactional
 class ProductAdminTests {
@@ -319,6 +325,84 @@ class ProductAdminTests {
         assertThat(admin.send(DELETE, "/products/" + id + "/photos/" + ids.getLast(), null)).hasStatus(HttpStatus.NOT_FOUND);
         assertThat(sentences(id)).contains("Changed the order of the photos of “Zqx table lamp”.",
                 "Changed a photo of “Zqx table lamp”.", "Removed a photo from “Zqx table lamp”.");
+    }
+
+    @Test
+    void aProductMayHaveOne3dModelThatSaysWhatItShowsAndInWhichColours() throws Exception {
+        var form = made("Zqx steel bottle", "ZQX-BOT-Y");
+        long id = form.get("id").asLong();
+        var path = "/products/" + id + "/model";
+        assertThat(form.has("model")).isFalse();
+        var bottle = new ClassPathResource("sample/models/bottle.glb").getContentAsByteArray();
+
+        // what is not a model, or says too much, is refused before anything is kept
+        long kept = models();
+        assertThat(admin.refusedFile(path, "not a model".getBytes(StandardCharsets.UTF_8), Map.of(), "file"))
+                .isEqualTo("Please choose a 3D model in the glTF binary format: a .glb file.");
+        assertThat(admin.refusedFile(path, new byte[0], Map.of(), "file")).isEqualTo("Please choose a 3D model: a .glb file.");
+        assertThat(admin.refusedFile(path, bottle, Map.of("alt", "x".repeat(201)), "alt")).isEqualTo("At most 200 letters.");
+        assertThat(models()).isEqualTo(kept);
+        // nor may somebody who only looks, or only sets prices, add one
+        assertThat(admin.with().sendFile(path, bottle, Map.of())).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(admin.with(Role.PRICES).sendFile(path, bottle, Map.of())).hasStatus(HttpStatus.FORBIDDEN);
+
+        // without words of its own, it is the model of the product
+        var added = admin.with(Role.PRODUCTS).upload(path, bottle, Map.of()).get("model");
+        assertThat(added.get("alt").asString()).isEqualTo("3D model of Zqx steel bottle");
+        assertThat(added.get("bytes").asLong()).isEqualTo(bottle.length);
+        assertThat(strings(added.get("variants"))).containsExactly("Teal", "Orange", "Black");
+        assertThat(mvc.get().uri("/media/" + added.get("media").asString() + "/model.glb")).hasStatusOk()
+                .hasContentType("model/gltf-binary");
+
+        var described = admin.put(path, new ModelText("  The bottle from every side "));
+        assertThat(described.get("model").get("alt").asString()).isEqualTo("The bottle from every side");
+        // a model is never needed to go on sale
+        assertThat(strings(described.get("missing"))).containsExactly("a photo");
+        assertThat(admin.refused(PUT, path, new ModelText(" "), "alt")).isEqualTo("Please say what the 3D model shows.");
+
+        // a new one takes the place of the old
+        var again = admin.upload(path, bottle, Map.of("alt", "Turns in teal")).get("model");
+        assertThat(again.get("media").asString()).isNotEqualTo(added.get("media").asString());
+        assertThat(again.get("alt").asString()).isEqualTo("Turns in teal");
+
+        // the shop shows it in those colours of the product that the model has
+        long yellow = variant(form);
+        var variants = admin.put("/products/" + id + "/variants", new Variants(List.of(
+                new VariantText(yellow, "ZQX-BOT-Y", "Yellow", "#ffcc00", "", new BigDecimal("999")),
+                new VariantText(0, "ZQX-BOT-T", "Teal", "#008080", "", new BigDecimal("999")))));
+        long teal = each(variants.get("variants")).filter(v -> v.get("colour").asString().equals("Teal")).findFirst()
+                .orElseThrow().get("id").asLong();
+        admin.put("/prices/" + teal, new PriceText(new BigDecimal("899")));
+        admin.put("/stock/" + teal, new StockText(5));
+        admin.upload("/products/" + id + "/photos", Admin.photo(Color.YELLOW), Map.of("colour", "yellow"));
+        var slug = admin.put("/products/" + id + "/state", new StateText("live")).get("slug").asString();
+        var shown = shop(slug).get("model");
+        assertThat(shown.get("id").asString()).isEqualTo(again.get("media").asString());
+        assertThat(shown.get("alt").asString()).isEqualTo("Turns in teal");
+        assertThat(shown.get("bytes").asLong()).isEqualTo(bottle.length);
+        assertThat(strings(shown.get("colours"))).containsExactly("Teal");
+
+        var removed = admin.delete(path);
+        assertThat(removed.has("model")).isFalse();
+        assertThat(shop(slug).has("model")).isFalse();
+        assertThat(admin.send(DELETE, path, null)).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(admin.send(PUT, path, new ModelText("Gone"))).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(sentences(id)).contains("Added a 3D model to “Zqx steel bottle”.",
+                "Changed the 3D model of “Zqx steel bottle”.", "Removed the 3D model from “Zqx steel bottle”.");
+        assertThat(log.read(null, "product", id, null)).filteredOn(e -> !e.changes().isEmpty())
+                .filteredOn(e -> e.sentence().startsWith("Changed the 3D model")).singleElement()
+                .satisfies(e -> assertThat(e.changes()).containsExactly(new ActivityLog.Change("What it shows",
+                        "3D model of Zqx steel bottle", "The bottle from every side")));
+    }
+
+    private long models() {
+        return jdbc.sql("select count(*) from media where kind = 'model'").query(Long.class).single();
+    }
+
+    private JsonNode shop(String slug) {
+        var answer = mvc.get().uri("/api/shop/products/" + slug).exchange();
+        assertThat(answer).hasStatusOk();
+        return json.readTree(answer.getResponse().getContentAsByteArray());
     }
 
     @Test

@@ -4,7 +4,7 @@
     <div class="prod" [class.two]="p.videos.length > 0">
       <div class="pic" [class.two]="p.videos.length > 0">
         @if (chosen(); as c) {
-          <shop-gallery [colour]="c" [turned]="turned()" />
+          <shop-gallery [colour]="c" [turned]="turned()" [model]="p.model" />
         }
         @if (p.videos[0]; as film) {
           <shop-moving [clip]="film" [slug]="p.slug" [name]="p.name" />

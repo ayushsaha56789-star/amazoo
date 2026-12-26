@@ -37,7 +37,19 @@ describe('the nonce of a page', () => {
   });
 
   it('lets only the scripts of the shop run, and of those inside the page only the ones with the nonce', () => {
-    expect(policy('N0nce')).toContain("default-src 'self'; script-src 'self' 'nonce-N0nce';");
+    expect(policy('N0nce')).toContain("default-src 'self'; script-src 'self' 'nonce-N0nce' 'wasm-unsafe-eval';");
+    // WebAssembly, for the 3D models, but never eval() of a script nor a script without the nonce
+    expect(policy('N0nce').split('; ').filter((rule) => rule.startsWith('script-src'))).toEqual([
+      "script-src 'self' 'nonce-N0nce' 'wasm-unsafe-eval'",
+    ]);
     expect(policy('N0nce')).toContain("frame-ancestors 'none'");
+  });
+
+  it('lets a 3D model read its own pictures in the browser, and nothing from elsewhere', () => {
+    const rules = policy('N0nce').split('; ');
+
+    expect(rules).toContain("img-src 'self' blob:");
+    expect(rules).toContain("connect-src 'self' blob:");
+    expect(policy('N0nce')).not.toMatch(/https?:|data:|\*/);
   });
 });

@@ -756,6 +756,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/products/{id}/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["changeModel"];
+        post: operations["setModel"];
+        delete: operations["removeModel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/products/{id}/photos": {
         parameters: {
             query?: never;
@@ -1567,6 +1583,22 @@ export interface paths {
         put: operations["sellerChangeProduct"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/seller/products/{id}/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["sellerChangeModel"];
+        post: operations["sellerSetModel"];
+        delete: operations["sellerRemoveModel"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3651,6 +3683,25 @@ export interface components {
             times: number;
             words: string;
         };
+        Model: {
+            alt: string;
+            /** Format: int64 */
+            bytes: number;
+            colours: string[];
+            /** Format: uuid */
+            id: string;
+        };
+        ModelRow: {
+            alt: string;
+            /** Format: int64 */
+            bytes: number;
+            /** Format: uuid */
+            media: string;
+            variants: string[];
+        };
+        ModelText: {
+            alt: string;
+        };
         Money: {
             delivery: string;
             door: string;
@@ -4111,6 +4162,7 @@ export interface components {
             /** Format: int64 */
             id: number;
             missing: string[];
+            model?: components["schemas"]["ModelRow"];
             notOnSale?: string;
             photos: components["schemas"]["PhotoRow"][];
             seller: string;
@@ -4137,6 +4189,7 @@ export interface components {
             department: components["schemas"]["Department"];
             facts: string[];
             label: components["schemas"]["LabelLine"][];
+            model?: components["schemas"]["Model"];
             name: string;
             place: components["schemas"]["Place"];
             /** Format: int32 */
@@ -5118,6 +5171,9 @@ export type Me = components['schemas']['Me'];
 export type Member = components['schemas']['Member'];
 export type Missed = components['schemas']['Missed'];
 export type MissedSearch = components['schemas']['MissedSearch'];
+export type Model = components['schemas']['Model'];
+export type ModelRow = components['schemas']['ModelRow'];
+export type ModelText = components['schemas']['ModelText'];
 export type Money = components['schemas']['Money'];
 export type MoneySent = components['schemas']['MoneySent'];
 export type Move = components['schemas']['Move'];
@@ -6602,6 +6658,85 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["GoesWithList"];
+                };
+            };
+        };
+    };
+    changeModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductForm"];
+                };
+            };
+        };
+    };
+    setModel: {
+        parameters: {
+            query?: {
+                alt?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductForm"];
+                };
+            };
+        };
+    };
+    removeModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductForm"];
                 };
             };
         };
@@ -8110,6 +8245,85 @@ export interface operations {
                 "application/json": components["schemas"]["ProductText"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductForm"];
+                };
+            };
+        };
+    };
+    sellerChangeModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelText"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductForm"];
+                };
+            };
+        };
+    };
+    sellerSetModel: {
+        parameters: {
+            query?: {
+                alt?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProductForm"];
+                };
+            };
+        };
+    };
+    sellerRemoveModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {

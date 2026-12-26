@@ -9,6 +9,7 @@ import { about, Refused, Server, why } from '../core/server';
 import { mayHere, PANEL } from '../core/panel';
 import { ProductDetails } from './product-details';
 import { ProductGoesWith } from './product-goes-with';
+import { ProductModel } from './product-model';
 import { ProductPhotos } from './product-photos';
 import { ProductVariants } from './product-variants';
 import { ProductVideos } from './product-videos';
@@ -19,17 +20,18 @@ const PARTS = [
   { id: 'sizes', name: 'Sizes and colours' },
   { id: 'photos', name: 'Photos' },
   { id: 'videos', name: 'Videos' },
+  { id: 'model', name: '3D model' },
   { id: 'goes-with', name: 'Goes well with this' },
 ] as const;
 
 /**
- * One product with all its parts: its words, its sizes and colours, its photos and videos, what goes well with it, and
- * whether it is on sale.
+ * One product with all its parts: its words, its sizes and colours, its photos, videos and 3D model, what goes well with
+ * it, and whether it is on sale.
  * A new product starts with its words only: the other parts need it to be there first.
  */
 @Component({
   selector: 'admin-product-page',
-  imports: [RouterLink, ProductDetails, ProductVariants, ProductPhotos, ProductVideos, ProductGoesWith],
+  imports: [RouterLink, ProductDetails, ProductVariants, ProductPhotos, ProductVideos, ProductModel, ProductGoesWith],
   template: `
     <div class="in page">
       <a class="lk back" [routerLink]="panel.products">{{ panel.seller ? 'Your products' : 'All products' }}</a>
@@ -132,6 +134,11 @@ const PARTS = [
         <section class="part" id="videos" aria-labelledby="videos-h">
           <h2 class="h" id="videos-h" tabindex="-1">Videos</h2>
           <admin-product-videos [product]="p" [mayChange]="mayChange()" (saved)="product.set($event)" />
+        </section>
+
+        <section class="part" id="model" aria-labelledby="model-h">
+          <h2 class="h" id="model-h" tabindex="-1">3D model</h2>
+          <admin-product-model [product]="p" [mayChange]="mayChange()" (saved)="product.set($event)" />
         </section>
 
         @if (!panel.seller) {

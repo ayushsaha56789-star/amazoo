@@ -2,6 +2,7 @@ package app.shop.backoffice;
 
 import java.io.IOException;
 
+import app.shop.backoffice.Forms.ModelText;
 import app.shop.backoffice.Forms.PhotoText;
 import app.shop.backoffice.Forms.ProductForm;
 import app.shop.backoffice.Forms.ProductList;
@@ -11,6 +12,7 @@ import app.shop.backoffice.Forms.StateText;
 import app.shop.backoffice.Forms.Variants;
 import app.shop.backoffice.Forms.VideoText;
 import app.shop.media.MediaStore;
+import app.shop.media.Model;
 import app.shop.media.Video;
 import app.shop.platform.Refused;
 
@@ -142,6 +144,24 @@ class ProductController {
         return desk.orderVideos(Scope.ALL, id, order.ids());
     }
 
+    /** A 3D model (.glb) of at most 25 MB, in place of the one the product had. "alt" says what it shows. */
+    @PostMapping(path = "/{id}/model", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    ProductForm setModel(@PathVariable long id, @RequestParam("file") MultipartFile file,
+            @RequestParam(defaultValue = "") String alt) throws IOException {
+        desk.exists(Scope.ALL, id);
+        return desk.setModel(Scope.ALL, id, model(media, file, alt).id(), alt);
+    }
+
+    @PutMapping("/{id}/model")
+    ProductForm changeModel(@PathVariable long id, @Valid @RequestBody ModelText text) {
+        return desk.changeModel(Scope.ALL, id, text.alt());
+    }
+
+    @DeleteMapping("/{id}/model")
+    ProductForm removeModel(@PathVariable long id) {
+        return desk.removeModel(Scope.ALL, id);
+    }
+
     /** The bytes of a photo that was sent, after making sure it is one. */
     static byte[] photo(MultipartFile file) throws IOException {
         if (file.isEmpty()) {
@@ -160,6 +180,22 @@ class ProductController {
         }
         try (var in = file.getInputStream()) {
             return media.addVideo(in);
+        }
+    }
+
+    /**
+     * A 3D model that was sent, after making sure it is one the shop can show. Its words are checked first, so that a
+     * model is never kept for nothing.
+     */
+    static Model model(MediaStore media, MultipartFile file, String alt) throws IOException {
+        if (alt.strip().length() > ProductDesk.LONGEST_ALT) {
+            throw new Refused("alt", "At most 200 letters.");
+        }
+        if (file.isEmpty()) {
+            throw new Refused("file", "Please choose a 3D model: a .glb file.");
+        }
+        try (var in = file.getInputStream()) {
+            return media.addModel(in);
         }
     }
 }

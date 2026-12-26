@@ -59,6 +59,10 @@ class BodyLimitTests {
     void theStaffMaySendAMegabyteAtOnceAndNoMore() throws Exception {
         handedOn(request("/api/admin/products", JSON, BodyLimit.FROM_STAFF, false));
         handedOn(request("/api/staff/sign-in", JSON, BodyLimit.FROM_STAFF, false));
+        // a seller works on the admin website too
+        handedOn(request("/api/seller/products", JSON, BodyLimit.FROM_STAFF, false));
+        refused(answered(request("/api/seller/products", JSON, BodyLimit.FROM_STAFF + 1, false)),
+                HttpStatus.CONTENT_TOO_LARGE, BodyLimit.TOO_LARGE);
         refused(answered(request("/api/admin/products", JSON, BodyLimit.FROM_STAFF + 1, false)),
                 HttpStatus.CONTENT_TOO_LARGE, BodyLimit.TOO_LARGE);
         // an address that only starts like the staff's is a shopper's
@@ -97,6 +101,14 @@ class BodyLimitTests {
         // but photos and films for the products keep the server's own limit
         var film = request("/api/admin/products/1/videos", FILES, BodyLimit.FROM_STAFF + 1, true);
         assertThat(handedOn(film)).isSameAs(film);
+        // also those a seller sends for their own
+        var photo = request("/api/seller/products/1/photos", FILES, BodyLimit.FROM_STAFF + 1, false);
+        assertThat(handedOn(photo)).isSameAs(photo);
+        var model = request("/api/seller/products/1/model", FILES, BodyLimit.FROM_STAFF + 1, true);
+        assertThat(handedOn(model)).isSameAs(model);
+        // but not files to an address that only starts like a seller's
+        refused(answered(request("/api/sellers/1/photos", FILES, BodyLimit.FROM_SHOPPERS + 1, false)),
+                HttpStatus.CONTENT_TOO_LARGE, BodyLimit.TOO_LARGE);
     }
 
     @Test

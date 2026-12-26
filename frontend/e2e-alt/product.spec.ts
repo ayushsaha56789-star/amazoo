@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, heading, open, seenMoving, test, watchMovement } from './test';
 
 const BACKPACK = '/p/rainproof-backpack-24-l';
+const BOTTLE = '/p/steel-bottle-750-ml';
 
 /**
  * A finger that slides over the photo, or two fingers on the touchpad of a laptop. The photos fly on after a quick
@@ -207,4 +208,100 @@ test('the photo grows into the product page', async ({ page }) => {
   await page.locator('shop-card', { hasText: 'Cotton kurta' }).getByRole('link').click();
   await expect(heading(page)).toHaveText('Cotton kurta');
   await expect.poll(() => seenMoving(page)).toContainEqual(expect.stringContaining('::view-transition-group(photo)'));
+});
+
+test.describe('a product in 3D', () => {
+  /** What model-viewer tells of itself. */
+  type Viewer = HTMLElement & { loaded: boolean; canActivateAR: boolean; getCameraOrbit(): { radius: number } };
+
+  test('turns in the colour that is chosen, and goes back to the photos', async ({ page, isMobile }) => {
+    await open(page, BOTTLE);
+    const turn = page.getByRole('button', { name: /^Turn it in 3D/ });
+    // it says how much there is to fetch, for whoever pays for their data
+    await expect(turn).toHaveText(/^Turn it in 3D \d+\.\d MB$/);
+    await turn.click();
+
+    const viewer = page.locator('shop-model-view model-viewer');
+    await expect(viewer).toHaveAttribute('src', /^\/media\/[0-9a-f-]{36}\/model\.glb$/);
+    await expect(viewer).toHaveAttribute('alt', '3D model of the steel water bottle');
+    await expect.poll(() => viewer.evaluate((v) => (v as Viewer).loaded), { timeout: 30_000 }).toBe(true);
+    await expect(viewer).toHaveClass(/\bon\b/);
+    await expect(page.getByRole('progressbar')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'See it in 3D' })).toHaveAttribute('aria-current', 'true');
+    await expect(page.getByRole('group', { name: 'Choose a photo' }).locator('[aria-current]')).toHaveCount(1);
+    await expect(
+      page.getByText(
+        isMobile
+          ? 'Drag sideways to turn it. Pinch to bring it closer.'
+          : 'Drag to turn it. Ctrl and the wheel bring it closer.',
+      ),
+    ).toBeVisible();
+    // this browser cannot put it in a room, so it offers no such button
+    expect(await viewer.evaluate((v) => (v as Viewer).canActivateAR)).toBe(false);
+    await expect(page.getByRole('button', { name: 'View in your room' })).toBeHidden();
+
+    // the model wears the colour that is chosen, and stays in 3D meanwhile
+    await page.getByRole('button', { name: 'Orange' }).click();
+    await expect(viewer).toHaveAttribute('variant-name', 'Orange');
+    await page.getByRole('button', { name: 'Black' }).click();
+    await expect(viewer).toHaveAttribute('variant-name', 'Black');
+    await expect(page.getByText('The 3D model does not come in')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Back to the photos' }).click();
+    await expect(viewer).toHaveCount(0);
+    await expect(turn).toBeFocused();
+    await expect(page.getByRole('button', { name: 'See it in 3D' })).not.toHaveAttribute('aria-current');
+
+    // the small "3D" next to the photos opens it again, and a photo closes it
+    await page.getByRole('button', { name: 'See it in 3D' }).click();
+    await expect(viewer).toBeAttached();
+    await page.getByRole('button', { name: 'Photo 2 of 2' }).click();
+    await expect(viewer).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Photo 2 of 2' })).toHaveAttribute('aria-current', 'true');
+  });
+
+  test('lets the wheel scroll the page, and only with Ctrl brings the model closer', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'a phone has no wheel');
+    await open(page, BOTTLE);
+    await page.getByRole('button', { name: /^Turn it in 3D/ }).click();
+    const viewer = page.locator('shop-model-view model-viewer');
+    await expect.poll(() => viewer.evaluate((v) => (v as Viewer).loaded), { timeout: 30_000 }).toBe(true);
+    const radius = () => viewer.evaluate((v) => (v as Viewer).getCameraOrbit().radius);
+    const far = await radius();
+    const box = (await viewer.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+
+    await page.mouse.wheel(0, 300);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    expect(await radius()).toBeCloseTo(far, 5);
+
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -300);
+    await page.keyboard.up('Control');
+    await expect.poll(radius).toBeLessThan(far);
+  });
+
+  test('says so where the device cannot draw in 3D', async ({ page }) => {
+    await page.addInitScript(() => {
+      const plain = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+        return kind.startsWith('webgl') ? null : plain.call(this, kind as '2d', ...(rest as []));
+      } as typeof plain;
+    });
+    await open(page, BOTTLE);
+    await page.getByRole('button', { name: /^Turn it in 3D/ }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'This device cannot show things in 3D. The photos show it from every side.' }),
+    ).toBeVisible();
+    await expect(page.locator('model-viewer')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Back to the photos' }).click();
+    await expect(page.getByRole('region', { name: 'Photos' })).toBeVisible();
+  });
+
+  test('is offered only for a product that has a model', async ({ page }) => {
+    await open(page, '/p/cotton-kurta');
+    await expect(page.getByRole('button', { name: /3D/ })).toHaveCount(0);
+  });
 });

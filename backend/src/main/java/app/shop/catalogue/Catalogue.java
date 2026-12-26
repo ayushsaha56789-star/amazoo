@@ -210,6 +210,7 @@ public class Catalogue {
         var photos = new HashMap<Long, List<Photo>>();
         var videos = new HashMap<Long, List<Video>>();
         var tags = new HashMap<Long, List<Tag>>();
+        var models = new HashMap<Long, Product.Model>();
         jdbc.sql("select * from product_variant where product_id in (:ids) order by position, id").param("ids", ids)
                 .query(rs -> {
                     add(variants, rs, new Variant(rs.getLong("id"), rs.getString("sku"), rs.getString("colour"),
@@ -225,6 +226,11 @@ public class Catalogue {
                     add(videos, rs, new Video(rs.getLong("id"), rs.getObject("media_id", UUID.class),
                             rs.getObject("poster_id", UUID.class), rs.getString("caption")));
                 });
+        jdbc.sql("select * from product_model where product_id in (:ids)").param("ids", ids)
+                .query(rs -> {
+                    models.put(rs.getLong("product_id"), new Product.Model(rs.getObject("media_id", UUID.class),
+                            rs.getString("alt")));
+                });
         jdbc.sql("select * from product_tag where product_id in (:ids) order by kind, value").param("ids", ids)
                 .query(rs -> {
                     add(tags, rs, new Tag(rs.getString("kind"), rs.getString("value")));
@@ -232,7 +238,8 @@ public class Catalogue {
         return bare.stream().map(p -> new Product(p.id(), p.slug(), p.state(), p.version(), p.category(), p.name(),
                 p.summary(), p.facts(), p.dispatchDays(), p.returnDays(), p.label(), p.tax(),
                 variants.getOrDefault(p.id(), List.of()), photos.getOrDefault(p.id(), List.of()),
-                videos.getOrDefault(p.id(), List.of()), tags.getOrDefault(p.id(), List.of()), p.seller(), p.sells()))
+                videos.getOrDefault(p.id(), List.of()), models.get(p.id()), tags.getOrDefault(p.id(), List.of()),
+                p.seller(), p.sells()))
                 .toList();
     }
 
@@ -250,7 +257,7 @@ public class Catalogue {
                 new Category(rs.getLong("category_id"), rs.getString("category_slug"), rs.getString("category_name")),
                 rs.getString("name"), rs.getString("summary"), List.of((String[]) rs.getArray("facts").getArray()),
                 rs.getInt("dispatch_days"), rs.getInt("return_days"), label,
-                new Tax(rs.getString("hsn"), rs.getBigDecimal("gst_rate")), List.of(), List.of(), List.of(), List.of(),
-                rs.getLong("seller_id"), rs.getBoolean("sells"));
+                new Tax(rs.getString("hsn"), rs.getBigDecimal("gst_rate")), List.of(), List.of(), List.of(), null,
+                List.of(), rs.getLong("seller_id"), rs.getBoolean("sells"));
     }
 }

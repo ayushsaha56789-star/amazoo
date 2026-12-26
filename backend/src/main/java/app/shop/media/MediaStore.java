@@ -22,21 +22,24 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.util.FileSystemUtils;
 
-/** Keeps photos and videos in a folder, each in the sizes a phone or a laptop needs. */
+/** Keeps photos and videos in a folder, each in the sizes a phone or a laptop needs, and 3D models as they came. */
 @Service
 public class MediaStore {
 
     private static final int[] WIDTHS = {320, 480, 640, 960, 1280};
-    private static final Pattern FILE = Pattern.compile("[0-9]{2,4}\\.(webp|mp4)");
+    private static final Pattern FILE = Pattern.compile("[0-9]{2,4}\\.(webp|mp4)|model\\.glb");
+    private static final String MODEL = "model.glb";
     private static final int LARGEST_VIDEO = 120 * 1024 * 1024;
 
     private final JdbcClient jdbc;
     private final Path folder;
     private final Films films;
+    private final Models models;
 
-    MediaStore(JdbcClient jdbc, MediaProperties properties, Films films) {
+    MediaStore(JdbcClient jdbc, MediaProperties properties, Films films, Models models) {
         this.jdbc = jdbc;
         this.films = films;
+        this.models = models;
         this.folder = properties.path();
     }
 
@@ -87,6 +90,33 @@ public class MediaStore {
         }
     }
 
+    /** A 3D model (.glb), checked and kept as it came, at /media/{id}/model.glb. */
+    public Model addModel(InputStream upload) {
+        var id = UUID.randomUUID();
+        try {
+            var work = Files.createTempDirectory(Files.createDirectories(folder), "new-");
+            try {
+                var file = work.resolve(MODEL);
+                if (Files.copy(upload, file) > Models.LARGEST) {
+                    throw new Refused("file", "This 3D model is too large: at most 25 MB.");
+                }
+                var variants = models.check(Files.readAllBytes(file));
+                long bytes = Files.size(file);
+                var place = Files.createDirectory(work.resolve("made"));
+                Files.move(file, place.resolve(MODEL));
+                Files.move(place, folder.resolve(id.toString()));
+                jdbc.sql("insert into media (id, kind, bytes, variants) values (:id, 'model', :bytes, :variants)")
+                        .param("id", id).param("bytes", bytes).param("variants", variants.toArray(String[]::new))
+                        .update();
+                return new Model(id, bytes, variants);
+            } finally {
+                FileSystemUtils.deleteRecursively(work);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("The 3D model could not be stored", e);
+        }
+    }
+
     private Photo keep(BufferedImage image) {
         int full = Math.min(image.getWidth(), WIDTHS[WIDTHS.length - 1]);
         var widths = IntStream.concat(IntStream.of(WIDTHS).filter(w -> w < full), IntStream.of(full)).boxed().toList();
@@ -126,6 +156,19 @@ public class MediaStore {
                         var id = rs.getObject("id", UUID.class);
                         var widths = List.of((Integer[]) rs.getArray("widths").getArray());
                         found.put(id, new Video(id, rs.getInt("width"), rs.getInt("height"), rs.getDouble("seconds"), widths));
+                    });
+        }
+        return found;
+    }
+
+    public Map<UUID, Model> models(Collection<UUID> ids) {
+        var found = new HashMap<UUID, Model>();
+        if (!ids.isEmpty()) {
+            jdbc.sql("select id, bytes, variants from media where kind = 'model' and id in (:ids)")
+                    .param("ids", ids).query(rs -> {
+                        var id = rs.getObject("id", UUID.class);
+                        var variants = List.of((String[]) rs.getArray("variants").getArray());
+                        found.put(id, new Model(id, rs.getLong("bytes"), variants));
                     });
         }
         return found;

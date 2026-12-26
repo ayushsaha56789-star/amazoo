@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Objects;
 
 import app.shop.backoffice.Forms.DepartmentRow;
+import app.shop.backoffice.Forms.ModelText;
 import app.shop.backoffice.Forms.PhotoText;
 import app.shop.backoffice.Forms.PriceText;
 import app.shop.backoffice.Forms.ProductForm;
@@ -45,11 +46,11 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * A seller's own products, with their sizes, photos, videos, prices and stock, on the admin website. The same work as
- * the shop's own staff do, with the same checks, but only on the seller's own products: any other product is "not
- * found", so its number tells nothing. A seller picks from the shop's departments and never adds one; what goes well
- * with a product, the search words, coupons and the shop's settings stay the shop's work. A seller sees the orders that
- * hold their things, with those things only, and nothing of who placed them.
+ * A seller's own products, with their sizes, photos, videos, 3D models, prices and stock, on the admin website. The
+ * same work as the shop's own staff do, with the same checks, but only on the seller's own products: any other product
+ * is "not found", so its number tells nothing. A seller picks from the shop's departments and never adds one; what goes
+ * well with a product, the search words, coupons and the shop's settings stay the shop's work. A seller sees the orders
+ * that hold their things, with those things only, and nothing of who placed them.
  */
 @RestController
 @RequestMapping("/api/seller")
@@ -203,6 +204,28 @@ class SellerPanelController {
     ProductForm orderVideos(@AuthenticationPrincipal Person person, @PathVariable long id,
             @Valid @RequestBody Sequence order) {
         return products.orderVideos(scope(person), id, order.ids());
+    }
+
+    @Operation(operationId = "sellerSetModel")
+    @PostMapping(path = "/products/{id}/model", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    ProductForm setModel(@AuthenticationPrincipal Person person, @PathVariable long id,
+            @RequestParam("file") MultipartFile file, @RequestParam(defaultValue = "") String alt) throws IOException {
+        var scope = scope(person);
+        products.exists(scope, id);
+        return products.setModel(scope, id, ProductController.model(media, file, alt).id(), alt);
+    }
+
+    @Operation(operationId = "sellerChangeModel")
+    @PutMapping("/products/{id}/model")
+    ProductForm changeModel(@AuthenticationPrincipal Person person, @PathVariable long id,
+            @Valid @RequestBody ModelText text) {
+        return products.changeModel(scope(person), id, text.alt());
+    }
+
+    @Operation(operationId = "sellerRemoveModel")
+    @DeleteMapping("/products/{id}/model")
+    ProductForm removeModel(@AuthenticationPrincipal Person person, @PathVariable long id) {
+        return products.removeModel(scope(person), id);
     }
 
     /** The shop's departments, with how many of the seller's own products are in each. */

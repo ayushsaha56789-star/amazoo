@@ -51,6 +51,7 @@ import app.shop.storefront.Views.Colour;
 import app.shop.storefront.Views.Department;
 import app.shop.storefront.Views.Help;
 import app.shop.storefront.Views.LabelLine;
+import app.shop.storefront.Views.Model;
 import app.shop.storefront.Views.Money;
 import app.shop.storefront.Views.Picture;
 import app.shop.storefront.Views.Place;
@@ -173,7 +174,18 @@ class Storefront {
         var sizes = sellable.stream().map(Product.Variant::size).filter(s -> !s.isEmpty()).distinct().toList();
         return new ProductPage(p.slug(), p.name(), p.summary(), department(p.category()), List.copyOf(colours.values()),
                 sizes, choices, p.facts(), p.returnDays(), label(p.label()), arrival(area, p.dispatchDays()), place(area),
-                facts.clips(p), soldBy(p.seller()));
+                facts.clips(p), model(p, colours.keySet()), soldBy(p.seller()));
+    }
+
+    /** The product's 3D model, if it has one, with those of its colours that the model can show. */
+    private @Nullable Model model(Product p, Collection<String> colours) {
+        var m = p.model();
+        var stored = m == null ? null : media.models(List.of(m.media())).get(m.media());
+        if (m == null || stored == null) {
+            return null;
+        }
+        return new Model(stored.id(), m.alt(), stored.bytes(),
+                stored.variants().stream().filter(colours::contains).toList());
     }
 
     /**

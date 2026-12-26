@@ -13,12 +13,17 @@ const OWN = /<(?:script|style|link|shop-root)\b[^<>]*>/g;
 /**
  * What a page may load and run (Content-Security-Policy): everything only from the shop itself, and of the scripts
  * inside the page only those with the nonce of this answer. A script that somebody got into the words of a page, such
- * as the name of a product or an address, therefore does not run.
+ * as the name of a product or an address, therefore does not run. The pictures inside a 3D model are read from the
+ * model in the browser itself (blob:), so pictures and what the page fetches may come from there too; and the code that
+ * draws in 3D unpacks models with a little WebAssembly of its own, which 'wasm-unsafe-eval' lets run. That allows no
+ * eval() of scripts: WebAssembly only comes from the shop's own files, as every script does.
  */
 export function policy(nonce: string): string {
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}'`,
+    `script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval'`,
+    "img-src 'self' blob:",
+    "connect-src 'self' blob:",
     // the styles of each part are in the page itself, and the server writes some into style="" too
     "style-src 'self' 'unsafe-inline'",
     "object-src 'none'",

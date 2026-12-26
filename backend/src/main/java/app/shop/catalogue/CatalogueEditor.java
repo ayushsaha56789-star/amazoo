@@ -306,6 +306,35 @@ public class CatalogueEditor {
         changed(product);
     }
 
+    /** The product's 3D model, in place of the one it had. The alt says what the model shows, for people who cannot see it. */
+    @Transactional
+    public void setModel(long id, UUID media, String alt) {
+        jdbc.sql("""
+                insert into product_model (product_id, media_id, alt) values (:id, :media, :alt)
+                on conflict (product_id) do update set media_id = excluded.media_id, alt = excluded.alt
+                """)
+                .param("id", id).param("media", media).param("alt", alt.strip()).update();
+        changed(id);
+    }
+
+    @Transactional
+    public void changeModel(long product, String alt) {
+        if (jdbc.sql("update product_model set alt = :alt where product_id = :product").param("alt", alt.strip())
+                .param("product", product).update() == 0) {
+            throw new NotFound("This 3D model is not there any more.");
+        }
+        changed(product);
+    }
+
+    /** The file stays, as the files of photos do. */
+    @Transactional
+    public void removeModel(long product) {
+        if (jdbc.sql("delete from product_model where product_id = :product").param("product", product).update() == 0) {
+            throw new NotFound("This 3D model is not there any more.");
+        }
+        changed(product);
+    }
+
     @Transactional
     public void state(long id, State state) {
         jdbc.sql("update product set state = :state, changed_at = now() where id = :id")

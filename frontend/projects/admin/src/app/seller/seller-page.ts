@@ -45,7 +45,7 @@ import { when } from '../core/time';
         }
         @if (s.status === 'APPROVED') {
           <p>
-            Add your products, with their sizes, photos and videos, and set their prices and stock:
+            Add your products, with their sizes, photos, videos and 3D models, and set their prices and stock:
             <a class="lk" routerLink="/seller/products">Your products</a>,
             <a class="lk" routerLink="/seller/stock">Stock and prices</a>.
           </p>

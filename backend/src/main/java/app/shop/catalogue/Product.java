@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
  */
 public record Product(long id, String slug, State state, int version, Category category, String name, String summary,
         List<String> facts, int dispatchDays, int returnDays, Label label, Tax tax, List<Variant> variants,
-        List<Photo> photos, List<Video> videos, List<Tag> tags, long seller, boolean sells) {
+        List<Photo> photos, List<Video> videos, @Nullable Model model, List<Tag> tags, long seller, boolean sells) {
 
     public enum State { DRAFT, LIVE, STOPPED }
 
@@ -24,6 +24,9 @@ public record Product(long id, String slug, State state, int version, Category c
     public record Photo(long id, UUID media, String colour, String alt) {}
 
     public record Video(long id, UUID media, UUID poster, String caption) {}
+
+    /** A 3D model, which shoppers turn and look at from every side, and the words that say what it shows. */
+    public record Model(UUID media, String alt) {}
 
     public record Tag(String kind, String value) {}
 

@@ -192,21 +192,51 @@
      "hex": "#0f8b8d",
      "left": 25,
      "photo": "media/bottle-teal.webp",
-     "alt": "Water bottle in teal"
+     "alt": "Steel water bottle in teal, with a carry loop on its cap",
+     "more": [
+      {
+       "photo": "media/bottle-teal-cap.webp",
+       "alt": "Cap and carry loop of the water bottle in teal, close up"
+      }
+     ],
+     "was": {
+      "text": "Water bottle in teal",
+      "tone": "#d05f43"
+     }
     },
     {
      "name": "Orange",
      "hex": "#e4572e",
      "left": 25,
      "photo": "media/bottle-orange.webp",
-     "alt": "Water bottle in orange"
+     "alt": "Steel water bottle in orange, with a carry loop on its cap",
+     "more": [
+      {
+       "photo": "media/bottle-orange-cap.webp",
+       "alt": "Cap and carry loop of the water bottle in orange, close up"
+      }
+     ],
+     "was": {
+      "text": "Water bottle in orange",
+      "tone": "#018287"
+     }
     },
     {
      "name": "Black",
      "hex": "#2d2d2d",
      "left": 25,
      "photo": "media/bottle-black.webp",
-     "alt": "Water bottle in black"
+     "alt": "Steel water bottle in black, with a carry loop on its cap",
+     "more": [
+      {
+       "photo": "media/bottle-black-cap.webp",
+       "alt": "Cap and carry loop of the water bottle in black, close up"
+      }
+     ],
+     "was": {
+      "text": "Water bottle in black",
+      "tone": "#018287"
+     }
     }
    ],
    "sizes": [],
@@ -271,14 +301,22 @@
    ],
    "video": {
     "file": "media/bottle.mp4",
-    "caption": "Cold in the morning, still cold on the way home."
+    "caption": "The bottle turns once around, in teal, orange and black.",
+    "was": {
+     "text": "Cold in the morning, still cold on the way home.",
+     "tone": "#c75a3f"
+    }
    },
    "goesWith": [
     "Rainproof backpack, 24 L",
     "Fitness watch",
     "Everyday shoes",
     "Wide umbrella, one-hand open"
-   ]
+   ],
+   "model": {
+    "file": "models/bottle.glb",
+    "alt": "3D model of the steel water bottle"
+   }
   },
   {
    "name": "Reading lamp, warm light",
@@ -313,21 +351,51 @@
      "hex": "#d92b2b",
      "left": 25,
      "photo": "media/lamp-red.webp",
-     "alt": "Table lamp in red"
+     "alt": "Table lamp in red, with a jointed arm and a round base",
+     "more": [
+      {
+       "photo": "media/lamp-red-shade.webp",
+       "alt": "Shade and bulb of the table lamp in red, close up"
+      }
+     ],
+     "was": {
+      "text": "Table lamp in red",
+      "tone": "#018287"
+     }
     },
     {
      "name": "Green",
      "hex": "#1d7d52",
      "left": 2,
      "photo": "media/lamp-green.webp",
-     "alt": "Table lamp in green"
+     "alt": "Table lamp in green, with a jointed arm and a round base",
+     "more": [
+      {
+       "photo": "media/lamp-green-shade.webp",
+       "alt": "Shade and bulb of the table lamp in green, close up"
+      }
+     ],
+     "was": {
+      "text": "Table lamp in green",
+      "tone": "#913f82"
+     }
     },
     {
      "name": "White",
      "hex": "#e9e6df",
      "left": 25,
      "photo": "media/lamp-white.webp",
-     "alt": "Table lamp in white"
+     "alt": "Table lamp in white, with a jointed arm and a round base",
+     "more": [
+      {
+       "photo": "media/lamp-white-shade.webp",
+       "alt": "Shade and bulb of the table lamp in white, close up"
+      }
+     ],
+     "was": {
+      "text": "Table lamp in white",
+      "tone": "#018287"
+     }
     }
    ],
    "sizes": [],
@@ -384,13 +452,21 @@
    ],
    "video": {
     "file": "media/lamp.mp4",
-    "caption": "Tap once to read, tap again to sleep."
+    "caption": "The lamp turns once around, in red, green and white.",
+    "was": {
+     "text": "Tap once to read, tap again to sleep.",
+     "tone": "#007c82"
+    }
    },
    "goesWith": [
     "Chai mug, 320 ml",
     "Wireless headphones",
     "Steel bottle, 750 ml"
-   ]
+   ],
+   "model": {
+    "file": "models/lamp.glb",
+    "alt": "3D model of the table lamp"
+   }
   },
   {
    "name": "Everyday shoes",
@@ -421,21 +497,63 @@
      "hex": "#12a150",
      "left": 25,
      "photo": "media/sneaker-green.webp",
-     "alt": "Shoes in green"
+     "alt": "Laced everyday shoe in green, with a white sole",
+     "more": [
+      {
+       "photo": "media/sneaker-green-heel.webp",
+       "alt": "Heel of the shoe in green"
+      },
+      {
+       "photo": "media/sneaker-green-top.webp",
+       "alt": "Laces and opening of the shoe in green, from above"
+      }
+     ],
+     "was": {
+      "text": "Shoes in green",
+      "tone": "#923f82"
+     }
     },
     {
      "name": "Pink",
      "hex": "#ef4e8b",
      "left": 25,
      "photo": "media/sneaker-pink.webp",
-     "alt": "Shoes in pink"
+     "alt": "Laced everyday shoe in pink, with a white sole",
+     "more": [
+      {
+       "photo": "media/sneaker-pink-heel.webp",
+       "alt": "Heel of the shoe in pink"
+      },
+      {
+       "photo": "media/sneaker-pink-top.webp",
+       "alt": "Laces and opening of the shoe in pink, from above"
+      }
+     ],
+     "was": {
+      "text": "Shoes in pink",
+      "tone": "#018287"
+     }
     },
     {
      "name": "Black",
      "hex": "#2b2b2b",
      "left": 0,
      "photo": "media/sneaker-black.webp",
-     "alt": "Shoes in black"
+     "alt": "Laced everyday shoe in black, with a white sole",
+     "more": [
+      {
+       "photo": "media/sneaker-black-heel.webp",
+       "alt": "Heel of the shoe in black"
+      },
+      {
+       "photo": "media/sneaker-black-top.webp",
+       "alt": "Laces and opening of the shoe in black, from above"
+      }
+     ],
+     "was": {
+      "text": "Shoes in black",
+      "tone": "#018287"
+     }
     }
    ],
    "sizes": [
@@ -492,24 +610,32 @@
    ],
    "video": {
     "file": "media/sneaker.mp4",
-    "caption": "Light on the stairs, soft on the road."
+    "caption": "The shoe turns once around, in green, pink and black.",
+    "was": {
+     "text": "Light on the stairs, soft on the road.",
+     "tone": "#8c3b7d"
+    }
    },
    "goesWith": [
     "Fitness watch",
     "Rainproof backpack, 24 L",
     "Wide umbrella, one-hand open",
     "Steel bottle, 750 ml"
-   ]
+   ],
+   "model": {
+    "file": "models/sneaker.glb",
+    "alt": "3D model of the everyday shoe"
+   }
   },
   {
    "name": "Table plant with clay pot",
    "department": "Home",
    "commonName": "Plant with pot",
    "netQuantity": "1 piece",
-   "summary": "A living table plant in a clay pot that needs water twice a week.",
+   "summary": "A living table plant in a clay pot that needs water only once in two weeks.",
    "facts": [
     "Pot 12 cm, with a drainage hole",
-    "Needs water twice a week",
+    "Needs water once in two weeks",
     "Packed so that the soil does not spill"
    ],
    "dispatchDays": 2,
@@ -530,21 +656,51 @@
      "hex": "#c65a32",
      "left": 25,
      "photo": "media/planter-clay.webp",
-     "alt": "Plant with pot in clay"
+     "alt": "Succulent in a clay pot, with small stones on the soil",
+     "more": [
+      {
+       "photo": "media/planter-clay-above.webp",
+       "alt": "Succulent in a clay pot, seen from above"
+      }
+     ],
+     "was": {
+      "text": "Plant with pot in clay",
+      "tone": "#018288"
+     }
     },
     {
      "name": "White",
      "hex": "#efece4",
      "left": 25,
      "photo": "media/planter-white.webp",
-     "alt": "Plant with pot in white"
+     "alt": "Succulent in a white pot, with small stones on the soil",
+     "more": [
+      {
+       "photo": "media/planter-white-above.webp",
+       "alt": "Succulent in a white pot, seen from above"
+      }
+     ],
+     "was": {
+      "text": "Plant with pot in white",
+      "tone": "#4852b0"
+     }
     },
     {
      "name": "Blue",
      "hex": "#3559c7",
      "left": 25,
      "photo": "media/planter-blue.webp",
-     "alt": "Plant with pot in blue"
+     "alt": "Succulent in a blue pot, with small stones on the soil",
+     "more": [
+      {
+       "photo": "media/planter-blue-above.webp",
+       "alt": "Succulent in a blue pot, seen from above"
+      }
+     ],
+     "was": {
+      "text": "Plant with pot in blue",
+      "tone": "#d05f43"
+     }
     }
    ],
    "sizes": [],
@@ -601,13 +757,21 @@
    ],
    "video": {
     "file": "media/planter.mp4",
-    "caption": "A living plant for the table, water twice a week."
+    "caption": "The plant turns once around, in clay, white and blue pots.",
+    "was": {
+     "text": "A living plant for the table, water twice a week.",
+     "tone": "#007c82"
+    }
    },
    "goesWith": [
     "Chai mug, 320 ml",
     "Steel bottle, 750 ml",
     "Wooden toy train"
-   ]
+   ],
+   "model": {
+    "file": "models/planter.glb",
+    "alt": "3D model of the succulent in its pot"
+   }
   },
   {
    "name": "Chai mug, 320 ml",
@@ -1325,21 +1489,63 @@
      "hex": "#2a78e4",
      "left": 25,
      "photo": "media/watch-blue.webp",
-     "alt": "Fitness watch in blue"
+     "alt": "Fitness watch in blue, showing the time, heart rate, steps and sleep",
+     "more": [
+      {
+       "photo": "media/watch-blue-face.webp",
+       "alt": "Screen of the fitness watch in blue, close up"
+      },
+      {
+       "photo": "media/watch-blue-back.webp",
+       "alt": "Buckle and strap of the fitness watch in blue"
+      }
+     ],
+     "was": {
+      "text": "Fitness watch in blue",
+      "tone": "#d05f43"
+     }
     },
     {
      "name": "Pink",
      "hex": "#f06595",
      "left": 25,
      "photo": "media/watch-pink.webp",
-     "alt": "Fitness watch in pink"
+     "alt": "Fitness watch in pink, showing the time, heart rate, steps and sleep",
+     "more": [
+      {
+       "photo": "media/watch-pink-face.webp",
+       "alt": "Screen of the fitness watch in pink, close up"
+      },
+      {
+       "photo": "media/watch-pink-back.webp",
+       "alt": "Buckle and strap of the fitness watch in pink"
+      }
+     ],
+     "was": {
+      "text": "Fitness watch in pink",
+      "tone": "#018287"
+     }
     },
     {
      "name": "Black",
      "hex": "#3a3a3a",
      "left": 25,
      "photo": "media/watch-black.webp",
-     "alt": "Fitness watch in black"
+     "alt": "Fitness watch in black, showing the time, heart rate, steps and sleep",
+     "more": [
+      {
+       "photo": "media/watch-black-face.webp",
+       "alt": "Screen of the fitness watch in black, close up"
+      },
+      {
+       "photo": "media/watch-black-back.webp",
+       "alt": "Buckle and strap of the fitness watch in black"
+      }
+     ],
+     "was": {
+      "text": "Fitness watch in black",
+      "tone": "#018287"
+     }
     }
    ],
    "sizes": [],
@@ -1392,13 +1598,21 @@
    ],
    "video": {
     "file": "media/watch.mp4",
-    "caption": "Steps, sleep and heart rate, a week on one charge."
+    "caption": "The watch turns once around, in blue, pink and black.",
+    "was": {
+     "text": "Steps, sleep and heart rate, a week on one charge.",
+     "tone": "#c75a3f"
+    }
    },
    "goesWith": [
     "Everyday shoes",
     "Steel bottle, 750 ml",
     "Rainproof backpack, 24 L"
-   ]
+   ],
+   "model": {
+    "file": "models/watch.glb",
+    "alt": "3D model of the fitness watch"
+   }
   }
  ]
 }

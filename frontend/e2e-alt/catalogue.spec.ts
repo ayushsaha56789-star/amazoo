@@ -198,6 +198,52 @@ test.describe('a product', () => {
       await expect(page.getByText('No videos yet.')).toBeVisible();
     }
 
+    // a 3D model: first a file that is none, which this website and then the server turn away, then a real one
+    const model = page.getByRole('region', { name: '3D model' });
+    await page.getByRole('navigation', { name: 'Parts of the product' }).getByRole('link', { name: '3D model' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: '3D model' })).toBeFocused();
+    await expect(model.getByText('No 3D model yet.')).toBeVisible();
+    const file = model.getByLabel('3D model', { exact: true });
+    await file.setInputFiles({ name: 'umbrella.stl', mimeType: 'model/stl', buffer: Buffer.from('solid umbrella') });
+    await model.getByRole('button', { name: 'Add the 3D model' }).click();
+    await expect(model.getByText('Please choose a 3D model in the glTF binary format: a .glb file.')).toBeVisible();
+    await file.setInputFiles({ name: 'umbrella.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from('not a model') });
+    await model.getByRole('button', { name: 'Add the 3D model' }).click();
+    await expect(model.getByText('Please choose a 3D model in the glTF binary format: a .glb file.')).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(model.getByText('No 3D model yet.')).toBeVisible();
+
+    // the tests run in the folder "frontend", next to the sample models of the server
+    await file.setInputFiles('../backend/src/main/resources/sample/models/bottle.glb');
+    await model.getByLabel('What the model shows').fill('The test umbrella, closed');
+    await model.getByRole('button', { name: 'Add the 3D model' }).click();
+    // the server reads the whole model before it keeps it
+    await expect(bar(page)).toContainText('The 3D model is added.', { timeout: 30_000 });
+    await expect(model.getByText('The test umbrella, closed', { exact: true })).toBeVisible();
+    await expect(model.getByText(/\b1\.0 MB\b/)).toBeVisible();
+    await expect(model.getByText('Its colours: Teal, Orange and Black.')).toBeVisible();
+    // the product is navy, which the model does not have
+    await expect(model.getByText('Not in the model: Navy. Shoppers who choose it see')).toBeVisible();
+    await expect(model.getByRole('heading', { level: 3 })).toHaveText('Put another 3D model in its place');
+    await fine(page);
+
+    await model.getByRole('button', { name: 'Change', exact: true }).click();
+    await expect(model.getByLabel('What the model shows').first()).toBeFocused();
+    await model.getByLabel('What the model shows').first().fill('The test umbrella, closed, from every side');
+    await model.getByRole('button', { name: 'Save' }).click();
+    await expect(bar(page)).toContainText('The 3D model is changed.');
+    await expect(model.getByText('The test umbrella, closed, from every side', { exact: true })).toBeVisible();
+    await expect(model.getByRole('button', { name: 'Change', exact: true })).toBeFocused();
+
+    await model.getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(model.getByText('Remove the 3D model?')).toBeVisible();
+    await expect(model.getByRole('button', { name: 'Yes, remove it' })).toBeFocused();
+    await model.getByRole('button', { name: 'Yes, remove it' }).click();
+    await expect(bar(page)).toContainText('The 3D model is removed.');
+    await expect(model.getByText('No 3D model yet.')).toBeVisible();
+    await expect(file).toBeFocused();
+
     // the list finds it by its SKU
     await open(page, `${ADMIN}/products?q=${encodeURIComponent(sku)}`);
     await expect(page.getByRole('list', { name: 'Products', exact: true }).getByRole('link', { name, exact: true })).toBeVisible();

@@ -1,0 +1,93 @@
+/* it lies over the photos, which stay in sight until the model has come */
+:host {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+}
+model-viewer {
+  width: 100%;
+  height: 100%;
+  /* the colour behind the thing, as behind its photo */
+  background-color: var(--tone, transparent);
+  --poster-color: transparent;
+  opacity: 0;
+  transition: opacity var(--t-move) var(--ease);
+  cursor: grab;
+}
+model-viewer.on {
+  opacity: 1;
+}
+model-viewer:active {
+  cursor: grabbing;
+}
+/* until the code that draws has come, what is in it is not shown yet */
+model-viewer:not(:defined) > * {
+  display: none;
+}
+/* at night, a touch darker, as the photos are */
+model-viewer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--dim);
+  pointer-events: none;
+}
+model-viewer:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: -4px;
+}
+.ar {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px 0 14px;
+  border-radius: var(--round);
+  background: #fff;
+  color: #0a0a0a;
+  font-weight: 600;
+  box-shadow: 0 6px 20px -6px rgb(0 0 0 / 0.3);
+}
+.ar:focus-visible {
+  outline-color: #0a0a0a;
+  box-shadow: 0 0 0 6px #fff;
+}
+/* a thin bar along the top that fills as the model comes */
+.bar {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: rgb(255 255 255 / 0.5);
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--acc);
+  transition: width 160ms linear;
+}
+.say {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: min(320px, calc(100% - 32px));
+  margin: 0;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  background: #fff;
+  color: #0a0a0a;
+  text-align: center;
+  font-weight: 500;
+  box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.35);
+}
+
+@media (hover: hover) {
+  .ar:hover {
+    background: #e8e8e8;
+  }
+}

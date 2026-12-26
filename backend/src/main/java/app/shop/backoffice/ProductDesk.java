@@ -14,6 +14,7 @@ import java.util.stream.Stream;
 
 import app.shop.backoffice.Forms.Image;
 import app.shop.backoffice.Forms.LabelText;
+import app.shop.backoffice.Forms.ModelRow;
 import app.shop.backoffice.Forms.PhotoRow;
 import app.shop.backoffice.Forms.PhotoText;
 import app.shop.backoffice.Forms.ProductForm;
@@ -55,6 +56,8 @@ import org.springframework.transaction.annotation.Transactional;
 class ProductDesk {
 
     static final int PAGE = 50;
+    /** The most letters of the words that say what a 3D model shows. */
+    static final int LONGEST_ALT = 200;
     private static final String GONE = "This product does not exist any more.";
 
     /** The GST rates there are for goods, in percent. */
@@ -134,7 +137,9 @@ class ProductDesk {
                     return new VideoRow(v.id(), v.caption(), film.id(), film.seconds(), film.widths(),
                             image(photos.get(v.poster()), v.caption()));
                 }).toList();
-        return new ProductForm(p.id(), p.slug(), code(p.state()), text(p), variantRows, photoRows, videoRows,
+        var model = p.model() == null ? null : media.models(List.of(p.model().media())).get(p.model().media());
+        var modelRow = model == null ? null : new ModelRow(model.id(), p.model().alt(), model.bytes(), model.variants());
+        return new ProductForm(p.id(), p.slug(), code(p.state()), text(p), variantRows, photoRows, videoRows, modelRow,
                 missing(p, price, registered(p)), media.canFilm(), catalogue.sellers().getOrDefault(p.seller(), ""),
                 notOnSale(p));
     }
@@ -333,6 +338,43 @@ class ProductDesk {
         var p = product(scope, id);
         editor.orderVideos(id, videos);
         log.write("product", id, "Changed the order of the videos of “" + p.name() + "”.");
+        return form(scope, id);
+    }
+
+    /** A new 3D model, in place of the one the product had. The words say what it shows; empty, the product's name. */
+    @Transactional
+    ProductForm setModel(Scope scope, long id, UUID model, String alt) {
+        var p = product(scope, id);
+        var plain = alt.isBlank() ? "3D model of " + p.name() : alt.strip();
+        if (plain.length() > LONGEST_ALT) {
+            throw new Refused("alt", "At most 200 letters.");
+        }
+        editor.setModel(id, model, plain);
+        log.write("product", id, (p.model() == null ? "Added a 3D model to “" : "Changed the 3D model of “") + p.name()
+                + "”.");
+        return form(scope, id);
+    }
+
+    @Transactional
+    ProductForm changeModel(Scope scope, long id, String alt) {
+        var p = product(scope, id);
+        var old = p.model();
+        if (old == null) {
+            throw new NotFound("This 3D model is not there any more.");
+        }
+        editor.changeModel(id, alt);
+        if (!old.alt().equals(alt.strip())) {
+            log.write("product", id, "Changed the 3D model of “" + p.name() + "”.",
+                    List.of(new Change("What it shows", old.alt(), alt.strip())));
+        }
+        return form(scope, id);
+    }
+
+    @Transactional
+    ProductForm removeModel(Scope scope, long id) {
+        var p = product(scope, id);
+        editor.removeModel(id);
+        log.write("product", id, "Removed the 3D model from “" + p.name() + "”.");
         return form(scope, id);
     }
 
