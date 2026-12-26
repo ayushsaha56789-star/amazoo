@@ -1,65 +1,97 @@
 @if (goods(); as g) {
-  <div class="in ask">
+  <div class="in">
+    <!-- the question, in a soft violet panel; beside it on a wide screen, and under it on the front page, what the shop
+         promises. The panel is the same on every page of goods, so nothing moves when the first word is typed -->
+    <div class="ask">
+      <div class="q">
+        <h1 class="xl" tabindex="-1"><ui-t [text]="'What do you need {0}' | t"><ng-template><span>{{ 'today?' | t }}</span></ng-template></ui-t></h1>
+        <shop-box
+          [q]="asked().q"
+          [action]="place()"
+          (ask)="ask($event)"
+          (enter)="finish($event)"
+          (empty)="go(nothing)"
+        />
+        @if (g.chips.length) {
+          <div class="chips" role="group" [attr.aria-label]="'What we look for' | t">
+            <span class="m">{{ asked().q ? ('Understood as:' | t) : ('Picked:' | t) }}</span>
+            @for (c of g.chips; track c.key) {
+              @let rest = without(c);
+              <a class="chip got" [href]="href(rest)" [attr.aria-label]="'Remove {label}' | t: { label: c.label }" (click)="tap($event, rest)">
+                {{ c.label | tx }}<ui-icon name="close" />
+              </a>
+            }
+          </div>
+        } @else if (idle()) {
+          <div class="chips ex" role="group" [attr.aria-label]="'Examples' | t">
+            @for (e of examples(); track e) {
+              @let words = example(e);
+              <a class="chip" [href]="href(words)" (click)="tap($event, words, e)">{{ e }}</a>
+            }
+          </div>
+        }
+        @if (notes()) {
+          <p class="note">
+            {{ notes() | tx }}
+            @if (g.repairs.length && !g.meaning) {
+              @let mine = spelling();
+              <a class="lk" [href]="href(mine)" (click)="tap($event, mine)">{{ 'Keep my spelling' | t }}</a>
+            }
+          </p>
+        }
+        <p class="unseen" role="status">{{ searched() ? notes() + ' ' + count() : '' }}</p>
+      </div>
+      <ul class="ours" [class.wide]="!idle()" [attr.aria-label]="'Our promises' | t">
+        <li>
+          <ui-icon name="tag" />
+          <span><b>{{ 'The price at your door' | t }}</b><small>{{ 'Tax and delivery are already in it.' | t }}</small></span>
+        </li>
+        <li>
+          <ui-icon name="van" />
+          <span><b>{{ 'Pay when it arrives' | t }}</b><small>{{ 'Cash, confirmed with a code on your phone.' | t }}</small></span>
+        </li>
+        <li>
+          <ui-icon name="undo" />
+          <span><b>{{ 'Easy to send back' | t }}</b><small>{{ 'Most things within 7 days.' | t }}</small></span>
+        </li>
+        <li>
+          <ui-icon name="star" />
+          <span><b>{{ 'Nobody pays to be first' | t }}</b><small>{{ 'No adverts between the results.' | t }}</small></span>
+        </li>
+      </ul>
+    </div>
     @if (idle()) {
-      <p class="hey"><ui-icon name="van" />{{ 'Pay when it arrives' | t }} <b aria-hidden="true"></b> {{ 'No adverts' | t }}</p>
-    }
-    <h1 class="xl" tabindex="-1"><ui-t [text]="'What do you need {0}' | t"><ng-template><span>{{ 'today?' | t }}</span></ng-template></ui-t></h1>
-    <shop-box
-      [q]="asked().q"
-      [action]="place()"
-      (ask)="ask($event)"
-      (enter)="finish($event)"
-      (empty)="go(nothing)"
-    />
-    @if (g.chips.length) {
-      <div class="chips" role="group" [attr.aria-label]="'What we look for' | t">
-        <span class="m">{{ asked().q ? ('Understood as:' | t) : ('Picked:' | t) }}</span>
-        @for (c of g.chips; track c.key) {
-          @let rest = without(c);
-          <a class="chip got" [href]="href(rest)" [attr.aria-label]="'Remove {label}' | t: { label: c.label }" (click)="tap($event, rest)">
-            {{ c.label | tx }}<ui-icon name="close" />
-          </a>
+      @if (departments().length) {
+        <h2 class="h sec">{{ 'Shop by department' | t }}</h2>
+        <shop-departments />
+      }
+      @if (g.cards.length) {
+        <h2 class="h sec">{{ 'Quick ways to shop' | t }}</h2>
+        <!-- the tiles come just after the first page, from a file of their own; their room is kept for them -->
+        @defer (on immediate) {
+          <shop-deals [cards]="g.cards" />
+        } @placeholder {
+          <div class="room"></div>
         }
-      </div>
-    } @else if (idle()) {
-      <div class="chips ex" role="group" [attr.aria-label]="'Examples' | t">
-        @for (e of examples(); track e) {
-          @let words = example(e);
-          <a class="chip" [href]="href(words)" (click)="tap($event, words, e)">{{ e }}</a>
-        }
-      </div>
-    }
-    @if (notes()) {
-      <p class="note">
-        {{ notes() | tx }}
-        @if (g.repairs.length && !g.meaning) {
-          @let mine = spelling();
-          <a class="lk" [href]="href(mine)" (click)="tap($event, mine)">{{ 'Keep my spelling' | t }}</a>
-        }
-      </p>
-    }
-    <p class="unseen" role="status">{{ searched() ? notes() + ' ' + count() : '' }}</p>
-    @if (idle() && g.cards.length) {
-      <!-- the bold tiles come just after the first page, from a file of their own; their room is kept for them -->
-      @defer (on immediate) {
-        <shop-deals [cards]="g.cards" />
-      } @placeholder {
-        <div class="room"></div>
       }
     }
     <div class="row">
-      <nav class="cats" [attr.aria-label]="'Departments' | t" (focusin)="reveal($event)">
-        <a routerLink="/" [queryParams]="carried()" info="stay" [attr.aria-current]="department() ? null : 'page'">{{ 'All' | t }}</a>
-        @for (d of departments(); track d.slug) {
-          <a
-            [routerLink]="['/c', d.slug]"
-            [queryParams]="carried()"
-            info="stay"
-            [attr.aria-current]="department() === d.slug ? 'page' : null"
-            >{{ d.name }}</a
-          >
-        }
-      </nav>
+      @if (idle()) {
+        <h2 class="h">{{ 'All products' | t }}</h2>
+      } @else {
+        <nav class="cats" [attr.aria-label]="'Departments' | t" (focusin)="reveal($event)">
+          <a routerLink="/" [queryParams]="carried()" info="stay" [attr.aria-current]="department() ? null : 'page'">{{ 'All' | t }}</a>
+          @for (d of departments(); track d.slug) {
+            <a
+              [routerLink]="['/c', d.slug]"
+              [queryParams]="carried()"
+              info="stay"
+              [attr.aria-current]="department() === d.slug ? 'page' : null"
+              >{{ d.name }}</a
+            >
+          }
+        </nav>
+      }
       <div class="say">
         <p class="m">
           {{ count() }}
@@ -108,35 +140,6 @@
     @if (strip().length) {
       <shop-strip [reels]="strip()" />
     }
-    <!-- the same promises as below, in one still row between two thin lines; for the eye only -->
-    <div class="in ribbon" aria-hidden="true">
-      <div class="track">
-        <span><ui-icon name="van" />{{ 'Pay when it arrives' | t }}</span>
-        <span><ui-icon name="tick" />{{ 'No adverts' | t }}</span>
-        <span><ui-icon name="tag" />{{ 'The price at your door' | t }}</span>
-        <span><ui-icon name="star" />{{ 'Nobody pays to be first' | t }}</span>
-      </div>
-    </div>
-    <div class="in prom">
-      <div>
-        <ui-icon name="tag" />
-        <h2 class="h">{{ 'The price at your door' | t }}</h2>
-        <p class="m">{{ 'Every price you see first already includes tax and delivery to you.' | t }}</p>
-      </div>
-      <div>
-        <ui-icon name="star" />
-        <h2 class="h">{{ 'Nobody pays to be first' | t }}</h2>
-        <p class="m">
-          {{ 'Results are sorted by how well they match. No adverts sit between them.' | t }}
-          <a class="lk" routerLink="/how-we-sort">{{ 'How we sort' | t }}</a>
-        </p>
-      </div>
-      <div>
-        <ui-icon name="van" />
-        <h2 class="h">{{ 'Pay when it arrives' | t }}</h2>
-        <p class="m">{{ 'Cash on delivery, confirmed with a code on your phone. Most things can be sent back within 7 days.' | t }}</p>
-      </div>
-    </div>
   }
 } @else {
   <shop-missing />

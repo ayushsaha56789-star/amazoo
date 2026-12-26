@@ -188,6 +188,8 @@ export const HI = {
   Privacy: 'प्राइवेसी',
   'How we sort search results': 'खोज के नतीजों का क्रम हम कैसे तय करते हैं',
   'Get the app': 'ऐप पाएँ',
+  Help: 'मदद',
+  'Deliver to': 'यहाँ डिलीवरी',
   Language: 'भाषा',
   'Test shop. Products, prices and stock are samples, and nothing is sold yet.':
     'यह टेस्ट शॉप है। प्रोडक्ट, कीमतें और स्टॉक सिर्फ़ नमूने हैं, और अभी कुछ भी बेचा नहीं जाता।',
@@ -195,6 +197,11 @@ export const HI = {
   'Cart, {n} things': 'कार्ट, {n} आइटम',
   'Wishlist, 1 thing': 'विशलिस्ट, 1 आइटम',
   'Wishlist, {n} things': 'विशलिस्ट, {n} आइटम',
+  // where/sheet
+  'Where should we deliver?': 'हम कहाँ डिलीवर करें?',
+  'Prices and delivery days are for {0} now.': 'अभी कीमतें और डिलीवरी के दिन {0} के लिए हैं।',
+  'Once we deliver there, the page shows the prices and days for that place.':
+    'अगर हम वहाँ डिलीवर करते हैं, तो पेज उस जगह की कीमतें और डिलीवरी के दिन दिखाएगा।',
   // app.routes
   'A wishlist': 'एक विशलिस्ट',
   'Not shared any more': 'अब शेयर नहीं की जा रही',
@@ -472,6 +479,8 @@ export const HI = {
   'Here by {day}': '{day} तक डिलीवरी',
   'Here soonest': 'सबसे जल्दी डिलीवरी',
   'Fastest first': 'सबसे जल्दी आने वाली चीज़ें पहले',
+  // home/departments
+  'Shop by department': 'विभाग के हिसाब से खरीदें',
   // home/home
   'What do you need {0}': '{0} आपको क्या चाहिए?',
   'today?': 'आज',
@@ -481,6 +490,14 @@ export const HI = {
   'Remove {label}': '{label} हटाएँ',
   Examples: 'उदाहरण',
   'Keep my spelling': 'मेरी स्पेलिंग ही रखें',
+  'Our promises': 'हमारे वादे',
+  'Tax and delivery are already in it.': 'टैक्स और डिलीवरी पहले से शामिल हैं।',
+  'Cash, confirmed with a code on your phone.': 'कैश, आपके फ़ोन पर आए कोड से कन्फ़र्म।',
+  'Easy to send back': 'आसानी से वापसी',
+  'Most things within 7 days.': 'ज़्यादातर सामान 7 दिन के अंदर।',
+  'No adverts between the results.': 'नतीजों के बीच कोई विज्ञापन नहीं।',
+  'Quick ways to shop': 'खरीदारी के आसान तरीके',
+  'All products': 'सभी प्रोडक्ट',
   Departments: 'विभाग',
   All: 'सभी',
   'No adverts': 'कोई विज्ञापन नहीं',

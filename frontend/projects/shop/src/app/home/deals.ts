@@ -73,32 +73,29 @@ const shown = (c: Card) => !!c.picture && !c.soldOut;
       min-height: 184px;
       padding: 16px;
       border-radius: var(--radius-l);
-      color: var(--tx);
+      color: var(--ink);
       text-decoration: none;
       background: var(--x);
-      border: 1px solid var(--x);
+      border: 1px solid color-mix(in oklab, var(--ink) 7%, var(--x));
       transition:
         translate var(--t-move) var(--ease),
+        border-color var(--t-move) var(--ease),
         box-shadow var(--t-move) var(--ease);
     }
-    /* the shop's colours, flat: white words on violet (6.4 : 1), ink words on pink (5.9) and lime (14.4), and the last
-       tile in ink by day and white at night, with the page's colour for its words. Named deal-a to deal-d, because the
-       shop already has a .d class for headings (ui base.css) */
+    /* the shop's colours as a breath on each tile, with ink words on all four: violet, pink, lime, and the grey of the
+       page's tiles; deeper at night. Named deal-a to deal-d, because the shop already has a .d class for headings (ui
+       base.css) */
     .deal-a {
-      --x: #5b2eff;
-      --tx: #fff;
+      --x: var(--tint);
     }
     .deal-b {
-      --x: #ff4d9d;
-      --tx: #17102b;
+      --x: light-dark(#ffe8f2, #3a1834);
     }
     .deal-c {
-      --x: #c8f526;
-      --tx: #17102b;
+      --x: light-dark(#f1fad0, #232b13);
     }
     .deal-d {
-      --x: var(--ink);
-      --tx: var(--s1);
+      --x: var(--s3);
     }
     .deal:focus-visible {
       outline: 2px solid var(--acc);
@@ -118,6 +115,7 @@ const shown = (c: Card) => !!c.picture && !c.soldOut;
       align-items: center;
       gap: 6px;
       margin-top: 2px;
+      color: var(--mut);
       font-size: 14px;
       line-height: 20px;
       font-weight: 500;
@@ -134,8 +132,8 @@ const shown = (c: Card) => !!c.picture && !c.soldOut;
       width: 32px;
       height: 32px;
       border-radius: 8px;
-      background: color-mix(in oklab, var(--tx) 14%, transparent);
-      color: var(--tx);
+      background: var(--s2);
+      color: var(--acc);
       transition:
         translate var(--t-move) var(--ease),
         background var(--t-move) var(--ease),
@@ -146,7 +144,8 @@ const shown = (c: Card) => !!c.picture && !c.soldOut;
       height: 18px;
       rotate: 180deg;
     }
-    /* the things themselves, side by side, each on a small white tile that its white background melts into */
+    /* the things themselves, side by side, each on a small white tile that its white background melts into, or on its
+       own coloured backdrop */
     .st {
       grid-row: 3;
       justify-self: end;
@@ -158,7 +157,7 @@ const shown = (c: Card) => !!c.picture && !c.soldOut;
     .st ui-photo {
       flex: none;
       width: 64px;
-      border-radius: 8px;
+      border-radius: 10px;
       --stage: linear-gradient(#fff, #fff);
       --blend: multiply;
       --fit: contain;
@@ -173,12 +172,13 @@ const shown = (c: Card) => !!c.picture && !c.soldOut;
     @media (hover: hover) {
       .deal:hover {
         translate: 0 -2px;
-        box-shadow: var(--hard-l);
+        border-color: color-mix(in oklab, var(--ink) 16%, var(--x));
+        box-shadow: var(--lift-l);
       }
       .deal:hover .go {
         translate: 2px 0;
-        background: var(--tx);
-        color: var(--x);
+        background: var(--acc);
+        color: var(--on);
       }
     }
     @media (min-width: 1180px) {

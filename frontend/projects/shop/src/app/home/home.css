@@ -1,44 +1,39 @@
+/* The question in a soft violet panel. On a wide screen what the shop promises stands beside it, behind a thin line;
+   narrower, under it, on the front page only. */
 .ask {
-  padding-block: clamp(32px, 5vw, 64px) 24px;
+  --pad: clamp(20px, 3.4vw, 40px);
   display: grid;
-  gap: 16px;
   grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  margin-top: clamp(12px, 2vw, 24px);
+  padding: var(--pad);
+  border-radius: 20px;
+  background: var(--tint);
 }
-/* above the question, beside the van: how you pay, and that nobody pays to be shown */
-.hey {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--good);
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 500;
+.q {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-content: start;
 }
-.hey ui-icon {
-  width: 18px;
-  height: 18px;
-}
-.hey b,
-.say b {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: currentColor;
+/* "today?" in the shop's violet: the one word of colour in the heading */
+.q h1 span {
+  color: var(--acc);
 }
 
-/* examples: one line that slides */
+/* examples: one line that slides, out to the edge of the panel */
 .ex {
   flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
-  margin: -4px calc(-1 * var(--pr)) -4px -4px;
-  padding: 4px var(--pr) 4px 4px;
+  margin: -4px calc(-1 * var(--pad)) -4px -4px;
+  padding: 4px var(--pad) 4px 4px;
 }
 .ex .chip {
   flex: none;
   white-space: nowrap;
   color: var(--mut);
+  background: var(--s2);
 }
 .got ui-icon {
   width: 16px;
@@ -51,14 +46,73 @@
   align-items: center;
 }
 
-/* departments, and how the goods are shown, above a thin line */
+/* the promises: a drawing on a small tile, a few bold words, and one quiet line */
+.ours {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+.ours li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.ours ui-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--s2);
+  color: var(--acc);
+}
+.ours span {
+  display: grid;
+  gap: 2px;
+  padding-top: 1px;
+}
+/* no word left alone on a line of its own */
+.ours small {
+  color: var(--mut);
+  font-size: 13px;
+  line-height: 18px;
+  text-wrap: pretty;
+}
+.ours b {
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+/* the heading of each part of the front page */
+.sec {
+  margin: 40px 0 16px;
+}
+
+/* kept for the tiles while they come (deals.ts): as high as they will be. Without JavaScript they never come, so no
+   empty gap either */
+.room {
+  min-height: 196px;
+}
+@media (scripting: none) {
+  .room {
+    display: none;
+  }
+}
+
+/* the departments, or on the front page the heading of all its goods, and how the goods are shown, above a thin line */
 .row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
-  margin-top: 8px;
+  margin-top: 16px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--line);
+}
+.row:has(> h2) {
+  margin-top: 40px;
 }
 /* departments: words in a row that slides; the open one in violet on a breath of violet */
 .cats {
@@ -94,16 +148,6 @@
   color: var(--acc);
   background: var(--tint);
 }
-/* kept for the tiles while they come (deals.ts): as high as they will be. Without JavaScript they never come, so no
-   empty gap either */
-.room {
-  min-height: 196px;
-}
-@media (scripting: none) {
-  .room {
-    display: none;
-  }
-}
 .say {
   display: flex;
   gap: 16px;
@@ -114,11 +158,19 @@
   line-height: 20px;
   font-size: 14px;
 }
+/* "No adverts" on the same line as the count, as one piece, after a small dot that sits on the middle of the words */
 .say p span {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
   margin-left: 8px;
+  white-space: nowrap;
+}
+.say b {
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  margin-right: 8px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: currentColor;
 }
 .say shop-filters {
   flex: none;
@@ -138,64 +190,6 @@
   gap: 12px;
   justify-items: start;
 }
-/* the promises once more, in one still row between two thin lines */
-.ribbon {
-  padding-top: 48px;
-}
-.track {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 12px 24px;
-  padding-block: 16px;
-  border-block: 1px solid var(--line);
-  color: var(--mut);
-  font-size: 15px;
-  line-height: 22px;
-  font-weight: 500;
-}
-.track span {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.track ui-icon {
-  width: 18px;
-  height: 18px;
-}
-/* the three promises: quiet cards, each with its drawing on a small grey tile */
-.prom {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  padding-block: 32px 16px;
-}
-.prom > div {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-  padding: 24px;
-  border-radius: var(--radius-l);
-  border: 1px solid var(--line);
-  background: var(--s2);
-}
-.prom ui-icon {
-  width: 44px;
-  height: 44px;
-  margin-bottom: 8px;
-  padding: 11px;
-  border-radius: 10px;
-  background: var(--s3);
-  color: var(--ink);
-}
-.prom .h {
-  font-size: 18px;
-  line-height: 24px;
-}
-.prom .m {
-  font-size: 14px;
-  line-height: 22px;
-}
 
 @media (hover: hover) {
   .cats a:not([aria-current]):hover {
@@ -208,14 +202,34 @@
     min-height: 184px;
   }
 }
-@media (min-width: 1101px) {
+/* wide: the promises beside the question, on every page of goods */
+@media (min-width: 1001px) {
   .ask {
-    padding-bottom: 32px;
+    grid-template-columns: minmax(0, 1fr) 304px;
+    gap: 40px;
+    align-items: center;
   }
+  .ex {
+    flex-wrap: wrap;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+  }
+  .ours {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding-left: 32px;
+    border-left: 1px solid color-mix(in oklab, var(--acc) 18%, transparent);
+  }
+}
+@media (min-width: 1101px) {
   .row {
     display: flex;
     gap: 24px;
     align-items: center;
+  }
+  .row > h2 {
+    flex: 1;
   }
   .cats {
     flex: 1;
@@ -227,24 +241,47 @@
     flex: none;
   }
 }
+/* narrower: the promises only on the front page, under the question */
+@media (max-width: 1000px) {
+  .ours.wide {
+    display: none;
+  }
+}
 @media (max-width: 640px) {
   .ask {
+    gap: 20px;
+    border-radius: 16px;
+  }
+  .q {
     gap: 12px;
+  }
+  .ours {
+    gap: 12px;
+  }
+  .ours li {
+    align-items: center;
+    gap: 10px;
+  }
+  .ours ui-icon {
+    width: 32px;
+    height: 32px;
+    padding: 7px;
+  }
+  /* on a phone the bold words alone */
+  .ours small {
+    display: none;
+  }
+  .ours b {
+    font-size: 14px;
+    line-height: 18px;
+  }
+  .sec {
+    margin: 32px 0 12px;
+  }
+  .row:has(> h2) {
+    margin-top: 32px;
   }
   .say p span {
     display: none;
-  }
-  .track {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    font-size: 14px;
-    line-height: 20px;
-  }
-  .prom {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-  .hey {
-    font-size: 13px;
   }
 }

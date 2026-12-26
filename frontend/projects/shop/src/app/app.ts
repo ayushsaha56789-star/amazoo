@@ -18,8 +18,10 @@ import { Pages } from './core/pages';
 import { takes } from './core/press';
 import { PriceAlerts } from './core/price-alerts';
 import { Shop } from './core/shop';
+import { Where } from './core/where';
 import { Wishlist } from './core/wishlist';
 import { placesFor } from './menu';
+import { WhereSheet } from './where/sheet';
 import { injectWords, T } from './words/t';
 
 /** "/orders/123-456-789" is within "/orders", and "/orders?x" too, but "/ordersx" is not. */
@@ -30,7 +32,7 @@ function within(url: string, place: string): boolean {
 /** The frame around every page: the places at the top, on the phone at the bottom, and signing in at the top. */
 @Component({
   selector: 'shop-root',
-  imports: [RouterOutlet, RouterLink, Icon, MessageBar, Theme, Drawer, Sizes, AlertSheet, PriceSheet, T],
+  imports: [RouterOutlet, RouterLink, Icon, MessageBar, Theme, Drawer, Sizes, AlertSheet, PriceSheet, WhereSheet, T],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -51,6 +53,9 @@ export class App {
   /** "Videos" only while some product has a film. */
   protected readonly places = computed(() => placesFor(this.shop.info()?.films ?? false));
   protected readonly name = computed(() => this.shop.info()?.name ?? 'Shop');
+  protected readonly departments = computed(() => this.shop.info()?.departments ?? []);
+  /** Where the things go, at the top of every page. */
+  protected readonly where = inject(Where);
   /** The goods belong to the shop, so the first place stays marked there. */
   protected readonly inShop = computed(() => /^\/($|[?#]|c\/|p\/|search)/.test(this.url()));
   /**
@@ -64,6 +69,9 @@ export class App {
 
   /** The videos fill the screen. */
   protected readonly full = computed(() => this.url().startsWith('/videos'));
+
+  /** The way to the search box is called what it is, followed by the words it shows on a wide screen. */
+  protected readonly findName = computed(() => `${this.words.t('Search')}, ${this.words.t('Say it in your own words')}`);
 
   protected readonly cart = inject(Cart);
   protected readonly onCart = computed(() => /^\/cart($|[?#])/.test(this.url()));

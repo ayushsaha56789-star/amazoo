@@ -528,7 +528,20 @@ const NOT_THROUGH = w('The payment did not go through. Nothing was paid: you can
     .ask {
       margin-top: 12px;
     }
+    /* while the bank is asked: the words stay as they are, easy to read at every moment, and a small violet dot before
+       them breathes */
     .wait {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .wait::before {
+      content: '';
+      flex: none;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--acc);
       animation: wait 0.6s 0.3s ease-in-out infinite alternate both;
     }
     @media (max-width: 860px) {

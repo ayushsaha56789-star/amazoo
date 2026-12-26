@@ -38,19 +38,30 @@ header .in {
   gap: 8px;
   height: var(--head);
 }
+/* the shop's name is what gives way when the bar has no room, as with letters set much wider: it is cut short with
+   "…", and every button stays on the screen. The link stays as wide as a finger */
 .logo {
+  flex: 0 1 auto;
+  min-width: var(--tap);
   font-family: var(--display);
   font-weight: 600;
   font-size: 22px;
   letter-spacing: -0.01em;
   text-decoration: none;
-  margin-right: auto;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-height: var(--tap);
+  margin-right: 8px;
+}
+.lw {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .mark {
+  flex: none;
   display: grid;
   place-items: center;
   width: 32px;
@@ -69,20 +80,81 @@ header .in {
   width: var(--tap);
   height: var(--tap);
 }
+
+/* "Deliver to": the place in two short lines, the drawing of a pin before them */
+.to {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  max-width: 210px;
+  padding: 0 12px 0 8px;
+  border-radius: 10px;
+  transition: background var(--t-press) var(--ease);
+}
+.to ui-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--mut);
+}
+.tw {
+  display: grid;
+  min-width: 0;
+}
+.tl {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--mut);
+}
+.tp {
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* the way to the search box: as wide as there is room, with a thin line, like the box it leads to */
 .find {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--tap);
+  margin-inline: 4px 12px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--s2);
+  color: var(--mut);
+  text-decoration: none;
   transition:
     opacity var(--t-fade) ease-out,
-    visibility 0s;
+    visibility 0s,
+    border-color var(--t-press) var(--ease),
+    background var(--t-press) var(--ease);
 }
 .find.off {
   opacity: 0;
   visibility: hidden;
-  transition-delay: 0s, var(--t-fade);
+  transition-delay: 0s, var(--t-fade), 0s, 0s;
 }
 .find ui-icon {
-  width: 22px;
-  height: 22px;
+  flex: none;
+  width: 20px;
+  height: 20px;
 }
+.find .hint {
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* only what takes longer than a moment is worth a sign: a violet line along the foot of the bar */
 .run {
   position: absolute;
@@ -92,102 +164,232 @@ header .in {
   transform-origin: left;
   animation: run var(--t-run) var(--ease) 0.3s both;
 }
+
+/* the places, and signing in: each a drawing above its name, the number of things on the drawing's corner */
 nav {
+  flex: none;
   display: flex;
-  gap: 4px;
+  gap: 2px;
 }
+/* the drawing above the word; how many, after the word, drawn in the drawing's place on its corner */
 nav a,
 .me {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: var(--tap);
-  padding: 0 12px;
-  border-radius: 8px;
+  flex: none;
+  position: relative;
+  display: grid;
+  grid-template-areas: 'ic' 'w';
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-width: 60px;
+  min-height: 52px;
+  padding: 4px 8px;
+  border-radius: 10px;
   text-decoration: none;
   color: var(--mut);
+  font-size: 12px;
+  line-height: 16px;
   font-weight: 500;
+  white-space: nowrap;
   transition:
     background var(--t-press) var(--ease),
     color var(--t-press) var(--ease);
 }
-nav ui-icon,
-.me ui-icon {
-  width: 18px;
-  height: 18px;
+.ic {
+  grid-area: ic;
+  display: grid;
+  place-items: center;
 }
-/* where you are: violet words on a breath of violet */
+.ic ui-icon {
+  width: 22px;
+  height: 22px;
+}
+.w {
+  grid-area: w;
+}
+/* the number shares the drawing's place: from 2px right of its middle, 7px above its top */
+nav a .n {
+  grid-area: ic;
+  justify-self: start;
+  align-self: start;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin: -7px 0 0 calc(50% + 2px);
+  padding: 0 5px;
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 18px;
+  box-shadow: 0 0 0 2px #17102b;
+}
+/* where you are: light violet on a breath of violet */
 nav a[aria-current],
 .me[aria-current] {
   background: var(--tint);
   color: var(--acc);
 }
-/* signing in stays at the top, on the phone too */
-.me {
-  white-space: nowrap;
-}
 /* how many things are in the cart; it jumps a little when the number changes */
 .bump {
   animation: pop var(--t-chip) var(--ease);
 }
-/* the foot of every page: ink like the bar at the top, with the colours of the night inside */
+
+/* on a phone or a tablet, "Deliver to" on a line of violet's breath under the bar; it scrolls away with the page */
+.where {
+  display: none;
+  background: var(--tint);
+  border-bottom: 1px solid var(--line);
+}
+.where .to {
+  max-width: 100%;
+  min-height: var(--tap);
+  margin-left: -8px;
+  padding-right: 8px;
+  gap: 6px;
+}
+.where .to ui-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--acc);
+}
+.where .tw {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  line-height: 20px;
+}
+.where .tl,
+.where .tp {
+  font-size: inherit;
+  line-height: inherit;
+}
+.where .tl {
+  color: var(--mut);
+}
+.where .dn {
+  color: var(--mut);
+}
+
+/* the foot of every page: ink like the bar at the top, with the colours of the night inside. The shop and its promise
+   first, then the departments, help, and the shop's own pages, each in a short column */
 footer {
   overflow: hidden;
-  margin-top: 64px;
+  margin-top: 80px;
   color-scheme: dark;
   background: #17102b;
   border-top: 1px solid var(--line);
-  padding-block: 24px 32px;
+  padding-block: 56px 28px;
   color: var(--mut);
   font-size: 14px;
+  line-height: 20px;
 }
-footer .in {
-  display: flex;
-  flex-wrap: wrap;
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+  gap: 32px 40px;
+}
+.brand {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 16px;
+}
+.word {
+  display: inline-flex;
   align-items: center;
-  gap: 0 24px;
-}
-footer .lk {
-  color: var(--ink);
-  /* as wide as a finger at least, however short the words are in Hindi */
-  min-width: var(--tap);
-  justify-content: center;
-}
-footer p {
-  margin: 0;
-}
-/* the name of the shop, small, at the end */
-footer .big {
-  flex-basis: 100%;
-  margin: 16px 0 0;
+  gap: 10px;
   font-family: var(--display);
   font-weight: 600;
-  font-size: 20px;
-  line-height: 1;
+  font-size: 26px;
+  line-height: 32px;
   color: var(--ink);
   user-select: none;
 }
-footer .langs {
-  display: inline-flex;
-  gap: 16px;
+.pr {
+  max-width: 34ch;
+  font-size: 15px;
+  line-height: 24px;
 }
-/* as wide as a finger at least, however short the name of the language */
-footer .langs .lk {
+footer h2 {
+  font-family: var(--body);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+/* a column's links one under another, each as high as a finger */
+.links {
+  display: grid;
+  justify-items: start;
+}
+footer .lk {
+  color: var(--mut);
+  text-decoration-color: transparent;
+  /* as wide as a finger at least, however short the words are in Hindi */
   min-width: var(--tap);
-  justify-content: center;
+  font-weight: 400;
+  transition:
+    color var(--t-press) var(--ease),
+    text-decoration-color var(--t-press) var(--ease);
 }
-/* the language the shop speaks now */
-footer .langs [aria-pressed='true'] {
-  text-decoration: none;
+/* the languages: two buttons side by side in a thin frame, the one spoken now filled */
+.langs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  margin-top: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.langs button {
+  min-width: 72px;
+  min-height: var(--tap);
+  padding: 0 14px;
+  border-radius: 9px;
+  text-align: center;
+  color: var(--mut);
+  transition:
+    background var(--t-press) var(--ease),
+    color var(--t-press) var(--ease);
+}
+.langs [aria-pressed='true'] {
+  background: var(--s3);
+  color: var(--ink);
   font-weight: 600;
   cursor: default;
+}
+.test {
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
 }
 
 @media (hover: hover) {
   nav a:not([aria-current]):hover,
-  .me:not([aria-current]):hover {
+  .me:not([aria-current]):hover,
+  .to:hover,
+  .langs button:not([aria-pressed='true']):hover {
     background: var(--s3);
     color: var(--ink);
+  }
+  .where .to:hover {
+    background: none;
+  }
+  .where .to:hover .tp {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .find:hover {
+    border-color: var(--bold);
+    background: var(--s3);
+  }
+  footer .lk:hover {
+    color: var(--ink);
+    text-decoration-color: currentColor;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -195,14 +397,50 @@ footer .langs [aria-pressed='true'] {
     animation: appear 1ms 0.3s both !important;
   }
 }
+/* narrower: the search a button with its drawing, and "Deliver to" on its own line under the bar */
 @media (max-width: 1000px) {
-  nav ui-icon,
-  .me ui-icon {
+  .logo {
+    margin-right: auto;
+  }
+  header .to {
     display: none;
+  }
+  .where {
+    display: block;
+  }
+  .find {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    margin: 0;
+    padding: 0;
+    justify-content: center;
+    border: 0;
+    background: none;
+    color: var(--ink);
+  }
+  .find .hint {
+    display: none;
+  }
+  .find ui-icon {
+    width: 22px;
+    height: 22px;
   }
   nav a,
   .me {
-    padding: 0 8px;
+    min-width: 54px;
+    padding: 4px 6px;
+  }
+  .cols {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .brand {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 1000px) and (hover: hover) {
+  .find:hover {
+    background: var(--s3);
   }
 }
 @media (max-width: 640px) {
@@ -225,39 +463,28 @@ footer .langs [aria-pressed='true'] {
     gap: 2px;
     view-transition-name: tabs;
   }
-  nav ui-icon {
-    display: inline-grid;
-    width: 22px;
-    height: 22px;
-  }
   nav a {
-    position: relative;
-    flex-direction: column;
-    gap: 0;
-    padding: 4px 0;
+    min-width: 0;
     min-height: 56px;
-    justify-content: center;
+    padding: 4px 0;
     border-radius: 12px;
     font-size: 13px;
     line-height: 18px;
   }
-  nav .n {
-    position: absolute;
-    top: 2px;
-    left: calc(50% + 4px);
-  }
-  /* like the places at the bottom: the drawing above the word */
   .me {
-    flex-direction: column;
-    justify-content: center;
-    gap: 0;
     min-height: 48px;
     padding: 2px 8px;
     font-size: 13px;
     line-height: 18px;
+    gap: 1px;
   }
-  .me ui-icon {
-    display: inline-grid;
+  footer {
+    margin-top: 56px;
+    padding-top: 40px;
+  }
+  .cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 24px;
   }
 }
 @media (max-width: 350px) {

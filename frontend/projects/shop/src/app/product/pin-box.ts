@@ -4,6 +4,7 @@ import { type Arrival, type Place, Sentence } from 'ui';
 import { Refused } from '../core/api';
 import { Pin } from '../core/pin';
 import { Shop } from '../core/shop';
+import { Where } from '../core/where';
 import { T, Tx, injectWords } from '../words/t';
 
 /** The day it arrives, and where. The PIN code can be changed in place. */
@@ -76,6 +77,7 @@ export class PinBox {
 
   private readonly shop = inject(Shop);
   private readonly pin = inject(Pin);
+  private readonly where = inject(Where);
   private readonly injector = inject(Injector);
   private readonly code = viewChild<ElementRef<HTMLInputElement>>('code');
   private readonly change = viewChild<ElementRef<HTMLButtonElement>>('change');
@@ -94,8 +96,10 @@ export class PinBox {
     if (!/^[1-9]\d{5}$/.test(code)) return this.refuse(this.words.t('A PIN code has 6 digits.'));
     this.busy.set(true);
     try {
-      await this.shop.place(code);
+      const place = await this.shop.place(code);
       this.pin.keep(code);
+      // "Deliver to" at the top of the page names the new place at once
+      this.where.place.set(place);
       this.changed.emit();
       this.editing.set(false);
       this.afterwards(() => this.change()?.nativeElement.focus({ preventScroll: true }));

@@ -1,18 +1,30 @@
 <button class="skip btn p" type="button" (click)="main.focus()">{{ 'Skip to the page' | t }}</button>
 <header>
   <div class="in">
-    <a class="logo" routerLink="/"><span class="mark" aria-hidden="true"><ui-icon name="cart" /></span>{{ name() }}</a>
-    <a class="ib find" href="/" [attr.aria-label]="'Search' | t" [class.off]="!pages.boxGone()" (click)="toBox($event)">
-      <ui-icon name="search" />
+    <a class="logo" routerLink="/"><span class="mark" aria-hidden="true"><ui-icon name="cart" /></span><span class="lw">{{ name() }}</span></a>
+    <!-- where the things go: every price and day is for this place; it opens the sheet to change it (where/sheet.ts) -->
+    @if (where.place(); as p) {
+      <button class="to" type="button" aria-haspopup="dialog" (click)="where.asking.set(true)">
+        <ui-icon name="pin" />
+        <span class="tw"><span class="tl">{{ 'Deliver to' | t }}</span>&ngsp;<span class="tp">{{ p.name }} {{ p.pin }}</span></span>
+      </button>
+    }
+    <!-- the way to the search box: on a wide screen it looks like the box itself. On the first page it comes once the
+         box has gone up out of sight, so there is only ever one place to type in. Its name holds the words it shows, so
+         that who says them to their device reaches it -->
+    <a class="find" href="/" [attr.aria-label]="findName()" [class.off]="!pages.boxGone()" (click)="toBox($event)">
+      <ui-icon name="search" /><span class="hint" aria-hidden="true">{{ 'Say it in your own words' | t }}</span>
     </a>
     <nav [attr.aria-label]="'Main' | t">
       @for (p of places(); track p.to) {
         @if (p.to === '/cart') {
           <a href="/cart" [attr.aria-current]="onCart() ? 'page' : null" [attr.aria-label]="cartName()" (click)="toCart($event)">
-            <ui-icon name="cart" />{{ 'Cart' | t }}
+            <!-- the number after the word and a space, as it is said ("Cart, 2 things"), so that the words seen are in the
+                 name heard; app.css draws it on the corner of the drawing -->
+            <span class="ic"><ui-icon name="cart" /></span><span class="w">{{ 'Cart' | t }}</span>
             @if (cart.count(); as n) {
               @for (shown of [n]; track shown) {
-                <span class="n" aria-hidden="true" animate.enter="bump">{{ shown }}</span>
+                &ngsp;<span class="n" aria-hidden="true" animate.enter="bump">{{ shown }}</span>
               }
             }
           </a>
@@ -22,22 +34,22 @@
             [attr.aria-current]="place() === '/wishlist' ? 'page' : null"
             [attr.aria-label]="wishlistName()"
           >
-            <ui-icon name="heart" />{{ 'Wishlist' | t }}
+            <span class="ic"><ui-icon name="heart" /></span><span class="w">{{ 'Wishlist' | t }}</span>
             @if (wishlist.count(); as n) {
               @for (shown of [n]; track shown) {
-                <span class="n" aria-hidden="true" animate.enter="bump">{{ shown }}</span>
+                &ngsp;<span class="n" aria-hidden="true" animate.enter="bump">{{ shown }}</span>
               }
             }
           </a>
         } @else {
           <a [routerLink]="p.to" [attr.aria-current]="place() === p.to ? 'page' : null">
-            <ui-icon [name]="p.icon" />{{ p.name | t }}
+            <span class="ic"><ui-icon [name]="p.icon" /></span><span class="w">{{ p.name | t }}</span>
           </a>
         }
       }
     </nav>
     <a class="me" routerLink="/account" [attr.aria-current]="onAccount() ? 'page' : null">
-      <ui-icon name="person" />{{ account.signedIn() ? ('Account' | t) : ('Sign in' | t) }}
+      <span class="ic"><ui-icon name="person" /></span><span class="w">{{ account.signedIn() ? ('Account' | t) : ('Sign in' | t) }}</span>
     </a>
     <!-- the colours button comes once the first page is there; index.html already put back the kept colours -->
     @defer (on idle) {
@@ -50,29 +62,69 @@
     <i class="run" aria-hidden="true"></i>
   }
 </header>
+<!-- on a phone or a tablet "Deliver to" has a line of its own below the bar, on the pages of the goods -->
+@if (inShop()) {
+  @if (where.place(); as p) {
+    <div class="where">
+      <div class="in">
+        <button class="to" type="button" aria-haspopup="dialog" (click)="where.asking.set(true)">
+          <ui-icon name="pin" />
+          <span class="tw"><span class="tl">{{ 'Deliver to' | t }}</span>&ngsp;<span class="tp">{{ p.name }} {{ p.pin }}</span></span>
+          <ui-icon class="dn" name="down" />
+        </button>
+      </div>
+    </div>
+  }
+}
 <main #main tabindex="-1">
   <router-outlet />
 </main>
 @if (!full()) {
   <footer>
     <div class="in">
-      <a class="lk" routerLink="/help">{{ 'Help and contact' | t }}</a>
-      <a class="lk" routerLink="/returns">{{ 'Delivery and returns' | t }}</a>
-      <a class="lk" routerLink="/terms">{{ 'Terms of use' | t }}</a>
-      <a class="lk" routerLink="/privacy">{{ 'Privacy' | t }}</a>
-      <a class="lk" routerLink="/how-we-sort">{{ 'How we sort search results' | t }}</a>
-      <a class="lk" routerLink="/app">{{ 'Get the app' | t }}</a>
-      <a class="lk" routerLink="/sell">{{ 'Sell on {shop}' | t: { shop: name() } }}</a>
-      <!-- each language in its own words, so that a person finds theirs whatever the page speaks now -->
-      <span class="langs" role="group" [attr.aria-label]="'Language' | t">
-        @for (l of languages; track l.code) {
-          <button type="button" class="lk" [lang]="l.code" [attr.aria-pressed]="words.language() === l.code" (click)="choose(l.code)">
-            {{ l.name }}
-          </button>
+      <div class="cols">
+        <div class="brand">
+          <p class="word" aria-hidden="true"><span class="mark"><ui-icon name="cart" /></span>{{ name() }}</p>
+          <p class="pr">{{ 'Prices include tax and delivery. No adverts. Pay when it arrives.' | t }}</p>
+          <!-- each language in its own words, so that a person finds theirs whatever the page speaks now -->
+          <span class="langs" role="group" [attr.aria-label]="'Language' | t">
+            @for (l of languages; track l.code) {
+              <button type="button" [lang]="l.code" [attr.aria-pressed]="words.language() === l.code" (click)="choose(l.code)">
+                {{ l.name }}
+              </button>
+            }
+          </span>
+        </div>
+        <!-- each column its links one under another, without a list: the lists of a page are what the page is about -->
+        @if (departments().length) {
+          <div class="col">
+            <h2>{{ 'Departments' | t }}</h2>
+            <div class="links">
+              @for (d of departments(); track d.slug) {
+                <a class="lk" [routerLink]="['/c', d.slug]">{{ d.name }}</a>
+              }
+            </div>
+          </div>
         }
-      </span>
-      <p>{{ 'Test shop. Products, prices and stock are samples, and nothing is sold yet.' | t }}</p>
-      <p class="big" aria-hidden="true">{{ name() }}</p>
+        <div class="col">
+          <h2>{{ 'Help' | t }}</h2>
+          <div class="links">
+            <a class="lk" routerLink="/help">{{ 'Help and contact' | t }}</a>
+            <a class="lk" routerLink="/returns">{{ 'Delivery and returns' | t }}</a>
+            <a class="lk" routerLink="/how-we-sort">{{ 'How we sort search results' | t }}</a>
+          </div>
+        </div>
+        <div class="col">
+          <h2>{{ name() }}</h2>
+          <div class="links">
+            <a class="lk" routerLink="/app">{{ 'Get the app' | t }}</a>
+            <a class="lk" routerLink="/sell">{{ 'Sell on {shop}' | t: { shop: name() } }}</a>
+            <a class="lk" routerLink="/terms">{{ 'Terms of use' | t }}</a>
+            <a class="lk" routerLink="/privacy">{{ 'Privacy' | t }}</a>
+          </div>
+        </div>
+      </div>
+      <p class="test">{{ 'Test shop. Products, prices and stock are samples, and nothing is sold yet.' | t }}</p>
     </div>
   </footer>
 }
@@ -88,5 +140,9 @@
 <!-- and so does "Tell me when the price comes down" -->
 @defer (when prices.asking(); prefetch on idle) {
   <shop-price-sheet />
+}
+<!-- and so does "Deliver to" -->
+@defer (when where.asking(); prefetch on idle) {
+  <shop-where-sheet />
 }
 <ui-message-bar />

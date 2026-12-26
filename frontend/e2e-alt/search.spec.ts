@@ -277,7 +277,8 @@ test.describe('with scripts off', () => {
 });
 
 test('the header leads to the search box', async ({ page }) => {
-  const link = page.getByRole('link', { name: 'Search', exact: true });
+  // called what it is, then the words it shows on a wide screen (app.ts)
+  const link = page.getByRole('link', { name: 'Search, Say it in your own words', exact: true });
   await open(page, '/');
   await expect(link).toBeHidden();
   await page.locator(cards).last().scrollIntoViewIfNeeded();
