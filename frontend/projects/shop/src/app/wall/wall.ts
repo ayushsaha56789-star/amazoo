@@ -76,7 +76,7 @@ import { Card } from './card';
     @media (max-width: 820px) {
       :host {
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 20px 14px;
+        gap: 20px 12px;
       }
     }
     @media (max-width: 640px) {

@@ -46,14 +46,14 @@ import { T } from '../words/t';
   styles: `
     :host {
       display: block;
-      padding-block: 32px 8px;
+      padding-block: 40px 8px;
     }
     .top {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
     }
     .lk {
       flex: none;
@@ -61,57 +61,43 @@ import { T } from '../words/t';
     ul {
       display: grid;
       grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 14px;
+      gap: 12px;
     }
-    /* each film in a frame of one of the bright colours with an ink edge, like a sticker of a story */
+    /* each film on a grey tile with a thin line; its name on a dark band at the foot */
     li a {
       position: relative;
       display: block;
       aspect-ratio: 9 / 15;
-      padding: 4px;
-      border-radius: 24px;
-      background: #5b2eff;
-      border: 2px solid var(--edge);
-      box-shadow: var(--hard);
+      overflow: hidden;
+      border-radius: var(--radius-l);
+      background: var(--s3);
+      border: 1px solid var(--line);
       transition:
-        transform var(--t-move) var(--ease),
+        translate var(--t-move) var(--ease),
         box-shadow var(--t-move) var(--ease);
     }
-    li:nth-child(3n + 2) a {
-      background: #ff4d9d;
-    }
-    li:nth-child(3n) a {
-      background: #c8f526;
-    }
     shop-film {
-      border-radius: 18px;
-      border: 2px solid #17102b;
-    }
-    li:nth-child(odd) a {
-      --turn: -2deg;
-    }
-    li:nth-child(even) a {
-      --turn: 2deg;
+      height: 100%;
+      border-radius: 0;
     }
     li a:active {
-      transform: scale(0.97);
+      scale: 0.98;
     }
-    /* the name on a dark pill of glass at the foot of the film */
     .name {
       position: absolute;
-      inset: auto 11px 11px;
-      border-radius: 12px;
-      background: #17102b;
+      inset: auto 8px 8px;
+      border-radius: 8px;
+      background: rgb(23 16 43 / 0.78);
       color: #fff;
-      padding: 8px 10px;
-      font-size: 14px;
+      padding: 6px 8px;
+      font-size: 13px;
       line-height: 18px;
-      font-weight: 650;
+      font-weight: 500;
       overflow-wrap: anywhere;
     }
     @media (hover: hover) {
       li a:hover {
-        transform: translateY(-6px) rotate(var(--turn)) scale(1.03);
+        translate: 0 -2px;
         box-shadow: var(--hard-l);
       }
     }
@@ -121,18 +107,14 @@ import { T } from '../words/t';
         gap: 8px;
       }
       li a {
-        border-radius: 18px;
-        padding: 3px;
-        box-shadow: var(--hard-s);
-      }
-      shop-film {
-        border-radius: 13px;
+        border-radius: 12px;
       }
       .name {
-        inset: auto 6px 6px;
-        border-radius: 10px;
-        padding: 6px 8px;
-        font-size: 13px;
+        inset: auto 4px 4px;
+        border-radius: 6px;
+        padding: 4px 6px;
+        font-size: 12px;
+        line-height: 16px;
       }
     }
   `,

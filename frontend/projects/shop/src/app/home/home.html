@@ -1,9 +1,9 @@
 @if (goods(); as g) {
   <div class="in ask">
     @if (idle()) {
-      <p class="hey"><i aria-hidden="true"></i>{{ 'Pay when it arrives' | t }} <b aria-hidden="true"></b> {{ 'No adverts.' | t }}</p>
+      <p class="hey"><ui-icon name="van" />{{ 'Pay when it arrives' | t }} <b aria-hidden="true"></b> {{ 'No adverts' | t }}</p>
     }
-    <h1 class="xl" tabindex="-1"><ui-t [text]="'What do you need {0}' | t"><ng-template><span class="glow">{{ 'today?' | t }}</span></ng-template></ui-t></h1>
+    <h1 class="xl" tabindex="-1"><ui-t [text]="'What do you need {0}' | t"><ng-template><span>{{ 'today?' | t }}</span></ng-template></ui-t></h1>
     <shop-box
       [q]="asked().q"
       [action]="place()"
@@ -64,7 +64,7 @@
         <p class="m">
           {{ count() }}
           @if (count()) {
-            <span>{{ 'No adverts.' | t }} <a class="lk" routerLink="/how-we-sort">{{ 'How we sort' | t }}</a></span>
+            <span><b aria-hidden="true"></b>{{ 'No adverts' | t }} <a class="lk" routerLink="/how-we-sort">{{ 'How we sort' | t }}</a></span>
           }
         </p>
         <shop-filters
@@ -108,15 +108,13 @@
     @if (strip().length) {
       <shop-strip [reels]="strip()" />
     }
-    <!-- the same promises as below, going by on a slanted ribbon; for the eye only -->
-    <div class="ribbon" aria-hidden="true">
+    <!-- the same promises as below, in one still row between two thin lines; for the eye only -->
+    <div class="in ribbon" aria-hidden="true">
       <div class="track">
-        @for (round of [1, 2, 3]; track round) {
-          <span>{{ 'Pay when it arrives' | t }}</span>
-          <span>{{ 'No adverts.' | t }}</span>
-          <span>{{ 'The price at your door' | t }}</span>
-          <span>{{ 'Nobody pays to be first' | t }}</span>
-        }
+        <span><ui-icon name="van" />{{ 'Pay when it arrives' | t }}</span>
+        <span><ui-icon name="tick" />{{ 'No adverts' | t }}</span>
+        <span><ui-icon name="tag" />{{ 'The price at your door' | t }}</span>
+        <span><ui-icon name="star" />{{ 'Nobody pays to be first' | t }}</span>
       </div>
     </div>
     <div class="in prom">

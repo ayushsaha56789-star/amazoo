@@ -3,32 +3,32 @@
   grid-template-columns: minmax(0, 1fr);
   position: relative;
 }
-/* a big pill with a crisp ink edge, on a hard shadow in the main colour; typing in it, the shadow grows */
+/* a wide field with a thin line and a soft shadow; typing in it, the line turns violet with a violet ring around it
+   (an outline, as on everything else that has the focus, so a keyboard sees where it is) */
 .box {
   display: flex;
   align-items: center;
   gap: 4px;
   background: var(--s2);
-  border: 2.5px solid var(--edge);
-  border-radius: var(--round);
-  padding: 6px 6px 6px 20px;
-  min-height: 68px;
-  box-shadow: 5px 5px 0 var(--acc);
+  border: 1px solid var(--bold);
+  border-radius: 12px;
+  padding: 3px 3px 3px 16px;
+  min-height: 56px;
+  box-shadow: 0 1px 2px var(--shade);
   transition:
-    box-shadow var(--t-move) var(--ease),
-    translate var(--t-move) var(--ease);
+    border-color var(--t-press) var(--ease),
+    box-shadow var(--t-press) var(--ease);
 }
 .box:has(input:focus) {
+  border-color: var(--acc);
   outline: 2px solid var(--acc);
-  outline-offset: 4px;
-  translate: -2px -2px;
-  box-shadow: 7px 7px 0 var(--acc);
+  outline-offset: 2px;
 }
 .lead {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   margin-right: 8px;
-  color: var(--acc);
+  color: var(--mut);
 }
 input {
   flex: 1;
@@ -36,7 +36,7 @@ input {
   padding: 0;
   background: none;
   outline: 0;
-  font-size: clamp(16px, 1.8vw, 20px);
+  font-size: clamp(16px, 1.4vw, 18px);
   min-height: 48px;
 }
 input::placeholder {
@@ -44,17 +44,17 @@ input::placeholder {
   opacity: 1;
 }
 .ib {
-  border-radius: var(--round);
+  border-radius: 8px;
+  color: var(--mut);
 }
 .ib ui-icon {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
-/* the microphone: a round button in the brand's colours, that rings while it listens */
-.mic {
+/* the microphone: quiet until it listens, then violet, with a ring going out from it */
+.mic.on {
   background: var(--acc);
   color: var(--on);
-  border: 2px solid var(--edge);
 }
 .on {
   animation: ring 1.4s ease-out infinite;
@@ -96,8 +96,11 @@ input::placeholder {
   animation: rise var(--t-message) var(--ease);
 }
 @media (hover: hover) {
-  .mic:hover {
-    background: var(--acc);
-    filter: brightness(1.08);
+  .ib:hover {
+    color: var(--ink);
+  }
+  .mic.on:hover {
+    background: var(--acc-down);
+    color: var(--on);
   }
 }

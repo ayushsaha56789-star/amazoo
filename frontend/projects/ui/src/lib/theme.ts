@@ -14,10 +14,17 @@ interface Choice {
   scheme: 'light' | 'dark' | '';
 }
 
+/* the colours of the samples; a website can give its own (the shop does, in its styles.css), the staff website keeps these */
+const PAGE = 'var(--look-page, #ffffff)';
+const DARK = 'var(--look-dark, #17102b)';
+const DAY = 'var(--look-day, #5b2eff)';
+const NIGHT = 'var(--look-night, #c8f526)';
+const PARTNER = 'var(--look-good, #ff4d9d)';
+
 const CHOICES: readonly Choice[] = [
-  { look: 'device', name: 'Same as your device', paint: ['#ffffff', '#5b2eff', '#c8f526'], scheme: '' },
-  { look: 'light', name: 'Day', paint: ['#ffffff', '#5b2eff', '#ff4d9d'], scheme: 'light' },
-  { look: 'dark', name: 'Night', paint: ['#17102b', '#c8f526', '#ff4d9d'], scheme: 'dark' },
+  { look: 'device', name: 'Same as your device', paint: [PAGE, DAY, NIGHT], scheme: '' },
+  { look: 'light', name: 'Day', paint: [PAGE, DAY, PARTNER], scheme: 'light' },
+  { look: 'dark', name: 'Night', paint: [DARK, NIGHT, PARTNER], scheme: 'dark' },
 ];
 
 const KNOWN = new Set<string>(CHOICES.map((c) => c.look));
@@ -127,10 +134,10 @@ const KNOWN = new Set<string>(CHOICES.map((c) => c.look));
       background:
         radial-gradient(circle at 70% 30%, var(--b) 0 22%, transparent 24%),
         linear-gradient(135deg, var(--p) 50%, var(--a) 50%);
-      box-shadow: inset 0 0 0 1.5px #17102b;
+      box-shadow: inset 0 0 0 1.5px var(--look-ring, #17102b);
     }
     .half {
-      background: linear-gradient(135deg, #fff 50%, #17102b 50%);
+      background: linear-gradient(135deg, var(--look-page, #fff) 50%, var(--look-dark, #17102b) 50%);
     }
     @media (hover: hover) {
       .looks button:not([aria-pressed='true']):hover {

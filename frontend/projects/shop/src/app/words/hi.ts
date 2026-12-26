@@ -464,14 +464,14 @@ export const HI = {
   'Moved {n} things to your cart.': '{n} आइटम आपके कार्ट में भेज दिए गए।',
   // home/deals
   'Under ₹499': '₹499 तक',
-  'Small price, big mood': 'छोटी कीमत, बड़ा मज़ा',
+  'Everyday things': 'रोज़ की चीज़ें',
   'Gifts under ₹999': '₹999 तक के तोहफ़े',
-  'Birthday? Sorted.': 'जन्मदिन? इंतज़ाम हो गया।',
+  'Gift ideas': 'तोहफ़ों के लिए',
   '₹1,000 and up': '₹1,000 और उससे ज़्यादा',
-  'Treat yourself, pay at the door': 'अपने लिए कुछ खास, पेमेंट दरवाज़े पर',
+  'Pay at the door': 'पेमेंट दरवाज़े पर',
   'Here by {day}': '{day} तक डिलीवरी',
   'Here soonest': 'सबसे जल्दी डिलीवरी',
-  'The fastest to your door': 'आपके दरवाज़े तक सबसे तेज़',
+  'Fastest first': 'सबसे जल्दी आने वाली चीज़ें पहले',
   // home/home
   'What do you need {0}': '{0} आपको क्या चाहिए?',
   'today?': 'आज',
@@ -483,7 +483,7 @@ export const HI = {
   'Keep my spelling': 'मेरी स्पेलिंग ही रखें',
   Departments: 'विभाग',
   All: 'सभी',
-  'No adverts.': 'कोई विज्ञापन नहीं।',
+  'No adverts': 'कोई विज्ञापन नहीं',
   'How we sort': 'हम क्रम कैसे तय करते हैं',
   'Show more': 'और दिखाएँ',
   'Nothing else matches. Remove a chip to see more.':

@@ -45,7 +45,7 @@ export type IconName = keyof typeof ICONS;
       /* a drawing that is filled in, like the heart of a saved thing, sets --fill */
       fill: var(--fill, none);
       stroke: currentColor;
-      stroke-width: 2;
+      stroke-width: var(--stroke, 2);
       stroke-linecap: round;
       stroke-linejoin: round;
     }

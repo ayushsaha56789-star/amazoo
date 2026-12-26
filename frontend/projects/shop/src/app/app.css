@@ -19,7 +19,7 @@ main {
 }
 
 /* a solid bar of ink, by day and at night: inside it the colours of the night (color-scheme: dark), so the words are
-   white, what is chosen is lime, and the ring of the keyboard is lime too */
+   white, what is chosen is light violet, and the ring of the keyboard too */
 header {
   position: sticky;
   top: 0;
@@ -28,7 +28,7 @@ header {
   padding-top: env(safe-area-inset-top, 0px);
   background: #17102b;
   color: var(--ink);
-  border-bottom: 2px solid var(--line);
+  border-bottom: 1px solid var(--line);
   view-transition-name: frame;
 }
 header .in {
@@ -40,27 +40,24 @@ header .in {
 }
 .logo {
   font-family: var(--display);
-  font-weight: 800;
-  font-size: 24px;
-  letter-spacing: -0.03em;
+  font-weight: 600;
+  font-size: 22px;
+  letter-spacing: -0.01em;
   text-decoration: none;
   margin-right: auto;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: var(--tap);
 }
 .mark {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
   background: #c8f526;
   color: #17102b;
-  box-shadow: 3px 3px 0 #ff4d9d;
-  transform: rotate(-6deg);
-  transition: transform var(--t-move) var(--ease);
 }
 .mark ui-icon {
   width: 18px;
@@ -86,12 +83,12 @@ header .in {
   width: 22px;
   height: 22px;
 }
-/* only what takes longer than a moment is worth a sign: a lime line along the foot of the bar */
+/* only what takes longer than a moment is worth a sign: a violet line along the foot of the bar */
 .run {
   position: absolute;
-  inset: auto 0 -2px;
-  height: 3px;
-  background: #c8f526;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--acc);
   transform-origin: left;
   animation: run var(--t-run) var(--ease) 0.3s both;
 }
@@ -105,18 +102,25 @@ nav a,
   align-items: center;
   gap: 8px;
   min-height: var(--tap);
-  padding: 0 14px;
-  border-radius: var(--round);
+  padding: 0 12px;
+  border-radius: 8px;
   text-decoration: none;
+  color: var(--mut);
   font-weight: 500;
-  transition: background var(--t-press) ease-out;
+  transition:
+    background var(--t-press) var(--ease),
+    color var(--t-press) var(--ease);
 }
-/* where you are: a lime pill */
+nav ui-icon,
+.me ui-icon {
+  width: 18px;
+  height: 18px;
+}
+/* where you are: violet words on a breath of violet */
 nav a[aria-current],
 .me[aria-current] {
-  background: var(--acc);
-  color: var(--on);
-  font-weight: 650;
+  background: var(--tint);
+  color: var(--acc);
 }
 /* signing in stays at the top, on the phone too */
 .me {
@@ -126,13 +130,14 @@ nav a[aria-current],
 .bump {
   animation: pop var(--t-chip) var(--ease);
 }
-/* the foot of every page: ink like the bar at the top, with the name of the shop in lime */
+/* the foot of every page: ink like the bar at the top, with the colours of the night inside */
 footer {
   overflow: hidden;
-  margin-top: 48px;
+  margin-top: 64px;
   color-scheme: dark;
   background: #17102b;
-  padding-block: 24px 0;
+  border-top: 1px solid var(--line);
+  padding-block: 24px 32px;
   color: var(--mut);
   font-size: 14px;
 }
@@ -151,16 +156,15 @@ footer .lk {
 footer p {
   margin: 0;
 }
-/* the name of the shop, as big as the page is wide */
+/* the name of the shop, small, at the end */
 footer .big {
   flex-basis: 100%;
-  margin: 24px 0 0;
+  margin: 16px 0 0;
   font-family: var(--display);
-  font-weight: 800;
-  font-size: clamp(64px, 17vw, 230px);
+  font-weight: 600;
+  font-size: 20px;
   line-height: 1;
-  letter-spacing: -0.04em;
-  color: #c8f526;
+  color: var(--ink);
   user-select: none;
 }
 footer .langs {
@@ -175,7 +179,7 @@ footer .langs .lk {
 /* the language the shop speaks now */
 footer .langs [aria-pressed='true'] {
   text-decoration: none;
-  font-weight: 700;
+  font-weight: 600;
   cursor: default;
 }
 
@@ -183,9 +187,7 @@ footer .langs [aria-pressed='true'] {
   nav a:not([aria-current]):hover,
   .me:not([aria-current]):hover {
     background: var(--s3);
-  }
-  .logo:hover .mark {
-    transform: rotate(6deg) scale(1.1);
+    color: var(--ink);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -205,15 +207,15 @@ footer .langs [aria-pressed='true'] {
 }
 @media (max-width: 640px) {
   .logo {
-    font-size: 22px;
+    font-size: 20px;
   }
-  /* the places: a solid bar of ink along the foot of the screen, like the one at the top */
+  /* the places: a bar along the foot of the screen, like the one at the top */
   nav {
     position: fixed;
     z-index: 22;
     inset: auto 0 0;
     background: #17102b;
-    border-top: 2px solid var(--line);
+    border-top: 1px solid var(--line);
     padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px))
       max(6px, env(safe-area-inset-left, 0px));
     display: grid;
@@ -225,6 +227,8 @@ footer .langs [aria-pressed='true'] {
   }
   nav ui-icon {
     display: inline-grid;
+    width: 22px;
+    height: 22px;
   }
   nav a {
     position: relative;
@@ -233,7 +237,7 @@ footer .langs [aria-pressed='true'] {
     padding: 4px 0;
     min-height: 56px;
     justify-content: center;
-    border-radius: 16px;
+    border-radius: 12px;
     font-size: 13px;
     line-height: 18px;
   }

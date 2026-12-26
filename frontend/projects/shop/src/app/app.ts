@@ -8,7 +8,6 @@ import { filter, map } from 'rxjs';
 
 import { PriceSheet } from './alerts/price-sheet';
 import { AlertSheet } from './alerts/sheet';
-import { Ambient } from './ambient';
 import { Drawer } from './cart/drawer';
 import { Sizes } from './cart/sizes';
 import { Account } from './core/account';
@@ -31,7 +30,7 @@ function within(url: string, place: string): boolean {
 /** The frame around every page: the places at the top, on the phone at the bottom, and signing in at the top. */
 @Component({
   selector: 'shop-root',
-  imports: [RouterOutlet, RouterLink, Icon, MessageBar, Theme, Ambient, Drawer, Sizes, AlertSheet, PriceSheet, T],
+  imports: [RouterOutlet, RouterLink, Icon, MessageBar, Theme, Drawer, Sizes, AlertSheet, PriceSheet, T],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

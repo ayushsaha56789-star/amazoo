@@ -32,3 +32,162 @@
     ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'Nirmala UI', 'Kohinoor Devanagari',
     'Noto Sans Devanagari', Mangal, sans-serif;
 }
+
+/*
+ * The shop's own colours, laid over the shared ones (projects/ui/src/styles/tokens.css), which the staff website keeps.
+ * A white page with ink words and thin lines; one violet for what you can do and what is chosen (a lighter violet at
+ * night); lime only behind saved money, pink only for the heart. Every pair of words reads at 4.5 : 1 or more: violet on
+ * white 6.4, white on violet 6.4, the quiet words 7.4; at night light violet 6.3 on the dark page, the quiet words 9.5.
+ * The old names stay, so every page that used them takes the new colours: the crisp outlines are thin lines now, the
+ * hard shadows soft.
+ */
+:root {
+  --s1: light-dark(#fff, #17102b); /* page */
+  --s2: light-dark(#fff, #1f1838); /* panel, card, field */
+  --s3: light-dark(#f4f2f8, #2a2347); /* pointed at, and the tile under a photo */
+  --line: light-dark(#e6e3ee, #352d54);
+  --bold: light-dark(#827d93, #736c94); /* border of something you can press: 3 : 1 and more */
+  --ink: light-dark(#17102b, #f4f2fa);
+  --mut: light-dark(#585366, #bdb8cd);
+  --acc: light-dark(#5b2eff, #9b85ff);
+  --acc-down: light-dark(#4a1fe0, #b3a2ff); /* the violet while pointed at */
+  --acc2: var(--mut);
+  --on: light-dark(#fff, #17102b);
+  --tint: light-dark(#f0ebff, #2a2152);
+  --pop: #c8f526; /* saved money: lime behind ink words */
+  --on-pop: #17102b;
+  --good: var(--ink); /* delivery and paying at the door: ink words beside the van */
+  --sig: light-dark(#c8174a, #ff6b7f);
+  --love: light-dark(#e8337f, #ff4d9d);
+
+  --edge: var(--line);
+  --shade: light-dark(rgb(23 16 43 / 0.06), rgb(0 0 0 / 0.4));
+  --hard: 0 1px 2px var(--shade);
+  --hard-s: 0 1px 2px var(--shade);
+  --hard-l: 0 8px 24px light-dark(rgb(23 16 43 / 0.1), rgb(0 0 0 / 0.5));
+  --g1: var(--acc);
+  --g2: var(--acc);
+  --g3: var(--acc);
+  --on-hot: var(--on);
+  --lift:
+    0 1px 2px light-dark(rgb(23 16 43 / 0.08), rgb(0 0 0 / 0.5)),
+    0 0 0 1px light-dark(rgb(23 16 43 / 0.04), rgb(255 255 255 / 0.06));
+  --lift-l:
+    0 2px 6px light-dark(rgb(23 16 43 / 0.06), rgb(0 0 0 / 0.5)),
+    0 16px 40px light-dark(rgb(23 16 43 / 0.12), rgb(0 0 0 / 0.6));
+
+  --radius: 10px;
+  --radius-l: 16px;
+
+  /* the samples of Day and Night in the colours button (projects/ui/src/lib/theme.ts) */
+  --look-page: #fff;
+  --look-day: #5b2eff;
+  --look-night: #9b85ff;
+  --look-dark: #17102b;
+  --look-good: #c8f526;
+  --look-ring: color-mix(in oklab, #17102b 24%, transparent);
+
+  --stroke: 1.75; /* the lines of the drawings (projects/ui/src/lib/icon.ts) */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-press: 150ms;
+  --t-move: 180ms;
+}
+
+/* headings in the shop's own letters, at one weight; size and colour make the difference, not boldness */
+.xl {
+  font-size: clamp(36px, 5vw, 56px);
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.d,
+.h {
+  font-weight: 600;
+}
+.h {
+  font-size: 20px;
+  line-height: 28px;
+}
+
+/* things to press: soft corners and a thin line, the one main button in violet */
+.btn {
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  font-weight: 500;
+  padding: 0 20px;
+}
+.btn:active {
+  transform: scale(0.98);
+}
+.btn.p {
+  border-color: var(--acc);
+  box-shadow: none;
+}
+.btn.p::after {
+  display: none;
+}
+.btn.p:active {
+  transform: scale(0.98);
+  box-shadow: none;
+}
+.lk {
+  font-weight: 500;
+}
+.n {
+  background: var(--acc);
+  color: var(--on);
+  font-weight: 600;
+}
+.chip {
+  min-height: var(--tap);
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  font-weight: 400;
+}
+.chip:active {
+  transform: scale(0.98);
+}
+.chip[aria-pressed='true'],
+.chip.got {
+  background: var(--tint);
+  border-color: color-mix(in oklab, var(--acc) 40%, transparent);
+  color: var(--acc);
+  font-weight: 500;
+}
+.chip.got {
+  animation: appear var(--t-chip) var(--ease);
+}
+.panel {
+  border: 1px solid var(--line);
+  box-shadow: var(--lift-l);
+}
+.field-in {
+  border-width: 1px;
+}
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    transform: none;
+  }
+  .btn.p:hover:not(:disabled),
+  .chip[aria-pressed='true']:hover,
+  .chip.got:hover {
+    box-shadow: none;
+    transform: none;
+  }
+  .btn.p:hover:not(:disabled) {
+    background: var(--acc-down);
+    border-color: var(--acc-down);
+  }
+  .chip[aria-pressed='true']:hover,
+  .chip.got:hover {
+    background: var(--tint);
+  }
+  .btn.p:active:not(:disabled) {
+    transform: scale(0.98);
+    box-shadow: none;
+  }
+  .lk:hover {
+    text-decoration-thickness: 1px;
+  }
+}

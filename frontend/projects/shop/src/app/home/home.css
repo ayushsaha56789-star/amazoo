@@ -1,60 +1,30 @@
 .ask {
-  padding-block: clamp(24px, 4vw, 52px) 20px;
+  padding-block: clamp(32px, 5vw, 64px) 24px;
   display: grid;
-  gap: 18px;
+  gap: 16px;
   grid-template-columns: minmax(0, 1fr);
 }
-/* the last word in violet and pink (lime and pink at night), which flow slowly through it */
-.glow {
-  color: var(--g2);
-  background: var(--aurora) 0 0 / 200% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: flow 6s linear infinite;
-}
-@keyframes flow {
-  to {
-    background-position: -200% 0;
-  }
-}
-/* a small lime sticker above the question, a little crooked, with a light that breathes */
+/* above the question, beside the van: how you pay, and that nobody pays to be shown */
 .hey {
   justify-self: start;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-height: 36px;
-  padding: 0 16px 0 12px;
-  border-radius: var(--round);
-  border: 2px solid var(--edge);
-  background: #c8f526;
-  color: #17102b;
-  box-shadow: var(--hard-s);
-  rotate: -1.5deg;
+  gap: 8px;
+  color: var(--good);
   font-size: 14px;
-  line-height: 18px;
-  font-weight: 700;
+  line-height: 20px;
+  font-weight: 500;
 }
-.hey i {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #5b2eff;
-  box-shadow: 0 0 0 0 rgb(91 46 255 / 0.6);
-  animation: breathe 2.4s ease-out infinite;
+.hey ui-icon {
+  width: 18px;
+  height: 18px;
 }
-.hey b {
-  width: 4px;
-  height: 4px;
+.hey b,
+.say b {
+  width: 3px;
+  height: 3px;
   border-radius: 50%;
   background: currentColor;
-}
-@keyframes breathe {
-  70%,
-  100% {
-    box-shadow: 0 0 0 9px transparent;
-  }
 }
 
 /* examples: one line that slides */
@@ -68,6 +38,7 @@
 .ex .chip {
   flex: none;
   white-space: nowrap;
+  color: var(--mut);
 }
 .got ui-icon {
   width: 16px;
@@ -80,58 +51,53 @@
   align-items: center;
 }
 
-/* departments, and how the goods are shown */
+/* departments, and how the goods are shown, above a thin line */
 .row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
+  margin-top: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
 }
-/* departments: pills, the open one in the bright sweep */
+/* departments: words in a row that slides; the open one in violet on a breath of violet */
 .cats {
   display: flex;
-  gap: 6px;
+  gap: 4px;
   overflow-x: auto;
   scrollbar-width: none;
-  /* room below for the glow under the chosen one, which a sliding row would cut off; the margin gives it back */
-  margin: 0 calc(-1 * var(--pr)) -12px calc(-1 * var(--pl));
-  padding: 4px var(--pr) 16px var(--pl);
+  margin: 0 calc(-1 * var(--pr)) 0 calc(-1 * var(--pl));
+  padding: 4px var(--pr) 4px var(--pl);
 }
-/* crisp pills; the open one in the main colour, on its hard shadow */
 .cats a {
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 46px;
+  min-height: var(--tap);
   min-width: 48px;
-  padding: 0 20px;
+  padding: 0 14px;
   white-space: nowrap;
-  font-weight: 600;
-  color: var(--ink);
+  font-weight: 500;
+  color: var(--mut);
   text-decoration: none;
-  border: 2px solid var(--edge);
-  border-radius: var(--round);
-  background: var(--s2);
+  border-radius: 8px;
   transition:
-    color var(--t-press) ease-out,
-    background var(--t-press) ease-out,
-    border-color var(--t-press) ease-out,
-    transform var(--t-press) ease-out;
+    color var(--t-press) var(--ease),
+    background var(--t-press) var(--ease),
+    transform var(--t-press) var(--ease);
 }
 .cats a:active {
-  transform: scale(0.95);
+  transform: scale(0.98);
 }
 .cats a[aria-current] {
-  color: var(--on);
-  background: var(--acc);
-  font-weight: 700;
-  /* 3px down and to the side, so it stays inside the row's room */
-  box-shadow: var(--hard-s);
+  color: var(--acc);
+  background: var(--tint);
 }
-/* kept for the bold tiles while they come (deals.ts): as high as they will be. Without JavaScript they never come, so
-   no empty gap either */
+/* kept for the tiles while they come (deals.ts): as high as they will be. Without JavaScript they never come, so no
+   empty gap either */
 .room {
-  min-height: 206px;
+  min-height: 196px;
 }
 @media (scripting: none) {
   .room {
@@ -146,6 +112,13 @@
 .say p {
   flex: 1;
   line-height: 20px;
+  font-size: 14px;
+}
+.say p span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 8px;
 }
 .say shop-filters {
   flex: none;
@@ -165,55 +138,37 @@
   gap: 12px;
   justify-items: start;
 }
-/* the ribbon: a lime band with ink edges, wider than the page and slanted, its ends cut off by the page's sides */
+/* the promises once more, in one still row between two thin lines */
 .ribbon {
-  overflow-x: clip;
-  padding-block: 40px 16px;
+  padding-top: 48px;
 }
-/* the band leans around the middle of the screen, not of its own length, so that both ends stay near the page */
 .track {
   display: flex;
-  width: max-content;
-  margin-left: -2vw;
-  padding-block: 12px;
-  background: #c8f526;
-  color: #17102b;
-  border-block: 2px solid #17102b;
-  transform: rotate(-2deg);
-  transform-origin: 52vw 50%;
-  font-family: var(--display);
-  font-weight: 800;
-  font-size: clamp(20px, 2.4vw, 30px);
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  animation: by 36s linear infinite;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding-block: 16px;
+  border-block: 1px solid var(--line);
+  color: var(--mut);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
 }
 .track span {
   display: inline-flex;
   align-items: center;
-  gap: 28px;
-  padding-left: 28px;
+  gap: 8px;
 }
-.track span::after {
-  content: '';
-  width: 12px;
-  height: 12px;
-  background: currentColor;
-  transform: rotate(45deg);
-  border-radius: 2px;
+.track ui-icon {
+  width: 18px;
+  height: 18px;
 }
-@keyframes by {
-  to {
-    transform: rotate(-2deg) translateX(calc(-100% / 3));
-  }
-}
-/* the three promises: crisp cards, each with its drawing on a tile of one of the bright colours */
+/* the three promises: quiet cards, each with its drawing on a small grey tile */
 .prom {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
-  padding-block: 40px 16px;
+  padding-block: 32px 16px;
 }
 .prom > div {
   display: grid;
@@ -221,34 +176,31 @@
   gap: 8px;
   padding: 24px;
   border-radius: var(--radius-l);
-  border: 2px solid var(--edge);
+  border: 1px solid var(--line);
   background: var(--s2);
-  box-shadow: var(--hard);
 }
 .prom ui-icon {
-  width: 52px;
-  height: 52px;
+  width: 44px;
+  height: 44px;
   margin-bottom: 8px;
-  padding: 12px;
-  border-radius: 14px;
-  border: 2px solid #17102b;
-  background: #5b2eff;
-  color: #fff;
-  rotate: -4deg;
+  padding: 11px;
+  border-radius: 10px;
+  background: var(--s3);
+  color: var(--ink);
 }
-.prom > div:nth-child(2) ui-icon {
-  background: #ff4d9d;
-  color: #17102b;
-  rotate: 3deg;
+.prom .h {
+  font-size: 18px;
+  line-height: 24px;
 }
-.prom > div:nth-child(3) ui-icon {
-  background: #c8f526;
-  color: #17102b;
+.prom .m {
+  font-size: 14px;
+  line-height: 22px;
 }
 
 @media (hover: hover) {
   .cats a:not([aria-current]):hover {
     background: var(--s3);
+    color: var(--ink);
   }
 }
 @media (min-width: 1180px) {
@@ -258,19 +210,18 @@
 }
 @media (min-width: 1101px) {
   .ask {
-    padding-bottom: 28px;
+    padding-bottom: 32px;
   }
   .row {
     display: flex;
     gap: 24px;
     align-items: center;
-    margin-inline: calc(-1 * var(--pl)) calc(-1 * var(--pr));
-    padding: 8px var(--pr) 12px var(--pl);
   }
   .cats {
     flex: 1;
-    margin: 0 0 -12px;
-    padding: 4px 4px 16px;
+    margin: 0;
+    padding: 4px;
+    margin-left: -4px;
   }
   .say {
     flex: none;
@@ -280,8 +231,14 @@
   .ask {
     gap: 12px;
   }
-  .say span {
+  .say p span {
     display: none;
+  }
+  .track {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    font-size: 14px;
+    line-height: 20px;
   }
   .prom {
     grid-template-columns: minmax(0, 1fr);
